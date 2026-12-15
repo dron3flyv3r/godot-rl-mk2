@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.NN.Layers;
 using GodotRL.Tensors;
@@ -7,18 +9,40 @@ namespace GodotRL.NN.Graphs;
 
 /// <summary>
 /// What one graph forward pass reads: the inputs in graph input order, and for a graph with memory nodes the
-/// state [rows, StateSize] and episode starts [rows] (1 resets that row's state).
+/// state [rows, StateSize] and episode starts [rows] (1 resets that row's state). With <see cref="Heads"/>, only those
+/// heads and the nodes they read are computed, and inputs nothing reads may be null.
 /// </summary>
-public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null);
+public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null,
+                                           IReadOnlyList<Head>? Heads = null);
 
 /// <summary>The outputs of one graph forward pass, by head, and the next state. Reused between calls.</summary>
 public sealed class GraphOutputs
 {
-    internal GraphOutputs() { }
-    public Tensor this[Head head] => throw new NotImplementedException();
-    public bool TryGet(Head head, out Tensor? value) => throw new NotImplementedException();
+    readonly Head[] _heads;
+    readonly Tensor?[] _values;
+
+    internal GraphOutputs(IReadOnlyList<GraphOutput> outputs)
+    {
+        _heads = new Head[outputs.Count];
+        for (int i = 0; i < _heads.Length; i++) _heads[i] = outputs[i].Head;
+        _values = new Tensor?[_heads.Length];
+    }
+
+    public Tensor this[Head head] =>
+        TryGet(head, out var value) ? value! : throw new ArgumentException($"The last forward pass computed no '{head.Name}' head.", nameof(head));
+
+    public bool TryGet(Head head, out Tensor? value)
+    {
+        int index = Array.IndexOf(_heads, head);
+        value = index >= 0 ? _values[index] : null;
+        return value is not null;
+    }
+
     /// <summary>[rows, StateSize]; null when the graph has no memory nodes.</summary>
-    public Tensor? State => throw new NotImplementedException();
+    public Tensor? State { get; internal set; }
+
+    internal void Clear() => Array.Clear(_values);
+    internal void Set(int output, Tensor value) => _values[output] = value;
 }
 
 /// <summary>
@@ -28,11 +52,166 @@ public sealed class GraphOutputs
 /// </summary>
 public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
 {
-    public GraphNetwork(NetworkGraph graph) => throw new NotImplementedException();
+    readonly Module[] _modules;
+    readonly int[][] _sources;
+    readonly int[] _stateOffsets;
+    readonly int[] _stateSizes;
+    readonly RecurrentStep?[] _steps;
+    readonly int[] _outputValues;
+    readonly Tensor?[] _values;
+    readonly GraphOutputs _outputs;
+    readonly Dictionary<string, int> _valueOf = new(StringComparer.Ordinal);
+    readonly bool[] _all;
+    IReadOnlyList<Head>? _lastHeads;
+    bool[]? _lastNeeded;
 
-    public NetworkGraph Graph => throw new NotImplementedException();
+    public GraphNetwork(NetworkGraph graph)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        Graph = graph;
+        var diagnostics = new DiagnosticList();
+        var shapes = graph.Shapes(diagnostics);
+        diagnostics.ThrowIfErrors();
+
+        for (int i = 0; i < graph.Inputs.Count; i++) _valueOf[graph.Inputs[i].Id] = i;
+        _modules = new Module[graph.Nodes.Count];
+        _sources = new int[_modules.Length][];
+        _stateOffsets = new int[_modules.Length];
+        _stateSizes = new int[_modules.Length];
+        _steps = new RecurrentStep?[_modules.Length];
+        for (int n = 0; n < _modules.Length; n++)
+        {
+            var node = graph.Nodes[n];
+            var inputShapes = new Shape[node.Inputs.Count];
+            _sources[n] = new int[node.Inputs.Count];
+            for (int i = 0; i < inputShapes.Length; i++)
+            {
+                inputShapes[i] = shapes[node.Inputs[i]];
+                _sources[n][i] = _valueOf[node.Inputs[i]];
+            }
+            var module = node.Layer.Build(node.Settings, new ShapeList(inputShapes));
+            AddChild(node.Id, module);
+            _modules[n] = module;
+            _stateOffsets[n] = StateSize;
+            _stateSizes[n] = node.Layer.IsRecurrent ? node.Layer.Analyze(node.Settings, new ShapeList(inputShapes)).StateSize : 0;
+            _steps[n] = node.Layer.IsRecurrent ? StepOf(module) : null;
+            StateSize += _stateSizes[n];
+            _valueOf[node.Id] = graph.Inputs.Count + n;
+        }
+        _values = new Tensor?[graph.Inputs.Count + _modules.Length];
+        _outputValues = new int[graph.Outputs.Count];
+        for (int o = 0; o < _outputValues.Length; o++) _outputValues[o] = _valueOf[graph.Outputs[o].Node];
+        _outputs = new GraphOutputs(graph.Outputs);
+        _all = new bool[_modules.Length];
+        Array.Fill(_all, true);
+    }
+
+    public NetworkGraph Graph { get; }
     /// <summary>The sum of the memory nodes' state sizes; 0 without any.</summary>
-    public int StateSize => throw new NotImplementedException();
+    public int StateSize { get; }
 
-    protected override GraphOutputs Compute(NetworkInputs inputs, in ForwardContext ctx) => throw new NotImplementedException();
+    /// <summary>The last forward pass's value of an input or node.</summary>
+    internal Tensor? ValueOf(string id) => _valueOf.TryGetValue(id, out int index) ? _values[index] : null;
+
+    protected override GraphOutputs Compute(NetworkInputs inputs, in ForwardContext ctx)
+    {
+        if (inputs.Inputs.Count != Graph.Inputs.Count)
+            throw new ArgumentException($"The graph reads {Graph.Inputs.Count} inputs; got {inputs.Inputs.Count}.", nameof(inputs));
+        Array.Clear(_values);
+        int rows = 1;
+        for (int i = 0; i < Graph.Inputs.Count; i++)
+        {
+            Tensor? input = inputs.Inputs[i];
+            _values[i] = input;
+            if (input is not null) rows = Math.Max(rows, input.SizeOf(0));
+        }
+        var needed = Needed(inputs.Heads);
+        var state = StateSize > 0 ? StartedState(inputs, rows) : null;
+        Tensor[]? nextStates = StateSize > 0 ? new Tensor[_modules.Length] : null;
+
+        for (int n = 0; n < _modules.Length; n++)
+        {
+            if (!needed[n])
+            {
+                if (_stateSizes[n] > 0) nextStates![n] = state!.SliceLast(_stateOffsets[n], _stateSizes[n]);
+                continue;
+            }
+            var x = Gather(n);
+            Tensor y;
+            if (_steps[n] is { } step)
+            {
+                y = step(x, state!.SliceLast(_stateOffsets[n], _stateSizes[n]), out var next, ctx);
+                nextStates![n] = next;
+            }
+            else y = ((TensorModule)_modules[n]).Forward(x, ctx);
+            _values[Graph.Inputs.Count + n] = ToRows(y, rows);
+        }
+
+        _outputs.Clear();
+        for (int o = 0; o < _outputValues.Length; o++)
+            if (_values[_outputValues[o]] is { } value) _outputs.Set(o, value);
+        _outputs.State = nextStates is null ? null : JoinStates(nextStates);
+        return _outputs;
+    }
+
+    /// <summary>Which nodes the heads read, per head list (cached by reference: head lists are static arrays).</summary>
+    bool[] Needed(IReadOnlyList<Head>? heads)
+    {
+        if (heads is null) return _all;
+        if (ReferenceEquals(heads, _lastHeads)) return _lastNeeded!;
+        var needed = new bool[_modules.Length];
+        var pending = new Stack<int>();
+        for (int o = 0; o < _outputValues.Length; o++)
+            foreach (var head in heads)
+                if (Graph.Outputs[o].Head.Equals(head)) pending.Push(_outputValues[o]);
+        while (pending.Count > 0)
+        {
+            int node = pending.Pop() - Graph.Inputs.Count;
+            if (node < 0 || needed[node]) continue;
+            needed[node] = true;
+            foreach (int source in _sources[node]) pending.Push(source);
+        }
+        _lastHeads = heads;
+        _lastNeeded = needed;
+        return needed;
+    }
+
+    delegate Tensor RecurrentStep(LayerInputs x, Tensor state, out Tensor next, in ForwardContext ctx);
+
+    /// <summary>The memory module's <c>Step</c>, bound once (its settings type is only known at run time).</summary>
+    static RecurrentStep StepOf(Module module) =>
+        module.GetType().GetMethod("Step")!.CreateDelegate<RecurrentStep>(module);
+
+    LayerInputs Gather(int node)
+    {
+        var sources = _sources[node];
+        if (sources.Length == 1) return new LayerInputs(_values[sources[0]]!);
+        var parts = new Tensor[sources.Length];
+        for (int i = 0; i < parts.Length; i++) parts[i] = _values[sources[i]]!;
+        return new LayerInputs(parts);
+    }
+
+    /// <summary>A constant's single row broadcast to the batch, so every node value is [rows, …].</summary>
+    static Tensor ToRows(Tensor y, int rows)
+    {
+        if (y.Rank < 2 || y.SizeOf(0) == rows || y.SizeOf(0) != 1) return y;
+        var shape = y.Shape.ToArray();
+        shape[0] = rows;
+        return y.BroadcastTo(shape);
+    }
+
+    Tensor StartedState(NetworkInputs inputs, int rows)
+    {
+        var state = inputs.State ?? Tensor.Zeros(rows, StateSize);
+        if (inputs.EpisodeStart is not { } start) return state;
+        return state * (1f - start.Reshape(rows, 1));
+    }
+
+    Tensor JoinStates(Tensor[] nextStates)
+    {
+        var parts = new List<Tensor>();
+        for (int n = 0; n < nextStates.Length; n++)
+            if (_stateSizes[n] > 0) parts.Add(nextStates[n]);
+        return parts.Count == 1 ? parts[0] : Tensor.Concat(parts);
+    }
 }

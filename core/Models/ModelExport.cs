@@ -1,12 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using GodotRL.Actions;
+using GodotRL.Data;
 using GodotRL.Diagnostics;
+using GodotRL.Inference;
+using GodotRL.Keys;
+using GodotRL.NN.Graphs;
+using GodotRL.NN.Layers;
 using GodotRL.Policies;
+using GodotRL.Seeding;
+using GodotRL.Tensors;
 
 namespace GodotRL.Models;
 
-/// <summary>What export needs from the trained policy: model, observation transform fragments, settings, metadata.</summary>
+/// <summary>
+/// What export needs from the trained policy: model, observation transform fragments (in transform order),
+/// settings, metadata.
+/// </summary>
 public sealed class ExportContext
 {
     public ExportContext(PolicyModel policy, ModelLevel level = ModelLevel.Final)
@@ -17,11 +31,52 @@ public sealed class ExportContext
 
     public PolicyModel Policy { get; }
     public ModelLevel Level { get; }
+    /// <summary>Each observation transform's <c>ExportObservation</c>, applied in order before the network.</summary>
+    public IReadOnlyList<GraphFragment> ObservationFragments { get; init; } = [];
+    /// <summary>The per-agent settings the model exposes.</summary>
+    public IReadOnlyList<Setting> Settings { get; init; } = [Std.Settings.Temperature];
     public Dictionary<string, string> Metadata { get; } = new();
 }
 
-/// <summary>Observation rows Verify runs: random within declared ranges, plus edge rows, from a fixed seed.</summary>
-public sealed record VerifyCases(int Rows = 64, ulong Seed = 1, bool IncludeMasks = true);
+/// <summary>
+/// Observation rows Verify runs: random values in ±<see cref="Spread"/>, plus edge rows (zeros, ±2·spread), from a
+/// fixed seed; with masks, random allowed choices (never none) per discrete branch.
+/// </summary>
+public sealed record VerifyCases(int Rows = 64, ulong Seed = 1, bool IncludeMasks = true)
+{
+    public float Spread { get; init; } = 3f;
+
+    /// <summary>The observation rows: <see cref="Rows"/> random ones, then the edge rows.</summary>
+    public float[] Observations(int size, out int rows)
+    {
+        var rng = new Rng(Seed);
+        rows = Rows + 3;
+        var values = new float[rows * size];
+        for (int i = 0; i < Rows * size; i++) values[i] = (rng.NextFloat() * 2f - 1f) * Spread;
+        values.AsSpan((Rows + 1) * size, size).Fill(2f * Spread);
+        values.AsSpan((Rows + 2) * size, size).Fill(-2f * Spread);
+        return values;
+    }
+
+    /// <summary>One mask row per observation row; empty when the layout has no mask entries or masks are off.</summary>
+    public byte[] Masks(ActionLayout layout, int rows)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (!IncludeMasks || layout.MaskSize == 0) return [];
+        var rng = new Rng(Seed + 1);
+        var masks = new byte[rows * layout.MaskSize];
+        masks.AsSpan().Fill(1);
+        for (int r = 1; r < rows; r += 2)
+            foreach (var slot in layout.Slots)
+            {
+                if (slot.MaskSize == 0) continue;
+                var mask = masks.AsSpan(r * layout.MaskSize + slot.Mask, slot.MaskSize);
+                for (int k = 0; k < mask.Length; k++) mask[k] = rng.NextFloat() < 0.5f ? (byte)0 : (byte)1;
+                mask[(int)(rng.NextFloat() * mask.Length) % mask.Length] = 1;
+            }
+        return masks;
+    }
+}
 
 /// <summary>Largest error per output (head params, deterministic actions) between the training graph and the file.</summary>
 public sealed record VerifyReport(float MaxError, string WorstOutput, int WorstRow, DiagnosticList Diagnostics)
@@ -41,10 +96,211 @@ public static class ModelExport
 
     /// <summary>Relative tolerance: <c>|a - b| &lt;= Tolerance · (1 + |b|)</c>.</summary>
     public const float Tolerance = 1e-4f;
+    /// <summary>The tolerance goldens give the GDScript runtime (it computes in double from float32 weights).</summary>
+    public const float GoldenTolerance = 1e-5f;
 
-    public static ModelFile Export(ExportContext context, DiagnosticList diagnostics) => throw new NotImplementedException();
-    public static VerifyReport Verify(ModelFile model, PolicyModel policy, VerifyCases cases) => throw new NotImplementedException();
-    public static void WriteGoldens(ModelFile model, VerifyCases cases, string path) => throw new NotImplementedException();
+    /// <summary>
+    /// The policy's exported graph with the observation fragments spliced in front, and its weights by node in
+    /// graph order. Throws a <see cref="DiagnosticException"/> (also written to <paramref name="diagnostics"/>) when
+    /// the policy cannot be lowered.
+    /// </summary>
+    public static ModelFile Export(ExportContext context, DiagnosticList diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        if (context.Policy is not GraphPolicy policy)
+        {
+            diagnostics.Error(NotLowerable, "policy", $"{context.Policy.GetType().Name} is not a graph policy; only graph policies export yet.");
+            throw new DiagnosticException(diagnostics);
+        }
+        var values = new Dictionary<string, float[]>(StringComparer.Ordinal);
+        foreach (var (path, tensor) in policy.Network.NamedTensors()) values[path] = tensor.ToArray();
+        var graph = Splice(policy.Graph, context.ObservationFragments, values, diagnostics);
+        if (diagnostics.HasErrors) throw new DiagnosticException(diagnostics);
+
+        var blocks = new Dictionary<string, (int Offset, int Count)>(StringComparer.Ordinal);
+        var weights = new List<float>();
+        foreach (var node in graph.Nodes)
+            foreach (var (path, value) in values.Where(v => v.Key.StartsWith(node.Id + ".", StringComparison.Ordinal)))
+            {
+                blocks[path] = (weights.Count, value.Length);
+                weights.AddRange(value);
+            }
+        var header = new ModelHeader(ModelFile.Version, policy.Observations, policy.Actions.Spec, graph,
+            PolicySignature.Of(policy, context.Settings), context.Settings.Select(ModelSetting.Of).ToArray(), weights.Count,
+            context.Level, new Dictionary<string, string>(context.Metadata), blocks);
+        return new ModelFile(header, weights.ToArray());
+    }
+
+    /// <summary>Each fragment's nodes before the network, the network's (or the previous fragment's) reads of the input rewired to it.</summary>
+    static NetworkGraph Splice(NetworkGraph graph, IReadOnlyList<GraphFragment> fragments, Dictionary<string, float[]> values, DiagnosticList diagnostics)
+    {
+        if (fragments.Count == 0) return graph;
+        var ids = new HashSet<string>(graph.Inputs.Select(i => i.Id).Concat(graph.Nodes.Select(n => n.Id)), StringComparer.Ordinal);
+        var ends = graph.Inputs.ToDictionary(i => i.Id, i => i.Id, StringComparer.Ordinal);
+        var front = new List<GraphNode>();
+        foreach (var fragment in fragments)
+        {
+            string? input = fragment.Nodes.SelectMany(n => n.Inputs).FirstOrDefault(ends.ContainsKey);
+            if (input is null)
+            {
+                diagnostics.Error(NotLowerable, "fragments", $"The fragment ending in '{fragment.Output}' reads no graph input.");
+                continue;
+            }
+            foreach (var node in fragment.Nodes)
+            {
+                if (!ids.Add(node.Id)) diagnostics.Error(NetworkGraph.BadNode, "fragments." + node.Id, $"Two nodes are named '{node.Id}'.");
+                front.Add(node with { Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray() });
+            }
+            foreach (var (path, value) in fragment.Weights ?? new Dictionary<string, float[]>()) values[path] = value;
+            ends[input] = fragment.Output;
+        }
+        var nodes = front.Concat(graph.Nodes.Select(n => n with { Inputs = n.Inputs.Select(i => ends.GetValueOrDefault(i, i)).ToArray() }));
+        return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="cases"/> through the file on the C# runtime and through the training forward pass (the
+    /// file's observation fragment nodes as training layers, then <paramref name="policy"/>), comparing the policy
+    /// parameter rows and the deterministic actions with the masks applied. A difference is <c>export.mismatch</c>.
+    /// </summary>
+    public static VerifyReport Verify(ModelFile model, PolicyModel policy, VerifyCases cases)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(cases);
+        var diagnostics = new DiagnosticList();
+        Policy runtime;
+        try
+        {
+            runtime = Policy.From(model, diagnostics);
+        }
+        catch (DiagnosticException)
+        {
+            return new VerifyReport(float.PositiveInfinity, "model", -1, diagnostics);
+        }
+        var layout = runtime.Layout;
+        var observations = cases.Observations(model.Header.Observations.TotalSize, out int rows);
+        var masks = cases.Masks(layout, rows);
+        var expected = TrainingParameters(model, policy, observations, rows);
+
+        var parameters = new float[rows * layout.ParameterSize];
+        runtime.Parameters(observations, rows, parameters);
+        var worst = new Worst();
+        for (int i = 0; i < parameters.Length; i++)
+            worst.Offer(parameters[i], expected[i], $"parameters[{i % layout.ParameterSize}]", i / layout.ParameterSize);
+
+        var actions = new float[rows * layout.ValueSize];
+        runtime.Act(observations, masks, [], [], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
+        var expectedActions = TrainingActions(layout, expected, masks, rows);
+        for (int r = 0; r < rows; r++)
+            foreach (var slot in layout.Slots)
+                for (int k = 0; k < slot.ValueSize; k++)
+                {
+                    int i = r * layout.ValueSize + slot.Value + k;
+                    string output = $"actions.{layout.Spec.Branches[slot.Index].Name ?? slot.Index.ToString(CultureInfo.InvariantCulture)}[{k}]";
+                    if (slot.Head.Caps.HasFlag(HeadCaps.Discrete) ? actions[i] != expectedActions[i] : !Close(actions[i], expectedActions[i]))
+                        diagnostics.Error(Mismatch, output, $"Row {r}: the file acts {actions[i]}, training {expectedActions[i]}.");
+                    worst.Offer(actions[i], expectedActions[i], output, r);
+                }
+        if (worst.Error > Tolerance)
+            diagnostics.Error(Mismatch, worst.Output, $"Row {worst.Row}: off by {worst.Error} (relative tolerance {Tolerance}).");
+        return new VerifyReport(worst.Error, worst.Output, worst.Row, diagnostics);
+    }
+
+    static bool Close(float actual, float expected) => MathF.Abs(actual - expected) <= Tolerance * (1f + MathF.Abs(expected));
+
+    /// <summary>The largest relative error seen.</summary>
+    sealed class Worst
+    {
+        public float Error;
+        public string Output = "";
+        public int Row = -1;
+
+        public void Offer(float actual, float expected, string output, int row)
+        {
+            float error = MathF.Abs(actual - expected) / (1f + MathF.Abs(expected));
+            if (float.IsNaN(error)) error = float.PositiveInfinity;
+            if (error <= Error && Row >= 0) return;
+            Error = error;
+            Output = output;
+            Row = row;
+        }
+    }
+
+    /// <summary>The policy head's rows from the training modules: fragment nodes (weights from the file), then the policy.</summary>
+    static float[] TrainingParameters(ModelFile model, PolicyModel policy, float[] observations, int rows)
+    {
+        using var noGrad = Autograd.NoGrad();
+        var input = Tensor.From(observations, rows, model.Header.Observations.TotalSize);
+        input = ThroughFragments(model, policy, input);
+        return policy.Forward(new PolicyInput(input, Heads: [Std.Heads.Policy]))[Std.Heads.Policy].ToArray();
+    }
+
+    /// <summary>The observation after the file's fragment nodes (the nodes the policy graph does not have), run as training layers.</summary>
+    static Tensor ThroughFragments(ModelFile model, PolicyModel policy, Tensor observations)
+    {
+        var graph = model.Header.Graph;
+        var fragment = graph.Nodes.Where(n => policy.Graph.FindNode(n.Id) is null).ToArray();
+        if (fragment.Length == 0) return observations;
+        var network = new GraphNetwork(new NetworkGraph(graph.Inputs, fragment, []));
+        foreach (var (path, tensor) in network.NamedTensors())
+            if (model.Header.Blocks.TryGetValue(path, out var block)) tensor.Write(model.Block(block.Offset, block.Count).Span);
+        var inputs = new Tensor[graph.Inputs.Count];
+        for (int i = 0, at = 0; i < inputs.Length; at += graph.Inputs[i].Shape.Size, i++)
+            inputs[i] = observations.SliceLast(at, graph.Inputs[i].Shape.Size);
+        network.Forward(new NetworkInputs(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
+        var parts = new Tensor[graph.Inputs.Count];
+        for (int i = 0; i < parts.Length; i++) parts[i] = network.ValueOf(PolicyReadOf(graph, policy.Graph, graph.Inputs[i].Id))!;
+        return parts.Length == 1 ? parts[0] : Tensor.Concat(parts);
+    }
+
+    /// <summary>What the file's network reads where the policy graph reads <paramref name="input"/>.</summary>
+    static string PolicyReadOf(NetworkGraph file, NetworkGraph policyGraph, string input)
+    {
+        foreach (var node in policyGraph.Nodes)
+            for (int i = 0; i < node.Inputs.Count; i++)
+                if (node.Inputs[i] == input) return file.FindNode(node.Id)!.Inputs[i];
+        return input;
+    }
+
+    /// <summary>Training's deterministic actions: the distribution's mode with the masks, in agent units.</summary>
+    static float[] TrainingActions(ActionLayout layout, float[] parameters, byte[] masks, int rows)
+    {
+        using var noGrad = Autograd.NoGrad();
+        Tensor? mask = null;
+        if (masks.Length > 0)
+        {
+            var values = new float[masks.Length];
+            for (int i = 0; i < values.Length; i++) values[i] = masks[i];
+            mask = Tensor.From(values, rows, layout.MaskSize);
+        }
+        var distribution = new ActionDistribution(layout, Tensor.From(parameters, rows, layout.ParameterSize), new HeadInputs(mask, null));
+        var stored = distribution.Mode().ToArray();
+        var agent = new float[rows * layout.ValueSize];
+        layout.ToAgent(stored, agent, rows);
+        return agent;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="path"/> (<c>&lt;name&gt;.golden.json</c>) and the model next to it (<c>&lt;name&gt;.rlmodel</c>):
+    /// the cases' observation rows and masks with the C# runtime's parameter rows and deterministic actions.
+    /// </summary>
+    public static void WriteGoldens(ModelFile model, VerifyCases cases, string path)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(cases);
+        var runtime = Policy.From(model, new DiagnosticList());
+        var layout = runtime.Layout;
+        var observations = cases.Observations(model.Header.Observations.TotalSize, out int rows);
+        var masks = cases.Masks(layout, rows);
+        var parameters = new float[rows * layout.ParameterSize];
+        runtime.Parameters(observations, rows, parameters);
+        var actions = new float[rows * layout.ValueSize];
+        runtime.Act(observations, masks, [], [], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
+        model.Write(GoldenWriter.ModelPath(path));
+        GoldenWriter.Write(path, model, observations, masks, rows, parameters, actions, GoldenTolerance);
+    }
 }
 
 /// <summary>
@@ -54,6 +310,60 @@ public static class ModelExport
 public static class GoldenWriter
 {
     public const int Version = 1;
+    public const string Suffix = ".golden.json";
+
+    /// <summary><c>&lt;name&gt;.golden.json</c> → <c>&lt;name&gt;</c>.</summary>
+    public static string NameOf(string path)
+    {
+        string file = Path.GetFileName(path ?? throw new ArgumentNullException(nameof(path)));
+        return file.EndsWith(Suffix, StringComparison.Ordinal) ? file[..^Suffix.Length] : Path.GetFileNameWithoutExtension(file);
+    }
+
+    /// <summary>The model next to a golden: <c>&lt;name&gt;.rlmodel</c> in the same folder.</summary>
+    public static string ModelPath(string goldenPath) =>
+        Path.Combine(Path.GetDirectoryName(goldenPath) ?? "", NameOf(goldenPath) + ".rlmodel");
+
     public static void Write(string path, ModelFile model, ReadOnlySpan<float> observations, ReadOnlySpan<byte> masks, int rows,
-        ReadOnlySpan<float> parameters, ReadOnlySpan<float> actions, float tolerance) => throw new NotImplementedException();
+        ReadOnlySpan<float> parameters, ReadOnlySpan<float> actions, float tolerance)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var layout = model.Header.Actions.Layout;
+        int observationSize = model.Header.Observations.TotalSize;
+        using var stream = File.Create(path);
+        using var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        w.WriteStartObject();
+        w.WriteNumber("golden_version", Version);
+        w.WriteString("name", NameOf(path));
+        w.WriteString("model", NameOf(path) + ".rlmodel");
+        w.WriteNumber("tolerance", tolerance);
+        w.WriteNumber("rows", rows);
+        w.WriteNumber("observation_size", observationSize);
+        w.WriteNumber("mask_size", masks.IsEmpty ? 0 : layout.MaskSize);
+        w.WriteNumber("parameter_size", layout.ParameterSize);
+        w.WriteNumber("action_size", layout.ValueSize);
+        WriteRows(w, "observations", observations, rows, observationSize);
+        w.WriteStartArray("masks");
+        for (int r = 0; !masks.IsEmpty && r < rows; r++)
+        {
+            w.WriteStartArray();
+            foreach (byte m in masks.Slice(r * layout.MaskSize, layout.MaskSize)) w.WriteNumberValue(m);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+        WriteRows(w, "parameters", parameters, rows, layout.ParameterSize);
+        WriteRows(w, "actions", actions, rows, layout.ValueSize);
+        w.WriteEndObject();
+    }
+
+    static void WriteRows(Utf8JsonWriter w, string key, ReadOnlySpan<float> values, int rows, int width)
+    {
+        w.WriteStartArray(key);
+        for (int r = 0; r < rows; r++)
+        {
+            w.WriteStartArray();
+            foreach (float v in values.Slice(r * width, width)) w.WriteNumberValue(v);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+    }
 }

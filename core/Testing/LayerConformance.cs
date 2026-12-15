@@ -47,6 +47,7 @@ public static class LayerConformance
         var output = Forward(tensorModule, batch);
         if (report.Output is { } expected && !Matches(output.Shape, expected, inputs.Count == 0 ? 1 : Rows))
             throw new ConformanceFailure($"'{layer.Id}': the module gives {ShapeUtil.Format(output.Shape)}, Analyze found {expected} per row.");
+        if (leaves.Count == 0) return;
         var weights = new float[output.Size];
         for (int k = 0; k < weights.Length; k++) weights[k] = rng.NextFloat() * 2f - 1f;
         (output * Tensor.From(output.Device, weights, output.Shape)).Sum().Backward();

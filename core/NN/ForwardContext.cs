@@ -11,10 +11,32 @@ public enum ForwardMode : byte { Acting, Updating }
 /// <summary>Per-row values of policy settings (temperature and outside settings), [rows] each.</summary>
 public sealed class SettingValues
 {
-    public SettingValues(IReadOnlyList<Setting> settings) => throw new NotImplementedException();
-    public IReadOnlyList<Setting> Settings => throw new NotImplementedException();
-    public Tensor this[Setting setting] => throw new NotImplementedException();
-    public bool Has(Setting setting) => throw new NotImplementedException();
+    readonly Setting[] _settings;
+    readonly Tensor?[] _values;
+
+    public SettingValues(IReadOnlyList<Setting> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = new Setting[settings.Count];
+        for (int i = 0; i < _settings.Length; i++) _settings[i] = settings[i];
+        _values = new Tensor?[_settings.Length];
+    }
+
+    public IReadOnlyList<Setting> Settings => _settings;
+
+    public Tensor this[Setting setting] =>
+        _values[IndexOf(setting)] ?? throw new InvalidOperationException($"No values were set for the setting '{setting}'.");
+
+    public bool Has(Setting setting) => Array.IndexOf(_settings, setting) >= 0;
+
+    /// <summary>Sets the [rows] values of one setting for the next forward pass.</summary>
+    public void Set(Setting setting, Tensor values) => _values[IndexOf(setting)] = values ?? throw new ArgumentNullException(nameof(values));
+
+    int IndexOf(Setting setting)
+    {
+        int index = Array.IndexOf(_settings, setting);
+        return index >= 0 ? index : throw new ArgumentException($"'{setting}' is not one of these settings.", nameof(setting));
+    }
 }
 
 /// <summary>Per-call context: train/eval is a property of the call, never a flag on the module tree.</summary>

@@ -11,8 +11,25 @@ public sealed class Sequential : TensorModule
 
     public ModuleList<TensorModule> Layers { get; }
 
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => throw new NotImplementedException();
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx)
+    {
+        if (Layers.Count == 0) return x[0];
+        var y = Layers[0].Forward(x, ctx);
+        for (int i = 1; i < Layers.Count; i++) y = Layers[i].Forward(y, ctx);
+        return y;
+    }
 
     /// <summary>Linear layers of the given widths with <paramref name="activation"/> between them, none after the last.</summary>
-    public static Sequential Mlp(int inputs, ReadOnlySpan<int> widths, OpKind activation) => throw new NotImplementedException();
+    public static Sequential Mlp(int inputs, ReadOnlySpan<int> widths, OpKind activation)
+    {
+        ArgumentNullException.ThrowIfNull(activation);
+        var layers = new TensorModule[widths.Length];
+        int features = inputs;
+        for (int i = 0; i < widths.Length; i++)
+        {
+            layers[i] = new Linear(features, widths[i], i < widths.Length - 1 ? activation : null);
+            features = widths[i];
+        }
+        return new Sequential(layers);
+    }
 }

@@ -12,7 +12,18 @@ public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule 
     public TSettings Settings { get; } = settings;
 
     /// <summary>The size of a rank-1 input; <c>layer.bad_input</c> otherwise.</summary>
-    protected static int Flat(Shape input) => throw new NotImplementedException();
+    protected static int Flat(Shape input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input.Rank == 1 && input.IsFixed ? input[0] : throw Problem($"Takes a flat input; got {input}.");
+    }
+
+    /// <summary><c>layer.bad_input</c> unless there are exactly <paramref name="count"/> inputs.</summary>
+    protected static void Expect(ShapeList inputs, int count)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count != count) throw Problem($"Takes {count} input(s); got {inputs.Count}.");
+    }
     protected static DiagnosticException Problem(string message) => DiagnosticException.Of(BadInput, "", message);
 }
 

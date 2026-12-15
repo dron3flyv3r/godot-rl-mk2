@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using GodotRL.Devices;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Tensors;
@@ -21,7 +22,14 @@ public sealed class LayerModuleSource : DescriptorSource<LayerType>
                 "[Layer] is on a class that is not a non-abstract LayerModule<TSettings> or RecurrentLayerModule<TSettings>.");
             yield break;
         }
-        yield return new ModuleLayerType(type, settings, attribute);
+        var constructor = type.GetConstructor([settings, typeof(ShapeList)]);
+        if (constructor is null)
+        {
+            problems.Error(CatalogCodes.BadDeclaration, type.FullName ?? type.Name,
+                $"A layer module needs a public constructor ({settings.Name} settings, ShapeList inputs).");
+            yield break;
+        }
+        yield return new ModuleLayerType(type, settings, attribute, constructor);
     }
 
     static Type? SettingsTypeOf(Type type)
@@ -35,8 +43,14 @@ public sealed class LayerModuleSource : DescriptorSource<LayerType>
 }
 
 /// <summary>The layer type behind one <c>[Layer]</c> module class.</summary>
-internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerAttribute attribute) : LayerType
+internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerAttribute attribute, ConstructorInfo constructor)
+    : LayerType
 {
+    /// <summary>Rows of the zero batch <see cref="Analyze"/> runs on the shape device.</summary>
+    const int AnalyzeRows = 2;
+
+    readonly Func<LayerSettings, string>? _summary = SummaryOf(moduleType, settingsType);
+
     public Type ModuleType { get; } = moduleType;
     public override string Id => attribute.Id;
     public override string Label => attribute.Name ?? ModuleType.Name;
@@ -47,7 +61,95 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
     public override LayerExport ExportAs => attribute.Export;
     public override bool IsRecurrent => !typeof(TensorModule).IsAssignableFrom(ModuleType);
 
-    public override LayerReport Analyze(LayerSettings settings, ShapeList inputs) => throw new NotImplementedException();
-    public override Module Build(LayerSettings settings, ShapeList inputs) => throw new NotImplementedException();
-    public override string Summary(LayerSettings settings) => throw new NotImplementedException();
+    public override LayerReport Analyze(LayerSettings settings, ShapeList inputs)
+    {
+        var diagnostics = new DiagnosticList();
+        string summary = Summary(settings);
+        if (inputs.Count < MinInputs || inputs.Count > MaxInputs)
+        {
+            diagnostics.Error(LayerModule<LayerSettings>.BadInput, Id,
+                MinInputs == MaxInputs ? $"Takes {MinInputs} input(s); got {inputs.Count}."
+                                       : $"Takes {MinInputs} to {MaxInputs} inputs; got {inputs.Count}.");
+            return new LayerReport(null, 0, 0, summary, diagnostics);
+        }
+        try
+        {
+            using var device = ShapeDevice.Instance.Use();
+            using var noGrad = Autograd.NoGrad();
+            var module = Build(settings, inputs);
+            int parameters = module.ParameterCount();
+            if (module is not TensorModule layer)
+                return new LayerReport(null, parameters, StateSizeOf(module), summary, diagnostics);
+            var batch = new Tensor[inputs.Count];
+            for (int i = 0; i < batch.Length; i++) batch[i] = Tensor.Zeros(Batched(inputs[i]));
+            var output = layer.Forward(batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch));
+            return new LayerReport(Shape.Of(output.Shape[1..]), parameters, 0, summary, diagnostics);
+        }
+        catch (DiagnosticException e)
+        {
+            diagnostics.AddRange(e.Diagnostics);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            diagnostics.Error(LayerCodes.Failed, Id, e.Message);
+        }
+        return new LayerReport(null, 0, 0, summary, diagnostics);
+    }
+
+    static int[] Batched(Shape shape)
+    {
+        var dims = new int[shape.Rank + 1];
+        dims[0] = AnalyzeRows;
+        for (int i = 0; i < shape.Rank; i++) dims[i + 1] = shape[i];
+        return dims;
+    }
+
+    static int StateSizeOf(Module module)
+    {
+        for (var t = module.GetType(); t is not null; t = t.BaseType)
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(RecurrentLayerModule<>))
+                return (int)t.GetProperty(nameof(RecurrentLayerModule<LayerSettings>.StateSize))!.GetValue(module)!;
+        return 0;
+    }
+
+    public override Module Build(LayerSettings settings, ShapeList inputs)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (!SettingsType.IsInstanceOfType(settings))
+            throw new ArgumentException($"Layer '{Id}' takes {SettingsType.Name}; got {settings.GetType().Name}.", nameof(settings));
+        try
+        {
+            return (Module)constructor.Invoke([settings, inputs]);
+        }
+        catch (TargetInvocationException e) when (e.InnerException is { } inner)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(inner).Throw();
+            throw;
+        }
+    }
+
+    public override string Summary(LayerSettings settings) => _summary?.Invoke(settings) ?? Label;
+
+    /// <summary>The module's optional <c>public static string Summary(TSettings)</c>, bound once.</summary>
+    static Func<LayerSettings, string>? SummaryOf(Type moduleType, Type settingsType)
+    {
+        var method = moduleType.GetMethod("Summary", BindingFlags.Public | BindingFlags.Static, [settingsType]);
+        if (method is null || method.ReturnType != typeof(string)) return null;
+        var bind = typeof(ModuleLayerType).GetMethod(nameof(Bind), BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (Func<LayerSettings, string>)bind.MakeGenericMethod(settingsType).Invoke(null, [method])!;
+    }
+
+    static Func<LayerSettings, string> Bind<TSettings>(MethodInfo method) where TSettings : LayerSettings
+    {
+        var summary = method.CreateDelegate<Func<TSettings, string>>();
+        return settings => summary((TSettings)settings);
+    }
+}
+
+/// <summary>Problems a layer reports while it is analysed.</summary>
+public static class LayerCodes
+{
+    /// <summary>Building or running the layer on the shape device failed.</summary>
+    public static readonly DiagnosticCode Failed = new("layer.failed");
 }

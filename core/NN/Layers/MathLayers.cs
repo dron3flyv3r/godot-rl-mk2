@@ -6,16 +6,39 @@ using GodotRL.Tensors;
 
 namespace GodotRL.NN.Layers;
 
-/// <summary>An elementwise op (an activation, or clamp to [Low, High]).</summary>
+/// <summary>
+/// An elementwise op: an activation, clamp to [Low, High], <c>x · Scale + Shift</c> (affine) or <c>x ^ Exponent</c> (pow).
+/// Each op reads only its own fields.
+/// </summary>
 public sealed record MapSettings(OpKind Op,
     [property: Hyper(Help = "Lower bound (clamp).")] float Low = float.NegativeInfinity,
-    [property: Hyper(Help = "Upper bound (clamp).")] float High = float.PositiveInfinity) : LayerSettings;
+    [property: Hyper(Help = "Upper bound (clamp).")] float High = float.PositiveInfinity) : LayerSettings
+{
+    [Hyper(Help = "Multiplier (affine).")] public float Scale { get; init; } = 1f;
+    [Hyper(Help = "Offset (affine).")] public float Shift { get; init; }
+    [Hyper(Help = "Exponent (pow).")] public float Exponent { get; init; } = 1f;
+
+    /// <summary>The op's arguments from these settings.</summary>
+    public OpArgs Args =>
+        Op == Ops.Clamp ? OpArgs.Range(Low, High)
+        : Op == Ops.Affine ? OpArgs.Affine(Scale, Shift)
+        : Op == Ops.Pow ? OpArgs.Scalar(Exponent)
+        : default;
+}
 
 [Layer("map", Name = "Map", Category = LayerCategory.Math, Export = LayerExport.Node)]
-public sealed class MapLayer(MapSettings settings, ShapeList inputs) : LayerModule<MapSettings>(settings)
+public sealed class MapLayer : LayerModule<MapSettings>
 {
-    public ShapeList Inputs { get; } = inputs;
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => throw new NotImplementedException();
+    public MapLayer(MapSettings settings, ShapeList inputs) : base(settings)
+    {
+        Expect(inputs, 1);
+        if (settings.Op is not { Family: OpFamily.Map }) throw Problem($"'{settings.Op?.Id}' is not an elementwise op.");
+        Inputs = inputs;
+    }
+
+    public ShapeList Inputs { get; }
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => x[0].Map(Settings.Op, Settings.Args);
+    public static string Summary(MapSettings settings) => settings.Op.Label;
     public static IInferenceKernel Kernel(MapSettings settings, KernelContext context) => MapKernel.Create(settings, context);
 }
 
@@ -23,10 +46,18 @@ public sealed class MapLayer(MapSettings settings, ShapeList inputs) : LayerModu
 public sealed record BinarySettings(OpKind Op) : LayerSettings;
 
 [Layer("binary", Name = "Binary", Category = LayerCategory.Math, Inputs = 2, Export = LayerExport.Node)]
-public sealed class BinaryLayer(BinarySettings settings, ShapeList inputs) : LayerModule<BinarySettings>(settings)
+public sealed class BinaryLayer : LayerModule<BinarySettings>
 {
-    public ShapeList Inputs { get; } = inputs;
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => throw new NotImplementedException();
+    public BinaryLayer(BinarySettings settings, ShapeList inputs) : base(settings)
+    {
+        Expect(inputs, 2);
+        if (settings.Op is not { Family: OpFamily.Binary }) throw Problem($"'{settings.Op?.Id}' is not a binary op.");
+        Inputs = inputs;
+    }
+
+    public ShapeList Inputs { get; }
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => Tensor.Binary(Settings.Op, x[0], x[1]);
+    public static string Summary(BinarySettings settings) => settings.Op.Label;
     public static IInferenceKernel Kernel(BinarySettings settings, KernelContext context) => BinaryKernel.Create(settings, context);
 }
 
@@ -35,14 +66,24 @@ public sealed record ConstantSettings(
     [property: Hyper(Min = 1, Help = "Values.")] int Size,
     [property: Hyper(Help = "Train the values.")] bool Trainable = false) : LayerSettings;
 
+/// <summary>Outputs its values as one row <c>[1, size]</c>, which broadcasts against any batch.</summary>
 [Layer("constant", Name = "Constant", Category = LayerCategory.Math, Inputs = 0, Export = LayerExport.Node)]
 public sealed class ConstantLayer : LayerModule<ConstantSettings>
 {
     public static readonly ParamSpec Value = ParamSpec.Other("value");
     public static readonly ParamSpec FixedValue = ParamSpec.Buffer("value");
 
-    public ConstantLayer(ConstantSettings settings, ShapeList inputs) : base(settings) => throw new NotImplementedException();
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => throw new NotImplementedException();
+    readonly Tensor _value;
+
+    public ConstantLayer(ConstantSettings settings, ShapeList inputs) : base(settings)
+    {
+        Expect(inputs, 0);
+        if (settings.Size < 1) throw Problem($"Needs at least one value; got {settings.Size}.");
+        _value = settings.Trainable ? Param(Value, settings.Size) : Buffer(FixedValue, settings.Size);
+    }
+
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => _value.Reshape(1, Settings.Size);
+    public static string Summary(ConstantSettings settings) => $"{settings.Size} values" + (settings.Trainable ? ", trained" : "");
     public static IInferenceKernel Kernel(ConstantSettings settings, KernelContext context) => ConstantKernel.Create(settings, context);
 }
 
@@ -50,9 +91,30 @@ public sealed class ConstantLayer : LayerModule<ConstantSettings>
 public sealed record ConcatSettings : LayerSettings;
 
 [Layer("concat", Name = "Concatenate", Category = LayerCategory.Shape, MinInputs = 1, MaxInputs = 64, Export = LayerExport.Node)]
-public sealed class ConcatLayer(ConcatSettings settings, ShapeList inputs) : LayerModule<ConcatSettings>(settings)
+public sealed class ConcatLayer : LayerModule<ConcatSettings>
 {
-    public ShapeList Inputs { get; } = inputs;
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => throw new NotImplementedException();
+    public ConcatLayer(ConcatSettings settings, ShapeList inputs) : base(settings)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count == 0) throw Problem("Takes at least one input.");
+        for (int i = 1; i < inputs.Count; i++)
+        {
+            if (inputs[i].Rank != inputs[0].Rank) throw Problem($"Input {i} is {inputs[i]}, input 0 is {inputs[0]}: ranks differ.");
+            for (int axis = 0; axis < inputs[0].Rank - 1; axis++)
+                if (inputs[i][axis] != inputs[0][axis]) throw Problem($"Input {i} is {inputs[i]}, input 0 is {inputs[0]}: only the last axis may differ.");
+        }
+        Inputs = inputs;
+    }
+
+    public ShapeList Inputs { get; }
+
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx)
+    {
+        if (x.Count == 1) return x[0];
+        var parts = new Tensor[x.Count];
+        for (int i = 0; i < parts.Length; i++) parts[i] = x[i];
+        return Tensor.Concat(parts);
+    }
+
     public static IInferenceKernel Kernel(ConcatSettings settings, KernelContext context) => ConcatKernel.Create(settings, context);
 }

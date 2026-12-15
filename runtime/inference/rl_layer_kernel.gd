@@ -7,6 +7,8 @@ extends RefCounted
 
 var output_size := 0
 
+var _output := PackedFloat64Array()
+
 
 ## The op id, the same as the C# layer type's.
 @abstract func id() -> StringName
@@ -23,3 +25,11 @@ var output_size := 0
 ## Floats of one row's state; 0 for every kernel without memory (RLRecurrentKernel overrides it).
 func state_size() -> int:
 	return 0
+
+
+## The kernel's own output array for `rows` rows: kept between runs and resized only when the row
+## count changes, so a run allocates nothing.
+func output_rows(rows: int) -> PackedFloat64Array:
+	if _output.size() != rows * output_size:
+		_output.resize(rows * output_size)
+	return _output

@@ -19,7 +19,13 @@ func value_size() -> int:
 	return branch.size
 
 
-func act(parameters: PackedFloat64Array, p_offset: int, mask: PackedByteArray, m_offset: int,
+func act(parameters: PackedFloat64Array, p_offset: int, _mask: PackedByteArray, _m_offset: int,
 		deterministic: bool, temperature: float, rng: RandomNumberGenerator,
 		action: PackedFloat32Array, a_offset: int) -> void:
-	push_error("gaussian_head.act: not implemented")
+	var n := branch.size
+	for k in n:
+		var value := parameters[p_offset + k]
+		if not deterministic:
+			var log_std := clampf(parameters[p_offset + n + k], MIN_LOG_STD, MAX_LOG_STD)
+			value += exp(log_std) * temperature * rng.randfn(0.0, 1.0)
+		action[a_offset + k] = branch.from_unit(clampf(value, -1.0, 1.0))

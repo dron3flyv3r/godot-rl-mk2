@@ -24,6 +24,7 @@ static func from_dict(data: Dictionary) -> RLActionBranch:
 	b.low = float(data.get("low", -1.0))
 	b.high = float(data.get("high", 1.0))
 	b.head = StringName(data.get("head", ""))
+	b.labels = PackedStringArray(data.get("labels", []))
 	return b
 
 

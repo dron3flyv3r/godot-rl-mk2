@@ -110,7 +110,7 @@ public sealed class Rollout : ExperienceStore
 /// <summary>
 /// The sequences of one batch: <see cref="Count"/> sequences of <see cref="Length"/> slots. The batch's
 /// <see cref="BatchPlan.Rows"/> hold <c>Count × Length</c> store rows, sequence-major; a padded slot repeats the
-/// sequence's last real row and is masked out by <see cref="RealLengths"/>.
+/// sequence's last real row; <see cref="RealLengths"/> tells <c>LossBatch</c> which slots to drop after the unroll.
 /// </summary>
 public sealed record SequencePlan(int Length, int Count, ReadOnlyMemory<int> RealLengths);
 

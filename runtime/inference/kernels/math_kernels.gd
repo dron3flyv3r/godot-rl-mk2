@@ -1,53 +1,286 @@
 extends RefCounted
 ## The built-in layer kernels: linear, map, binary, constant, concat (input nodes need none). Op ids match RLCatalog.KERNELS.
-## Preloaded by layer_kernels.gd.
+## Preloaded by layer_kernels.gd. Map and binary functions are op ids of the C# op table.
 
 
+## The elementwise functions a map node or a linear activation names, by op id.
+class MapFunction:
+	enum Kind { IDENTITY, RELU, TANH, SIGMOID, GELU, SILU, EXP, LOG, SQRT, SQUARE, ABS, CLAMP }
+
+	const BY_ID := {
+		&"identity": Kind.IDENTITY, &"relu": Kind.RELU, &"tanh": Kind.TANH, &"sigmoid": Kind.SIGMOID,
+		&"gelu": Kind.GELU, &"silu": Kind.SILU, &"exp": Kind.EXP, &"log": Kind.LOG, &"sqrt": Kind.SQRT,
+		&"square": Kind.SQUARE, &"abs": Kind.ABS, &"clamp": Kind.CLAMP,
+	}
+	const GELU_C := 0.7978845608
+	const GELU_K := 0.044715
+
+
+	## y[from, to) = f(x[from, to)); x and y may be the same array.
+	static func apply(kind: Kind, x: PackedFloat64Array, y: PackedFloat64Array, from: int, to: int,
+			low := -INF, high := INF) -> void:
+		match kind:
+			Kind.IDENTITY:
+				for i in range(from, to):
+					y[i] = x[i]
+			Kind.RELU:
+				for i in range(from, to):
+					y[i] = maxf(x[i], 0.0)
+			Kind.TANH:
+				for i in range(from, to):
+					y[i] = tanh(x[i])
+			Kind.SIGMOID:
+				for i in range(from, to):
+					y[i] = sigmoid(x[i])
+			Kind.GELU:
+				for i in range(from, to):
+					var v := x[i]
+					y[i] = 0.5 * v * (1.0 + tanh(GELU_C * (v + GELU_K * v * v * v)))
+			Kind.SILU:
+				for i in range(from, to):
+					y[i] = x[i] * sigmoid(x[i])
+			Kind.EXP:
+				for i in range(from, to):
+					y[i] = exp(x[i])
+			Kind.LOG:
+				for i in range(from, to):
+					y[i] = log(x[i])
+			Kind.SQRT:
+				for i in range(from, to):
+					y[i] = sqrt(x[i])
+			Kind.SQUARE:
+				for i in range(from, to):
+					y[i] = x[i] * x[i]
+			Kind.ABS:
+				for i in range(from, to):
+					y[i] = absf(x[i])
+			Kind.CLAMP:
+				for i in range(from, to):
+					y[i] = clampf(x[i], low, high)
+
+
+	## The logistic function, without overflow for large negative values.
+	static func sigmoid(v: float) -> float:
+		if v >= 0.0:
+			return 1.0 / (1.0 + exp(-v))
+		var e := exp(v)
+		return e / (1.0 + e)
+
+
+	## The function a node names under `key`, or fails the setup.
+	static func of(context: RLKernelSetup, key: String, fallback: StringName) -> Kind:
+		var name := context.text(key, fallback)
+		if not BY_ID.has(name):
+			context.fail("The function '%s' has no GDScript kernel (known: %s)." % [name, ", ".join(BY_ID.keys())])
+			return Kind.IDENTITY
+		return BY_ID[name]
+
+
+## y = act(x·W + b), W [in, out] row-major.
 class LinearKernel:
 	extends RLLayerKernel
+
+	const WEIGHT := &"weight"
+	const BIAS := &"bias"
+
+	var _inputs := 0
+	var _weight := PackedFloat32Array()
+	var _bias := PackedFloat32Array()
+	var _activation: MapFunction.Kind = MapFunction.Kind.IDENTITY
+
+
 	func id() -> StringName:
 		return &"linear"
-	func setup(_context: RLKernelSetup) -> void:
-		push_error("linear kernel: not implemented")
-	func run(_inputs: Array[PackedFloat64Array], _rows: int) -> PackedFloat64Array:
-		return PackedFloat64Array()
 
 
+	func setup(context: RLKernelSetup) -> void:
+		if not context.require_inputs(1):
+			return
+		_inputs = context.input_sizes[0]
+		output_size = context.whole("units")
+		_activation = MapFunction.of(context, "activation", &"identity")
+		_weight = context.weights_of_size(WEIGHT, _inputs * output_size)
+		if context.has_weights(BIAS) or context.node.get("bias", true):
+			_bias = context.weights_of_size(BIAS, output_size)
+
+
+	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
+		var x := inputs[0]
+		var y := output_rows(rows)
+		var units := output_size
+		var has_bias := not _bias.is_empty()
+		for r in rows:
+			var y_row := r * units
+			var x_row := r * _inputs
+			for o in units:
+				y[y_row + o] = _bias[o] if has_bias else 0.0
+			for i in _inputs:
+				var xi := x[x_row + i]
+				var w_row := i * units
+				for o in units:
+					y[y_row + o] += xi * _weight[w_row + o]
+		MapFunction.apply(_activation, y, y, 0, rows * units)
+		return y
+
+
+## An elementwise function (an activation, or clamp to [low, high]).
 class MapKernel:
 	extends RLLayerKernel
+
+	var _function: MapFunction.Kind = MapFunction.Kind.IDENTITY
+	var _low := -INF
+	var _high := INF
+
+
 	func id() -> StringName:
 		return &"map"
-	func setup(_context: RLKernelSetup) -> void:
-		push_error("map kernel: not implemented")
-	func run(_inputs: Array[PackedFloat64Array], _rows: int) -> PackedFloat64Array:
-		return PackedFloat64Array()
 
 
+	func setup(context: RLKernelSetup) -> void:
+		if not context.require_inputs(1):
+			return
+		output_size = context.input_sizes[0]
+		_function = MapFunction.of(context, "fn", &"identity")
+		_low = context.number("low", -INF)
+		_high = context.number("high", INF)
+
+
+	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
+		var y := output_rows(rows)
+		MapFunction.apply(_function, inputs[0], y, 0, rows * output_size, _low, _high)
+		return y
+
+
+## Two inputs element by element; an input of width 1 is repeated across the other's width.
 class BinaryKernel:
 	extends RLLayerKernel
+
+	enum Function { ADD, SUB, MUL, DIV, MINIMUM, MAXIMUM }
+
+	const BY_ID := {
+		&"add": Function.ADD, &"sub": Function.SUB, &"mul": Function.MUL, &"div": Function.DIV,
+		&"minimum": Function.MINIMUM, &"maximum": Function.MAXIMUM,
+	}
+
+	var _function: Function = Function.ADD
+	var _a_width := 0
+	var _b_width := 0
+
+
 	func id() -> StringName:
 		return &"binary"
-	func setup(_context: RLKernelSetup) -> void:
-		push_error("binary kernel: not implemented")
-	func run(_inputs: Array[PackedFloat64Array], _rows: int) -> PackedFloat64Array:
-		return PackedFloat64Array()
 
 
+	func setup(context: RLKernelSetup) -> void:
+		if not context.require_inputs(2):
+			return
+		var name := context.text("fn", &"add")
+		if not BY_ID.has(name):
+			context.fail("The function '%s' has no GDScript kernel (known: %s)." % [name, ", ".join(BY_ID.keys())])
+			return
+		_function = BY_ID[name]
+		_a_width = context.input_sizes[0]
+		_b_width = context.input_sizes[1]
+		if _a_width != _b_width and _a_width != 1 and _b_width != 1:
+			context.fail("Inputs of %d and %d values do not broadcast." % [_a_width, _b_width])
+			return
+		output_size = maxi(_a_width, _b_width)
+
+
+	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
+		var a := inputs[0]
+		var b := inputs[1]
+		var y := output_rows(rows)
+		var width := output_size
+		var a_step := 1 if _a_width == width else 0
+		var b_step := 1 if _b_width == width else 0
+		for r in rows:
+			var ai := r * _a_width
+			var bi := r * _b_width
+			var yi := r * width
+			for k in width:
+				y[yi + k] = _combine(a[ai + k * a_step], b[bi + k * b_step])
+		return y
+
+
+	func _combine(a: float, b: float) -> float:
+		match _function:
+			Function.ADD:
+				return a + b
+			Function.SUB:
+				return a - b
+			Function.MUL:
+				return a * b
+			Function.DIV:
+				return a / b
+			Function.MINIMUM:
+				return minf(a, b)
+			_:
+				return maxf(a, b)
+
+
+## A stored row (normalizer statistics, a learned log std), repeated for every row.
 class ConstantKernel:
 	extends RLLayerKernel
+
+	const VALUE := &"value"
+
+	var _value := PackedFloat32Array()
+	var _filled_rows := -1
+
+
 	func id() -> StringName:
 		return &"constant"
-	func setup(_context: RLKernelSetup) -> void:
-		push_error("constant kernel: not implemented")
-	func run(_inputs: Array[PackedFloat64Array], _rows: int) -> PackedFloat64Array:
-		return PackedFloat64Array()
 
 
+	func setup(context: RLKernelSetup) -> void:
+		if not context.require_inputs(0):
+			return
+		output_size = context.whole("size")
+		_value = context.weights_of_size(VALUE, output_size)
+
+
+	func run(_inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
+		var y := output_rows(rows)
+		if _filled_rows != rows:
+			_filled_rows = rows
+			for r in rows:
+				for k in output_size:
+					y[r * output_size + k] = _value[k]
+		return y
+
+
+## Joins its inputs along the last axis.
 class ConcatKernel:
 	extends RLLayerKernel
+
+	var _widths := PackedInt32Array()
+
+
 	func id() -> StringName:
 		return &"concat"
-	func setup(_context: RLKernelSetup) -> void:
-		push_error("concat kernel: not implemented")
-	func run(_inputs: Array[PackedFloat64Array], _rows: int) -> PackedFloat64Array:
-		return PackedFloat64Array()
+
+
+	func setup(context: RLKernelSetup) -> void:
+		if context.input_sizes.is_empty():
+			context.fail("Concat needs at least one input.")
+			return
+		_widths = context.input_sizes
+		output_size = 0
+		for width in _widths:
+			output_size += width
+
+
+	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
+		var y := output_rows(rows)
+		var start := 0
+		for j in _widths.size():
+			var x := inputs[j]
+			var width := _widths[j]
+			for r in rows:
+				var yi := r * output_size + start
+				var xi := r * width
+				for k in width:
+					y[yi + k] = x[xi + k]
+			start += width
+		return y

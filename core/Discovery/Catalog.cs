@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Reflection;
+using GodotRL.Diagnostics;
+
+namespace GodotRL.Discovery;
+
+/// <summary>
+/// Every descriptor of kind <typeparamref name="T"/> in assemblies marked <c>[assembly: GodotRLExtension]</c>,
+/// found once (static readonly instances, parameterless classes, <see cref="DescriptorSource{T}"/>s) in a
+/// deterministic order: built-ins first, then by id. No manual registration.
+/// </summary>
+public static class Catalog<T> where T : Descriptor
+{
+    static readonly object Gate = new();
+    static volatile Snapshot? _snapshot;
+
+    static Catalog() => AppDomain.CurrentDomain.AssemblyLoad += (_, e) =>
+    {
+        if (e.LoadedAssembly.IsDefined(typeof(GodotRLExtensionAttribute))) _snapshot = null;
+    };
+
+    public static ImmutableArray<T> All => Current.Items;
+
+    /// <summary>Everything the last build found wrong.</summary>
+    public static DiagnosticList Problems => Current.Problems;
+
+    /// <summary>File and wire boundaries only: game and plugin code reach descriptors through their types.</summary>
+    public static T Get(string id) =>
+        TryGet(id, out var found) ? found
+        : throw DiagnosticException.Of(CatalogCodes.UnknownId, id,
+            $"No {typeof(T).Name} with id '{id}'. Known: {string.Join(", ", All.Select(d => d.Id))}.");
+
+    public static bool TryGet(string id, [NotNullWhen(true)] out T? found) => Current.ById.TryGetValue(id, out found);
+
+    /// <summary>The one descriptor whose class is <typeparamref name="TKind"/>.</summary>
+    public static TKind Of<TKind>() where TKind : T
+    {
+        foreach (var d in All)
+            if (d.GetType() == typeof(TKind)) return (TKind)(Descriptor)d;
+        throw DiagnosticException.Of(CatalogCodes.UnknownId, typeof(TKind).Name,
+            $"{typeof(TKind).Name} is not in the {typeof(T).Name} catalog.");
+    }
+
+    /// <summary>A private catalog from explicit types (tests that need broken or conflicting descriptors).</summary>
+    internal static (ImmutableArray<T> Items, DiagnosticList Problems) BuildFrom(IEnumerable<Type> types)
+    {
+        var s = Build(types);
+        return (s.Items, s.Problems);
+    }
+
+    static Snapshot Current
+    {
+        get
+        {
+            var s = _snapshot;
+            if (s is not null) return s;
+            lock (Gate)
+            {
+                s = _snapshot ?? Build(ExtensionTypes());
+                _snapshot = s;
+                return s;
+            }
+        }
+    }
+
+    static IEnumerable<Type> ExtensionTypes()
+    {
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies().OrderBy(a => a.FullName, StringComparer.Ordinal))
+        {
+            if (assembly.IsDynamic || !assembly.IsDefined(typeof(GodotRLExtensionAttribute))) continue;
+            Type[] types;
+            try { types = assembly.GetExportedTypes(); }
+            catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).ToArray()!; }
+            foreach (var t in types) yield return t;
+        }
+    }
+
+    static Snapshot Build(IEnumerable<Type> typeList)
+    {
+        var problems = new DiagnosticList();
+        var types = typeList.Where(t => t.IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal).ToList();
+        var found = new List<(T Descriptor, Type DeclaredBy)>();
+        var instanceClasses = new HashSet<Type>();
+
+        foreach (var type in types)
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                if (!field.IsInitOnly || !typeof(T).IsAssignableFrom(field.FieldType)) continue;
+                object? value;
+                try { value = field.GetValue(null); }
+                catch (Exception e)
+                {
+                    problems.Error(CatalogCodes.CreateFailed, $"{type.FullName}.{field.Name}", Inner(e).Message);
+                    continue;
+                }
+                if (value is not T d) continue;
+                found.Add((d, type));
+                instanceClasses.Add(d.GetType());
+            }
+
+        foreach (var type in types)
+        {
+            if (type.IsAbstract || type.IsGenericTypeDefinition || !typeof(T).IsAssignableFrom(type)) continue;
+            if (instanceClasses.Contains(type) || type.GetConstructor(Type.EmptyTypes) is null) continue;
+            try { found.Add(((T)Activator.CreateInstance(type)!, type)); }
+            catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, type.FullName ?? type.Name, Inner(e).Message); }
+        }
+
+        foreach (var sourceType in types)
+        {
+            if (sourceType.IsAbstract || sourceType.IsGenericTypeDefinition || !typeof(DescriptorSource<T>).IsAssignableFrom(sourceType)) continue;
+            DescriptorSource<T> source;
+            try { source = (DescriptorSource<T>)Activator.CreateInstance(sourceType)!; }
+            catch (Exception e)
+            {
+                problems.Error(CatalogCodes.CreateFailed, sourceType.FullName ?? sourceType.Name, Inner(e).Message);
+                continue;
+            }
+            foreach (var type in types)
+            {
+                try
+                {
+                    foreach (var d in source.From(type, problems)) found.Add((d, type));
+                }
+                catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, type.FullName ?? type.Name, Inner(e).Message); }
+            }
+        }
+
+        var accepted = new List<T>();
+        foreach (var (d, declaredBy) in found)
+        {
+            string ns = declaredBy.Namespace ?? "";
+            d.IsBuiltin = ns == "GodotRL" || ns.StartsWith("GodotRL.", StringComparison.Ordinal);
+            if (!IdIsValid(d.Id, d.IsBuiltin, out string why))
+            {
+                problems.Error(CatalogCodes.BadId, declaredBy.FullName ?? declaredBy.Name, $"Id '{d.Id}' {why}; it is left out.");
+                continue;
+            }
+            accepted.Add(d);
+        }
+
+        var duplicates = accepted.GroupBy(d => d.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).ToList();
+        foreach (var g in duplicates)
+            problems.Error(CatalogCodes.DuplicateId, g.Key,
+                $"Id '{g.Key}' is declared by {string.Join(" and ", g.Select(d => d.GetType().FullName))}; both are left out.");
+        var duplicateIds = duplicates.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+
+        var items = accepted.Where(d => !duplicateIds.Contains(d.Id))
+            .OrderBy(d => d.IsBuiltin ? 0 : 1).ThenBy(d => d.Id, StringComparer.Ordinal)
+            .ToImmutableArray();
+        return new Snapshot(items, items.ToFrozenDictionary(d => d.Id, StringComparer.Ordinal), problems);
+    }
+
+    static bool IdIsValid(string id, bool builtin, out string why)
+    {
+        why = "";
+        if (string.IsNullOrEmpty(id)) { why = "is empty"; return false; }
+        int dot = id.IndexOf('.');
+        if (builtin && dot >= 0) { why = "is a built-in id with a dot"; return false; }
+        if (!builtin && dot < 0) { why = "needs a dotted owner (lab.my_kind) outside GodotRL"; return false; }
+        foreach (char c in id)
+            if (!(c is >= 'a' and <= 'z' || c is >= '0' and <= '9' || c is '_' or '.'))
+            {
+                why = "is not lowercase snake_case";
+                return false;
+            }
+        return true;
+    }
+
+    static Exception Inner(Exception e) => e is TargetInvocationException or TypeInitializationException && e.InnerException is not null ? Inner(e.InnerException) : e;
+
+    sealed record Snapshot(ImmutableArray<T> Items, FrozenDictionary<string, T> ById, DiagnosticList Problems);
+}

@@ -1,0 +1,82 @@
+using System;
+using GodotRL.Data;
+using GodotRL.Diagnostics;
+using GodotRL.Discovery;
+using GodotRL.Seeding;
+using GodotRL.Tensors;
+
+namespace GodotRL.Actions;
+
+/// <summary>Capabilities an algorithm can require of a head.</summary>
+[Flags]
+public enum HeadCaps { None = 0, Discrete = 1, Reparameterized = 2, Bounded = 4 }
+
+/// <summary>How the editor draws a head's preview row. Mirrored as <c>RLHeadKernel.HeadPreview</c>.</summary>
+public enum HeadPreview : byte { Probabilities = 0, MeanAndStd = 1 }
+
+/// <summary>
+/// How a network produces a head's parameter slice: the first <see cref="Computed"/> values from the
+/// torso, then <see cref="Learned"/> state-independent trained values (a Gaussian's log std).
+/// </summary>
+public readonly record struct HeadParameterSource(int Computed, int Learned);
+
+/// <summary>How an action is picked at inference: greedy or sampled, with a temperature.</summary>
+public readonly record struct ActMode(bool Greedy, float Temperature)
+{
+    public static ActMode Deterministic => new(true, 1f);
+    public static ActMode Sample(float temperature = 1f) => new(false, temperature);
+}
+
+/// <summary>What <see cref="ActionHeadKind.Build"/> gets: the minibatch rows (masks) and per-row temperatures.</summary>
+public readonly record struct HeadInputs(StepTable Rows, Tensor? Temperature);
+
+/// <summary>Batched training distribution of one branch (or the product of all, <see cref="ActionDistribution"/>).</summary>
+public interface IDistribution
+{
+    /// <summary>[rows, values] in network units, no gradient.</summary>
+    Tensor Sample(Rng rng);
+    /// <summary>Only for heads with <see cref="HeadCaps.Reparameterized"/>.</summary>
+    (Tensor Value, Tensor LogProb) RSample(Rng rng);
+    Tensor Mode();
+    /// <summary>[rows], of stored (network-unit) values.</summary>
+    Tensor LogProb(Tensor values);
+    Tensor Entropy();
+    void WritePreview(int row, Span<float> into);
+}
+
+/// <summary>Allocation-free inference act for one branch. One per branch, built once with the layout.</summary>
+public interface IHeadKernel
+{
+    /// <summary>Reads the branch's parameters and mask slices, writes its action values in agent units.</summary>
+    void Act(ReadOnlySpan<float> parameters, ReadOnlySpan<byte> mask, in ActMode mode, Rng rng, Span<float> action);
+}
+
+/// <summary>
+/// Descriptor of a branch distribution: parameter size, training distribution, inference kernel, stable id
+/// in the model header. The GDScript <c>RLHeadKernel</c> with the same id runs it on web and non-.NET builds.
+/// </summary>
+public abstract class ActionHeadKind : Descriptor
+{
+    public abstract HeadCaps Caps { get; }
+    public abstract int ParameterSize(ActionBranch branch);
+    public virtual HeadParameterSource ParameterSource(ActionBranch branch) => new(ParameterSize(branch), 0);
+    public virtual int ValueSize(ActionBranch branch) => branch.Kind == ActionBranchKind.Discrete ? 1 : branch.Size;
+    public virtual int MaskSize(ActionBranch branch) => branch.Kind == ActionBranchKind.Discrete ? branch.Size : 0;
+    public virtual int PreviewSize(ActionBranch branch) => branch.Kind == ActionBranchKind.Discrete ? branch.Size : 2 * branch.Size;
+
+    /// <summary>Rank among default heads for a branch kind; null = never a default.</summary>
+    public virtual int? DefaultRank(ActionBranchKind kind) => null;
+
+    public abstract IDistribution Build(Tensor parameters, in BranchSlot slot, in HeadInputs inputs);
+    public abstract IHeadKernel Kernel(in BranchSlot slot);
+
+    /// <summary>Stored values to agent units; default copies discrete and maps continuous with <c>FromUnit(clamp(-1, 1))</c>.</summary>
+    public virtual void ToAgent(in BranchSlot slot, ReadOnlySpan<float> stored, Span<float> agent) => throw new NotImplementedException();
+
+    public virtual HeadPreview Preview => Caps.HasFlag(HeadCaps.Discrete) ? HeadPreview.Probabilities : HeadPreview.MeanAndStd;
+    public virtual void Check(ActionBranch branch, DiagnosticList diagnostics) { }
+}
+
+/// <summary><c>[ActionHead&lt;THead&gt;]</c> on an action field: the branch uses that head. Read by the C# agent runtime.</summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class ActionHeadAttribute<THead> : Attribute where THead : ActionHeadKind;

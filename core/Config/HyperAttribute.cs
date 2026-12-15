@@ -1,0 +1,23 @@
+using System;
+
+namespace GodotRL.Config;
+
+/// <summary>
+/// A tunable setting of a config record or layer settings: shown in the Inspector (through the generated
+/// <c>RL…Config</c> resource), saved in run configs, and searchable. Limits are checked when the config is read.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class HyperAttribute : Attribute
+{
+    public double Min { get; set; } = double.NegativeInfinity;
+    public double Max { get; set; } = double.PositiveInfinity;
+    /// <summary>The slider's end; values above are allowed.</summary>
+    public double SoftMax { get; set; } = double.PositiveInfinity;
+    public bool Log { get; set; }
+    public string? Help { get; set; }
+    public string? Group { get; set; }
+}
+
+/// <summary>A config property set only from code (delegates, objects): no Inspector field, not in run configs.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class CodeOnlyAttribute : Attribute;

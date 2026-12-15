@@ -1,0 +1,80 @@
+@tool
+class_name RLAgent2D
+extends Node2D
+## A learning agent in 2D. Agent API shared by RLAgent and RLAgent2D; both delegate to agent_runtime.gd. The 3D variant
+## is generated from this file later (same body, different base).
+
+const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
+
+@export var behavior: RLBehavior
+## 0 = no limit; reaching it truncates the episode.
+@export_range(0, 100000, 1) var max_steps := 0
+## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
+@export_range(0.0, 1.0, 0.0001) var step_penalty := 0.0
+## Decide every n physics ticks.
+@export_range(1, 100, 1) var decision_period := 1
+## Repeat the last actions between decisions.
+@export var repeat_actions := true
+@export var components: Array[RLAgentComponent] = []
+
+var _runtime := AgentRuntime.new(self)
+
+
+## The one protocol member steppers call.
+func _rl_core() -> RefCounted:
+	_runtime.set_behavior(behavior)
+	return _runtime
+
+
+## Write this step's observations.
+func _collect_observations(_obs: RLObservationWriter) -> void:
+	pass
+
+
+## Forbid actions for this step (RLChoice/RLToggle handles).
+func _write_action_mask() -> void:
+	pass
+
+
+## Apply the actions the runtime wrote into the agent's RLActionSet.
+func _on_actions() -> void:
+	pass
+
+
+## Fill the RLActionSet from input (HEURISTIC mode).
+func _heuristic() -> void:
+	pass
+
+
+## After the environment reset and the curriculum draw.
+func _on_episode_begin() -> void:
+	pass
+
+
+func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
+	pass
+
+
+func add_reward(amount: float, source: RLRewardSource = null) -> void:
+	_runtime.add_reward(amount, source)
+
+
+func end_episode(result: int = 0) -> void:
+	_runtime.end_episode(result)
+
+
+## Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.
+func interrupt() -> void:
+	_runtime.interrupt()
+
+
+func get_episode_steps() -> int:
+	return _runtime.episode_steps()
+
+
+func get_episode_reward() -> float:
+	return _runtime.episode_reward()
+
+
+## Same values as RLAgent.EpisodeResult.
+enum EpisodeResult { NONE, SUCCESS, FAILURE }

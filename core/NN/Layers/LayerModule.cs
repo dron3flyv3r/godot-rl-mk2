@@ -1,0 +1,29 @@
+using System;
+using GodotRL.Diagnostics;
+using GodotRL.Tensors;
+
+namespace GodotRL.NN.Layers;
+
+/// <summary>A layer written as a module; constructor <c>(TSettings settings, ShapeList inputs)</c>.</summary>
+public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule where TSettings : LayerSettings
+{
+    public static readonly DiagnosticCode BadInput = new("layer.bad_input");
+
+    public TSettings Settings { get; } = settings;
+
+    /// <summary>The size of a rank-1 input; <c>layer.bad_input</c> otherwise.</summary>
+    protected static int Flat(Shape input) => throw new NotImplementedException();
+    protected static DiagnosticException Problem(string message) => DiagnosticException.Of(BadInput, "", message);
+}
+
+/// <summary>A memory layer written as a module. Seam for memory layers; none is built in yet.</summary>
+public abstract class RecurrentLayerModule<TSettings>(TSettings settings) : Module where TSettings : LayerSettings
+{
+    public TSettings Settings { get; } = settings;
+    public abstract int StateSize { get; }
+
+    public Tensor Step(LayerInputs x, Tensor state, out Tensor next, in ForwardContext ctx = default) =>
+        ComputeStep(x, state, out next, ctx);
+
+    protected abstract Tensor ComputeStep(LayerInputs x, Tensor state, out Tensor next, in ForwardContext ctx);
+}

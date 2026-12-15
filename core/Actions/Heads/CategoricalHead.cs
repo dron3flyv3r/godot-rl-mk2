@@ -48,9 +48,10 @@ public sealed class CategoricalHead : ActionHeadKind
         public Tensor Sample(Rng rng)
         {
             var logProbs = LogProbs.Read();
-            var choices = new float[_rows];
-            for (int r = 0; r < _rows; r++) choices[r] = Draw(logProbs.Slice(r * _classes, _classes), rng.NextFloat());
-            return HeadTensors.Rows(choices, _rows, 1);
+            var choices = Tensor.Zeros(_rows, 1);
+            using var write = choices.OpenWrite();
+            for (int r = 0; r < _rows; r++) write.Values[r] = Draw(logProbs.Slice(r * _classes, _classes), rng.NextFloat());
+            return choices;
         }
 
         /// <summary>Inverse CDF; round-off that leaves <paramref name="u"/> above the total picks the last possible class.</summary>
@@ -75,9 +76,10 @@ public sealed class CategoricalHead : ActionHeadKind
         public Tensor Mode()
         {
             var logProbs = LogProbs.Read();
-            var choices = new float[_rows];
-            for (int r = 0; r < _rows; r++) choices[r] = ArgMax(logProbs.Slice(r * _classes, _classes));
-            return HeadTensors.Rows(choices, _rows, 1);
+            var choices = Tensor.Zeros(_rows, 1);
+            using var write = choices.OpenWrite();
+            for (int r = 0; r < _rows; r++) write.Values[r] = ArgMax(logProbs.Slice(r * _classes, _classes));
+            return choices;
         }
 
         static int ArgMax(ReadOnlySpan<float> values)
@@ -88,7 +90,7 @@ public sealed class CategoricalHead : ActionHeadKind
             return best;
         }
 
-        public Tensor LogProb(Tensor values) => LogProbs.Gather(HeadTensors.Choices(values));
+        public Tensor LogProb(Tensor values) => LogProbs.Gather(values);
 
         public Tensor Entropy() => -(LogProbs.Exp() * LogProbs).Sum(-1);
 

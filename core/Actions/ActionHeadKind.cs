@@ -32,7 +32,11 @@ public readonly record struct ActMode(bool Greedy, float Temperature)
 /// </summary>
 public readonly record struct HeadInputs(Tensor? Mask, Tensor? Temperature);
 
-/// <summary>Batched training distribution of one branch (or the product of all, <see cref="ActionDistribution"/>).</summary>
+/// <summary>
+/// Batched training distribution of one branch (or the product of all, <see cref="ActionDistribution"/>). It runs
+/// every decision and minibatch, so it keeps its storage in tensors (<see cref="Tensor.Zeros(ReadOnlySpan{int})"/>
+/// then <see cref="Tensor.OpenWrite"/>, <see cref="Tensor.Gather(Tensor)"/>), which an arena scope reuses, not in new arrays.
+/// </summary>
 public interface IDistribution
 {
     /// <summary>[rows, values] in network units, no gradient.</summary>

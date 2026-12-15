@@ -50,9 +50,10 @@ public sealed class GaussianHead : ActionHeadKind
         {
             var mean = Mean.Read();
             var logStd = LogStd.Read();
-            var values = new float[mean.Length];
-            for (int i = 0; i < values.Length; i++) values[i] = mean[i] + MathF.Exp(logStd[i]) * rng.NextGaussian();
-            return HeadTensors.Rows(values, _rows, _size);
+            var values = Tensor.Zeros(_rows, _size);
+            using var write = values.OpenWrite();
+            for (int i = 0; i < mean.Length; i++) write.Values[i] = mean[i] + MathF.Exp(logStd[i]) * rng.NextGaussian();
+            return values;
         }
 
         public (Tensor Value, Tensor LogProb) RSample(Rng rng)

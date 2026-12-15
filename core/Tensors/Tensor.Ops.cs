@@ -253,6 +253,24 @@ public sealed partial class Tensor
         return Result(o, [rows], Ops.Gather, OpArgs.Rows(indices), this);
     }
 
+    /// <summary>
+    /// <see cref="Gather(int[])"/> by indices stored as values (discrete actions in a step table): one per row,
+    /// <c>[rows]</c> or <c>[rows, 1]</c>, rounded. Inside an arena scope the index array is rented from it.
+    /// </summary>
+    public Tensor Gather(Tensor indices)
+    {
+        ArgumentNullException.ThrowIfNull(indices);
+        RequireRank(2, "Gather");
+        int rows = _shape[0];
+        bool oneColumn = indices.Rank == 1 || (indices.Rank == 2 && indices.SizeOf(1) == 1);
+        if (!oneColumn || indices.Size != rows)
+            throw new ArgumentException($"Gather: {rows} indices are needed, [{rows}] or [{rows}, 1]; got {ShapeUtil.Format(indices._shape)}.", nameof(indices));
+        var values = indices.Read();
+        var choices = TensorArena.Current is { } arena ? arena.RentIndices(rows) : new int[rows];
+        for (int r = 0; r < rows; r++) choices[r] = (int)MathF.Round(values[r]);
+        return Gather(choices);
+    }
+
     /// <summary>Rows of the first axis in this order (a row may repeat). Keeps <paramref name="rows"/>: do not change it.</summary>
     public Tensor TakeRows(int[] rows)
     {

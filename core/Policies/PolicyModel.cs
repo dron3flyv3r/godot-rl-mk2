@@ -55,20 +55,16 @@ public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions =
                                           Tensor? State = null, Tensor? EpisodeStart = null,
                                           IReadOnlyList<Head>? Heads = null);
 
-/// <summary>A forward pass's outputs, by head.</summary>
+/// <summary>A forward pass's outputs, by head: its own, so it stays valid while later passes run.</summary>
 public sealed class PolicyOutput
 {
     readonly GraphOutputs _outputs;
 
-    internal PolicyOutput(GraphOutputs outputs, Tensor? state)
-    {
-        _outputs = outputs;
-        State = state;
-    }
+    internal PolicyOutput(GraphOutputs outputs) => _outputs = outputs;
 
     public Tensor this[Head head] => _outputs[head];
     public bool Has(Head head) => _outputs.TryGet(head, out _);
-    public Tensor? State { get; }
+    public Tensor? State => _outputs.State;
 }
 
 /// <summary>What a policy source is built against: observations, action layout, heads, settings, diagnostics.</summary>
@@ -180,7 +176,7 @@ public sealed class GraphPolicy : PolicyModel
         }
         var inputs = _inputValues.Length == 1 ? new LayerInputs(_inputValues[0]) : new LayerInputs(_inputValues);
         var outputs = _network.Forward(new NetworkInputs(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
-        return new PolicyOutput(outputs, outputs.State);
+        return new PolicyOutput(outputs);
     }
 
     static (int, int, bool) InputSlice(GraphInput input, PolicyContext context)

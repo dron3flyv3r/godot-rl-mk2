@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 
 namespace GodotRL.Actions;
 
@@ -43,9 +45,22 @@ public sealed class ActionBranch : IEquatable<ActionBranch>
 
     public ActionBranch With(ActionHeadKind head) => new(Name, Kind, Size, Range, Labels, head);
 
-    public bool Equals(ActionBranch? other) => throw new NotImplementedException();
+    internal ActionBranch WithoutHead() => Head is null ? this : new(Name, Kind, Size, Range, Labels, null);
+
+    public bool Equals(ActionBranch? other) =>
+        other is not null
+        && Name == other.Name
+        && Kind == other.Kind
+        && Size == other.Size
+        && Range == other.Range
+        && SameLabels(Labels, other.Labels)
+        && Head?.Id == other.Head?.Id;
+
     public override bool Equals(object? obj) => obj is ActionBranch b && Equals(b);
-    public override int GetHashCode() => throw new NotImplementedException();
+    public override int GetHashCode() => HashCode.Combine(Name, Kind, Size, Range, Head?.Id);
+
+    static bool SameLabels(IReadOnlyList<string>? a, IReadOnlyList<string>? b) =>
+        a is null || b is null ? a is null && b is null : a.SequenceEqual(b, StringComparer.Ordinal);
 }
 
 /// <summary>A behavior's action branches, in order.</summary>
@@ -55,25 +70,186 @@ public sealed class ActionSpec : IEquatable<ActionSpec>
     public static readonly DiagnosticCode HeadKindMismatch = new("actions.head_kind_mismatch");
     public static readonly DiagnosticCode HeadLacksCaps = new("actions.head_lacks_caps");
     public static readonly DiagnosticCode Unresolved = new("actions.unresolved");
+    public static readonly DiagnosticCode BadBranch = new("actions.bad_branch");
+
+    ActionLayout? _layout;
 
     public ActionSpec(params ActionBranch[] branches) => Branches = branches;
 
     public IReadOnlyList<ActionBranch> Branches { get; }
 
     /// <summary>Built once when every branch has a head; cached.</summary>
-    public ActionLayout Layout => throw new NotImplementedException();
+    public ActionLayout Layout => _layout ??= new ActionLayout(this);
 
     /// <summary>
     /// Every branch with a head: a chosen one is checked against <paramref name="required"/>; otherwise the
     /// catalog's default head of the lowest rank that has the capabilities.
     /// </summary>
-    public ActionSpec ResolveHeads(HeadCaps required, DiagnosticList diagnostics) => throw new NotImplementedException();
+    public ActionSpec ResolveHeads(HeadCaps required, DiagnosticList diagnostics)
+    {
+        var resolved = new ActionBranch[Branches.Count];
+        for (int i = 0; i < resolved.Length; i++)
+        {
+            var branch = Branches[i];
+            var head = branch.Head is { } chosen
+                ? Checked(chosen, branch, required, PathOf(branch, i), diagnostics)
+                : DefaultHead(branch, required, PathOf(branch, i), diagnostics);
+            resolved[i] = head is null ? branch.WithoutHead() : branch.With(head);
+        }
+        return new ActionSpec(resolved);
+    }
 
-    public bool Equals(ActionSpec? other) => throw new NotImplementedException();
+    static ActionHeadKind? Checked(ActionHeadKind head, ActionBranch branch, HeadCaps required, string path, DiagnosticList diagnostics)
+    {
+        if (!Serves(head, branch.Kind))
+        {
+            diagnostics.Error(HeadKindMismatch, path,
+                $"The action head '{head.Id}' does not serve {branch.Kind.ToString().ToLowerInvariant()} branches.");
+            return null;
+        }
+        if (!HasCaps(head, required))
+        {
+            diagnostics.Error(HeadLacksCaps, path,
+                $"The algorithm needs an action head with {required & ~head.Caps}; '{head.Id}' has {head.Caps}.");
+            return null;
+        }
+        head.Check(branch, diagnostics);
+        return head;
+    }
+
+    static ActionHeadKind? DefaultHead(ActionBranch branch, HeadCaps required, string path, DiagnosticList diagnostics)
+    {
+        ActionHeadKind? best = null;
+        int bestRank = int.MaxValue;
+        foreach (var head in Catalog<ActionHeadKind>.All)
+        {
+            if (head.DefaultRank(branch.Kind) is not int rank || rank >= bestRank) continue;
+            if (!Serves(head, branch.Kind) || !HasCaps(head, required)) continue;
+            best = head;
+            bestRank = rank;
+        }
+        if (best is null)
+        {
+            diagnostics.Error(NoHead, path,
+                $"No default action head serves {branch.Kind.ToString().ToLowerInvariant()} branches with {required}.");
+            return null;
+        }
+        best.Check(branch, diagnostics);
+        return best;
+    }
+
+    static bool Serves(ActionHeadKind head, ActionBranchKind kind) =>
+        head.Caps.HasFlag(HeadCaps.Discrete) == (kind == ActionBranchKind.Discrete);
+
+    static bool HasCaps(ActionHeadKind head, HeadCaps required) => (head.Caps & required) == required;
+
+    internal static string PathOf(ActionBranch branch, int index) =>
+        "actions." + (string.IsNullOrEmpty(branch.Name) ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : branch.Name);
+
+    public bool Equals(ActionSpec? other) => other is not null && Branches.SequenceEqual(other.Branches);
     public override bool Equals(object? obj) => obj is ActionSpec s && Equals(s);
-    public override int GetHashCode() => throw new NotImplementedException();
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var branch in Branches) hash.Add(branch);
+        return hash.ToHashCode();
+    }
 
     /// <summary>The header form: <c>[{"name", "kind", "head", "size", "low", "high", "labels"}]</c>.</summary>
-    public void WriteJson(Utf8JsonWriter w) => throw new NotImplementedException();
-    public static ActionSpec ReadJson(JsonElement json, DiagnosticList diagnostics) => throw new NotImplementedException();
+    public void WriteJson(Utf8JsonWriter w)
+    {
+        w.WriteStartArray();
+        foreach (var branch in Branches)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", branch.Name ?? "");
+            w.WriteString("kind", KindName(branch.Kind));
+            if (branch.Head is { } head) w.WriteString("head", head.Id);
+            w.WriteNumber("size", branch.Size);
+            if (branch.Kind == ActionBranchKind.Continuous)
+            {
+                w.WriteNumber("low", branch.Range.Low);
+                w.WriteNumber("high", branch.Range.High);
+            }
+            else if (branch.Labels is { } labels)
+            {
+                w.WriteStartArray("labels");
+                foreach (var label in labels) w.WriteStringValue(label);
+                w.WriteEndArray();
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    public static ActionSpec ReadJson(JsonElement json, DiagnosticList diagnostics)
+    {
+        if (json.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Error(BadBranch, "actions", "The actions must be a list of branches.");
+            return new ActionSpec();
+        }
+        var branches = new List<ActionBranch>();
+        int index = 0;
+        foreach (var entry in json.EnumerateArray())
+        {
+            if (ReadBranch(entry, $"actions[{index}]", diagnostics) is { } branch) branches.Add(branch);
+            index++;
+        }
+        return new ActionSpec(branches.ToArray());
+    }
+
+    static ActionBranch? ReadBranch(JsonElement json, string path, DiagnosticList diagnostics)
+    {
+        if (json.ValueKind != JsonValueKind.Object
+            || !TryString(json, "kind", out var kindName)
+            || !json.TryGetProperty("size", out var sizeJson) || !sizeJson.TryGetInt32(out int size) || size < 1)
+        {
+            diagnostics.Error(BadBranch, path, "A branch needs a kind and a positive size.");
+            return null;
+        }
+        string? name = TryString(json, "name", out var n) && n.Length > 0 ? n : null;
+        ActionBranch branch;
+        switch (kindName)
+        {
+            case "discrete":
+                branch = ActionBranch.Discrete(name, size, ReadLabels(json));
+                break;
+            case "continuous":
+                if (!TryFloat(json, "low", out float low) || !TryFloat(json, "high", out float high))
+                {
+                    diagnostics.Error(BadBranch, path, "A continuous branch needs numbers 'low' and 'high'.");
+                    return null;
+                }
+                branch = ActionBranch.Continuous(name, size, new ContinuousRange(low, high));
+                break;
+            default:
+                diagnostics.Error(BadBranch, path, $"Unknown branch kind '{kindName}' (discrete or continuous).");
+                return null;
+        }
+        if (!TryString(json, "head", out var headId)) return branch;
+        if (Catalog<ActionHeadKind>.TryGet(headId, out var head)) return branch.With(head);
+        diagnostics.Error(NoHead, path, $"The action head '{headId}' is not in this build.");
+        return branch;
+    }
+
+    static string[]? ReadLabels(JsonElement json) =>
+        json.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Array
+            ? labels.EnumerateArray().Select(l => l.GetString() ?? "").ToArray()
+            : null;
+
+    static bool TryString(JsonElement json, string key, out string value)
+    {
+        value = json.TryGetProperty(key, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString()! : "";
+        return p.ValueKind == JsonValueKind.String;
+    }
+
+    static bool TryFloat(JsonElement json, string key, out float value)
+    {
+        value = 0f;
+        return json.TryGetProperty(key, out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetSingle(out value);
+    }
+
+    static string KindName(ActionBranchKind kind) => kind == ActionBranchKind.Discrete ? "discrete" : "continuous";
 }

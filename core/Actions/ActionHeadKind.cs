@@ -73,7 +73,15 @@ public abstract class ActionHeadKind : Descriptor
     public abstract IHeadKernel Kernel(in BranchSlot slot);
 
     /// <summary>Stored values to agent units; default copies discrete and maps continuous with <c>FromUnit(clamp(-1, 1))</c>.</summary>
-    public virtual void ToAgent(in BranchSlot slot, ReadOnlySpan<float> stored, Span<float> agent) => throw new NotImplementedException();
+    public virtual void ToAgent(in BranchSlot slot, ReadOnlySpan<float> stored, Span<float> agent)
+    {
+        if (Caps.HasFlag(HeadCaps.Discrete))
+        {
+            stored.CopyTo(agent);
+            return;
+        }
+        for (int i = 0; i < stored.Length; i++) agent[i] = slot.Range.FromUnit(Math.Clamp(stored[i], -1f, 1f));
+    }
 
     public virtual HeadPreview Preview => Caps.HasFlag(HeadCaps.Discrete) ? HeadPreview.Probabilities : HeadPreview.MeanAndStd;
     public virtual void Check(ActionBranch branch, DiagnosticList diagnostics) { }

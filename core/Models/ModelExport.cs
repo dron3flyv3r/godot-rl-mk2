@@ -99,6 +99,8 @@ public static class ModelExport
     public static readonly DiagnosticCode Mismatch = new("export.mismatch");
     public static readonly DiagnosticCode NotLowerable = new("export.not_lowerable");
     public static readonly DiagnosticCode NoGdScriptKernel = new("export.no_gdscript_kernel");
+    /// <summary>A fragment weight for a node outside the fragment or a parameter its layer lacks, or a parameter left without values.</summary>
+    public static readonly DiagnosticCode BadFragmentWeights = new("export.bad_fragment_weights");
 
     /// <summary>Relative tolerance: <c>|a - b| &lt;= Tolerance · (1 + |b|)</c>.</summary>
     public const float Tolerance = 1e-4f;
@@ -162,6 +164,7 @@ public static class ModelExport
         var ids = new HashSet<string>(graph.Inputs.Select(i => i.Id).Concat(graph.Nodes.Select(n => n.Id)), StringComparer.Ordinal);
         var ends = graph.Inputs.ToDictionary(i => i.Id, i => i.Id, StringComparer.Ordinal);
         var front = new List<GraphNode>();
+        var given = new Dictionary<string, FragmentWeight>(StringComparer.Ordinal);
         foreach (var fragment in fragments)
         {
             string? input = fragment.Nodes.SelectMany(n => n.Inputs).FirstOrDefault(ends.ContainsKey);
@@ -175,11 +178,49 @@ public static class ModelExport
                 if (!ids.Add(node.Id)) diagnostics.Error(NetworkGraph.BadNode, "fragments." + node.Id, $"Two nodes are named '{node.Id}'.");
                 front.Add(node with { Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray() });
             }
-            foreach (var (path, value) in fragment.Weights ?? new Dictionary<string, float[]>()) values[path] = value;
+            var own = new HashSet<GraphNode>(fragment.Nodes, ReferenceEqualityComparer.Instance);
+            foreach (var weight in fragment.Weights ?? [])
+            {
+                string path = WeightPath(weight);
+                if (!own.Contains(weight.Node))
+                    diagnostics.Error(BadFragmentWeights, "fragments." + path, $"Names node '{weight.Node.Id}', which is not in the fragment ending in '{fragment.Output}'.");
+                else if (!given.TryAdd(path, weight))
+                    diagnostics.Error(BadFragmentWeights, "fragments." + path, "Has values twice.");
+            }
             ends[input] = fragment.Output;
         }
+        var frontGraph = new NetworkGraph(graph.Inputs, front, []);
+        if (!diagnostics.HasErrors) CheckFragmentWeights(frontGraph, given, values, diagnostics);
         var nodes = front.Concat(graph.Nodes.Select(n => n with { Inputs = n.Inputs.Select(i => ends.GetValueOrDefault(i, i)).ToArray() }));
         return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs);
+    }
+
+    static string WeightPath(FragmentWeight weight) => weight.Node.Id + "." + weight.Param.Name;
+
+    /// <summary>Matches the given weights against the parameters the fragment nodes' layers declare, and adds them to <paramref name="values"/>.</summary>
+    static void CheckFragmentWeights(NetworkGraph front, Dictionary<string, FragmentWeight> given, Dictionary<string, float[]> values, DiagnosticList diagnostics)
+    {
+        GraphNetwork network;
+        try
+        {
+            network = new GraphNetwork(front);
+        }
+        catch (DiagnosticException e)
+        {
+            diagnostics.AddRange(e.Diagnostics);
+            return;
+        }
+        foreach (var (path, tensor) in network.NamedTensors())
+        {
+            if (!given.Remove(path, out var weight))
+                diagnostics.Error(BadFragmentWeights, "fragments." + path, "The fragment gives this parameter no values.");
+            else if (weight.Values.Length != tensor.Size)
+                diagnostics.Error(BadFragmentWeights, "fragments." + path, $"Holds {weight.Values.Length} values; the node needs {tensor.Size}.");
+            else
+                values[path] = weight.Values;
+        }
+        foreach (var (path, weight) in given)
+            diagnostics.Error(BadFragmentWeights, "fragments." + path, $"The '{weight.Node.Layer.Id}' layer has no parameter '{weight.Param.Name}'.");
     }
 
     /// <summary>

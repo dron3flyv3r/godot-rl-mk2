@@ -2,7 +2,7 @@
 class_name RLCatalog
 extends RefCounted
 ## What the C# catalog holds that GDScript must know without .NET: head ids, layer kernel ids,
-## activation ids, value kinds. A staleness test regenerates it and compares.
+## activation ids, map and binary function ids, value kinds. A staleness test regenerates it and compares.
 
 ## How the GDScript runtime runs a descriptor. Mirrors GodotRL.Discovery.GdSupport.
 enum GdSupport { NONE, LOWERED, KERNEL }
@@ -24,5 +24,9 @@ const LAYER_KERNEL_SCRIPTS := {
 	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConcatKernel"],
 }
 const ACTIVATIONS := [&"identity", &"relu", &"tanh", &"sigmoid", &"gelu", &"silu"]
+## The map and binary functions the GDScript runtime runs (C# ops with GdSupport.Kernel). The kernels'
+## function tables in math_kernels.gd hold exactly these.
+const MAP_FUNCTIONS := [&"abs", &"affine", &"clamp", &"exp", &"gelu", &"identity", &"log", &"pow", &"relu", &"sigmoid", &"silu", &"sqrt", &"square", &"tanh"]
+const BINARY_FUNCTIONS := [&"add", &"div", &"maximum", &"minimum", &"mul", &"sub"]
 const VALUE_KINDS := [&"float", &"int", &"bool", &"enum", &"vector2", &"vector3"]
 const MODEL_FORMAT := 5

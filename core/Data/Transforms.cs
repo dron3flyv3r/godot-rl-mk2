@@ -5,6 +5,7 @@ using GodotRL.Devices;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Keys;
+using GodotRL.NN;
 using GodotRL.NN.Graphs;
 using GodotRL.Observations;
 using GodotRL.Seeding;
@@ -16,9 +17,13 @@ namespace GodotRL.Data;
 /// <summary>
 /// Nodes a transform adds in front of one observation input of the exported graph (normalizer: constant, binary, map
 /// clamp). The nodes read the input by its graph input id (the observation key's name); <see cref="Weights"/> holds
-/// their values by weight path (<c>node.param</c>, a constant's <c>value</c>).
+/// the values of their parameters (a constant's <c>ConstantLayer.Value</c>). Export reports a weight for a node
+/// outside the fragment, a parameter the node's layer does not have, and a parameter left without values.
 /// </summary>
-public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output, IReadOnlyDictionary<string, float[]>? Weights = null);
+public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output, IReadOnlyList<FragmentWeight>? Weights = null);
+
+/// <summary>The values of one parameter of one fragment node.</summary>
+public sealed record FragmentWeight(GraphNode Node, ParamSpec Param, float[] Values);
 
 /// <summary>
 /// What a transform is set up with. <see cref="Role"/> says whether <c>OnUpdate</c> can ever run here. A transform

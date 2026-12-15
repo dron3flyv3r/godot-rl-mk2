@@ -1,7 +1,7 @@
 extends RefCounted
 ## The built-in layer kernels: linear, map, binary, constant, concat (input nodes need none). Op ids match RLCatalog.KERNELS.
-## Preloaded by layer_kernels.gd. Map and binary functions are op ids of the C# op table; Ops.GdScriptKernels lists
-## exactly the ones these tables hold, and a C# test keeps the two equal.
+## Preloaded by layer_kernels.gd. Map and binary functions are op ids of the C# op table; the BY_ID tables hold
+## exactly RLCatalog.MAP_FUNCTIONS and RLCatalog.BINARY_FUNCTIONS (a GDScript test keeps them equal).
 
 
 ## The elementwise functions a map node or a linear activation names, by op id.

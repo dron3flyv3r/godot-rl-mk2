@@ -1,31 +1,32 @@
-using System.Collections.Frozen;
+using GodotRL.Discovery;
 
 namespace GodotRL.Tensors;
 
 /// <summary>
 /// The built-in ops, one entry each. Every tensor method, the CPU device, the exporter and both
-/// inference runtimes dispatch through these entries.
+/// inference runtimes dispatch through these entries. <see cref="GdSupport.Kernel"/> marks the Map and Binary
+/// ops the GDScript runtime runs (<c>RLCatalog.MAP_FUNCTIONS</c>/<c>BINARY_FUNCTIONS</c>).
 /// </summary>
 public static partial class Ops
 {
     // Map family
-    public static readonly OpKind Identity = OpKind.Map("identity", "Identity", Cpu.Identity, Grad.Identity, OpTraits.Activation);
-    public static readonly OpKind Relu = OpKind.Map("relu", "ReLU", Cpu.Relu, Grad.Relu, OpTraits.Activation);
-    public static readonly OpKind Tanh = OpKind.Map("tanh", "Tanh", Cpu.Tanh, Grad.Tanh, OpTraits.Activation);
-    public static readonly OpKind Sigmoid = OpKind.Map("sigmoid", "Sigmoid", Cpu.Sigmoid, Grad.Sigmoid, OpTraits.Activation);
-    public static readonly OpKind Gelu = OpKind.Map("gelu", "GELU", Cpu.Gelu, Grad.Gelu, OpTraits.Activation);
-    public static readonly OpKind Silu = OpKind.Map("silu", "SiLU", Cpu.Silu, Grad.Silu, OpTraits.Activation);
-    public static readonly OpKind Exp = OpKind.Map("exp", "Exp", Cpu.Exp, Grad.Exp);
-    public static readonly OpKind Log = OpKind.Map("log", "Log", Cpu.Log, Grad.Log);
-    public static readonly OpKind Sqrt = OpKind.Map("sqrt", "Square root", Cpu.Sqrt, Grad.Sqrt);
-    public static readonly OpKind Square = OpKind.Map("square", "Square", Cpu.Square, Grad.Square);
-    public static readonly OpKind Abs = OpKind.Map("abs", "Absolute value", Cpu.Abs, Grad.Abs);
+    public static readonly OpKind Identity = OpKind.Map("identity", "Identity", Cpu.Identity, Grad.Identity, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Relu = OpKind.Map("relu", "ReLU", Cpu.Relu, Grad.Relu, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Tanh = OpKind.Map("tanh", "Tanh", Cpu.Tanh, Grad.Tanh, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Sigmoid = OpKind.Map("sigmoid", "Sigmoid", Cpu.Sigmoid, Grad.Sigmoid, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Gelu = OpKind.Map("gelu", "GELU", Cpu.Gelu, Grad.Gelu, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Silu = OpKind.Map("silu", "SiLU", Cpu.Silu, Grad.Silu, OpTraits.Activation, gd: GdSupport.Kernel);
+    public static readonly OpKind Exp = OpKind.Map("exp", "Exp", Cpu.Exp, Grad.Exp, gd: GdSupport.Kernel);
+    public static readonly OpKind Log = OpKind.Map("log", "Log", Cpu.Log, Grad.Log, gd: GdSupport.Kernel);
+    public static readonly OpKind Sqrt = OpKind.Map("sqrt", "Square root", Cpu.Sqrt, Grad.Sqrt, gd: GdSupport.Kernel);
+    public static readonly OpKind Square = OpKind.Map("square", "Square", Cpu.Square, Grad.Square, gd: GdSupport.Kernel);
+    public static readonly OpKind Abs = OpKind.Map("abs", "Absolute value", Cpu.Abs, Grad.Abs, gd: GdSupport.Kernel);
     /// <summary><c>x · scale + shift</c> (<see cref="OpArgs.Affine"/>): negation, scalar add, scalar multiply.</summary>
-    public static readonly OpKind Affine = OpKind.Map("affine", "Affine", Cpu.Affine, Grad.Affine);
+    public static readonly OpKind Affine = OpKind.Map("affine", "Affine", Cpu.Affine, Grad.Affine, gd: GdSupport.Kernel);
     /// <summary><c>x ^ exponent</c> (<see cref="OpArgs.Scalar"/>).</summary>
-    public static readonly OpKind Pow = OpKind.Map("pow", "Power", Cpu.Pow, Grad.Pow);
+    public static readonly OpKind Pow = OpKind.Map("pow", "Power", Cpu.Pow, Grad.Pow, gd: GdSupport.Kernel);
     /// <summary>Clamp to <see cref="OpArgs.Range"/>; the gradient passes inside the range only.</summary>
-    public static readonly OpKind Clamp = OpKind.Map("clamp", "Clamp", Cpu.Clamp, Grad.Clamp);
+    public static readonly OpKind Clamp = OpKind.Map("clamp", "Clamp", Cpu.Clamp, Grad.Clamp, gd: GdSupport.Kernel);
     internal static readonly OpKind Step = OpKind.Map("step", "Step", Cpu.Step, null, OpTraits.NotDifferentiable);
     internal static readonly OpKind Sign = OpKind.Map("sign", "Sign", Cpu.Sign, null, OpTraits.NotDifferentiable);
     internal static readonly OpKind GeluGrad = OpKind.Map("gelu_grad", "GELU'", Cpu.GeluGrad, null, OpTraits.NotDifferentiable);
@@ -33,12 +34,12 @@ public static partial class Ops
     internal static readonly OpKind ClampMask = OpKind.Map("clamp_mask", "Clamp mask", Cpu.ClampMask, null, OpTraits.NotDifferentiable);
 
     // Binary family (broadcasting)
-    public static readonly OpKind Add = OpKind.Binary("add", "Add", Cpu.Add, Grad.Add);
-    public static readonly OpKind Sub = OpKind.Binary("sub", "Subtract", Cpu.Sub, Grad.Sub);
-    public static readonly OpKind Mul = OpKind.Binary("mul", "Multiply", Cpu.Mul, Grad.Mul);
-    public static readonly OpKind Div = OpKind.Binary("div", "Divide", Cpu.Div, Grad.Div);
-    public static readonly OpKind Minimum = OpKind.Binary("minimum", "Minimum", Cpu.Minimum, Grad.Minimum);
-    public static readonly OpKind Maximum = OpKind.Binary("maximum", "Maximum", Cpu.Maximum, Grad.Maximum);
+    public static readonly OpKind Add = OpKind.Binary("add", "Add", Cpu.Add, Grad.Add, GdSupport.Kernel);
+    public static readonly OpKind Sub = OpKind.Binary("sub", "Subtract", Cpu.Sub, Grad.Sub, GdSupport.Kernel);
+    public static readonly OpKind Mul = OpKind.Binary("mul", "Multiply", Cpu.Mul, Grad.Mul, GdSupport.Kernel);
+    public static readonly OpKind Div = OpKind.Binary("div", "Divide", Cpu.Div, Grad.Div, GdSupport.Kernel);
+    public static readonly OpKind Minimum = OpKind.Binary("minimum", "Minimum", Cpu.Minimum, Grad.Minimum, GdSupport.Kernel);
+    public static readonly OpKind Maximum = OpKind.Binary("maximum", "Maximum", Cpu.Maximum, Grad.Maximum, GdSupport.Kernel);
     internal static readonly OpKind Less = OpKind.Binary("less", "Less", Cpu.Less, null);
     internal static readonly OpKind LessEqual = OpKind.Binary("less_equal", "Less or equal", Cpu.LessEqual, null);
     internal static readonly OpKind Greater = OpKind.Binary("greater", "Greater", Cpu.Greater, null);
@@ -66,16 +67,4 @@ public static partial class Ops
 
     // Linear family
     public static readonly OpKind MatMul = OpKind.Builtin("matmul", "Matrix multiply", OpFamily.Linear, Grad.MatMul);
-
-    /// <summary>
-    /// The Map and Binary ops the GDScript runtime has a kernel for (<c>MapFunction</c> and <c>BinaryKernel</c> in
-    /// <c>runtime/inference/kernels/math_kernels.gd</c>). A model naming any other op runs on the C# runtime only.
-    /// </summary>
-    public static FrozenSet<OpKind> GdScriptKernels => GdScriptKernelSet;
-
-    static readonly FrozenSet<OpKind> GdScriptKernelSet = new[]
-    {
-        Identity, Relu, Tanh, Sigmoid, Gelu, Silu, Exp, Log, Sqrt, Square, Abs, Affine, Pow, Clamp,
-        Add, Sub, Mul, Div, Minimum, Maximum,
-    }.ToFrozenSet();
 }

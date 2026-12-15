@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
+using GodotRL.Tensors;
 
 namespace GodotRL.Codegen;
 
@@ -28,4 +31,19 @@ public static class Codegen
 {
     public static IReadOnlyList<GeneratedFile> Generate(GenerateTarget target, DiagnosticList diagnostics) =>
         throw new NotImplementedException();
+
+    /// <summary>
+    /// The <c>rl_catalog.gd</c> lines naming the built-in Map and Binary ops the GDScript runtime runs
+    /// (<see cref="OpKind.Gd"/> is <see cref="GdSupport.Kernel"/>): <c>MAP_FUNCTIONS</c> and <c>BINARY_FUNCTIONS</c>.
+    /// The GDScript kernels' function tables are tested against them.
+    /// </summary>
+    public static string GdFunctionTables() =>
+        GdIdList("MAP_FUNCTIONS", OpFamily.Map) + "\n" + GdIdList("BINARY_FUNCTIONS", OpFamily.Binary) + "\n";
+
+    static string GdIdList(string constName, OpFamily family)
+    {
+        var ids = Catalog<OpKind>.All.Where(op => op.IsBuiltin && op.Family == family && op.Gd == GdSupport.Kernel)
+            .Select(op => $"&\"{op.Id}\"");
+        return $"const {constName} := [{string.Join(", ", ids)}]";
+    }
 }

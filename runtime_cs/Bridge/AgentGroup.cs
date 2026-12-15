@@ -8,7 +8,9 @@ namespace GodotRL.Bridge;
 /// <summary>
 /// The agents of one language, ticked together: <see cref="AgentStepper.Tick"/> calls each group once per phase per
 /// tick and never sees a single agent's tick. <see cref="GdStepperProxy"/> is the GDScript group; the C# agent twin
-/// adds its own group as a new file. Agent indices in the buffers are the group's (<see cref="IAgent.GroupIndex"/>).
+/// adds its own group as a new file. Agent indices in the buffers are the group's (<see cref="IAgent.GroupIndex"/>):
+/// the groups append to one shared buffer in turn, and the stepper notes the span each group appended (the counts
+/// before and after its call), so every entry is read against the group that wrote it.
 /// </summary>
 internal interface IAgentGroup
 {
@@ -24,6 +26,19 @@ internal interface IAgentGroup
     void EndAll();
     /// <summary>Game metrics recorded since the last call; appends to <paramref name="into"/>.</summary>
     void TakeRecords(RecordedMetrics into);
+}
+
+/// <summary>
+/// The live agent groups the Academy reads its agents from: the GDScript group when a GDScript agent exists
+/// (<see cref="GdStepperProxy.Find"/>) and every group that joined. Another language's group (the C# agent twin's)
+/// joins when its first agent enters the tree and leaves when its last one exits, so finding its agents needs no
+/// edit to the Academy.
+/// </summary>
+internal static class AgentGroups
+{
+    public static IReadOnlyList<IAgentGroup> Live => throw new NotImplementedException();
+    public static void Join(IAgentGroup group) => throw new NotImplementedException();
+    public static void Leave(IAgentGroup group) => throw new NotImplementedException();
 }
 
 /// <summary>

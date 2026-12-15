@@ -201,7 +201,7 @@ public abstract class Algorithm<TConfig, TStore> : Algorithm where TConfig : Alg
 /// (<see cref="TakeSteps"/>) and never updates: hooks run where acting runs.</para>
 /// <para>With memory, a <see cref="LossBatch"/> over a <see cref="SequencePlan"/> runs the policy step by step over
 /// each sequence from the stored <c>State</c> of its first row, resetting where <c>MemoryReset</c> is 1; padded
-/// slots are masked out of every mean.</para>
+/// slots are dropped after the unroll, so loss terms see real rows only.</para>
 /// </summary>
 public sealed class AlgorithmTrainer : ITrainer
 {
@@ -223,6 +223,7 @@ public sealed class AlgorithmTrainer : ITrainer
     public Models.ModelFile Export(Models.ModelLevel level = Models.ModelLevel.Final) => throw new NotImplementedException();
     public StateTree State => throw new NotImplementedException();
     public void Load(PolicySnapshot snapshot) => throw new NotImplementedException();
+    /// <summary>A worker's fragment: <c>Prepare(log)</c>, then the log's closed rows cut out.</summary>
     public StepTable TakeSteps() => throw new NotImplementedException();
     public void AddSteps(StepTable steps) => throw new NotImplementedException();
     public int PendingSteps => throw new NotImplementedException();

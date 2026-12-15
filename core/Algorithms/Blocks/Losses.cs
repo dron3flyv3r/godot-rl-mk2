@@ -43,6 +43,10 @@ public static class LossValues
 /// pass over the stored observations (and stored actions for critics that read them); a loss that needs the
 /// network at other inputs (SAC's actor at freshly sampled actions) calls
 /// <c>Policy.Forward(new PolicyInput(observations, sampled), ForwardContext.Updating())</c> itself.
+/// <para>Over a plan with a <see cref="Data.SequencePlan"/> (a policy with memory), that forward runs step by step along
+/// each sequence from the stored <c>Std.Columns.State</c> of its first row, resetting where <c>MemoryReset</c> is 1.
+/// Padded slots are dropped after the unroll, so every tensor the batch returns (columns, heads, values,
+/// <see cref="Weights"/>) and <see cref="SourceRows"/> hold real rows only, and a term's mean needs no mask.</para>
 /// </summary>
 public sealed class LossBatch
 {

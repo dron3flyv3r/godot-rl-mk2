@@ -13,7 +13,10 @@ internal sealed class EngineSpeed
     public IDisposable Apply(float scale) => throw new NotImplementedException();
 }
 
-/// <summary>Finds agents (nodes with <c>_rl_core()</c>), wraps them, tracks departures.</summary>
+/// <summary>
+/// The agents under the Academy's root, read from every live group (<see cref="AgentGroups.Live"/>, each group's
+/// <see cref="IAgentGroup.Agents"/>) whatever language they are written in; tracks departures.
+/// </summary>
 internal sealed class AgentRegistry
 {
     public void Scan(Node root) => throw new NotImplementedException();

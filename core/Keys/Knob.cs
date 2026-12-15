@@ -9,7 +9,7 @@ public enum ScalarKind : byte { Float = 0, Int = 1, Bool = 2 }
 public abstract class Knob : Key
 {
     private protected Knob(string name, string? label) : base(name, label) =>
-        Metric = new Metric("knob/" + name, MetricGroup.Learning, MetricFormat.Number, Reduce.Last, Label);
+        Metric = Metric.Derived("knob/" + name, MetricGroup.Learning, MetricFormat.Number, Reduce.Last, Label);
 
     public abstract ScalarKind Kind { get; }
     public Metric Metric { get; }

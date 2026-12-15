@@ -1,24 +1,30 @@
 extends RefCounted
-## One agent's episode: running, end requested (result, outcome), ended. Preloaded, no class_name.
+## One agent's episode lifecycle: phase, the pending end request and its result, counters.
+## Twin of GodotRL.Agents.EpisodeStateMachine. Preloaded, no class_name.
 
+## Mirrors GodotRL.Agents.AgentPhase.
+enum AgentPhase { UNBOUND, IDLE, AWAITING_BEGIN, ACTING, DEPARTING, RETIRED }
+
+var phase: AgentPhase = AgentPhase.UNBOUND
+var pending: RLAgent.EndRequest = RLAgent.EndRequest.NONE
+var pending_result: RLAgent.EpisodeResult = RLAgent.EpisodeResult.NONE
 var count := 0
 var steps := 0
-var end_requested := false
-var end_result := 0
-var end_outcome := 0
 
 
-func request_end(result: int, outcome: int) -> void:
-	if end_requested:
+## END wins over INTERRUPT; a second request of the same kind keeps the first result.
+func request(end: RLAgent.EndRequest, result: RLAgent.EpisodeResult = RLAgent.EpisodeResult.NONE) -> void:
+	if end == RLAgent.EndRequest.NONE or pending == RLAgent.EndRequest.END:
 		return
-	end_requested = true
-	end_result = result
-	end_outcome = outcome
+	if pending == RLAgent.EndRequest.INTERRUPT and end == RLAgent.EndRequest.INTERRUPT:
+		return
+	pending = end
+	pending_result = result
 
 
 func begin() -> void:
 	count += 1
 	steps = 0
-	end_requested = false
-	end_result = 0
-	end_outcome = 0
+	pending = RLAgent.EndRequest.NONE
+	pending_result = RLAgent.EpisodeResult.NONE
+	phase = AgentPhase.ACTING

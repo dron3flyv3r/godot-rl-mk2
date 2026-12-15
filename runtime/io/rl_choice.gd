@@ -15,6 +15,15 @@ func _init(count_ := 2, labels_ := PackedStringArray()) -> void:
 	_allowed.fill(1)
 
 
+## A choice over a script enum (`RLChoice.from_enum(Move)`): one choice per member, labels from the
+## member names in snake_case.
+static func from_enum(members: Dictionary) -> RLChoice:
+	var labels := PackedStringArray()
+	for member: String in members.keys():
+		labels.append(member.to_snake_case())
+	return RLChoice.new(members.size(), labels)
+
+
 func forbid(choice: int) -> void:
 	_allowed[choice] = 0
 

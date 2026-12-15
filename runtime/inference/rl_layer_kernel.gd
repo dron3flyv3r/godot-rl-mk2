@@ -2,9 +2,14 @@
 class_name RLLayerKernel
 extends RefCounted
 ## The GDScript inference kernel of one graph node (same op id as the C# layer). Computes in double
-## precision (GDScript floats), so it agrees with C# to 1e-5.
+## precision (GDScript floats), so it agrees with C# to 1e-5. An outside kernel is a class_name script
+## extending this one: layer_kernels.gd finds it through the global class list.
 
 var output_size := 0
+
+
+## The op id, the same as the C# layer type's.
+@abstract func id() -> StringName
 
 
 ## Called once with the node's settings and weights.
@@ -13,3 +18,8 @@ var output_size := 0
 
 ## inputs: one PackedFloat64Array per input node, [rows * size]; returns [rows * output_size].
 @abstract func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array
+
+
+## Floats of one row's state; 0 for every kernel without memory (RLRecurrentKernel overrides it).
+func state_size() -> int:
+	return 0

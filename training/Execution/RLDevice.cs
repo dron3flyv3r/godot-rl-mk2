@@ -1,7 +1,7 @@
 using Godot;
 using GodotRL.Devices;
 
-namespace GodotRL.Training.Execution;
+namespace GodotRL;
 
 /// <summary>Where a behavior trains. Optional addons add GPU devices as subclasses.</summary>
 [GlobalClass]

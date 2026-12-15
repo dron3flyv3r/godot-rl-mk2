@@ -7,6 +7,14 @@ extends Resource
 const MAGIC := "GDRL"
 const NEWEST_READABLE := 5
 
+## Diagnostic codes, the same as GodotRL.Models.ModelFile's (a test compares them).
+const BAD_MAGIC := &"model.bad_magic"
+const TOO_NEW := &"model.too_new"
+const TOO_OLD := &"model.too_old"
+const TRUNCATED := &"model.truncated"
+const BAD_HEADER := &"model.bad_header"
+const UNREADABLE := &"model.unreadable"
+
 @export var header: RLModelHeader
 @export var weights := PackedFloat32Array()
 
@@ -20,7 +28,7 @@ static func from_bytes(bytes: PackedByteArray, diagnostics: Array[RLDiagnostic] 
 static func load_file(path: String, diagnostics: Array[RLDiagnostic] = []) -> RLModel:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty():
-		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, &"model.unreadable", path, "The file cannot be read."))
+		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, UNREADABLE, path, "The file cannot be read."))
 		return null
 	return from_bytes(bytes, diagnostics)
 

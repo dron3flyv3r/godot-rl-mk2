@@ -1,28 +1,61 @@
-using System;
+using System.Collections.Generic;
+using GodotRL.Algorithms;
+using GodotRL.Data;
+using GodotRL.Diagnostics;
 using GodotRL.NN.Graphs;
+using GodotRL.Policies;
 using GodotRL.Training;
 
 namespace GodotRL.Config;
 
-/// <summary>Adam settings shared by configs.</summary>
+/// <summary>Optimizer settings shared by configs.</summary>
 public sealed record OptimizerSettings
 {
-    [Hyper(Min = 1e-8, Max = 1, Log = true, Help = "Step size.")] public Schedule LearningRate { get; init; } = 3e-4;
-    [Hyper(Min = 0, Help = "Clip the global gradient norm; 0 = off.")] public float MaxGradNorm { get; init; } = 0.5f;
+    [Hyper(Min = 1e-8, Max = 1, Log = true, Live = true, Help = "Step size. Lower is slower but steadier.")]
+    public Schedule LearningRate { get; init; } = 3e-4;
+    /// <summary>Clip the global gradient norm to this; null = no clipping.</summary>
+    [Hyper(Min = 0, SoftMax = 10, Label = "Max grad norm", Help = "Gradient clipping (global norm).")]
+    public float? MaxGradNorm { get; init; } = 0.5f;
     [Hyper(Min = 0, Log = true, Help = "Adam epsilon.")] public float Epsilon { get; init; } = 1e-5f;
 }
 
 /// <summary>
 /// The single declaration of an algorithm's settings: a record whose <c>[Hyper]</c> properties are its
-/// hyperparameters. It is also the trainer factory, so a session needs only a config.
+/// hyperparameters, and the trainer factory, so a session needs only a config. Everything a generic trainer
+/// reads lives here: the policy source, the transforms, the extra loss terms and observation normalization.
+/// The run's length is not a config value: it reaches schedules through <see cref="TrainingClock"/>. How
+/// often an update runs is the store's rule (<see cref="ExperienceStore.Ready"/>), set up by the algorithm
+/// from its own config.
 /// </summary>
 public abstract record AlgorithmConfig : ITrainerFactory
 {
-    [Hyper(Min = 1, Help = "Environment steps to train for.")] public long TotalSteps { get; init; } = 1_000_000;
-    [Hyper(Help = "Seed of the run's root sequence.")] public ulong Seed { get; init; }
+    public static readonly DiagnosticCode NullEntry = ConfigCodes.NullEntry;
 
-    /// <summary>The network used when the behavior names none.</summary>
-    [CodeOnly] public virtual NetworkTemplate DefaultNetwork => NetworkTemplate.Mlp(64, 64);
+    [Hyper(Help = "Scale observations by their running mean and standard deviation (stored in the model).")]
+    public bool NormalizeObservations { get; init; } = true;
+
+    [Hyper(Min = 0, SoftMax = 100, Help = "Normalized observations are clipped to ± this.")]
+    public float ObservationClip { get; init; } = 10f;
+
+    /// <summary>Code that builds the network; null = the behavior's network, else <see cref="DefaultNetwork"/>.</summary>
+    [CodeOnly] public PolicySource? Policy { get; init; }
+
+    /// <summary>Step transforms in order; the trainer puts the <see cref="ObservationNormalizer"/> first when normalizing.</summary>
+    [CodeOnly] public List<StepTransform> Transforms { get; init; } = [];
+
+    /// <summary>Extra loss terms, added to their groups after the algorithm's own blocks.</summary>
+    [CodeOnly] public List<LossTerm> LossTerms { get; init; } = [];
+
+    /// <summary>
+    /// The network when neither the behavior nor <see cref="Policy"/> names one. A template converts implicitly;
+    /// an algorithm with its own default graph (twin critics) returns any <see cref="PolicySource"/>.
+    /// </summary>
+    [CodeOnly] public virtual PolicySource DefaultNetwork => NetworkTemplate.Mlp(64, 64);
+
+    /// <summary>The declared checks, then <see cref="CheckRules"/>. Not virtual: a subclass cannot skip the base.</summary>
+    public void Check(DiagnosticList diagnostics) => throw new System.NotImplementedException();
+
+    protected virtual void CheckRules(DiagnosticList diagnostics) { }
 
     public abstract ITrainer Create(TrainerContext context);
 }

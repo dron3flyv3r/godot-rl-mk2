@@ -1,5 +1,4 @@
 using System;
-using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Seeding;
@@ -27,8 +26,11 @@ public readonly record struct ActMode(bool Greedy, float Temperature)
     public static ActMode Sample(float temperature = 1f) => new(false, temperature);
 }
 
-/// <summary>What <see cref="ActionHeadKind.Build"/> gets: the minibatch rows (masks) and per-row temperatures.</summary>
-public readonly record struct HeadInputs(StepTable Rows, Tensor? Temperature);
+/// <summary>
+/// What <see cref="ActionHeadKind.Build"/> gets besides the parameters: the batch's masks [rows, mask size]
+/// (null = all allowed) and per-row temperatures [rows] (null = 1).
+/// </summary>
+public readonly record struct HeadInputs(Tensor? Mask, Tensor? Temperature);
 
 /// <summary>Batched training distribution of one branch (or the product of all, <see cref="ActionDistribution"/>).</summary>
 public interface IDistribution

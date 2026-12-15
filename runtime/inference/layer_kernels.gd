@@ -1,31 +1,35 @@
 extends RefCounted
-## Op id -> layer kernel class. Built-ins here; outside layers add theirs with register(). Ids match
-## RLCatalog.KERNELS (a test checks it). Preloaded, no class_name.
+## Op id -> layer kernel script: the built-ins below (their ids match RLCatalog.KERNELS, a test checks
+## it) and every global class extending RLLayerKernel, found once in the project's global class list.
+## No registration. Preloaded, no class_name.
 
 const Math := preload("res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd")
+const HeadKernels := preload("res://addons/godot_rl/runtime/inference/head_kernels.gd")
 
-static var _classes := {
-	&"linear": Math.LinearKernel,
-	&"map": Math.MapKernel,
-	&"binary": Math.BinaryKernel,
-	&"constant": Math.ConstantKernel,
-	&"concat": Math.ConcatKernel,
-}
+const BUILTIN: Array[Script] = [Math.LinearKernel, Math.MapKernel, Math.BinaryKernel, Math.ConstantKernel, Math.ConcatKernel]
 
-
-static func register(op: StringName, kernel_class: Variant) -> void:
-	_classes[op] = kernel_class
+static var _scripts := {}
 
 
 static func has(op: StringName) -> bool:
-	return _classes.has(op)
+	return _index().has(op)
 
 
 static func ids() -> Array:
-	return _classes.keys()
+	return _index().keys()
 
 
 static func create(op: StringName) -> RLLayerKernel:
-	if not _classes.has(op):
+	var script: Script = _index().get(op)
+	if script == null:
 		return null
-	return _classes[op].new()
+	return script.new()
+
+
+static func _index() -> Dictionary:
+	if _scripts.is_empty():
+		for script in BUILTIN:
+			_scripts[script.new().id()] = script
+		for script in HeadKernels.GlobalClasses.extending(&"RLLayerKernel"):
+			_scripts[script.new().id()] = script
+	return _scripts

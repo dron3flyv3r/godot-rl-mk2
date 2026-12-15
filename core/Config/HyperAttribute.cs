@@ -5,6 +5,7 @@ namespace GodotRL.Config;
 /// <summary>
 /// A tunable setting of a config record or layer settings: shown in the Inspector (through the generated
 /// <c>RL…Config</c> resource), saved in run configs, and searchable. Limits are checked when the config is read.
+/// A nullable property is optional: null means the feature is off (the Inspector shows a toggle and the value).
 /// </summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
 public sealed class HyperAttribute : Attribute
@@ -14,8 +15,11 @@ public sealed class HyperAttribute : Attribute
     /// <summary>The slider's end; values above are allowed.</summary>
     public double SoftMax { get; set; } = double.PositiveInfinity;
     public bool Log { get; set; }
+    public string? Label { get; set; }
     public string? Help { get; set; }
     public string? Group { get; set; }
+    /// <summary>Changeable while training through a <c>Knob</c> declared over this property.</summary>
+    public bool Live { get; set; }
 }
 
 /// <summary>A config property set only from code (delegates, objects): no Inspector field, not in run configs.</summary>

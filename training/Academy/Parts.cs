@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using GodotRL.Agents;
+using GodotRL.Bridge;
+using GodotRL.Training;
 
-namespace GodotRL.Training.Academy;
+namespace GodotRL.Academy;
 
 /// <summary>Scope over tick rate, time scale and max physics steps; disposing restores them.</summary>
 internal sealed class EngineSpeed
@@ -18,7 +19,10 @@ internal sealed class AgentRegistry
     public IReadOnlyList<IAgent> Agents => throw new NotImplementedException();
 }
 
-/// <summary>One <see cref="TrainingSession"/> per behavior; the async update; the Ended policy.</summary>
+/// <summary>
+/// One <see cref="TrainingSession"/> per behavior (built for any number; the sample has one); the async update;
+/// the Ended policy. Two different behavior resources with one name are <c>behavior.duplicate_name</c>.
+/// </summary>
 internal sealed class SessionSet
 {
     public IReadOnlyList<TrainingSession> Sessions => throw new NotImplementedException();

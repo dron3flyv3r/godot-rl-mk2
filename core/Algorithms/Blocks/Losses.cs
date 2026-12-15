@@ -38,12 +38,21 @@ public static class LossValues
     public static readonly LossValue Continues = new("continues");
 }
 
-/// <summary>The lazy typed view of one minibatch. Reused; cleared per minibatch.</summary>
+/// <summary>
+/// The lazy typed view of one minibatch. Reused; cleared per minibatch. Heads come from one cached forward
+/// pass over the stored observations (and stored actions for critics that read them); a loss that needs the
+/// network at other inputs (SAC's actor at freshly sampled actions) calls
+/// <c>Policy.Forward(new PolicyInput(observations, sampled), ForwardContext.Updating())</c> itself.
+/// </summary>
 public sealed class LossBatch
 {
     internal LossBatch() { }
 
     public int Rows => throw new NotImplementedException();
+    /// <summary>The store rows this batch was gathered from, in batch order (prioritized replay feeds TD errors back by them).</summary>
+    public ReadOnlySpan<int> SourceRows => throw new NotImplementedException();
+    /// <summary>Importance weights [rows] from the sampler's plan; null when the plan has none.</summary>
+    public Tensor? Weights => throw new NotImplementedException();
     public Tensor Get(StepColumn<float> column) => throw new NotImplementedException();
     /// <summary>The first head read runs one forward pass (Updating); every head comes from it.</summary>
     public Tensor Get(Head head) => throw new NotImplementedException();

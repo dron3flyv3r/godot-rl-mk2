@@ -19,18 +19,19 @@ public sealed record PpoConfig : AlgorithmConfig
     [Hyper(Min = 0, Max = 1, Help = "Ratio clip.")] public Schedule ClipRange { get; init; } = 0.2;
     [Hyper(Min = 0, Help = "Value loss weight.")] public float ValueCoef { get; init; } = 0.5f;
     [Hyper(Min = 0, Help = "Entropy bonus.")] public Schedule EntropyCoef { get; init; } = 0.0;
-    [Hyper(Min = 0, Help = "Stop the update's epochs at 1.5 × this KL; 0 = off.")] public float TargetKl { get; init; }
-    [Hyper(Help = "Normalize observations with running statistics.")] public bool NormalizeObservations { get; init; } = true;
-    [Hyper(Group = "Optimizer")] public OptimizerSettings Optimizer { get; init; } = new();
-    /// <summary>The network; null = <see cref="AlgorithmConfig.DefaultNetwork"/>.</summary>
-    [CodeOnly] public Policies.PolicySource? Policy { get; init; }
+    /// <summary>Stop the update's epochs once the KL passes 1.5 × this; null = never.</summary>
+    [Hyper(Min = 0, Help = "Stop the update's epochs at 1.5 × this KL.")] public float? TargetKl { get; init; }
+    [Hyper(Group = "Optimizer")] public OptimizerSettings Optimizer { get; init; } = new() { LearningRate = Schedule.Linear(3e-4, 0) };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 }
 
 /// <summary>
 /// PPO-clip: GAE, shuffled minibatches, per-minibatch advantage standardization, unclipped value loss,
-/// KL (k3) early stop, linear learning-rate decay by default.
+/// KL (k3) early stop, linear learning-rate decay by default. The constructor offers three knobs through
+/// <see cref="AlgorithmSetup.Knob"/>: <see cref="ClipRange"/> over <c>ClipRange</c>,
+/// <c>Std.Knobs.EntropyCoef</c> over <c>EntropyCoef</c>, and <c>Std.Knobs.LearningRate</c> (through its optimizer).
+/// Its store is <c>new Rollout(spec, config.StepsPerUpdate)</c>.
 /// </summary>
 public sealed class Ppo : Algorithm<PpoConfig, Rollout>
 {

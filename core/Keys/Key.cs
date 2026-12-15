@@ -15,7 +15,7 @@ public abstract class Key : IEquatable<Key>
 
     private protected Key(string name, string? label, KeyNameRules rules)
     {
-        KeyName.Check(name, rules);
+        if (rules != KeyNameRules.Derived) KeyName.Check(name, rules);
         Name = name;
         Label = string.IsNullOrEmpty(label) ? KeyName.LabelOf(name) : label;
         _hash = HashCode.Combine(GetType(), name);
@@ -39,6 +39,11 @@ internal enum KeyNameRules
     Path,
     /// <summary><c>agent.unknown_mode</c>, <c>lab.dqn.continuous_branch</c>: segments by '.'.</summary>
     Code,
+    /// <summary>
+    /// A name built from another key's checked name (<c>head/lab.q</c>, <c>knob/lab.epsilon</c>): the source
+    /// name was checked, so the dotted owner may sit after the prefix.
+    /// </summary>
+    Derived,
 }
 
 internal static class KeyName

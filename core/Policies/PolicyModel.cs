@@ -10,15 +10,6 @@ using GodotRL.Tensors;
 
 namespace GodotRL.Policies;
 
-/// <summary>Per-row values of policy settings (temperature and outside settings), [rows] each.</summary>
-public sealed class SettingValues
-{
-    public SettingValues(IReadOnlyList<Setting> settings) => throw new NotImplementedException();
-    public IReadOnlyList<Setting> Settings => throw new NotImplementedException();
-    public Tensor this[Setting setting] => throw new NotImplementedException();
-    public bool Has(Setting setting) => throw new NotImplementedException();
-}
-
 /// <summary>The settings a policy exposes and their columns in the step table.</summary>
 public sealed class SettingTable
 {
@@ -27,14 +18,22 @@ public sealed class SettingTable
     public SettingValues Gather(Data.StepTable rows) => throw new NotImplementedException();
 }
 
-/// <summary>Seam for memory: the per-agent recurrent state a policy carries. Size 0 in the core.</summary>
+/// <summary>
+/// The per-agent recurrent state a policy carries: the sum of its memory layers' state sizes (0 without memory,
+/// as in every core network).
+/// </summary>
 public sealed record StateSpec(int Size)
 {
     public static StateSpec None { get; } = new(0);
+    public bool HasMemory => Size > 0;
 }
 
-/// <summary>A forward pass's inputs: observations (with tensor inputs), optional actions (critics), settings, state.</summary>
-public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions = null, SettingValues? Settings = null, Tensor? State = null);
+/// <summary>
+/// A forward pass's inputs: observations (with tensor inputs), optional actions (critics that read them), settings,
+/// and for a policy with memory the state [rows, state size] and episode starts [rows] (1 resets the state).
+/// </summary>
+public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions = null, SettingValues? Settings = null,
+                                          Tensor? State = null, Tensor? EpisodeStart = null);
 
 /// <summary>A forward pass's outputs, by head.</summary>
 public sealed class PolicyOutput
@@ -97,7 +96,8 @@ public sealed class GraphPolicy : PolicyModel
     public override ObservationSpec Observations => throw new NotImplementedException();
     public override ActionLayout Actions => throw new NotImplementedException();
     public override IReadOnlyList<Head> Heads => throw new NotImplementedException();
-    public override StateSpec State => StateSpec.None;
+    /// <summary>From the graph's memory nodes (<c>LayerReport.StateSize</c> of each); <see cref="StateSpec.None"/> without any.</summary>
+    public override StateSpec State => throw new NotImplementedException();
     public override NetworkGraph Graph => throw new NotImplementedException();
 
     protected override PolicyOutput Compute(PolicyInput input, in ForwardContext ctx) => throw new NotImplementedException();

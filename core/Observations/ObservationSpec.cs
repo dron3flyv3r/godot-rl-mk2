@@ -36,17 +36,6 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
     public static ObservationSpec ReadJson(JsonElement json, DiagnosticList diagnostics) => throw new NotImplementedException();
 }
 
-/// <summary>Write-order pieces an agent recorded at its first decision. Seam for the C# agent runtime.</summary>
-public sealed class ObservationLayout
-{
-    /// <summary>One written piece: full name, key (null for unnamed values), offset, size, tensor shape.</summary>
-    public sealed record Piece(string Name, object? Key, int Offset, int Size, Shape? TensorShape);
-
-    public ObservationLayout(IReadOnlyList<Piece> pieces) => Pieces = pieces;
-    public IReadOnlyList<Piece> Pieces { get; }
-    public ObservationSpec ToSpec(ObservationBinding binding) => throw new NotImplementedException();
-}
-
 /// <summary>The values of variable dimensions for one episode. Always empty until variable shapes are built.</summary>
 public readonly record struct ObservationBinding
 {

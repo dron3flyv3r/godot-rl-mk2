@@ -1,19 +1,21 @@
-using System;
 using GodotRL.Data;
 
 namespace GodotRL.Agents;
 
-/// <summary>Where an agent is in its step. Mirrored in <c>agent_runtime.gd</c> (same values).</summary>
-public enum AgentPhase : byte { Idle = 0, Deciding = 1, Acting = 2, Ending = 3 }
+/// <summary>
+/// Where an agent is in its episode lifecycle. Mirrored as the <c>AgentPhase</c> enum of
+/// <c>episode_state_machine.gd</c> (same names and values).
+/// </summary>
+public enum AgentPhase : byte { Unbound = 0, Idle = 1, AwaitingBegin = 2, Acting = 3, Departing = 4, Retired = 5 }
 
-/// <summary>What the game asked at the end of a step. Mirrored (same values).</summary>
-public enum EndRequest : byte { None = 0, Terminate = 1, Truncate = 2 }
+/// <summary>
+/// What the game asked for the open step: end the episode (terminal) or interrupt it (truncated, the value
+/// bootstraps). <see cref="End"/> wins over <see cref="Interrupt"/>. Mirrored as <c>RLAgent.EndRequest</c>.
+/// </summary>
+public enum EndRequest : byte { None = 0, End = 1, Interrupt = 2 }
 
 /// <summary>What fills an agent's action rows: trainer, model, heuristic, random, or outside code.</summary>
 public interface IActionSource
 {
     void Act(DecisionBatch batch);
 }
-
-/// <summary>Seam for the C# agent twin: one agent's typed decision input. Not in the core.</summary>
-public readonly record struct DecisionInput(int Agent, ReadOnlyMemory<float> Observation, ReadOnlyMemory<byte> Mask);

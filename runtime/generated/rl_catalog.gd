@@ -4,6 +4,9 @@ extends RefCounted
 ## What the C# catalog holds that GDScript must know without .NET: head ids, layer kernel ids,
 ## activation ids, value kinds. A staleness test regenerates it and compares.
 
+## How the GDScript runtime runs a descriptor. Mirrors GodotRL.Discovery.GdSupport.
+enum GdSupport { NONE, LOWERED, KERNEL }
+
 const HEADS := [&"categorical", &"gaussian"]
 const KERNELS := [&"linear", &"map", &"binary", &"constant", &"concat"]
 const ACTIVATIONS := [&"identity", &"relu", &"tanh", &"sigmoid", &"gelu", &"silu"]

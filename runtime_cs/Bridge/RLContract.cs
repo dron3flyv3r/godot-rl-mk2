@@ -1,10 +1,11 @@
 using Godot;
+using GodotRL.Diagnostics;
 
 namespace GodotRL.Bridge;
 
 /// <summary>
 /// Every name one language uses to reach the other. runtime/rl_contract.gd holds the same names;
-/// tests/godot/test_contract.gd fails when the two differ.
+/// tests/godot/test_contract_parity.gd fails when the two differ.
 /// </summary>
 internal static class RLContract
 {
@@ -14,18 +15,32 @@ internal static class RLContract
         public static readonly StringName Core = "_rl_core";
     }
 
-    /// <summary>Methods of the object <c>_rl_core()</c> returns (the GDScript agent runtime).</summary>
+    /// <summary>
+    /// Methods of the object <c>_rl_core()</c> returns, called once per agent at registration or by game-facing
+    /// facades (<c>RL.add_reward</c>, <c>RL.record</c>), never per tick from C#.
+    /// </summary>
     public static class Core
     {
         public static readonly StringName
-            TickClose = "tick_close", TickBegin = "tick_begin", TickEnd = "tick_end",
-            Decision = "decision", SetActionValues = "set_action_values", SetExternal = "set_external",
-            IsExternal = "is_external", DecideLocally = "decide_locally", EndForReset = "end_for_reset",
-            AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt",
+            SetExternal = "set_external", IsExternal = "is_external",
+            AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt", Record = "record",
             Body = "body", Behavior = "behavior", ModelOverride = "model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
             ParamDraw = "param_draw";
+    }
+
+    /// <summary>
+    /// The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents. Packed results
+    /// are reused between ticks; their slots are <see cref="CloseSlot"/>, <see cref="DecisionSlot"/>,
+    /// <see cref="RecordSlot"/>.
+    /// </summary>
+    public static class Stepper
+    {
+        public static readonly StringName
+            Agents = "agents", SetDrivenExternally = "set_driven_externally",
+            CloseAll = "close_all", BeginAll = "begin_all", ApplyActions = "apply_actions", EndAll = "end_all",
+            TakeRecords = "take_records";
     }
 
     public static class Behavior
@@ -37,7 +52,14 @@ internal static class RLContract
     public static class Meta
     {
         public static readonly StringName AgentOfBody = "_rl_agent", Role = "godot_rl_role",
-            ParamProvider = "godot_rl_param_provider";
+            ParamProvider = "godot_rl_param_provider", GdStepper = "godot_rl_gd_stepper";
+    }
+
+    /// <summary>Keys of the Dictionary a param provider returns for one episode (a <c>ParamDraw</c> plus values).</summary>
+    public static class ParamDraw
+    {
+        public static readonly StringName Stage = "stage", TableVersion = "table_version", Label = "label",
+            Revisit = "revisit", Values = "values";
     }
 
     public static class Group
@@ -52,15 +74,42 @@ internal static class RLContract
 
     public static class DiagnosticCodes
     {
-        public const string AgentUnknownMode = "agent.unknown_mode";
-        public const string ContractDecisionLength = "contract.decision_length";
+        public static readonly DiagnosticCode AgentUnknownMode = new("agent.unknown_mode");
+        public static readonly DiagnosticCode ContractDecisionLength = new("contract.decision_length");
+        public static readonly DiagnosticCode BehaviorDuplicateName = new("behavior.duplicate_name");
     }
 }
 
-/// <summary>Named slots of the packed decision Array. Count is asserted on both sides.</summary>
+/// <summary>
+/// Columns of <c>close_all()</c>'s packed Array: the steps that closed this tick, one entry per closed step.
+/// <c>Agents</c> are stepper indices; <c>FinalObservations</c> holds one observation per truncated step, in order.
+/// </summary>
+internal enum CloseSlot
+{
+    Agents, Rewards, Outcomes, FinalObservations, Episodes,
+    Count,
+}
+
+/// <summary>
+/// Columns of <c>begin_all()</c>'s packed Array: the externally decided agents that decide this tick, observations
+/// and masks concatenated in <c>Agents</c> order, each agent's draw stage and table version (wire form).
+/// </summary>
 internal enum DecisionSlot
 {
-    Observation, Mask, Outcome, Reward, FinalObservation,
-    EpisodeReward, EpisodeLength, SourceTotals, Result, Stage, TableVersion, MemoryReset,
+    Agents, Observations, Masks, Stages, TableVersions,
+    Count,
+}
+
+/// <summary>Slots of one ended episode in <c>CloseSlot.Episodes</c>: the <c>RLEpisodeSummary</c> fields.</summary>
+internal enum EpisodeSlot
+{
+    Agent, Reward, Length, Result, Stage, TableVersion, Sources,
+    Count,
+}
+
+/// <summary>Columns of <c>take_records()</c>: game metrics recorded since the last call, with the recording agent.</summary>
+internal enum RecordSlot
+{
+    Agents, Metrics, Reduces, Values, TableVersions,
     Count,
 }

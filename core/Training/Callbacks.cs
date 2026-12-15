@@ -85,7 +85,10 @@ public sealed class TrainingContext
     public KnobControl<T> Knob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => throw new NotImplementedException();
     public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => throw new NotImplementedException();
     public LossGroup? TryLossGroup(LossGroupKey key) => throw new NotImplementedException();
+    /// <summary>Module traffic across processes (<see cref="SessionOptions.Messages"/>; a local router in one process).</summary>
     public ModuleRouter Messages => throw new NotImplementedException();
+    /// <summary>The run folder; null when the session writes nothing (an outside logger writes next to the run here).</summary>
+    public Session.RunFolder? Folder => throw new NotImplementedException();
     public void Record(Metric metric, float value) => throw new NotImplementedException();
     /// <summary>Ends the run; <c>By</c> is the calling callback's label.</summary>
     public void Finish(FinishKind kind, string detail = "") => throw new NotImplementedException();

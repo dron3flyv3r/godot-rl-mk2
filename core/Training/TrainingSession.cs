@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GodotRL.Curriculum;
+using GodotRL.Distributed;
 using GodotRL.Keys;
 using GodotRL.Seeding;
 using GodotRL.Training.Session;
@@ -9,26 +10,42 @@ namespace GodotRL.Training;
 
 public sealed record SessionOptions
 {
-    /// <summary>0 = no budget.</summary>
-    public long TotalSteps { get; init; }
+    /// <summary>Steps to train for; null = no budget (a stop condition or the user ends the run).</summary>
+    public long? TotalSteps { get; init; }
     public int ProgressEpisodes { get; init; } = 100;
     /// <summary>A reached goal is noted once; training goes on.</summary>
     public bool KeepTrainingAfterGoal { get; init; }
     public bool KeepBest { get; init; } = true;
     public int KeepCheckpoints { get; init; } = 5;
-    /// <summary>Updates; 0 = progress from training episodes.</summary>
-    public int EvaluateEvery { get; init; }
+    /// <summary>Evaluate every this many updates; null = progress comes from training episodes.</summary>
+    public int? EvaluateEvery { get; init; }
     public int EvaluationEpisodes { get; init; } = 10;
     /// <summary>Null: nothing written (tests, quick headless runs).</summary>
     public RunFolder? Folder { get; init; }
     public IEvaluationRunner? Evaluation { get; init; }
     /// <summary>Null: no curriculum (stage <see cref="StageRef.None"/>, table version <see cref="TableVersion.None"/>).</summary>
     public CurriculumDriver? Curriculum { get; init; }
+    /// <summary>
+    /// How progress readings rank for keep-best. Null: the one callback implementing
+    /// <see cref="IProgressRanking"/>, else <c>new DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.
+    /// </summary>
+    public IProgressRanking? Ranking { get; init; }
+    /// <summary>Module traffic across processes; null = a local router (<see cref="ProcessRole.Local"/>).</summary>
+    public ModuleRouter? Messages { get; init; }
 }
 
 /// <summary>
 /// One behavior's run: a state machine with one after-update sequence (<see cref="EndUpdate"/>) and one finish
 /// sequence (<see cref="Finish"/>). Every driver (TrainingLoop, the Academy) goes through it.
+/// <para>Ranking: <see cref="SessionOptions.Ranking"/>, else the one callback implementing
+/// <see cref="IProgressRanking"/> (two is <see cref="CallbackList.ExclusiveConflict"/>), else
+/// <c>DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.</para>
+/// <para>Curriculum (when <see cref="SessionOptions.Curriculum"/> is set): ended episodes go to
+/// <c>CurriculumDriver.OnEpisodeEnded</c>, game metrics to <c>OnMetric</c>, and step 2 of
+/// <see cref="EndUpdate"/> calls <c>AfterUpdate(behavior, totalSteps)</c>. On a stage change the session
+/// writes <c>stage_&lt;n&gt;_complete.rlmodel</c> when the source asks for it, clears the progress window,
+/// starts a new <c>best_stage_&lt;n&gt;</c>, records <c>Std.Metrics.Lesson</c> and calls
+/// <c>OnStageChanged</c> on every callback (the Academy's <c>LessonChanged</c> signal is one).</para>
 /// </summary>
 public sealed class TrainingSession : IDisposable
 {
@@ -37,19 +54,22 @@ public sealed class TrainingSession : IDisposable
 
     public SessionState State => throw new NotImplementedException();
     public bool IsActive => State is SessionState.Preflight or SessionState.Running;
+    public SessionOptions Options => throw new NotImplementedException();
     public FinishReason? Finished => throw new NotImplementedException();
     /// <summary>Null only when the factory failed (<see cref="SessionState.Failed"/>).</summary>
     public ITrainer? Trainer => throw new NotImplementedException();
     public TrainedPolicy Policy => throw new NotImplementedException();
     public TrainingContext Context => throw new NotImplementedException();
+    public IProgressRanking Ranking => throw new NotImplementedException();
 
     public void BeginPreflight() => throw new NotImplementedException();
     public void Begin() => throw new NotImplementedException();
     /// <summary>BeforeUpdate callbacks; false if the run ended.</summary>
     public bool TryBeginUpdate() => throw new NotImplementedException();
     /// <summary>
-    /// 1 progress candidate, 2 curriculum <c>AfterUpdate</c>, 3 speed + metric frame (non-finite → Diverged),
-    /// 4 <c>OnMetrics</c>, 5 run folder, 6 <c>AfterUpdate</c>, 7 progress, 8 budget, 9 evaluation, 10 checkpoint.
+    /// 1 progress candidate, 2 curriculum <c>AfterUpdate</c> (and its stage-change effects), 3 speed + metric
+    /// frame (non-finite → Diverged), 4 <c>OnMetrics</c>, 5 run folder, 6 <c>AfterUpdate</c>, 7 progress,
+    /// 8 budget, 9 evaluation, 10 checkpoint.
     /// </summary>
     public void EndUpdate(in UpdateInfo info) => throw new NotImplementedException();
     /// <summary><see cref="TryBeginUpdate"/>, <c>Trainer.Update</c>, <see cref="EndUpdate"/>.</summary>
@@ -57,6 +77,7 @@ public sealed class TrainingSession : IDisposable
     /// <summary><see cref="UpdateNow"/> when the trainer is ready.</summary>
     public void UpdateIfReady() => throw new NotImplementedException();
     public void OnEpisodeEnded(in EpisodeSummary episode) => throw new NotImplementedException();
+    /// <summary>A game metric from an agent whose draw had <paramref name="version"/>.</summary>
     public void Record(Metric metric, float value, TableVersion version) => throw new NotImplementedException();
     public void OnEvaluated(in EvaluationResult result) => throw new NotImplementedException();
     public void Poll() => throw new NotImplementedException();
@@ -69,7 +90,10 @@ public sealed class TrainingSession : IDisposable
     public void Dispose() => throw new NotImplementedException();
 }
 
-/// <summary>Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays).</summary>
+/// <summary>
+/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). Headless runs have no
+/// curriculum: <see cref="IVectorEnv"/> has no parameter hook.
+/// </summary>
 public sealed class TrainingLoop
 {
     public TrainingLoop(IVectorEnv env, TrainingSession session) => throw new NotImplementedException();
@@ -80,7 +104,8 @@ public sealed class TrainingLoop
     /// <summary>False once the session ended.</summary>
     public bool Step() => throw new NotImplementedException();
 
-    public static TrainResult Run(IVectorEnv env, ITrainerFactory trainer, long totalSteps,
+    /// <summary><paramref name="totalSteps"/>: null = until a callback finishes the run.</summary>
+    public static TrainResult Run(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
         IEnumerable<TrainingCallback>? callbacks = null, SessionOptions? options = null, long seed = 0) =>
         throw new NotImplementedException();
 

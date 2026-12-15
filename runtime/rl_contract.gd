@@ -1,28 +1,25 @@
 @tool
 extends RefCounted
 ## Every name one language uses to reach the other. runtime_cs/Bridge/RLContract.cs holds the same
-## names; tests/godot/test_contract.gd fails when the two differ. Sections in LOCAL are GDScript-only.
+## names; tests/godot/test_contract_parity.gd fails when the two differ. Sections in LOCAL are
+## GDScript-only.
 
-const LOCAL := [&"Msg"]
+const LOCAL := [&"Msg", &"StageRef", &"TableVersion"]
 
 
 class Agent:
 	const CORE := &"_rl_core"
 
 
+## Methods of the object _rl_core() returns, called once per agent at registration or by the game
+## facades (RL.add_reward, RL.record), never per tick from C#.
 class Core:
-	const TICK_CLOSE := &"tick_close"
-	const TICK_BEGIN := &"tick_begin"
-	const TICK_END := &"tick_end"
-	const DECISION := &"decision"
-	const SET_ACTION_VALUES := &"set_action_values"
 	const SET_EXTERNAL := &"set_external"
 	const IS_EXTERNAL := &"is_external"
-	const DECIDE_LOCALLY := &"decide_locally"
-	const END_FOR_RESET := &"end_for_reset"
 	const ADD_REWARD := &"add_reward"
 	const END_EPISODE := &"end_episode"
 	const INTERRUPT := &"interrupt"
+	const RECORD := &"record"
 	const BODY := &"body"
 	const BEHAVIOR := &"behavior"
 	const MODEL_OVERRIDE := &"model_override"
@@ -32,6 +29,17 @@ class Core:
 	const ACTION_SPEC := &"action_spec"
 	const OBSERVATION_SPEC := &"observation_spec"
 	const PARAM_DRAW := &"param_draw"
+
+
+## The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents.
+class Stepper:
+	const AGENTS := &"agents"
+	const SET_DRIVEN_EXTERNALLY := &"set_driven_externally"
+	const CLOSE_ALL := &"close_all"
+	const BEGIN_ALL := &"begin_all"
+	const APPLY_ACTIONS := &"apply_actions"
+	const END_ALL := &"end_all"
+	const TAKE_RECORDS := &"take_records"
 
 
 class Behavior:
@@ -45,9 +53,21 @@ class Behavior:
 class Meta:
 	const AGENT_OF_BODY := &"_rl_agent"
 	const ROLE := &"godot_rl_role"
-	## A Callable the Academy registers while a curriculum runs: (agent: Node) -> Dictionary of drawn
-	## values. The agent runtime calls it after the environment reset, before _on_episode_begin().
+	## A Callable the Academy registers while a curriculum runs: (agent: Node) -> Dictionary with the
+	## ParamDraw keys. The agent runtime calls it after the environment reset, before
+	## _on_episode_begin().
 	const PARAM_PROVIDER := &"godot_rl_param_provider"
+	## The GDScript stepper node, created by the first GDScript agent.
+	const GD_STEPPER := &"godot_rl_gd_stepper"
+
+
+## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> value).
+class ParamDraw:
+	const STAGE := &"stage"
+	const TABLE_VERSION := &"table_version"
+	const LABEL := &"label"
+	const REVISIT := &"revisit"
+	const VALUES := &"values"
 
 
 class Group:
@@ -61,11 +81,31 @@ class Scripts:
 class DiagnosticCodes:
 	const AGENT_UNKNOWN_MODE := &"agent.unknown_mode"
 	const CONTRACT_DECISION_LENGTH := &"contract.decision_length"
+	const BEHAVIOR_DUPLICATE_NAME := &"behavior.duplicate_name"
 
 
-## Named slots of the packed decision Array. COUNT is asserted on both sides.
-enum DecisionSlot { OBSERVATION, MASK, OUTCOME, REWARD, FINAL_OBSERVATION, EPISODE_REWARD,
-		EPISODE_LENGTH, SOURCE_TOTALS, RESULT, STAGE, TABLE_VERSION, MEMORY_RESET, COUNT }
+## GodotRL.Curriculum.StageRef.None.Index: no curriculum stage.
+class StageRef:
+	const NONE := -1
+
+
+## GodotRL.Curriculum.TableVersion.None.ToWire(): no curriculum table. GDScript carries the wire int as
+## it came from the draw and never interprets it.
+class TableVersion:
+	const NONE := 0
+
+
+## Columns of close_all()'s packed Array: the steps that closed this tick.
+enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, COUNT }
+
+## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick.
+enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, STAGES, TABLE_VERSIONS, COUNT }
+
+## Slots of one ended episode in CloseSlot.EPISODES (the RLEpisodeSummary fields).
+enum EpisodeSlot { AGENT, REWARD, LENGTH, RESULT, STAGE, TABLE_VERSION, SOURCES, COUNT }
+
+## Columns of take_records(): game metrics recorded since the last call.
+enum RecordSlot { AGENTS, METRICS, REDUCES, VALUES, TABLE_VERSIONS, COUNT }
 
 ## Mirrors GodotRL.Training.StepOutcome.
 enum StepOutcome { CONTINUED, TERMINATED, TRUNCATED }

@@ -8,7 +8,8 @@ var model: RLModel
 var diagnostics: Array[RLDiagnostic] = []
 
 
-## The node's weights of parameter `name` (its {offset, count} block).
+## The node's weights of parameter `name` (its {offset, count} block). Kernels name their parameters
+## with consts equal to the C# ParamSpec names (LinearKernel.WEIGHT == Linear.Weight.Name).
 func weights(name: StringName) -> PackedFloat32Array:
 	push_error("RLKernelSetup.weights: not implemented")
 	return PackedFloat32Array()

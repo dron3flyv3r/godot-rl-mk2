@@ -26,7 +26,6 @@ public sealed class AlgorithmKind : Descriptor
     public override string Label => Traits.Label;
     /// <summary>The generated Inspector resource: <c>"RL" + ConfigType.Name</c> (RLPpoConfig).</summary>
     public string LeafName => "RL" + ConfigType.Name;
-    public Data.LearningMode Learning => typeof(Data.Rollout).IsAssignableFrom(StoreType) ? Data.LearningMode.OnPolicy : Data.LearningMode.OffPolicy;
 
     /// <summary>Calls the <c>(TConfig, AlgorithmSetup)</c> constructor.</summary>
     public Algorithm Create(AlgorithmConfig config, AlgorithmSetup setup) => throw new NotImplementedException();

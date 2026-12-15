@@ -16,4 +16,6 @@ var labels := PackedStringArray()
 var choice_values := PackedInt64Array()
 ## An RLChoice / RLToggle handle.
 var maskable := false
+## The head id chosen through RLActionSet._rl_head_for(); empty = the default head for the branch kind.
+var head: StringName
 var default_value: Variant

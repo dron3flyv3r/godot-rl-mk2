@@ -12,9 +12,10 @@ static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -
 	return null
 
 
-## observations [rows * obs], masks [rows * mask] -> actions [rows * values] in agent units.
+## observations [rows * obs], masks [rows * mask] -> actions [rows * values] in agent units. With
+## memory, reads `state` [rows * graph.state_size]; the next state is graph.next_state().
 func act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, deterministic: bool,
-		temperature: float, rng: RandomNumberGenerator) -> PackedFloat32Array:
+		temperature: float, rng: RandomNumberGenerator, state := PackedFloat64Array()) -> PackedFloat32Array:
 	push_error("RLPolicy.act: not implemented")
 	return PackedFloat32Array()
 

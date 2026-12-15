@@ -9,10 +9,15 @@ public readonly record struct SourceTotal(RewardSource Source, float Total);
 
 /// <summary>
 /// The record every producer makes and every consumer reads unchanged. <see cref="Sources"/> is valid during
-/// the call only.
+/// the call only. Workers ship summaries to the learner with <see cref="Write"/>/<see cref="Read"/>.
 /// </summary>
 public readonly record struct EpisodeSummary(int Agent, float Reward, int Length, EpisodeResult Result,
-    StageRef Stage, TableVersion TableVersion, ReadOnlyMemory<SourceTotal> Sources);
+    StageRef Stage, TableVersion TableVersion, ReadOnlyMemory<SourceTotal> Sources)
+{
+    public void Write(State.StateWriter w) => throw new NotImplementedException();
+    /// <summary>Sources resolve through <c>KeyIndex.ResolveRewardSource</c>; the result owns its sources array.</summary>
+    public static EpisodeSummary Read(State.StateReader r) => throw new NotImplementedException();
+}
 
 /// <summary>A ring of recent episodes with running sums.</summary>
 public sealed class EpisodeWindow

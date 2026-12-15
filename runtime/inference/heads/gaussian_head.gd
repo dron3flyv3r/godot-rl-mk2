@@ -19,7 +19,7 @@ func value_size() -> int:
 	return branch.size
 
 
-func act(parameters: PackedFloat32Array, p_offset: int, mask: PackedByteArray, m_offset: int,
+func act(parameters: PackedFloat64Array, p_offset: int, mask: PackedByteArray, m_offset: int,
 		deterministic: bool, temperature: float, rng: RandomNumberGenerator,
 		action: PackedFloat32Array, a_offset: int) -> void:
 	push_error("gaussian_head.act: not implemented")

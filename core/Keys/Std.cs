@@ -8,17 +8,17 @@ public static class Std
 {
     public static class Columns
     {
-        public static readonly StepColumn<float> Observation = new("observation", width: 0);
-        public static readonly StepColumn<float> Action = new("action", width: 0);
-        public static readonly StepColumn<byte> Mask = new("mask", width: 0);
+        public static readonly StepColumn<float> Observation = StepColumn<float>.SpecWidth("observation");
+        public static readonly StepColumn<float> Action = StepColumn<float>.SpecWidth("action");
+        public static readonly StepColumn<byte> Mask = StepColumn<byte>.SpecWidth("mask");
         public static readonly StepColumn<float> Reward = new("reward");
         public static readonly StepColumn<StepOutcome> Outcome = new("outcome");
         public static readonly StepColumn<int> Agent = new("agent");
         public static readonly StepColumn<int> Source = new("source");
         public static readonly StepColumn<byte> Start = new("start");
-        public static readonly StepColumn<float> State = new("state", width: 0);
-        public static readonly StepColumn<float> NextObservation = new("next_observation", width: 0);
-        public static readonly StepColumn<float> FinalObservation = new("final_observation", width: 0);
+        public static readonly StepColumn<float> State = StepColumn<float>.SpecWidth("state");
+        public static readonly StepColumn<float> NextObservation = StepColumn<float>.SpecWidth("next_observation");
+        public static readonly StepColumn<float> FinalObservation = StepColumn<float>.SpecWidth("final_observation");
         public static readonly StepColumn<byte> MemoryReset = new("memory_reset");
         public static readonly StepColumn<int> Binding = new("binding");
         public static readonly StepColumn<float> LogProb = new("log_prob");
@@ -59,9 +59,9 @@ public static class Std
 
     public static class Heads
     {
-        public static readonly Head Policy = new("policy", exported: true, branch: BranchGroup.Actor);
-        public static readonly Head Value = new("value", size: 1, stored: true, branch: BranchGroup.Critic);
-        public static readonly Head Q = new("q", size: 1, branch: BranchGroup.Critic, extraInputs: [ObservationKey.Action]);
+        public static readonly Head Policy = Head.FromActions("policy", exported: true, branch: BranchGroup.Actor);
+        public static readonly Head Value = new("value", 1, stored: true, branch: BranchGroup.Critic);
+        public static readonly Head Q = new("q", 1, branch: BranchGroup.Critic, extraInputs: [ObservationKey.Action]);
     }
 
     public static class Rewards

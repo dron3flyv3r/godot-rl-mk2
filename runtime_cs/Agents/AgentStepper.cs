@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using GodotRL.Bridge;
 using GodotRL.Training;
 
-namespace GodotRL.Agents;
+namespace GodotRL.Bridge;
 
 /// <summary>
-/// Drives every claimed agent in two phases per physics tick (close all, then begin/decide/end), after
-/// all game code (priority <see cref="Priority"/>). Decisions go to the behavior's <see cref="IDecider"/>.
+/// Drives every registered agent in two phases per physics tick (close all, then begin/decide/end), after all
+/// game code (priority <see cref="Priority"/>). GDScript agents go through <see cref="GdStepperProxy"/> in
+/// batches; decisions go to each behavior's <see cref="IDecider"/> as one <c>DecisionBatch</c>.
 /// </summary>
 internal sealed partial class AgentStepper : Node
 {

@@ -12,7 +12,7 @@ public abstract class Setting : Key
         DefaultValue = defaultValue;
         Min = min;
         Max = max;
-        Column = new StepColumn<float>("setting/" + name);
+        Column = StepColumn<float>.Derived("setting/" + name, 1, Label);
     }
 
     public ScalarKind Kind { get; }

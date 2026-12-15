@@ -1,9 +1,21 @@
-using GodotRL.Policies;
+using System;
+using System.Collections.Generic;
+using GodotRL.Keys;
+using GodotRL.Tensors;
 using GodotRL.Seeding;
 
 namespace GodotRL.NN;
 
 public enum ForwardMode : byte { Acting, Updating }
+
+/// <summary>Per-row values of policy settings (temperature and outside settings), [rows] each.</summary>
+public sealed class SettingValues
+{
+    public SettingValues(IReadOnlyList<Setting> settings) => throw new NotImplementedException();
+    public IReadOnlyList<Setting> Settings => throw new NotImplementedException();
+    public Tensor this[Setting setting] => throw new NotImplementedException();
+    public bool Has(Setting setting) => throw new NotImplementedException();
+}
 
 /// <summary>Per-call context: train/eval is a property of the call, never a flag on the module tree.</summary>
 public readonly struct ForwardContext

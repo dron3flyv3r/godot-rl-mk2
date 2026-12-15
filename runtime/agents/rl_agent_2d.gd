@@ -1,13 +1,15 @@
 @tool
 class_name RLAgent2D
 extends Node2D
-## A learning agent in 2D. Agent API shared by RLAgent and RLAgent2D; both delegate to agent_runtime.gd. The 3D variant
-## is generated from this file later (same body, different base).
+## A learning agent in 2D. Agent API shared by RLAgent and RLAgent2D; both delegate to agent_runtime.gd.
+## Its enums are RLAgent's (RLAgent.EpisodeResult, RLAgent.EndRequest). The 3D variant is generated
+## from this file later (same body, different base). The agent's body is the game's own node: a
+## subclass declares it typed, e.g. @onready var body := get_parent() as CharacterBody2D.
 
 const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
 
 @export var behavior: RLBehavior
-## 0 = no limit; reaching it truncates the episode.
+## Truncate the episode after this many steps; 0 = no limit.
 @export_range(0, 100000, 1) var max_steps := 0
 ## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
 @export_range(0.0, 1.0, 0.0001) var step_penalty := 0.0
@@ -18,6 +20,17 @@ const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtim
 @export var components: Array[RLAgentComponent] = []
 
 var _runtime := AgentRuntime.new(self)
+
+
+## Registration with the stepper. A notification, not _ready(), so a subclass's _ready() without
+## super() cannot skip it.
+func _notification(what: int) -> void:
+	if Engine.is_editor_hint():
+		return
+	if what == NOTIFICATION_ENTER_TREE:
+		_runtime.entered_tree()
+	elif what == NOTIFICATION_EXIT_TREE:
+		_runtime.exited_tree()
 
 
 ## The one protocol member steppers call.
@@ -59,7 +72,8 @@ func add_reward(amount: float, source: RLRewardSource = null) -> void:
 	_runtime.add_reward(amount, source)
 
 
-func end_episode(result: int = 0) -> void:
+## Ends the episode at the end of this step (terminal: no value bootstrap).
+func end_episode(result: RLAgent.EpisodeResult = RLAgent.EpisodeResult.NONE) -> void:
 	_runtime.end_episode(result)
 
 
@@ -74,7 +88,3 @@ func get_episode_steps() -> int:
 
 func get_episode_reward() -> float:
 	return _runtime.episode_reward()
-
-
-## Same values as RLAgent.EpisodeResult.
-enum EpisodeResult { NONE, SUCCESS, FAILURE }

@@ -44,6 +44,7 @@ public sealed class ModelFile
     public static readonly DiagnosticCode TooOld = new("model.too_old");
     public static readonly DiagnosticCode Truncated = new("model.truncated");
     public static readonly DiagnosticCode BadHeader = new("model.bad_header");
+    public static readonly DiagnosticCode Unreadable = new("model.unreadable");
 
     public ModelFile(ModelHeader header, float[] weights)
     {

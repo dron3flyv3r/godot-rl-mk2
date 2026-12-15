@@ -1,8 +1,9 @@
 using System;
 using Godot;
 using GodotRL.Config;
+using GodotRL.Diagnostics;
 
-namespace GodotRL.Training.Config;
+namespace GodotRL;
 
 /// <summary>
 /// The Inspector face of an <see cref="AlgorithmConfig"/>. Each leaf (<c>RLPpoConfig</c>) is generated from the
@@ -11,6 +12,9 @@ namespace GodotRL.Training.Config;
 [GlobalClass]
 public abstract partial class RLAlgorithmConfig : Resource
 {
-    /// <summary>The core config with the Inspector's values.</summary>
-    public abstract AlgorithmConfig ToConfig();
+    /// <summary>The core config with the Inspector's values; problems go to <paramref name="diagnostics"/>.</summary>
+    public AlgorithmConfig ToCore(DiagnosticList diagnostics) => throw new NotImplementedException();
+
+    /// <summary>Generated per leaf: the record with every exported value.</summary>
+    protected abstract AlgorithmConfig CreateCore(DiagnosticList diagnostics);
 }

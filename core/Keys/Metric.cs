@@ -15,7 +15,10 @@ public sealed class Metric : Key
     public const string GamePrefix = "game/";
 
     public Metric(string name, MetricGroup group, MetricFormat format = MetricFormat.Number,
-                  Reduce reduce = Reduce.Mean, string? label = null) : base(name, label)
+                  Reduce reduce = Reduce.Mean, string? label = null) : this(name, group, format, reduce, label, KeyNameRules.Path) { }
+
+    Metric(string name, MetricGroup group, MetricFormat format, Reduce reduce, string? label, KeyNameRules rules)
+        : base(name, label, rules)
     {
         Group = group;
         Format = format;
@@ -28,8 +31,15 @@ public sealed class Metric : Key
 
     /// <summary>A game metric, written under <c>game/</c>.</summary>
     public static Metric Game(string name, Reduce reduce = Reduce.Mean, MetricFormat format = MetricFormat.Number,
-                              string? label = null) =>
-        new(GamePrefix + name, MetricGroup.Game, format, reduce, label);
+                              string? label = null)
+    {
+        KeyName.Check(name, KeyNameRules.Path);
+        return new(GamePrefix + name, MetricGroup.Game, format, reduce, label, KeyNameRules.Derived);
+    }
+
+    /// <summary>A metric named after another key (<c>knob/&lt;name&gt;</c>, <c>reward/&lt;name&gt;</c>).</summary>
+    internal static Metric Derived(string name, MetricGroup group, MetricFormat format, Reduce reduce, string? label) =>
+        new(name, group, format, reduce, label, KeyNameRules.Derived);
 
     /// <summary>Prototypes only; plugin code, samples and guides declare their metrics once.</summary>
     public static implicit operator Metric(string name) => Game(name);

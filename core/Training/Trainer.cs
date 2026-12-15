@@ -60,8 +60,8 @@ public sealed record TrainerContext(ObservationSpec Observation, ActionSpec Acti
     public IReadOnlyList<StepTransform> Transforms { get; init; } = [];
     /// <summary>The behavior's compiled network; null = the config's default template.</summary>
     public NetworkGraph? Network { get; init; }
-    /// <summary>Run length; the source of <see cref="Config.TrainingClock"/>.</summary>
-    public long TotalSteps { get; init; }
+    /// <summary>Run length (null = no budget); the source of <see cref="Config.TrainingClock"/>.</summary>
+    public long? TotalSteps { get; init; }
 }
 
 /// <summary>A batch of environments stepped together, Godot-free (tests, headless research).</summary>

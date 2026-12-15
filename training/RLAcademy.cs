@@ -1,17 +1,19 @@
 using System;
 using Godot;
-using GodotRL.Training.Academy;
+using GodotRL.Academy;
 
-namespace GodotRL.Training;
+namespace GodotRL;
 
 /// <summary>
-/// Trains the behaviors of the agents in its scene. Delegates to <see cref="EngineSpeed"/>,
-/// <see cref="AgentRegistry"/> and <see cref="SessionSet"/>; runs before game code (priority -1).
+/// Trains the behaviors of the agents in its scene: one <c>TrainingSession</c> per behavior. Delegates to
+/// <see cref="EngineSpeed"/>, <see cref="AgentRegistry"/> and <see cref="SessionSet"/>; runs before game code
+/// (priority -1). On entering the tree (before any node's <c>_ready</c>) it calls each child
+/// <see cref="RLAcademyModule.ConfigureRun"/>; again with a fresh <see cref="RunSetup"/> after preflight.
 /// </summary>
 [GlobalClass]
 public partial class RLAcademy : Node
 {
-    [Export(PropertyHint.Range, "0,100000000,1000")] public long TotalSteps { get; set; } = 1_000_000;
+    [Export(PropertyHint.Range, "1,100000000,1000")] public long TotalSteps { get; set; } = 1_000_000;
     [Export(PropertyHint.Range, "1,100,1")] public float TimeScale { get; set; } = 1f;
     [Export] public long Seed { get; set; }
     [Export(PropertyHint.Dir)] public string RunsFolder { get; set; } = "user://runs";

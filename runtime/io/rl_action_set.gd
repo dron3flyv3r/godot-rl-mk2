@@ -10,6 +10,13 @@ func schema() -> RLSchema:
 	return RLSchema.of(get_script())
 
 
+## Override to pick a non-default head for a field: return the RLHeadKernel script whose id() names
+## the head (e.g. an outside Beta head for a bounded continuous field). null = the default head.
+## Read once, when the schema is built.
+func _rl_head_for(_field: StringName) -> Script:
+	return null
+
+
 ## Writes the decided values (agent units) into the fields.
 func set_values(values: PackedFloat32Array) -> void:
 	push_error("RLActionSet.set_values: not implemented")

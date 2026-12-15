@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 using GodotRL.Fields;
 using GodotRL.Keys;
 using GodotRL.Seeding;
@@ -17,30 +18,65 @@ public readonly record struct StageRef(int Index)
 }
 
 /// <summary>
-/// The version of the table an episode drew from. <see cref="None"/>: no curriculum. Pinned tables (a preview)
-/// never count for goals.
+/// The version of the table an episode drew from: a controller's table <c>n</c>, or a preview pin <c>n</c>.
+/// <see cref="None"/>: no curriculum. Pinned tables never count for goals. GDScript carries the
+/// <see cref="ToWire"/> value opaquely (from the draw into the decision array and the episode summary).
 /// </summary>
 public readonly record struct TableVersion
 {
-    const int PinnedBit = 1 << 30;
+    TableVersion(int number, bool pinned)
+    {
+        Number = number;
+        IsPinned = pinned;
+    }
 
-    TableVersion(int value) => Value = value;
-
-    /// <summary>0 = none; positive = a controller's table; with the pinned bit = a preview pin.</summary>
-    public int Value { get; }
+    /// <summary>0 = none; otherwise the table's number, counted per source.</summary>
+    public int Number { get; }
+    public bool IsPinned { get; }
     public static TableVersion None => default;
-    public static TableVersion Controller(int n) => n >= 1 ? new(n) : throw new ArgumentOutOfRangeException(nameof(n));
-    public static TableVersion Pinned(int n) => n >= 1 ? new(n | PinnedBit) : throw new ArgumentOutOfRangeException(nameof(n));
-    public static TableVersion FromValue(int value) => new(value);
-    public bool IsNone => Value == 0;
-    public bool CountsForGoals => Value > 0 && (Value & PinnedBit) == 0;
+    public static TableVersion Controller(int n) => n >= 1 ? new(n, false) : throw new ArgumentOutOfRangeException(nameof(n));
+    public static TableVersion Pinned(int n) => n >= 1 ? new(n, true) : throw new ArgumentOutOfRangeException(nameof(n));
+    public bool IsNone => Number == 0;
+    public bool CountsForGoals => Number > 0 && !IsPinned;
+
+    /// <summary>One int for the wire and GDScript: <c>n</c> for a controller table, <c>-n</c> for a pin, 0 for none.</summary>
+    public int ToWire() => IsPinned ? -Number : Number;
+    public static TableVersion FromWire(int value) => value switch
+    {
+        0 => None,
+        > 0 => Controller(value),
+        _ => Pinned(-value),
+    };
+}
+
+/// <summary>
+/// What an agent's episode drew, besides the values: the stage, the table version, the table's label and
+/// whether this is a revisit of an earlier stage. Crosses to GDScript under <c>RLContract.ParamDraw</c> keys.
+/// </summary>
+public readonly record struct ParamDraw(StageRef Stage, TableVersion Version, string Label, bool Revisit)
+{
+    public static ParamDraw None => new(StageRef.None, TableVersion.None, "", false);
+}
+
+/// <summary>
+/// Descriptor of a draw kind (constant, range, choice, ramp, or an outside one), found by the catalog. Reads a
+/// distribution back from a checkpoint or a worker's table.
+/// </summary>
+public abstract class ParamDistributionKind : Descriptor
+{
+    public abstract bool Accepts(FieldSlot field);
+    public abstract ParamDistribution Read(StateReader r, FieldSlot field, DiagnosticList diagnostics);
 }
 
 /// <summary>How one task parameter is drawn per episode (a fixed value, a range, choices, a ramp).</summary>
 public abstract class ParamDistribution
 {
-    public abstract float Draw(Rng rng);
+    public abstract ParamDistributionKind Kind { get; }
+    /// <summary>Writes the field's flat values (a vector2 field writes two).</summary>
+    public abstract void Draw(Rng rng, Span<float> into);
     public abstract string Describe();
+    /// <summary>The kind's id is written by the table; this writes the rest.</summary>
+    public abstract void Write(StateWriter w);
 }
 
 /// <summary>
@@ -65,11 +101,12 @@ public sealed class ParamTable
     public IReadOnlyList<ParamDistribution> Values { get; }
     public bool IsRevisit { get; init; }
 
-    /// <summary>One episode's values, in field order, into <paramref name="values"/>.</summary>
-    public void Draw(Rng rng, Span<float> values) => throw new NotImplementedException();
+    /// <summary>One episode's values, in field order, into <paramref name="values"/> (<c>Fields.Size</c> floats).</summary>
+    public ParamDraw Draw(Rng rng, Span<float> values) => throw new NotImplementedException();
     public ParamTable WithVersion(TableVersion version) => throw new NotImplementedException();
     public void Write(StateWriter w) => throw new NotImplementedException();
-    public static ParamTable Read(StateReader r, FieldSchema fields) => throw new NotImplementedException();
+    /// <summary>Kinds resolve through <c>Catalog&lt;ParamDistributionKind&gt;</c> (a file boundary).</summary>
+    public static ParamTable Read(StateReader r, FieldSchema fields, DiagnosticList diagnostics) => throw new NotImplementedException();
 }
 
 /// <summary>What a controller is built with: the parameter fields and its seed stream (<c>curriculum</c>).</summary>
@@ -78,12 +115,16 @@ public sealed record CurriculumSetup(FieldSchema Fields, SeedSequence Seeds, Dia
 /// <summary>What a controller sees at an update: episodes and metrics since the last one (current table only), steps.</summary>
 public sealed class CurriculumContext
 {
-    internal CurriculumContext() { }
+    public CurriculumContext() { }
     public IReadOnlyList<EpisodeSummary> Episodes => throw new NotImplementedException();
     public MetricFrame Metrics => throw new NotImplementedException();
     public long Steps => throw new NotImplementedException();
+    /// <summary>Total steps per behavior, accumulated by the driver from each session's <c>AfterUpdate</c>.</summary>
     public IReadOnlyDictionary<string, long> StepsByBehavior => throw new NotImplementedException();
-    internal void Clear() => throw new NotImplementedException();
+    public void Add(in EpisodeSummary episode) => throw new NotImplementedException();
+    public void Add(Metric metric, float value) => throw new NotImplementedException();
+    public void SetSteps(string behavior, long totalSteps) => throw new NotImplementedException();
+    public void Clear() => throw new NotImplementedException();
 }
 
 /// <summary>The researcher hook: owns the current table and decides when it changes.</summary>
@@ -128,14 +169,20 @@ public sealed class CurriculumDriver : IStateful
     public StageRef Stage => throw new NotImplementedException();
     /// <summary>What draws use now.</summary>
     public ParamTable? Table => throw new NotImplementedException();
+    public FieldSchema Fields => throw new NotImplementedException();
+    /// <summary>One episode's draw from <see cref="Table"/>: values into <paramref name="values"/>, the rest returned.</summary>
+    public ParamDraw Draw(Rng rng, Span<float> values) => throw new NotImplementedException();
     public int StageCount => throw new NotImplementedException();
     public bool IsFinalStage(StageRef stage) => throw new NotImplementedException();
     public bool IsCurrent(StageRef stage) => throw new NotImplementedException();
     public void OnEpisodeEnded(in EpisodeSummary episode) => throw new NotImplementedException();
     /// <summary>Filtered by <see cref="IParameterSource.ControllerMetrics"/>; stale and pinned versions dropped.</summary>
     public void OnMetric(Metric metric, float value, TableVersion version) => throw new NotImplementedException();
-    /// <summary>The new stage when it changed, else null.</summary>
-    public StageRef? AfterUpdate(IReadOnlyDictionary<string, long> stepsByBehavior) => throw new NotImplementedException();
+    /// <summary>
+    /// After one behavior's update: records its total steps (the driver accumulates across sessions), feeds the
+    /// controller and returns the new stage when it changed, else null.
+    /// </summary>
+    public StageRef? AfterUpdate(string behavior, long totalSteps) => throw new NotImplementedException();
     public Diagnostic? Pin(StageRef stage) => throw new NotImplementedException();
     /// <summary>Raised after a stage change (the session calls <c>OnStageChanged</c> on callbacks).</summary>
     public event Action<StageRef>? StageChanged;

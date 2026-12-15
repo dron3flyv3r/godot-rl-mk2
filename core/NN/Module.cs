@@ -35,6 +35,11 @@ public abstract class Module : IStateful
     /// <summary>Bumps when the tree's parts change; an optimizer stops with <c>nn.params_changed</c> if it moved.</summary>
     public int Version => throw new NotImplementedException();
 
+    /// <summary>Copies every named tensor of <paramref name="source"/> (same structure): a hard target-network update.</summary>
+    public void CopyFrom(Module source) => throw new NotImplementedException();
+    /// <summary><c>this = (1 - tau) · this + tau · source</c> over every named tensor: a Polyak target update.</summary>
+    public void LerpFrom(Module source, float tau) => throw new NotImplementedException();
+
     public void Save(StateWriter w) => throw new NotImplementedException();
     public void Load(StateReader r) => throw new NotImplementedException();
 

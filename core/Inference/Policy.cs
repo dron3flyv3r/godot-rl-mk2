@@ -25,20 +25,32 @@ public sealed class Policy
     public static Policy Load(string path, DiagnosticList diagnostics) => throw new NotImplementedException();
     public static Policy From(ModelFile model, DiagnosticList diagnostics) => throw new NotImplementedException();
 
-    /// <summary>Observations [rows, obs] and masks to actions in agent units [rows, values].</summary>
-    public void Act(ReadOnlySpan<float> observations, ReadOnlySpan<byte> masks, int rows, in ActMode mode, Rng rng, Span<float> actions) =>
+    /// <summary>Floats of one agent's memory state (<see cref="KernelGraph.StateSize"/>); 0 without memory.</summary>
+    public int StateSize => Graph.StateSize;
+
+    /// <summary>
+    /// Observations [rows, obs] and masks to actions in agent units [rows, values]. With memory, reads
+    /// <paramref name="state"/> and writes <paramref name="nextState"/> ([rows, StateSize]; empty without).
+    /// </summary>
+    public void Act(ReadOnlySpan<float> observations, ReadOnlySpan<byte> masks, ReadOnlySpan<float> state, Span<float> nextState,
+                    int rows, in ActMode mode, Rng rng, Span<float> actions) =>
         throw new NotImplementedException();
 
     /// <summary>The policy head's parameter rows (logits, means and log stds) for previews and Verify.</summary>
     public void Parameters(ReadOnlySpan<float> observations, int rows, Span<float> parameters) => throw new NotImplementedException();
 }
 
-/// <summary>One agent's convenience wrapper: holds its row buffers and rng.</summary>
+/// <summary>One agent's use of a policy: its row buffers, rng, settings and its own memory state.</summary>
 public sealed class PolicyAgent
 {
     public PolicyAgent(Policy policy, Rng rng) => throw new NotImplementedException();
 
     public Policy Policy => throw new NotImplementedException();
     public ActMode Mode { get; set; } = ActMode.Deterministic;
+    /// <summary>The agent's memory state; empty without memory.</summary>
+    public ReadOnlySpan<float> State => throw new NotImplementedException();
+    /// <summary>Acts and keeps the next state.</summary>
     public ReadOnlySpan<float> Act(ReadOnlySpan<float> observation, ReadOnlySpan<byte> mask) => throw new NotImplementedException();
+    /// <summary>A fresh state at an episode start (the agent's memory reset).</summary>
+    public void ResetMemory() => throw new NotImplementedException();
 }

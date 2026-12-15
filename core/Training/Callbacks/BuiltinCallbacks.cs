@@ -42,7 +42,10 @@ public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
     public override void OnMetrics(MetricFrame frame, TrainingContext ctx) => throw new NotImplementedException();
 }
 
-/// <summary>Writes each update's metric frame as a CSV row (header from the first frame's metrics).</summary>
+/// <summary>
+/// Writes each update's metric frame as long-format CSV rows <c>step,metric,value</c>, so metrics that start
+/// later (evaluation, curriculum, <c>param/…</c>) are never dropped or misaligned.
+/// </summary>
 public sealed class CsvMetrics(string path) : TrainingCallback
 {
     public string Path { get; } = path;

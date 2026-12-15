@@ -1,21 +1,36 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using GodotRL.Curriculum;
+using GodotRL.Distributed;
+using GodotRL.Keys;
 using GodotRL.Training;
 
 namespace GodotRL;
 
-/// <summary>C# entry points for game code.</summary>
+/// <summary>
+/// C# entry points for game code; the same facade as GDScript's <c>RL</c>. Each call finds the node's agent
+/// (the node itself or its nearest agent ancestor) and goes through the agent's <c>_rl_core()</c>.
+/// </summary>
 public static class RL
 {
     /// <summary>Headless training from a test scene: forwards to <see cref="TrainingLoop.Run"/>.</summary>
-    public static TrainResult Train(IVectorEnv env, ITrainerFactory trainer, long totalSteps,
+    public static TrainResult Train(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
         IEnumerable<TrainingCallback>? callbacks = null) => TrainingLoop.Run(env, trainer, totalSteps, callbacks);
 
+    /// <summary>Adds reward to the agent of <paramref name="node"/> (<c>Std.Rewards.Unlabeled</c> without a source).</summary>
+    public static void AddReward(Node node, float amount, RewardSource? source = null) => throw new NotImplementedException();
+    /// <summary>Ends the episode of the agent of <paramref name="node"/> at the end of this step.</summary>
+    public static void EndEpisode(Node node, EpisodeResult result = EpisodeResult.None) => throw new NotImplementedException();
+    /// <summary>Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.</summary>
+    public static void Interrupt(Node node) => throw new NotImplementedException();
+    /// <summary>A game metric (<c>game/…</c>), tagged with the agent's draw version for the curriculum.</summary>
+    public static void Record(Node node, Metric metric, float value) => throw new NotImplementedException();
+    /// <summary>The agent node of <paramref name="node"/> (itself or its nearest agent ancestor); null when none.</summary>
+    public static Node? AgentOf(Node node) => throw new NotImplementedException();
+    /// <summary>The <c>RLEnvironment</c> above <paramref name="node"/>; null when none.</summary>
+    public static Node? EnvironmentOf(Node node) => throw new NotImplementedException();
+    /// <summary>This process's role; <see cref="ProcessRole.None"/> without an Academy.</summary>
+    public static ProcessRole Role => throw new NotImplementedException();
     /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed).</summary>
     public static RandomNumberGenerator RngFor(Node node) => throw new NotImplementedException();
-
-    /// <summary>The curriculum stage the node's agent is in; <see cref="StageRef.None"/> without one.</summary>
-    public static StageRef GetLesson(Node node) => throw new NotImplementedException();
 }

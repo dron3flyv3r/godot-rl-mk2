@@ -1,0 +1,32 @@
+<Project>
+  <!--
+    The GodotRL core: plain C#, no Godot. Its own assembly so it is always compiled with
+    optimizations, also when the game runs as a Debug build from the editor. The game's .csproj
+    references this project and removes these sources from its own compilation.
+    Build output goes under the project's .godot/ folder, so nothing appears in res://addons.
+  -->
+  <PropertyGroup>
+    <GodotRLBuildRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../.godot/mono/godot_rl_core/'))</GodotRLBuildRoot>
+    <BaseIntermediateOutputPath>$(GodotRLBuildRoot)obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>GodotRL.Core</AssemblyName>
+    <RootNamespace>GodotRL</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Always optimized, in every configuration (Debug, ExportDebug, ExportRelease, ...). -->
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <OutputPath>$(GodotRLBuildRoot)bin/$(Configuration)/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- The core tests build it with GodotRLStrict=true: warnings are errors there, never in a game's build. -->
+    <TreatWarningsAsErrors Condition="'$(GodotRLStrict)' == 'true'">true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GodotRL.Core.Tests" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

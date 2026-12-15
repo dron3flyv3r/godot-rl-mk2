@@ -24,7 +24,8 @@ public sealed record DeviceInfo(string Name, string Kind, int Threads);
 /// <summary>
 /// The storage-level compute seam. Tensor ops work out shapes, then call these primitives. A device that
 /// lacks an op returns false from <see cref="Supports"/>; fused paths are capability interfaces
-/// (<see cref="IFusedAdam"/>), never virtuals here.
+/// (<see cref="IFusedAdam"/>), never virtuals here. An op family the primitives do not cover (an outside conv)
+/// asks <see cref="TryRun"/> first and falls back to its own composition when the device declines.
 /// </summary>
 public abstract class Device
 {
@@ -70,6 +71,12 @@ public abstract class Device
                                                int sourceStride, int sourceOffset, int destinationStride, int destinationOffset);
     protected internal abstract void Gather(Storage x, ReadOnlySpan<int> indices, int cols, Storage o);
     protected internal abstract void GatherBackward(Storage g, ReadOnlySpan<int> indices, int cols, Storage o);
+
+    /// <summary>
+    /// Runs any op the device knows natively, by <see cref="OpKind"/> (built-in or outside) and its arguments
+    /// (<see cref="OpArgs.Of{T}"/> for a family of its own). False: not handled here, the caller composes it.
+    /// </summary>
+    protected internal virtual bool TryRun(OpKind op, ReadOnlySpan<Storage> inputs, Storage output, in OpArgs args) => false;
 
     public readonly struct Scope : IDisposable
     {

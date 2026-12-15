@@ -9,6 +9,20 @@ enum GdSupport { NONE, LOWERED, KERNEL }
 
 const HEADS := [&"categorical", &"gaussian"]
 const KERNELS := [&"linear", &"map", &"binary", &"constant", &"concat"]
+## The built-in GDScript kernels: id -> [script path, inner class name or &"" for the script itself].
+## The only list of built-ins; head_kernels.gd and layer_kernels.gd read it, outside kernels are found
+## through the global class list.
+const HEAD_KERNEL_SCRIPTS := {
+	&"categorical": ["res://addons/godot_rl/runtime/inference/heads/categorical_head.gd", &""],
+	&"gaussian": ["res://addons/godot_rl/runtime/inference/heads/gaussian_head.gd", &""],
+}
+const LAYER_KERNEL_SCRIPTS := {
+	&"linear": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"LinearKernel"],
+	&"map": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"MapKernel"],
+	&"binary": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"BinaryKernel"],
+	&"constant": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConstantKernel"],
+	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConcatKernel"],
+}
 const ACTIVATIONS := [&"identity", &"relu", &"tanh", &"sigmoid", &"gelu", &"silu"]
 const VALUE_KINDS := [&"float", &"int", &"bool", &"enum", &"vector2", &"vector3"]
 const MODEL_FORMAT := 5

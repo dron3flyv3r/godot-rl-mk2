@@ -49,6 +49,14 @@ public sealed class AlgorithmSetup
     public StepSpec Steps => throw new NotImplementedException();
     /// <summary>Where the algorithm registers its stateful parts (target networks, a learned temperature).</summary>
     public StateTree State => throw new NotImplementedException();
+
+    /// <summary>
+    /// A second policy of the same structure (a target network): built from the same <see cref="PolicySource"/>
+    /// and <see cref="PolicyContext"/> as <see cref="Policy"/>, weights copied from it, gradients off, registered in
+    /// <see cref="State"/> under <paramref name="stableName"/>. Keep it in sync with <c>Module.CopyFrom</c> or
+    /// <c>Module.LerpFrom</c>; read only the heads it needs through <see cref="PolicyInput.Heads"/>.
+    /// </summary>
+    public PolicyModel PolicyCopy(string stableName) => throw new NotImplementedException();
     /// <summary>The trainer's knobs; <see cref="Knob"/> declares one.</summary>
     public KnobSet Knobs => throw new NotImplementedException();
 
@@ -70,10 +78,12 @@ public sealed class AlgorithmSetup
     public LossGroup LossGroup(LossGroupKey key, params LossTerm[] defaults) => throw new NotImplementedException();
     public void Provide(LossValue value, Func<LossBatch, Tensor> compute) => throw new NotImplementedException();
     /// <summary>
-    /// Row minibatches of <paramref name="batchSize"/> (a <see cref="ShuffleSampler"/>). A policy with memory
-    /// (<c>Policy.State.Size &gt; 0</c>) needs sequence minibatches; that sampler arrives with the memory feature.
+    /// Minibatches of about <paramref name="batchSize"/> rows: a <see cref="ShuffleSampler"/> for a policy without
+    /// memory, a <see cref="SequenceSampler"/>(<paramref name="sequenceLength"/>, batchSize / sequenceLength) for one
+    /// with memory (<c>Policy.State.Size &gt; 0</c>). <see cref="LossBatch"/> unrolls the sequences, so an algorithm
+    /// written against this call trains either kind of policy unchanged.
     /// </summary>
-    public ISampler<ExperienceStore> Minibatches(int batchSize) => throw new NotImplementedException();
+    public ISampler<ExperienceStore> Minibatches(int batchSize, int sequenceLength = 16) => throw new NotImplementedException();
 }
 
 /// <summary>Rows whose step was truncated: the hook writes the bootstrap of each (value of the final observation).</summary>
@@ -105,7 +115,11 @@ public sealed class UpdateContext
     public IEnumerable<LossBatch> Batches<TStore>(TStore store, ISampler<TStore> sampler) where TStore : ExperienceStore =>
         throw new NotImplementedException();
     public LossBatch All(ExperienceStore store) => throw new NotImplementedException();
-    /// <summary>Learning rate (the knob's value), zero, backward, clip, step; records the gradient norm.</summary>
+    /// <summary>
+    /// Zero, backward, clip, step; records the gradient norm. The learning rate: an optimizer made by
+    /// <see cref="AlgorithmSetup.Optimizer"/> follows its knob (the first one <c>Std.Knobs.LearningRate</c>); any
+    /// other optimizer (a transform's own <c>new Adam(...)</c>) keeps its own settings and schedule.
+    /// </summary>
     public void Step(Tensor loss, Optimizer optimizer) => throw new NotImplementedException();
     /// <summary>A knob's value, frozen at the start of the update.</summary>
     public T Value<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => throw new NotImplementedException();
@@ -126,7 +140,7 @@ public abstract class Algorithm
 
     internal abstract ExperienceStore CreateStoreUntyped(StoreSpec spec);
     internal abstract void OnTruncatedUntyped(in TruncatedSteps steps);
-    internal abstract void PrepareUntyped(ExperienceStore store);
+    internal abstract void PrepareUntyped(StepLog log);
     internal abstract void UpdateUntyped(ExperienceStore store, UpdateContext ctx);
     internal abstract void ChooseUntyped(DecisionBatch batch, IDistribution distribution, Rng rng);
 }
@@ -143,7 +157,12 @@ public abstract class Algorithm<TConfig, TStore> : Algorithm where TConfig : Alg
 
     protected abstract TStore CreateStore(StoreSpec spec);
     protected virtual void OnTruncated(in TruncatedSteps steps) { }
-    protected virtual void Prepare(TStore store) { }
+    /// <summary>
+    /// Before the closed steps leave the log (learner and worker alike, before <c>CutInto</c>): every agent's
+    /// trajectory is still linked there (<see cref="StepLog.Next"/>) and each open step holds its stored heads,
+    /// the bootstrap of the step before it. GAE writes <c>Advantage</c> and <c>Return</c> here.
+    /// </summary>
+    protected virtual void Prepare(StepLog log) { }
     protected abstract void Update(TStore data, UpdateContext ctx);
     /// <summary>
     /// Writes <c>Std.Columns.Action</c> for the batch. Default: sample (deterministic actions only in
@@ -153,7 +172,7 @@ public abstract class Algorithm<TConfig, TStore> : Algorithm where TConfig : Alg
 
     internal sealed override ExperienceStore CreateStoreUntyped(StoreSpec spec) => CreateStore(spec);
     internal sealed override void OnTruncatedUntyped(in TruncatedSteps steps) => OnTruncated(steps);
-    internal sealed override void PrepareUntyped(ExperienceStore store) => Prepare((TStore)store);
+    internal sealed override void PrepareUntyped(StepLog log) => Prepare(log);
     internal sealed override void UpdateUntyped(ExperienceStore store, UpdateContext ctx) => Update((TStore)store, ctx);
     internal sealed override void ChooseUntyped(DecisionBatch batch, IDistribution distribution, Rng rng) => Choose(batch, distribution, rng);
 }
@@ -161,21 +180,28 @@ public abstract class Algorithm<TConfig, TStore> : Algorithm where TConfig : Alg
 /// <summary>
 /// The <see cref="ITrainer"/> for every <see cref="Algorithm"/>. Reads only <see cref="AlgorithmConfig"/>'s base
 /// members, so a new algorithm needs no change here.
-/// <para>Build: policy from <c>config.Policy</c>, else <c>context.Network</c>, else <c>config.DefaultNetwork</c>;
-/// transforms = an <see cref="ObservationNormalizer"/> when <c>NormalizeObservations</c>, then
-/// <c>config.Transforms</c>, then <c>context.Transforms</c>; the algorithm through its <see cref="Discovery.AlgorithmKind"/>;
-/// each transform's <c>Declare</c>; the store (<c>CreateStore</c>); then the step spec freezes and transforms
-/// get <c>Setup</c>. When <c>Policy.State.Size &gt; 0</c> the spec also holds <c>Std.Columns.State</c> and
-/// <c>Std.Columns.MemoryReset</c>, written at every decision.</para>
+/// <para>Build: policy from <c>config.Policy</c>, else <c>context.Network</c>, else <c>config.DefaultNetwork</c>
+/// (the source is kept for <see cref="AlgorithmSetup.PolicyCopy"/>); transforms = an <see cref="ObservationNormalizer"/>
+/// when <c>NormalizeObservations</c>, then <c>config.Transforms</c>, then <c>context.Transforms</c>; the algorithm
+/// through its <see cref="Discovery.AlgorithmKind"/>; each transform's <c>Declare</c>; the store
+/// (<c>CreateStore</c>); then the step spec freezes and transforms get <c>Setup</c>. When
+/// <c>Policy.State.Size &gt; 0</c> the spec also holds <c>Std.Columns.State</c> (the state the step was decided
+/// with) and <c>Std.Columns.MemoryReset</c> (1 on an episode's first step).</para>
 /// <para>One decision tick (<see cref="Decide"/>), in this order: 1 each <see cref="ObservationTransform"/>
 /// observes the batch's <c>Observation</c> then <c>FinalObservation</c>; 2 the log closes each row with an
 /// outcome (reward, outcome, and <c>Std.Columns.NextObservation</c> when the spec has it: the next decision's
-/// observation on a continued step, the final observation on a truncated one), truncated rows go to
-/// <c>OnTruncated</c>; 3 the rows closed this tick go to each transform's <c>OnSteps</c>; 4 policy forward and
-/// <c>Choose</c>; 5 the log opens the new rows (observation, action, mask, settings, stored heads, state).</para>
-/// <para>One update (<see cref="Update"/>), when <c>store.Ready(status)</c>: <c>Prepare</c>, cut the log into the
-/// store, add waiting fragments, each transform's <c>OnUpdate</c> with the new steps, the algorithm's
-/// <c>Update</c>, <c>store.AfterUpdate()</c>. A worker cuts a fragment instead and never updates.</para>
+/// observation on a continued step, the final observation on a terminated or truncated one; every ended step
+/// ships its final observation), truncated rows go to <c>OnTruncated</c>; 3 the rows closed this tick go to each
+/// transform's <c>OnSteps</c>; 4 policy forward and <c>Choose</c>; with memory, the forward reads each agent's
+/// state (zeros on an episode's first step) and the trainer keeps the next state per agent; 5 the log opens the
+/// new rows (observation, action, mask, settings, stored heads, state, memory reset).</para>
+/// <para>One update (<see cref="Update"/>), when <c>store.Ready(status)</c>: <c>Prepare(log)</c>, cut the log into
+/// the store, add waiting fragments, each transform's <c>OnUpdate</c> with the new steps, the algorithm's
+/// <c>Update</c>, <c>store.AfterUpdate()</c>. A worker runs <c>Prepare(log)</c> too, then cuts a fragment
+/// (<see cref="TakeSteps"/>) and never updates: hooks run where acting runs.</para>
+/// <para>With memory, a <see cref="LossBatch"/> over a <see cref="SequencePlan"/> runs the policy step by step over
+/// each sequence from the stored <c>State</c> of its first row, resetting where <c>MemoryReset</c> is 1; padded
+/// slots are masked out of every mean.</para>
 /// </summary>
 public sealed class AlgorithmTrainer : ITrainer
 {

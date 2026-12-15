@@ -20,6 +20,9 @@ class Core:
 	const END_EPISODE := &"end_episode"
 	const INTERRUPT := &"interrupt"
 	const RECORD := &"record"
+	## By-name twins for C# game code (RL.Record, RL.AddReward): no GDScript key object per call.
+	const RECORD_BY_NAME := &"record_by_name"
+	const ADD_REWARD_BY_NAME := &"add_reward_by_name"
 	const BODY := &"body"
 	const BEHAVIOR := &"behavior"
 	const MODEL_OVERRIDE := &"model_override"
@@ -95,7 +98,8 @@ class TableVersion:
 	const NONE := 0
 
 
-## Columns of close_all()'s packed Array: the steps that closed this tick.
+## Columns of close_all()'s packed Array: the steps that closed this tick. FINAL_OBSERVATIONS holds one
+## observation per ended step (terminated or truncated), in order.
 enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, COUNT }
 
 ## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick.
@@ -109,6 +113,10 @@ enum RecordSlot { AGENTS, METRICS, REDUCES, VALUES, TABLE_VERSIONS, COUNT }
 
 ## Mirrors GodotRL.Training.StepOutcome.
 enum StepOutcome { CONTINUED, TERMINATED, TRUNCATED }
+
+## What the game asked for the open step. Mirrors GodotRL.Agents.EndRequest. Internal to the runtime:
+## game code calls end_episode() or interrupt().
+enum EndRequest { NONE, END, INTERRUPT }
 
 
 ## GDScript-only: debugger messages between the game and the editor.

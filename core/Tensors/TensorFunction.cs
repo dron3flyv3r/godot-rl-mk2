@@ -28,5 +28,12 @@ public sealed class FunctionContext
     /// <summary>True under a trace: take the plain tensor-op path so the trace records it.</summary>
     public bool Tracing => throw new NotImplementedException();
     public void Save(params ReadOnlySpan<Tensor> tensors) => throw new NotImplementedException();
+    /// <summary>
+    /// Host values of any tensor, leaf or not (autograd is off inside <c>Forward</c>), so a function can run its own
+    /// managed kernel; downloads from a non-host device. Not under <see cref="Tracing"/>.
+    /// </summary>
+    public ReadOnlySpan<float> Read(Tensor tensor) => throw new NotImplementedException();
+    /// <summary>A new leaf for the function's output, filled by the caller's kernel.</summary>
+    public Tensor Output(params ReadOnlySpan<int> shape) => throw new NotImplementedException();
     public Tensor Saved(int index) => throw new NotImplementedException();
 }

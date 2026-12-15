@@ -6,9 +6,15 @@ using GodotRL.Observations;
 
 namespace GodotRL.Bridge;
 
-/// <summary>One agent as the Academy sees it, whatever language it is written in: its node, behavior and specs.</summary>
+/// <summary>
+/// One agent as the Academy sees it, whatever language it is written in: its node, behavior and specs, and the
+/// group that ticks it.
+/// </summary>
 internal interface IAgent
 {
+    IAgentGroup Group { get; }
+    /// <summary>The agent's index in its group's columns.</summary>
+    int GroupIndex { get; }
     Node Body { get; }
     BehaviorRef Behavior { get; }
     ObservationSpec Observation { get; }
@@ -18,11 +24,15 @@ internal interface IAgent
 
 /// <summary>
 /// A GDScript agent: identity and specs, read once at registration through <c>_rl_core()</c> and the
-/// contract's <c>Core</c> names. GDScript agents tick in batches through <see cref="GdStepperProxy"/>.
+/// contract's <c>Core</c> names. Its group is the <see cref="GdStepperProxy"/>; its group index is its index in
+/// the GDScript stepper.
 /// </summary>
 internal sealed class GdAgentProxy : IAgent
 {
-    public GdAgentProxy(Node body, GodotObject core, int stepperIndex) => throw new NotImplementedException();
+    public GdAgentProxy(Node body, GodotObject core, GdStepperProxy group, int groupIndex) => throw new NotImplementedException();
+
+    public IAgentGroup Group => throw new NotImplementedException();
+    public int GroupIndex => throw new NotImplementedException();
 
     public Node Body => throw new NotImplementedException();
     public BehaviorRef Behavior => throw new NotImplementedException();
@@ -34,9 +44,7 @@ internal sealed class GdAgentProxy : IAgent
     /// </summary>
     public ActionSpec Actions => throw new NotImplementedException();
     public bool IsExternal => throw new NotImplementedException();
-    /// <summary>The agent's index in the GDScript stepper's columns.</summary>
-    public int StepperIndex => throw new NotImplementedException();
 
     /// <summary>The proxy for a node with <c>_rl_core()</c>; null when it has none.</summary>
-    public static GdAgentProxy? Of(Node node, int stepperIndex) => throw new NotImplementedException();
+    public static GdAgentProxy? Of(Node node, GdStepperProxy group, int groupIndex) => throw new NotImplementedException();
 }

@@ -6,6 +6,8 @@ extends RefCounted
 
 ## A process's role. Mirrors GodotRL.Distributed.ProcessRole.
 enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
+## How the game says an episode ended. Mirrors GodotRL.Training.EpisodeResult.
+enum EpisodeResult { NONE, SUCCESS, FAILURE }
 
 
 ## Adds reward to the agent of `node` (RLStd.Rewards.UNLABELED without a source).
@@ -14,7 +16,7 @@ static func add_reward(node: Node, amount: float, source: RLRewardSource = null)
 
 
 ## Ends the episode of the agent of `node` at the end of this step.
-static func end_episode(node: Node, result: RLAgent.EpisodeResult = RLAgent.EpisodeResult.NONE) -> void:
+static func end_episode(node: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
 	push_error("RL.end_episode: not implemented")
 
 

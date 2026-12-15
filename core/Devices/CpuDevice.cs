@@ -3,8 +3,11 @@ using GodotRL.Tensors;
 
 namespace GodotRL.Devices;
 
-/// <summary>The built-in device: SIMD kernels on the host, fused Adam.</summary>
-public sealed class CpuDevice : Device, IFusedAdam
+/// <summary>
+/// The built-in device: SIMD kernels on the host, fused Adam. Partial: a built-in fused family (conv, LSTM) adds
+/// its capability interface in a new file.
+/// </summary>
+public sealed partial class CpuDevice : Device, IFusedAdam
 {
     public static CpuDevice Instance { get; } = new();
 

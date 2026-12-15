@@ -28,8 +28,8 @@ public sealed class DecisionBatch
 
 /// <summary>
 /// The acting side's record of each agent's trajectory: open and closed steps in the order they happened,
-/// with the row of the same agent's next step. Algorithm blocks that need whole trajectories read it; the
-/// trainer cuts its closed rows into the store.
+/// with the row of the same agent's next step. <c>Algorithm.Prepare</c> reads whole trajectories here (GAE)
+/// before the trainer cuts the closed rows into the store (learner) or a fragment (worker).
 /// </summary>
 public sealed class StepLog
 {
@@ -40,7 +40,10 @@ public sealed class StepLog
     public int ClosedCount => throw new NotImplementedException();
     /// <summary>The agent's open row; -1 when it has none.</summary>
     public int OpenRowOf(int agent) => throw new NotImplementedException();
-    /// <summary>The agent's next row after a continued step; -1 when none yet.</summary>
+    /// <summary>
+    /// The same agent's next row after a continued step (open or closed); -1 after a terminated or truncated step.
+    /// An open row's stored heads (<c>Std.Heads.Value</c>) are the bootstrap of the step before it.
+    /// </summary>
     public int Next(int row) => throw new NotImplementedException();
     public bool IsClosed(int row) => throw new NotImplementedException();
 
@@ -51,6 +54,10 @@ public sealed class StepLog
     /// </summary>
     internal void Close(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> nextObservation) =>
         throw new NotImplementedException();
+    /// <summary>
+    /// The agent left: its open row stays linked (its stored value still bootstraps the step before it) and is
+    /// discarded at the next cut instead of being kept.
+    /// </summary>
     internal void Drop(int agent) => throw new NotImplementedException();
     /// <summary>Closed rows out (one gather), open rows compacted to the front.</summary>
     internal void CutInto(StepTable closed) => throw new NotImplementedException();
@@ -100,8 +107,12 @@ public sealed class Rollout : ExperienceStore
     public override void Load(StateReader r) => throw new NotImplementedException();
 }
 
-/// <summary>Seam for memory: the sequences of one batch (start rows, lengths before padding).</summary>
-public sealed record SequencePlan(int Length, ReadOnlyMemory<int> Starts, ReadOnlyMemory<int> RealLengths);
+/// <summary>
+/// The sequences of one batch: <see cref="Count"/> sequences of <see cref="Length"/> slots. The batch's
+/// <see cref="BatchPlan.Rows"/> hold <c>Count × Length</c> store rows, sequence-major; a padded slot repeats the
+/// sequence's last real row and is masked out by <see cref="RealLengths"/>.
+/// </summary>
+public sealed record SequencePlan(int Length, int Count, ReadOnlyMemory<int> RealLengths);
 
 /// <summary>
 /// One minibatch a sampler yields: rows of <see cref="ExperienceStore.Steps"/>, optional sequences, optional
@@ -139,6 +150,23 @@ public interface ISampler<in TStore> where TStore : ExperienceStore
 public interface IPrioritySampler
 {
     void UpdatePriorities(ReadOnlySpan<int> rows, ReadOnlySpan<float> priorities);
+}
+
+/// <summary>
+/// Whole sequences for policies with memory: rows grouped by (<c>Std.Columns.Source</c>, <c>Std.Columns.Agent</c>) in
+/// store order, cut at episode starts (<c>MemoryReset</c>) and every <see cref="Length"/> rows, shuffled,
+/// <see cref="PerBatch"/> sequences per <see cref="BatchPlan"/> (with a <see cref="SequencePlan"/>). Works for a
+/// policy without memory too; <c>perBatch = int.MaxValue</c> yields every sequence in one batch (A2C).
+/// </summary>
+public sealed class SequenceSampler(int length, int perBatch) : ISampler<ExperienceStore>
+{
+    public static readonly Diagnostics.DiagnosticCode FewSequencesPerBatch = new("data.few_sequences_per_batch");
+
+    public int Length { get; } = length;
+    public int PerBatch { get; } = perBatch;
+    public IEnumerable<BatchPlan> Batches(ExperienceStore store, Rng rng) => throw new NotImplementedException();
+    /// <summary>Warns when a batch would hold fewer than two sequences.</summary>
+    public void Check(int stepsPerUpdate, Diagnostics.DiagnosticList diagnostics) => throw new NotImplementedException();
 }
 
 /// <summary>One epoch of row batches (a Fisher-Yates shuffle, carried over between epochs); the last may be short.</summary>

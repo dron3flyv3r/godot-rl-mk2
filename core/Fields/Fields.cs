@@ -136,7 +136,12 @@ public class FieldSchema
     public FieldSlot? Find(string name) => throw new NotImplementedException();
 }
 
-/// <summary>A schema over a CLR type, with allocation-free reads and writes of the flat row.</summary>
+/// <summary>
+/// A schema over a CLR type, with allocation-free reads and writes of the flat row. A member whose CLR type differs
+/// from its kind's <c>T</c> gets one accessor compiled when the schema is built: <c>double</c> ↔ <c>float</c>
+/// (<see cref="FloatKind"/>), <c>long</c> ↔ <c>int</c> (<see cref="IntKind"/>, checked against the field's range at
+/// bind), an enum ↔ <c>long</c> through its underlying value (<see cref="EnumKind"/>). No conversion boxes.
+/// </summary>
 public sealed class FieldSchema<T> : FieldSchema where T : struct
 {
     FieldSchema(IReadOnlyList<FieldSlot> slots, DiagnosticList diagnostics) : base(slots, diagnostics) { }

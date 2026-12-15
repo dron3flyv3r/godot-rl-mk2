@@ -30,10 +30,12 @@ public sealed record StateSpec(int Size)
 
 /// <summary>
 /// A forward pass's inputs: observations (with tensor inputs), optional actions (critics that read them), settings,
-/// and for a policy with memory the state [rows, state size] and episode starts [rows] (1 resets the state).
+/// for a policy with memory the state [rows, state size] and episode starts [rows] (1 resets the state), and
+/// optionally the heads to compute (null = all; a target-Q forward skips the actor).
 /// </summary>
 public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions = null, SettingValues? Settings = null,
-                                          Tensor? State = null, Tensor? EpisodeStart = null);
+                                          Tensor? State = null, Tensor? EpisodeStart = null,
+                                          IReadOnlyList<Head>? Heads = null);
 
 /// <summary>A forward pass's outputs, by head.</summary>
 public sealed class PolicyOutput

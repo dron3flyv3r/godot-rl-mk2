@@ -10,6 +10,10 @@ namespace GodotRL;
 /// <summary>
 /// C# entry points for game code; the same facade as GDScript's <c>RL</c>. Each call finds the node's agent
 /// (the node itself or its nearest agent ancestor) and goes through the agent's <c>_rl_core()</c>.
+/// <para>Cost on a GDScript agent: one <c>Call</c> per game call, by name (<c>RLContract.Core.RecordByName</c>,
+/// <c>AddRewardByName</c>) with a <c>StringName</c> cached per key on first use, so no GDScript key object is
+/// built per call. Calling these every tick for many agents is a per-agent call; batch game metrics where it
+/// matters.</para>
 /// </summary>
 public static class RL
 {

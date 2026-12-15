@@ -24,6 +24,7 @@ internal static class RLContract
         public static readonly StringName
             SetExternal = "set_external", IsExternal = "is_external",
             AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt", Record = "record",
+            RecordByName = "record_by_name", AddRewardByName = "add_reward_by_name",
             Body = "body", Behavior = "behavior", ModelOverride = "model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
@@ -82,7 +83,8 @@ internal static class RLContract
 
 /// <summary>
 /// Columns of <c>close_all()</c>'s packed Array: the steps that closed this tick, one entry per closed step.
-/// <c>Agents</c> are stepper indices; <c>FinalObservations</c> holds one observation per truncated step, in order.
+/// <c>Agents</c> are stepper indices; <c>FinalObservations</c> holds one observation per ended step (terminated or
+/// truncated), in order.
 /// </summary>
 internal enum CloseSlot
 {

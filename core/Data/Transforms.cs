@@ -16,11 +16,16 @@ namespace GodotRL.Data;
 /// <summary>Nodes a transform adds in front of one observation input of the exported graph (normalizer: constant, binary, map clamp).</summary>
 public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output);
 
-/// <summary>What a transform is set up with. <see cref="Role"/> says whether <c>OnUpdate</c> can ever run here.</summary>
+/// <summary>
+/// What a transform is set up with. <see cref="Role"/> says whether <c>OnUpdate</c> can ever run here. A transform
+/// that records metrics keeps this object (or its <see cref="Record"/> method) from <c>Setup</c>.
+/// </summary>
 public sealed class TransformSetup
 {
+    readonly Action<Metric, float> _record;
+
     public TransformSetup(ObservationSpec observation, StepSpec steps, Device device, Rng rng, ProcessRole role,
-                          StateTree state, DiagnosticList diagnostics)
+                          StateTree state, DiagnosticList diagnostics, Action<Metric, float> record)
     {
         Observation = observation;
         Steps = steps;
@@ -29,6 +34,7 @@ public sealed class TransformSetup
         Role = role;
         State = state;
         Diagnostics = diagnostics;
+        _record = record;
     }
 
     public ObservationSpec Observation { get; }
@@ -41,6 +47,9 @@ public sealed class TransformSetup
     /// <summary>Where a transform registers learned parts (an RND predictor and its optimizer).</summary>
     public StateTree State { get; }
     public DiagnosticList Diagnostics { get; }
+
+    /// <summary>Reaches the session's metric frame (<c>lab.rnd/bonus</c>); valid for the trainer's lifetime.</summary>
+    public void Record(Metric metric, float value) => _record(metric, value);
 }
 
 /// <summary>
@@ -57,12 +66,6 @@ public abstract class StepTransform
     public virtual void OnSteps(StepTable steps) { }
     /// <summary>Learner only, once per update, with the steps added since the last one: train own parts.</summary>
     public virtual void OnUpdate(StepTable steps, UpdateContext ctx) { }
-
-    /// <summary>Reaches the session's metric frame (<c>lab.rnd/bonus</c>).</summary>
-    protected void Record(Metric metric, float value) => Recorder?.Invoke(metric, value);
-
-    /// <summary>Set by the trainer at setup.</summary>
-    internal Action<Metric, float>? Recorder { get; set; }
 }
 
 /// <summary>

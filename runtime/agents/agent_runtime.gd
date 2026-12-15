@@ -86,17 +86,27 @@ func add_reward(amount: float, source: RLRewardSource = null) -> void:
 	_ledger.add(amount, source)
 
 
-func end_episode(result: RLAgent.EpisodeResult) -> void:
-	_episode.request(RLAgent.EndRequest.END, result)
+func end_episode(result: RL.EpisodeResult) -> void:
+	_episode.request(Contract.EndRequest.END, result)
 
 
 func interrupt() -> void:
-	_episode.request(RLAgent.EndRequest.INTERRUPT)
+	_episode.request(Contract.EndRequest.INTERRUPT)
 
 
 ## A game metric, queued on the stepper with this episode's table version (RL.record lands here).
 func record(metric: RLMetric, value: float) -> void:
-	push_error("agent_runtime.record: not implemented")
+	record_by_name(metric.name, metric.reduce, value)
+
+
+## C# RL.Record lands here: the metric by name and reduce (RLMetric.Reduce values).
+func record_by_name(name: StringName, reduce: int, value: float) -> void:
+	push_error("agent_runtime.record_by_name: not implemented")
+
+
+## C# RL.AddReward lands here: the source by name, one RLRewardSource cached per name.
+func add_reward_by_name(amount: float, source_name: StringName) -> void:
+	push_error("agent_runtime.add_reward_by_name: not implemented")
 
 
 func episode_count() -> int:

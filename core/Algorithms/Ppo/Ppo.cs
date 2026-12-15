@@ -31,12 +31,14 @@ public sealed record PpoConfig : AlgorithmConfig
 /// KL (k3) early stop, linear learning-rate decay by default. The constructor offers three knobs through
 /// <see cref="AlgorithmSetup.Knob"/>: <see cref="ClipRange"/> over <c>ClipRange</c>,
 /// <c>Std.Knobs.EntropyCoef</c> over <c>EntropyCoef</c>, and <c>Std.Knobs.LearningRate</c> (through its optimizer).
-/// Its store is <c>new Rollout(spec, config.StepsPerUpdate)</c>.
+/// Its store is <c>new Rollout(spec, config.StepsPerUpdate)</c>. Two loss groups, one step: <c>Policy</c>
+/// (<see cref="PpoPolicyLoss"/>, <see cref="EntropyBonus"/>) and <c>Value</c> (<see cref="ValueLoss"/>) are summed
+/// into one loss for one optimizer, so a config <c>LossTerm</c> may join either group.
 /// </summary>
 public sealed class Ppo : Algorithm<PpoConfig, Rollout>
 {
     public static readonly AlgorithmTraits Traits = new("ppo", "PPO",
-        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy], ActionKinds.Both);
+        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both);
 
     public static readonly Knob<float> ClipRange = new("clip_range", min: 0f, max: 1f);
     public static readonly Metric ApproxKl = new("train/approx_kl", MetricGroup.Learning, label: "Approximate KL");
@@ -47,7 +49,7 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
 
     protected override Rollout CreateStore(StoreSpec spec) => throw new NotImplementedException();
     protected override void OnTruncated(in TruncatedSteps steps) => throw new NotImplementedException();
-    protected override void Prepare(Rollout store) => throw new NotImplementedException();
+    protected override void Prepare(StepLog log) => throw new NotImplementedException();
     protected override void Update(Rollout data, UpdateContext ctx) => throw new NotImplementedException();
 }
 

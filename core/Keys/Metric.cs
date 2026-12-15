@@ -40,7 +40,4 @@ public sealed class Metric : Key
     /// <summary>A metric named after another key (<c>knob/&lt;name&gt;</c>, <c>reward/&lt;name&gt;</c>).</summary>
     internal static Metric Derived(string name, MetricGroup group, MetricFormat format, Reduce reduce, string? label) =>
         new(name, group, format, reduce, label, KeyNameRules.Derived);
-
-    /// <summary>Prototypes only; plugin code, samples and guides declare their metrics once.</summary>
-    public static implicit operator Metric(string name) => Game(name);
 }

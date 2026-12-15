@@ -16,6 +16,8 @@ public sealed class RunFolder
     public const string Metrics = "metrics.bin";
     public const string Checkpoints = "checkpoints";
     public const string RunJson = "run.json";
+    /// <summary>Run-level state saved once per checkpoint, not per session (shared curriculum drivers, module state).</summary>
+    public const string RunState = "checkpoints/run_state.rlckpt";
 
     RunFolder(string path) => Path = path;
 

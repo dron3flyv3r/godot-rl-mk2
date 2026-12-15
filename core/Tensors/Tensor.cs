@@ -45,7 +45,7 @@ public sealed partial class Tensor
     public void ZeroGrad() => throw new NotImplementedException();
     public Tensor Detach() => throw new NotImplementedException();
 
-    // Reading and writing (leaves only)
+    // Reading and writing (leaves only; inside TensorFunction.Forward use FunctionContext.Read for any tensor)
     public ReadOnlySpan<float> Read() => throw new NotImplementedException();
     public void CopyTo(Span<float> destination) => throw new NotImplementedException();
     public float[] ToArray() => throw new NotImplementedException();

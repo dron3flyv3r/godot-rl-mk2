@@ -26,6 +26,11 @@ public sealed record SessionOptions
     /// <summary>Null: no curriculum (stage <see cref="StageRef.None"/>, table version <see cref="TableVersion.None"/>).</summary>
     public CurriculumDriver? Curriculum { get; init; }
     /// <summary>
+    /// The session registers <see cref="Curriculum"/> in its state tree as <c>curriculum</c> (single-session runs:
+    /// <see cref="TrainingLoop"/>). False when the driver is shared and saved once elsewhere (the Academy's run state).
+    /// </summary>
+    public bool SaveCurriculum { get; init; } = true;
+    /// <summary>
     /// How progress readings rank for keep-best. Null: the one callback implementing
     /// <see cref="IProgressRanking"/>, else <c>new DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.
     /// </summary>
@@ -91,8 +96,11 @@ public sealed class TrainingSession : IDisposable
 }
 
 /// <summary>
-/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). Headless runs have no
-/// curriculum: <see cref="IVectorEnv"/> has no parameter hook.
+/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). With
+/// <c>SessionOptions.Curriculum</c> set, the loop makes an <see cref="EpisodeParams"/> over the driver, hands it to
+/// <see cref="IVectorEnv.UseParams"/> before the first reset, tags each ended episode with its draw, and routes
+/// game metrics and the after-update hook through the session as the Academy does; curriculum controllers are
+/// testable in pure C# against a fake env.
 /// </summary>
 public sealed class TrainingLoop
 {

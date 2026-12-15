@@ -10,7 +10,8 @@ public enum AgentPhase : byte { Unbound = 0, Idle = 1, AwaitingBegin = 2, Acting
 
 /// <summary>
 /// What the game asked for the open step: end the episode (terminal) or interrupt it (truncated, the value
-/// bootstraps). <see cref="End"/> wins over <see cref="Interrupt"/>. Mirrored as <c>RLAgent.EndRequest</c>.
+/// bootstraps). <see cref="End"/> wins over <see cref="Interrupt"/>. Mirrored as the <c>EndRequest</c> enum of
+/// <c>rl_contract.gd</c>: internal to the runtime, game code calls <c>end_episode</c> or <c>interrupt</c>.
 /// </summary>
 public enum EndRequest : byte { None = 0, End = 1, Interrupt = 2 }
 

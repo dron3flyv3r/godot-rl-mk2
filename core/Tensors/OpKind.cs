@@ -72,6 +72,13 @@ public sealed class OpKind : Descriptor
     public static OpKind Binary(string id, string label, CpuBinary cpu, BackwardRule? backward) =>
         new(id, label, OpFamily.Binary, OpTraits.None, null, cpu, backward, null, null);
 
+    /// <summary>
+    /// An op family outside Map and Binary (an outside convolution): a device runs it natively through
+    /// <c>Device.TryRun</c> (arguments in <see cref="OpArgs.Of{T}"/>) or declines, and the caller composes it.
+    /// </summary>
+    public static OpKind Function(string id, string label, BackwardRule? backward, OpTraits traits = OpTraits.None) =>
+        new(id, label, OpFamily.Function, traits, null, null, backward, null, null);
+
     internal static OpKind Builtin(string id, string label, OpFamily family, BackwardRule? backward,
                                    OpTraits traits = OpTraits.None) =>
         new(id, label, family, traits, null, null, backward, null, null);

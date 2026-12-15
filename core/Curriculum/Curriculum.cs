@@ -109,7 +109,11 @@ public sealed class ParamTable
     public static ParamTable Read(StateReader r, FieldSchema fields, DiagnosticList diagnostics) => throw new NotImplementedException();
 }
 
-/// <summary>What a controller is built with: the parameter fields and its seed stream (<c>curriculum</c>).</summary>
+/// <summary>
+/// What a driver and its controller are built with: the parameter fields and the curriculum's seed sequence
+/// (<c>Seeds.Spawn("curriculum")</c> of the run). The driver draws episodes from its own child stream
+/// <c>Seeds.Spawn("draws")</c>; a controller spawns any other stream it needs.
+/// </summary>
 public sealed record CurriculumSetup(FieldSchema Fields, SeedSequence Seeds, DiagnosticList Diagnostics);
 
 /// <summary>What a controller sees at an update: episodes and metrics since the last one (current table only), steps.</summary>
@@ -152,9 +156,12 @@ public interface IParameterSource
 }
 
 /// <summary>
-/// The curriculum component shared by the sessions of one process. Made once per role: <see cref="Own"/>
+/// The curriculum component shared by the sessions it applies to. Made once per role: <see cref="Own"/>
 /// (local, learner), <see cref="Follow"/> (worker), <see cref="Play"/> (Watch, Play Stage). A session
 /// without one behaves as stage <see cref="StageRef.None"/>, table <see cref="TableVersion.None"/>.
+/// It owns its draw stream (<c>setup.Seeds.Spawn("draws")</c>) and saves it with the controller, so a resumed
+/// run draws the same episodes as an uninterrupted one. Saved once per run: by the session in a single-session
+/// run (<c>SessionOptions.SaveCurriculum</c>), else in the Academy's run state.
 /// </summary>
 public sealed class CurriculumDriver : IStateful
 {
@@ -163,15 +170,19 @@ public sealed class CurriculumDriver : IStateful
     CurriculumDriver() { }
 
     public static CurriculumDriver Own(IParameterSource source, CurriculumSetup setup) => throw new NotImplementedException();
-    public static CurriculumDriver Follow(Func<ParamTable?> table) => throw new NotImplementedException();
+    /// <summary>A worker: draws from the learner's latest table with its own stream from <paramref name="setup"/>.</summary>
+    public static CurriculumDriver Follow(Func<ParamTable?> table, CurriculumSetup setup) => throw new NotImplementedException();
     public static CurriculumDriver Play(IParameterSource source, CurriculumSetup setup, StageRef stage) => throw new NotImplementedException();
 
     public StageRef Stage => throw new NotImplementedException();
     /// <summary>What draws use now.</summary>
     public ParamTable? Table => throw new NotImplementedException();
     public FieldSchema Fields => throw new NotImplementedException();
-    /// <summary>One episode's draw from <see cref="Table"/>: values into <paramref name="values"/>, the rest returned.</summary>
-    public ParamDraw Draw(Rng rng, Span<float> values) => throw new NotImplementedException();
+    /// <summary>
+    /// One episode's draw from <see cref="Table"/> with the driver's own stream: values into
+    /// <paramref name="values"/> (<c>Fields.Size</c> floats), the rest returned.
+    /// </summary>
+    public ParamDraw Draw(Span<float> values) => throw new NotImplementedException();
     public int StageCount => throw new NotImplementedException();
     public bool IsFinalStage(StageRef stage) => throw new NotImplementedException();
     public bool IsCurrent(StageRef stage) => throw new NotImplementedException();
@@ -187,6 +198,7 @@ public sealed class CurriculumDriver : IStateful
     /// <summary>Raised after a stage change (the session calls <c>OnStageChanged</c> on callbacks).</summary>
     public event Action<StageRef>? StageChanged;
 
+    /// <summary>The controller, the current table and the draw stream.</summary>
     public void Save(StateWriter w) => throw new NotImplementedException();
     public void Load(StateReader r) => throw new NotImplementedException();
 

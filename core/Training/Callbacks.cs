@@ -32,6 +32,8 @@ public abstract class TrainingCallback
     public virtual void OnMetrics(MetricFrame frame, TrainingContext ctx) { }
     public virtual void OnProgress(in ProgressReading progress, TrainingContext ctx) { }
     public virtual void OnStageChanged(StageRef stage, TrainingContext ctx) { }
+    /// <summary>After a checkpoint file was written (the Academy writes its run state beside it).</summary>
+    public virtual void OnCheckpoint(int update, string path, TrainingContext ctx) { }
     /// <summary>About once a second of wall time, never during an update.</summary>
     public virtual void OnPoll(TrainingContext ctx) { }
     public virtual void OnFinished(FinishReason why, TrainingContext ctx) { }

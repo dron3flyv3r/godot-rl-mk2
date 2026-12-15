@@ -1,7 +1,8 @@
 class_name RLActionSet
 extends RefCounted
 ## An agent's actions as typed script fields. Subclass it and declare fields: an enum or RLChoice is a
-## discrete branch, a bool or RLToggle a two-way branch, a float with @export_range a continuous value.
+## discrete branch, a bool or RLToggle a two-way branch, a float with @export_range a continuous value,
+## an RLRange a continuous float or vector (RLRange.vector2(-1, 1): @export_range cannot annotate a Vector2).
 ## The runtime writes the decided values into the fields before _on_actions().
 
 

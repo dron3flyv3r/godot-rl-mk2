@@ -2,8 +2,7 @@
 class_name RLAgent2D
 extends Node2D
 ## A learning agent in 2D. Agent API shared by RLAgent and RLAgent2D; both delegate to agent_runtime.gd.
-## Its enums are RLAgent's (RLAgent.EpisodeResult, RLAgent.EndRequest). The 3D variant is generated
-## from this file later (same body, different base). The agent's body is the game's own node: a
+## The 3D variant is generated from this file later (same body, different base). The agent's body is the game's own node: a
 ## subclass declares it typed, e.g. @onready var body := get_parent() as CharacterBody2D.
 
 const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
@@ -73,13 +72,18 @@ func add_reward(amount: float, source: RLRewardSource = null) -> void:
 
 
 ## Ends the episode at the end of this step (terminal: no value bootstrap).
-func end_episode(result: RLAgent.EpisodeResult = RLAgent.EpisodeResult.NONE) -> void:
+func end_episode(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 	_runtime.end_episode(result)
 
 
 ## Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.
 func interrupt() -> void:
 	_runtime.interrupt()
+
+
+## A game metric (game/<name>), tagged with this episode's draw for the curriculum. Same as RL.record(self, ...).
+func record(metric: RLMetric, value: float) -> void:
+	_runtime.record(metric, value)
 
 
 func get_episode_steps() -> int:

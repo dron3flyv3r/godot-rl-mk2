@@ -53,6 +53,18 @@ public static class Catalog<T> where T : Descriptor
         return (s.Items, s.Problems);
     }
 
+    /// <summary>
+    /// Declared by the core assembly, or in one of the plugin's own Godot-side namespaces (the plugin compiles into
+    /// the game's assembly, so the assembly alone cannot tell). Outside code in another <c>GodotRL.*</c> namespace
+    /// is not built-in and needs a dotted id.
+    /// </summary>
+    static bool IsBuiltinType(Type declaredBy) =>
+        declaredBy.Assembly == typeof(Descriptor).Assembly || PluginNamespaces.Contains(declaredBy.Namespace ?? "");
+
+    /// <summary>The namespaces of <c>runtime_cs/</c> and <c>training/</c>.</summary>
+    internal static readonly FrozenSet<string> PluginNamespaces =
+        new[] { "GodotRL", "GodotRL.Bridge", "GodotRL.Academy", "GodotRL.Fields" }.ToFrozenSet(StringComparer.Ordinal);
+
     static Snapshot Current
     {
         get
@@ -134,8 +146,7 @@ public static class Catalog<T> where T : Descriptor
         var accepted = new List<T>();
         foreach (var (d, declaredBy) in found)
         {
-            string ns = declaredBy.Namespace ?? "";
-            d.IsBuiltin = ns == "GodotRL" || ns.StartsWith("GodotRL.", StringComparison.Ordinal);
+            d.IsBuiltin = IsBuiltinType(declaredBy);
             if (!IdIsValid(d.Id, d.IsBuiltin, out string why))
             {
                 problems.Error(CatalogCodes.BadId, declaredBy.FullName ?? declaredBy.Name, $"Id '{d.Id}' {why}; it is left out.");

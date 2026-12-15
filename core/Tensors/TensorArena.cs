@@ -26,6 +26,8 @@ public sealed class TensorArena
     readonly List<Storage> _rented = new();
     readonly Dictionary<int, Stack<float[]>> _freeHost = new();
     readonly List<float[]> _rentedHost = new();
+    readonly Dictionary<int, Stack<int[]>> _freeIndices = new();
+    readonly List<int[]> _rentedIndices = new();
     bool _active;
 
     public static TensorArena? Current => _current;
@@ -82,6 +84,15 @@ public sealed class TensorArena
         return array;
     }
 
+    /// <summary>A host index array (gather indices an op keeps for its backward pass), back to the pool when the scope ends.</summary>
+    internal int[] RentIndices(int length)
+    {
+        if (length == 0) return Array.Empty<int>();
+        int[] array = _freeIndices.TryGetValue(length, out var stack) && stack.Count > 0 ? stack.Pop() : new int[length];
+        _rentedIndices.Add(array);
+        return array;
+    }
+
     Dictionary<int, Stack<Storage>> PoolOf(Device device)
     {
         if (ReferenceEquals(device, _lastDevice)) return _lastPool!;
@@ -113,6 +124,12 @@ public sealed class TensorArena
             stack.Push(array);
         }
         _rentedHost.Clear();
+        foreach (var array in _rentedIndices)
+        {
+            if (!_freeIndices.TryGetValue(array.Length, out var stack)) _freeIndices[array.Length] = stack = new Stack<int[]>();
+            stack.Push(array);
+        }
+        _rentedIndices.Clear();
         Generation++;
         _active = false;
         _current = previous;

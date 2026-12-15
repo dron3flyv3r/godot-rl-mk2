@@ -15,21 +15,23 @@ namespace GodotRL.NN.Graphs;
 public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null,
                                            IReadOnlyList<Head>? Heads = null);
 
-/// <summary>The outputs of one graph forward pass, by head, and the next state. Reused between calls.</summary>
+/// <summary>
+/// The outputs of one graph forward pass, by head, and the next state. Each pass returns its own, so an output stays
+/// valid while later passes run (a critic's target pass beside the pass it bootstraps).
+/// </summary>
 public sealed class GraphOutputs
 {
     readonly Head[] _heads;
     readonly Tensor?[] _values;
 
-    internal GraphOutputs(IReadOnlyList<GraphOutput> outputs)
+    internal GraphOutputs(Head[] heads)
     {
-        _heads = new Head[outputs.Count];
-        for (int i = 0; i < _heads.Length; i++) _heads[i] = outputs[i].Head;
-        _values = new Tensor?[_heads.Length];
+        _heads = heads;
+        _values = new Tensor?[heads.Length];
     }
 
     public Tensor this[Head head] =>
-        TryGet(head, out var value) ? value! : throw new ArgumentException($"The last forward pass computed no '{head.Name}' head.", nameof(head));
+        TryGet(head, out var value) ? value! : throw new ArgumentException($"This forward pass computed no '{head.Name}' head.", nameof(head));
 
     public bool TryGet(Head head, out Tensor? value)
     {
@@ -41,7 +43,6 @@ public sealed class GraphOutputs
     /// <summary>[rows, StateSize]; null when the graph has no memory nodes.</summary>
     public Tensor? State { get; internal set; }
 
-    internal void Clear() => Array.Clear(_values);
     internal void Set(int output, Tensor value) => _values[output] = value;
 }
 
@@ -59,7 +60,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
     readonly RecurrentStep?[] _steps;
     readonly int[] _outputValues;
     readonly Tensor?[] _values;
-    readonly GraphOutputs _outputs;
+    readonly Head[] _outputHeads;
     readonly Dictionary<string, int> _valueOf = new(StringComparer.Ordinal);
     readonly bool[] _all;
     IReadOnlyList<Head>? _lastHeads;
@@ -101,7 +102,8 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
         _values = new Tensor?[graph.Inputs.Count + _modules.Length];
         _outputValues = new int[graph.Outputs.Count];
         for (int o = 0; o < _outputValues.Length; o++) _outputValues[o] = _valueOf[graph.Outputs[o].Node];
-        _outputs = new GraphOutputs(graph.Outputs);
+        _outputHeads = new Head[graph.Outputs.Count];
+        for (int o = 0; o < _outputHeads.Length; o++) _outputHeads[o] = graph.Outputs[o].Head;
         _all = new bool[_modules.Length];
         Array.Fill(_all, true);
     }
@@ -147,11 +149,11 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
             _values[Graph.Inputs.Count + n] = ToRows(y, rows);
         }
 
-        _outputs.Clear();
+        var outputs = new GraphOutputs(_outputHeads);
         for (int o = 0; o < _outputValues.Length; o++)
-            if (_values[_outputValues[o]] is { } value) _outputs.Set(o, value);
-        _outputs.State = nextStates is null ? null : JoinStates(nextStates);
-        return _outputs;
+            if (_values[_outputValues[o]] is { } value) outputs.Set(o, value);
+        outputs.State = nextStates is null ? null : JoinStates(nextStates);
+        return outputs;
     }
 
     /// <summary>Which nodes the heads read, per head list (cached by reference: head lists are static arrays).</summary>

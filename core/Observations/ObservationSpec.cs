@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using GodotRL.Diagnostics;
+using GodotRL.Models;
 using GodotRL.Tensors;
 
 namespace GodotRL.Observations;
@@ -12,33 +14,128 @@ namespace GodotRL.Observations;
 /// </summary>
 public sealed class ObservationSpec : IEquatable<ObservationSpec>
 {
-    public ObservationSpec(int vectorSize, IReadOnlyList<string>? names = null, IReadOnlyList<ObservationKey>? tensors = null) =>
-        throw new NotImplementedException();
+    readonly string[] _names;
+    readonly ObservationKey[] _inputs;
+    readonly int[] _offsets;
+
+    public ObservationSpec(int vectorSize, IReadOnlyList<string>? names = null, IReadOnlyList<ObservationKey>? tensors = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(vectorSize);
+        _names = names?.ToArray() ?? [];
+        if (_names.Length != 0 && _names.Length != vectorSize)
+            throw new ArgumentException($"{_names.Length} names for {vectorSize} vector values.", nameof(names));
+        var inputs = new List<ObservationKey>();
+        if (vectorSize > 0) inputs.Add(ObservationKey.Vector);
+        foreach (var tensor in tensors ?? [])
+        {
+            if (tensor.DeclaredShape is not { IsFixed: true })
+                throw new ArgumentException($"The tensor input '{tensor.Name}' needs a fixed shape.", nameof(tensors));
+            if (inputs.Any(i => i.Name == tensor.Name))
+                throw new ArgumentException($"Two inputs are named '{tensor.Name}'.", nameof(tensors));
+            inputs.Add(tensor);
+        }
+        VectorSize = vectorSize;
+        _inputs = inputs.ToArray();
+        _offsets = new int[_inputs.Length];
+        int offset = 0;
+        for (int i = 0; i < _inputs.Length; i++)
+        {
+            _offsets[i] = offset;
+            offset += ShapeOf(_inputs[i]).Size;
+        }
+        TotalSize = offset;
+    }
 
     public static ObservationSpec Vector(int size, IReadOnlyList<string>? names = null) => new(size, names);
 
-    public int VectorSize => throw new NotImplementedException();
+    public int VectorSize { get; }
     /// <summary>One name per vector value (<c>prefix/name</c>, <c>name/0</c> for components); empty when unnamed.</summary>
-    public IReadOnlyList<string> Names => throw new NotImplementedException();
+    public IReadOnlyList<string> Names => _names;
     /// <summary>The vector input first (when not empty), then tensor keys in write order.</summary>
-    public IReadOnlyList<ObservationKey> Inputs => throw new NotImplementedException();
-    public Shape ShapeOf(ObservationKey input) => throw new NotImplementedException();
+    public IReadOnlyList<ObservationKey> Inputs => _inputs;
+
+    public Shape ShapeOf(ObservationKey input) =>
+        input == ObservationKey.Vector ? Shape.Of(VectorSize) : _inputs[IndexOf(input)].DeclaredShape!;
+
     /// <summary>Where an input starts in an agent's flat observation.</summary>
-    public int OffsetOf(ObservationKey input) => throw new NotImplementedException();
+    public int OffsetOf(ObservationKey input) => _offsets[IndexOf(input)];
+
     /// <summary>Floats in one flat observation, all inputs together.</summary>
-    public int TotalSize => throw new NotImplementedException();
+    public int TotalSize { get; }
 
-    public bool Equals(ObservationSpec? other) => throw new NotImplementedException();
+    int IndexOf(ObservationKey input)
+    {
+        for (int i = 0; i < _inputs.Length; i++)
+            if (_inputs[i].Name == input?.Name) return i;
+        throw new ArgumentException($"'{input?.Name}' is not an input of this spec.", nameof(input));
+    }
+
+    public bool Equals(ObservationSpec? other)
+    {
+        if (other is null || VectorSize != other.VectorSize || _inputs.Length != other._inputs.Length) return false;
+        if (!_names.AsSpan().SequenceEqual(other._names)) return false;
+        for (int i = 0; i < _inputs.Length; i++)
+            if (_inputs[i].Name != other._inputs[i].Name || !ShapeOf(_inputs[i]).Equals(other.ShapeOf(other._inputs[i]))) return false;
+        return true;
+    }
+
     public override bool Equals(object? obj) => obj is ObservationSpec s && Equals(s);
-    public override int GetHashCode() => throw new NotImplementedException();
+    public override int GetHashCode() => HashCode.Combine(VectorSize, TotalSize, _inputs.Length);
 
-    public void WriteJson(Utf8JsonWriter w) => throw new NotImplementedException();
-    public static ObservationSpec ReadJson(JsonElement json, DiagnosticList diagnostics) => throw new NotImplementedException();
-}
+    /// <summary><c>{"size", "names", "inputs": [{"name", "shape"}]}</c>; size counts every input.</summary>
+    public void WriteJson(Utf8JsonWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        w.WriteStartObject();
+        w.WriteNumber("size", TotalSize);
+        w.WriteStartArray("names");
+        foreach (var name in _names) w.WriteStringValue(name);
+        w.WriteEndArray();
+        w.WriteStartArray("inputs");
+        foreach (var input in _inputs)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", input.Name);
+            w.WriteStartArray("shape");
+            foreach (int d in ShapeOf(input).ToArray()) w.WriteNumberValue(d);
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
 
-/// <summary>The values of variable dimensions for one episode. Always empty until variable shapes are built.</summary>
-public readonly record struct ObservationBinding
-{
-    public static ObservationBinding Fixed => default;
-    public bool IsFixed => true;
+    /// <summary>A broken spec reads as an empty one with a <c>model.bad_header</c> diagnostic.</summary>
+    public static ObservationSpec ReadJson(JsonElement json, DiagnosticList diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        try
+        {
+            var data = HeaderJson.Object(json, "observation");
+            int size = data.Whole("size");
+            var names = data.Strings("names", required: false);
+            var inputs = data.Objects("inputs", required: false);
+            int vectorSize = inputs.Count == 0 ? size : 0;
+            var tensors = new List<ObservationKey>();
+            foreach (var input in inputs)
+            {
+                string name = input.Text("name");
+                var dims = input.Wholes("shape");
+                if (name == ObservationKey.Vector.Name) vectorSize = dims.Aggregate(1, (a, b) => a * b);
+                else tensors.Add(ObservationKey.Tensor(name, dims.Select(d => Dim.Fixed(d)).ToArray()));
+            }
+            var spec = new ObservationSpec(vectorSize, names.Count == 0 ? null : names, tensors);
+            return spec.TotalSize == size ? spec
+                : throw HeaderJson.Bad("observation.size", $"The inputs hold {spec.TotalSize} values but the size is {size}.");
+        }
+        catch (DiagnosticException e)
+        {
+            diagnostics.AddRange(e.Diagnostics);
+        }
+        catch (ArgumentException e)
+        {
+            diagnostics.Error(ModelFile.BadHeader, "observation", e.Message);
+        }
+        return Vector(0);
+    }
 }

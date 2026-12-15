@@ -13,8 +13,12 @@ using GodotRL.Tensors;
 
 namespace GodotRL.Data;
 
-/// <summary>Nodes a transform adds in front of one observation input of the exported graph (normalizer: constant, binary, map clamp).</summary>
-public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output);
+/// <summary>
+/// Nodes a transform adds in front of one observation input of the exported graph (normalizer: constant, binary, map
+/// clamp). The nodes read the input by its graph input id (the observation key's name); <see cref="Weights"/> holds
+/// their values by weight path (<c>node.param</c>, a constant's <c>value</c>).
+/// </summary>
+public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output, IReadOnlyDictionary<string, float[]>? Weights = null);
 
 /// <summary>
 /// What a transform is set up with. <see cref="Role"/> says whether <c>OnUpdate</c> can ever run here. A transform

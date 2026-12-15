@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Actions;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.NN;
 using GodotRL.NN.Graphs;
+using GodotRL.NN.Layers;
 using GodotRL.Observations;
 using GodotRL.Tensors;
 
@@ -13,9 +15,25 @@ namespace GodotRL.Policies;
 /// <summary>The settings a policy exposes and their columns in the step table.</summary>
 public sealed class SettingTable
 {
-    public SettingTable(IReadOnlyList<Setting> settings) => throw new NotImplementedException();
-    public IReadOnlyList<Setting> Settings => throw new NotImplementedException();
-    public SettingValues Gather(Data.StepTable rows) => throw new NotImplementedException();
+    readonly Setting[] _settings;
+    readonly SettingValues _values;
+
+    public SettingTable(IReadOnlyList<Setting> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings.ToArray();
+        _values = new SettingValues(_settings);
+    }
+
+    public IReadOnlyList<Setting> Settings => _settings;
+
+    /// <summary>Each setting's stored per-row values (<see cref="Setting.Column"/>); the returned object is reused.</summary>
+    public SettingValues Gather(Data.StepTable rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        foreach (var setting in _settings) _values.Set(setting, rows.Tensor(setting.Column));
+        return _values;
+    }
 }
 
 /// <summary>
@@ -40,10 +58,17 @@ public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions =
 /// <summary>A forward pass's outputs, by head.</summary>
 public sealed class PolicyOutput
 {
-    internal PolicyOutput(GraphOutputs outputs, Tensor? state) => throw new NotImplementedException();
-    public Tensor this[Head head] => throw new NotImplementedException();
-    public bool Has(Head head) => throw new NotImplementedException();
-    public Tensor? State => throw new NotImplementedException();
+    readonly GraphOutputs _outputs;
+
+    internal PolicyOutput(GraphOutputs outputs, Tensor? state)
+    {
+        _outputs = outputs;
+        State = state;
+    }
+
+    public Tensor this[Head head] => _outputs[head];
+    public bool Has(Head head) => _outputs.TryGet(head, out _);
+    public Tensor? State { get; }
 }
 
 /// <summary>What a policy source is built against: observations, action layout, heads, settings, diagnostics.</summary>
@@ -66,8 +91,8 @@ public abstract class PolicyModel : Module<PolicyInput, PolicyOutput>
     /// <summary>The graph exported to the model file (heads marked exported only).</summary>
     public abstract NetworkGraph Graph { get; }
 
-    /// <summary>Parameters of one branch group (actor or critic), for separate optimizers.</summary>
-    public virtual IReadOnlyList<Tensor> ParametersOf(BranchGroup group) => throw new NotImplementedException();
+    /// <summary>Parameters of one branch group (actor or critic), for separate optimizers. Without groups: all of them.</summary>
+    public virtual IReadOnlyList<Tensor> ParametersOf(BranchGroup group) => Parameters();
 }
 
 /// <summary>Where a policy comes from: a network template, a graph, or custom code.</summary>
@@ -87,20 +112,99 @@ public sealed class GraphPolicySource : PolicySource
     public NetworkTemplate? Template { get; }
     public NetworkGraph? Graph { get; }
 
-    public override PolicyModel Build(PolicyContext context) => throw new NotImplementedException();
+    public override PolicyModel Build(PolicyContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var graph = Graph ?? Template!.Compile(context.Observations, context.Heads, context.Actions, context.Diagnostics);
+        return new GraphPolicy(graph, context);
+    }
 }
 
-/// <summary>The policy built from a network graph.</summary>
+/// <summary>
+/// The policy built from a network graph. Its network is one child per node, so weight paths are
+/// <c>network.&lt;node&gt;.&lt;param&gt;</c>; each observation input reads its slice of the observation row.
+/// </summary>
 public sealed class GraphPolicy : PolicyModel
 {
-    public GraphPolicy(NetworkGraph graph, PolicyContext context) => throw new NotImplementedException();
+    readonly GraphNetwork _network;
+    readonly PolicyContext _context;
+    readonly NetworkGraph _exported;
+    readonly (int Offset, int Size, bool IsAction)[] _inputs;
+    readonly Tensor[] _inputValues;
 
-    public override ObservationSpec Observations => throw new NotImplementedException();
-    public override ActionLayout Actions => throw new NotImplementedException();
-    public override IReadOnlyList<Head> Heads => throw new NotImplementedException();
+    public GraphPolicy(NetworkGraph graph, PolicyContext context)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        var diagnostics = new DiagnosticList();
+        graph.Analyze(context.Heads, diagnostics);
+        context.Diagnostics.AddRange(diagnostics);
+        diagnostics.ThrowIfErrors();
+        _network = new GraphNetwork(graph);
+        _exported = Exported(graph);
+        _inputs = graph.Inputs.Select(input => InputSlice(input, context)).ToArray();
+        _inputValues = new Tensor[_inputs.Length];
+    }
+
+    /// <summary>The graph built into modules; its tensors are the policy's weights by <c>node.param</c>.</summary>
+    public GraphNetwork Network => _network;
+    public override ObservationSpec Observations => _context.Observations;
+    public override ActionLayout Actions => _context.Actions;
+    public override IReadOnlyList<Head> Heads => _context.Heads;
     /// <summary>From the graph's memory nodes (<c>LayerReport.StateSize</c> of each); <see cref="StateSpec.None"/> without any.</summary>
-    public override StateSpec State => throw new NotImplementedException();
-    public override NetworkGraph Graph => throw new NotImplementedException();
+    public override StateSpec State => _network.StateSize > 0 ? new StateSpec(_network.StateSize) : StateSpec.None;
+    public override NetworkGraph Graph => _exported;
 
-    protected override PolicyOutput Compute(PolicyInput input, in ForwardContext ctx) => throw new NotImplementedException();
+    public override IReadOnlyList<Tensor> ParametersOf(BranchGroup group)
+    {
+        var parameters = new List<Tensor>();
+        foreach (var (id, module) in _network.NamedChildren())
+        {
+            var branch = _network.Graph.FindNode(id)?.Tag?.Branch ?? BranchGroup.Shared;
+            if (branch == group) parameters.AddRange(module.Parameters());
+        }
+        return parameters;
+    }
+
+    protected override PolicyOutput Compute(PolicyInput input, in ForwardContext ctx)
+    {
+        var observations = input.Observations;
+        int total = _context.Observations.TotalSize;
+        for (int i = 0; i < _inputs.Length; i++)
+        {
+            var (offset, size, isAction) = _inputs[i];
+            _inputValues[i] = (isAction ? input.Actions
+                : offset == 0 && size == total ? observations
+                : observations.SliceLast(offset, size))!;
+        }
+        var inputs = _inputValues.Length == 1 ? new LayerInputs(_inputValues[0]) : new LayerInputs(_inputValues);
+        var outputs = _network.Forward(new NetworkInputs(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
+        return new PolicyOutput(outputs, outputs.State);
+    }
+
+    static (int, int, bool) InputSlice(GraphInput input, PolicyContext context)
+    {
+        if (input.Name == ObservationKey.Action.Name) return (0, context.Actions.ValueSize, true);
+        var key = context.Observations.Inputs.FirstOrDefault(k => k.Name == input.Name)
+                  ?? throw DiagnosticException.Of(NetworkGraph.BadNode, "inputs." + input.Id, $"The observation has no input '{input.Name}'.");
+        return (context.Observations.OffsetOf(key), context.Observations.ShapeOf(key).Size, false);
+    }
+
+    /// <summary>The exported heads and every node they read, in graph order.</summary>
+    static NetworkGraph Exported(NetworkGraph graph)
+    {
+        var outputs = graph.Outputs.Where(o => o.Head.Exported).ToArray();
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>(outputs.Select(o => o.Node));
+        while (pending.Count > 0)
+        {
+            string id = pending.Pop();
+            if (!keep.Add(id)) continue;
+            if (graph.FindNode(id) is { } node)
+                foreach (var source in node.Inputs) pending.Push(source);
+        }
+        return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id)).ToArray(),
+                                graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs);
+    }
 }

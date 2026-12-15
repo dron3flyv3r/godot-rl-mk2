@@ -69,6 +69,9 @@ internal sealed class SettingsJson
         return _constructor.Invoke(args);
     }
 
+    /// <summary>The ops a settings record names (a map's function, a linear layer's activation).</summary>
+    public IEnumerable<OpKind> OpsOf(object settings) => _fields.Select(f => f.Property.GetValue(settings)).OfType<OpKind>();
+
     public void Write(Utf8JsonWriter w, object settings)
     {
         var defaults = Defaults(settings);

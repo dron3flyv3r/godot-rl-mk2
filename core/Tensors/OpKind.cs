@@ -64,6 +64,8 @@ public sealed class OpKind : Descriptor
     public OpLowering? Lowering { get; }
     /// <summary>The op written as other ops: the fallback on a device without a kernel for it.</summary>
     public Func<Tensor, Tensor>? Composite { get; }
+    /// <summary>The GDScript runtime (web, non-.NET builds) can run this op: it is in <see cref="Ops.GdScriptKernels"/>.</summary>
+    public bool HasGdScriptKernel => Ops.GdScriptKernels.Contains(this);
 
     public static OpKind Map(string id, string label, CpuMap cpu, BackwardRule? backward,
                              OpTraits traits = OpTraits.None, Func<Tensor, Tensor>? composite = null) =>

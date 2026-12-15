@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace GodotRL.Tensors;
 
 /// <summary>
@@ -64,4 +66,16 @@ public static partial class Ops
 
     // Linear family
     public static readonly OpKind MatMul = OpKind.Builtin("matmul", "Matrix multiply", OpFamily.Linear, Grad.MatMul);
+
+    /// <summary>
+    /// The Map and Binary ops the GDScript runtime has a kernel for (<c>MapFunction</c> and <c>BinaryKernel</c> in
+    /// <c>runtime/inference/kernels/math_kernels.gd</c>). A model naming any other op runs on the C# runtime only.
+    /// </summary>
+    public static FrozenSet<OpKind> GdScriptKernels => GdScriptKernelSet;
+
+    static readonly FrozenSet<OpKind> GdScriptKernelSet = new[]
+    {
+        Identity, Relu, Tanh, Sigmoid, Gelu, Silu, Exp, Log, Sqrt, Square, Abs, Affine, Pow, Clamp,
+        Add, Sub, Mul, Div, Minimum, Maximum,
+    }.ToFrozenSet();
 }

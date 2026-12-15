@@ -1,24 +1,26 @@
 extends RefCounted
 ## The built-in layer kernels: linear, map, binary, constant, concat (input nodes need none). Op ids match RLCatalog.KERNELS.
-## Preloaded by layer_kernels.gd. Map and binary functions are op ids of the C# op table.
+## Preloaded by layer_kernels.gd. Map and binary functions are op ids of the C# op table; Ops.GdScriptKernels lists
+## exactly the ones these tables hold, and a C# test keeps the two equal.
 
 
 ## The elementwise functions a map node or a linear activation names, by op id.
 class MapFunction:
-	enum Kind { IDENTITY, RELU, TANH, SIGMOID, GELU, SILU, EXP, LOG, SQRT, SQUARE, ABS, CLAMP }
+	enum Kind { IDENTITY, RELU, TANH, SIGMOID, GELU, SILU, EXP, LOG, SQRT, SQUARE, ABS, AFFINE, POW, CLAMP }
 
 	const BY_ID := {
 		&"identity": Kind.IDENTITY, &"relu": Kind.RELU, &"tanh": Kind.TANH, &"sigmoid": Kind.SIGMOID,
 		&"gelu": Kind.GELU, &"silu": Kind.SILU, &"exp": Kind.EXP, &"log": Kind.LOG, &"sqrt": Kind.SQRT,
-		&"square": Kind.SQUARE, &"abs": Kind.ABS, &"clamp": Kind.CLAMP,
+		&"square": Kind.SQUARE, &"abs": Kind.ABS, &"affine": Kind.AFFINE, &"pow": Kind.POW, &"clamp": Kind.CLAMP,
 	}
 	const GELU_C := 0.7978845608
 	const GELU_K := 0.044715
 
 
-	## y[from, to) = f(x[from, to)); x and y may be the same array.
+	## y[from, to) = f(x[from, to)); x and y may be the same array. Each function reads only its own
+	## arguments: clamp low and high, affine scale and shift, pow exponent.
 	static func apply(kind: Kind, x: PackedFloat64Array, y: PackedFloat64Array, from: int, to: int,
-			low := -INF, high := INF) -> void:
+			low := -INF, high := INF, scale := 1.0, shift := 0.0, exponent := 1.0) -> void:
 		match kind:
 			Kind.IDENTITY:
 				for i in range(from, to):
@@ -54,6 +56,12 @@ class MapFunction:
 			Kind.ABS:
 				for i in range(from, to):
 					y[i] = absf(x[i])
+			Kind.AFFINE:
+				for i in range(from, to):
+					y[i] = x[i] * scale + shift
+			Kind.POW:
+				for i in range(from, to):
+					y[i] = pow(x[i], exponent)
 			Kind.CLAMP:
 				for i in range(from, to):
 					y[i] = clampf(x[i], low, high)
@@ -123,13 +131,16 @@ class LinearKernel:
 		return y
 
 
-## An elementwise function (an activation, or clamp to [low, high]).
+## An elementwise function: an activation, clamp to [low, high], x · scale + shift (affine) or x ^ exponent (pow).
 class MapKernel:
 	extends RLLayerKernel
 
 	var _function: MapFunction.Kind = MapFunction.Kind.IDENTITY
 	var _low := -INF
 	var _high := INF
+	var _scale := 1.0
+	var _shift := 0.0
+	var _exponent := 1.0
 
 
 	func id() -> StringName:
@@ -143,11 +154,14 @@ class MapKernel:
 		_function = MapFunction.of(context, "fn", &"identity")
 		_low = context.number("low", -INF)
 		_high = context.number("high", INF)
+		_scale = context.number("scale", 1.0)
+		_shift = context.number("shift", 0.0)
+		_exponent = context.number("exponent", 1.0)
 
 
 	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
 		var y := output_rows(rows)
-		MapFunction.apply(_function, inputs[0], y, 0, rows * output_size, _low, _high)
+		MapFunction.apply(_function, inputs[0], y, 0, rows * output_size, _low, _high, _scale, _shift, _exponent)
 		return y
 
 

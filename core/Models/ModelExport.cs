@@ -45,6 +45,11 @@ public sealed class ExportContext
 public sealed record VerifyCases(int Rows = 64, ulong Seed = 1, bool IncludeMasks = true)
 {
     public float Spread { get; init; } = 3f;
+    /// <summary>
+    /// The file must also load on the GDScript runtime (web, non-.NET builds): an op it has no kernel for is an
+    /// error. Turn off for a model that only ever runs on the C# runtime.
+    /// </summary>
+    public bool RequireGdScript { get; init; } = true;
 
     /// <summary>The observation rows: <see cref="Rows"/> random ones, then the edge rows.</summary>
     public float[] Observations(int size, out int rows)
@@ -86,13 +91,14 @@ public sealed record VerifyReport(float MaxError, string WorstOutput, int WorstR
 
 /// <summary>
 /// Export: lowers the policy to the graph and weights of a <c>.rlmodel</c>. <see cref="Verify"/> runs the file on
-/// the C# inference runtime against the training forward pass; <see cref="WriteGoldens"/> writes the same cases
-/// for the GDScript runtime's conformance test.
+/// the C# inference runtime against the training forward pass and checks that the GDScript runtime has a kernel
+/// for every op; <see cref="WriteGoldens"/> writes the same cases for the GDScript runtime's conformance test.
 /// </summary>
 public static class ModelExport
 {
     public static readonly DiagnosticCode Mismatch = new("export.mismatch");
     public static readonly DiagnosticCode NotLowerable = new("export.not_lowerable");
+    public static readonly DiagnosticCode NoGdScriptKernel = new("export.no_gdscript_kernel");
 
     /// <summary>Relative tolerance: <c>|a - b| &lt;= Tolerance · (1 + |b|)</c>.</summary>
     public const float Tolerance = 1e-4f;
@@ -129,7 +135,24 @@ public static class ModelExport
         var header = new ModelHeader(ModelFile.Version, policy.Observations, policy.Actions.Spec, graph,
             PolicySignature.Of(policy, context.Settings), context.Settings.Select(ModelSetting.Of).ToArray(), weights.Count,
             context.Level, new Dictionary<string, string>(context.Metadata), blocks);
+        ReportGdScriptGaps(graph, diagnostics, Severity.Warning);
         return new ModelFile(header, weights.ToArray());
+    }
+
+    /// <summary>Each node op (map function, binary function, activation) the GDScript runtime has no kernel for.</summary>
+    public static IReadOnlyList<(string Node, OpKind Op)> GdScriptGaps(NetworkGraph graph)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        return graph.Nodes
+            .SelectMany(n => SettingsJson.Of(n.Settings.GetType()).OpsOf(n.Settings).Where(op => !op.HasGdScriptKernel).Select(op => (n.Id, op)))
+            .ToArray();
+    }
+
+    static void ReportGdScriptGaps(NetworkGraph graph, DiagnosticList diagnostics, Severity severity)
+    {
+        foreach (var (node, op) in GdScriptGaps(graph))
+            diagnostics.Add(new Diagnostic(severity, NoGdScriptKernel, "graph." + node,
+                $"The GDScript runtime has no kernel for '{op.Id}': the model runs on the C# runtime only, not in web or non-.NET builds."));
     }
 
     /// <summary>Each fragment's nodes before the network, the network's (or the previous fragment's) reads of the input rewired to it.</summary>
@@ -170,6 +193,7 @@ public static class ModelExport
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(cases);
         var diagnostics = new DiagnosticList();
+        ReportGdScriptGaps(model.Header.Graph, diagnostics, cases.RequireGdScript ? Severity.Error : Severity.Warning);
         Policy runtime;
         try
         {

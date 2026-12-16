@@ -35,6 +35,8 @@ namespace GodotRL.Algorithms;
 /// transform's <c>OnSteps</c>; 4 policy forward and <c>Choose</c>; with memory, the forward reads each agent's
 /// state (zeros on an episode's first step) and the trainer keeps the next state per agent; 5 the log opens the
 /// new rows (observation, action, mask, settings, stored heads, state, memory reset).</para>
+/// <para><see cref="EndSteps"/> runs steps 1 to 3 alone for terminated or truncated steps whose agents do not
+/// decide now (an agent waiting for its arena mates, or leaving): only <c>FinalObservation</c> is observed.</para>
 /// <para>One update (<see cref="Update"/>), when <c>store.Ready(status)</c>: <c>Prepare(log)</c>, cut the log into
 /// the store, add waiting fragments, each transform's <c>OnUpdate</c> with the new steps, the algorithm's
 /// <c>Update</c>, <c>store.AfterUpdate()</c>. A worker runs <c>Prepare(log)</c> too, then cuts a fragment
@@ -155,6 +157,9 @@ public sealed class AlgorithmTrainer : ITrainer
     internal System.Collections.Generic.IReadOnlyList<StepTransform> Transforms => _transforms;
 
     public void Decide(DecisionBatch batch) => _tick.Run(batch);
+
+    /// <summary>Steps 1 to 3 of a decision tick for ended steps only: observe the final observations, close, transform.</summary>
+    public void EndSteps(DecisionBatch steps) => _tick.End(steps);
 
     public void RemoveAgent(int agentId)
     {
@@ -455,6 +460,26 @@ public sealed class AlgorithmTrainer : ITrainer
                 int closed = CloseSteps(batch.Rows);
                 TransformClosedSteps(closed);
                 Act(batch);
+            }
+        }
+
+        /// <summary>Closes ended steps without acting; a continued row has no next observation here, so it is refused.</summary>
+        public void End(DecisionBatch steps)
+        {
+            ArgumentNullException.ThrowIfNull(steps);
+            var rows = steps.Rows;
+            if (rows.Count == 0) return;
+            if (!rows.Spec.Has(Std.Columns.Outcome) || !rows.Spec.Has(Std.Columns.FinalObservation))
+                throw new ArgumentException("Ended steps need Outcome and FinalObservation columns.", nameof(steps));
+            for (int i = 0; i < rows.Count; i++)
+                if (rows.At(Std.Columns.Outcome, i) == StepOutcome.Continued)
+                    throw new ArgumentException($"Row {i} continues; a continued step closes at the agent's next decision.", nameof(steps));
+            Grow(rows.Count);
+            using (_arena.Begin())
+            {
+                foreach (var observer in _trainer._observers) observer.Observe(rows, Std.Columns.FinalObservation);
+                int closed = CloseSteps(rows);
+                TransformClosedSteps(closed);
             }
         }
 

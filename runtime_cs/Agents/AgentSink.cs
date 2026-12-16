@@ -17,6 +17,8 @@ internal interface IAgentSink
 {
     /// <summary>A step of <paramref name="agent"/> closed; <paramref name="finalObservation"/> is empty for a continued step.</summary>
     void StepClosed(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> finalObservation);
+    /// <summary>The close phase is over: every step of this tick was handed to <see cref="StepClosed"/>.</summary>
+    void ClosePhaseDone();
     /// <summary><c>Agent</c> is the sink's agent id.</summary>
     void EpisodeEnded(in EpisodeSummary episode);
     /// <summary>Writes an action row (agent units) for every row.</summary>

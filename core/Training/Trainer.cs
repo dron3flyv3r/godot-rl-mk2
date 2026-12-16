@@ -27,6 +27,13 @@ public interface ITrainer : IDecider, IDisposable
     bool ReadyToUpdate { get; }
     /// <summary>Runs on a worker thread; no <see cref="IDecider.Decide"/> overlaps it.</summary>
     UpdateInfo Update();
+    /// <summary>
+    /// Ends steps without a new decision: each row closes its agent's open step with <c>Reward</c>, <c>Outcome</c>
+    /// (terminated or truncated, never continued) and <c>FinalObservation</c>, so a step still trains when its agent
+    /// leaves or waits before it decides again. The agent's next decision starts a new episode. Same rows as
+    /// <see cref="IDecider.Decide"/>; <c>Observation</c>, <c>Mask</c> and <c>Action</c> are not read.
+    /// </summary>
+    void EndSteps(DecisionBatch steps);
     void RemoveAgent(int agentId);
     long TotalSteps { get; }
     int UpdateCount { get; }

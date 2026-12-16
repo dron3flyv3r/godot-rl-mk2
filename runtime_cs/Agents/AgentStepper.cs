@@ -12,7 +12,8 @@ namespace GodotRL.Bridge;
 /// Drives every registered agent in two phases per physics tick (close all, then begin/decide/end), after all
 /// game code (priority <see cref="Priority"/>), through their <see cref="IAgentGroup"/>s only: the GDScript group
 /// (<see cref="GdStepperProxy"/>) and any other group an agent brings (the C# twin's). Per tick: every group's
-/// <c>CloseAll</c> into one <see cref="ClosedSteps"/>, steps to each claimed agent's <see cref="IAgentSink"/>; every
+/// <c>CloseAll</c> into one <see cref="ClosedSteps"/>, steps to each claimed agent's <see cref="IAgentSink"/>, then
+/// every sink's <see cref="IAgentSink.ClosePhaseDone"/>; every
 /// group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
 /// <see cref="IAgentSink.Decide"/>, each group's action rows back through <c>ApplyActions</c>; every group's
 /// <c>EndAll</c>; every group's <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>.
@@ -118,6 +119,7 @@ internal sealed partial class AgentStepper : Node
             _closeSpans.Add(new CloseSpan(first, _closed.Agents.Count, firstFinal, firstEpisode, _closed.Episodes.Count));
         }
         for (int g = 0; g < _groups.Count; g++) RouteClosed(_groups[g], _closeSpans[g]);
+        foreach (var state in _sinkOrder) state.Sink.ClosePhaseDone();
     }
 
     void RouteClosed(IAgentGroup group, CloseSpan span)

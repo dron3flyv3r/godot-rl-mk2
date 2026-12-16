@@ -10,11 +10,12 @@ using GodotRL.Seeding;
 namespace GodotRL.Training;
 
 /// <summary>
-/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). With
-/// <c>SessionOptions.Curriculum</c> set, the loop makes an <see cref="EpisodeParams"/> over the driver, hands it to
-/// <see cref="IVectorEnv.UseParams"/> before the first reset, tags each ended episode with its draw, and routes
-/// game metrics and the after-update hook through the session as the Academy does; curriculum controllers are
-/// testable in pure C# against a fake env.
+/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). After each step the env's game
+/// metrics (<see cref="IVectorEnv.TakeMetrics"/>) go to <see cref="TrainingSession.Record"/>, as an agent's
+/// <c>RL.record</c> does in a scene. With <c>SessionOptions.Curriculum</c> set, the loop makes an
+/// <see cref="EpisodeParams"/> over the driver, hands it to <see cref="IVectorEnv.UseParams"/> before the first reset,
+/// and tags each ended episode and each game metric with the draw its env played; curriculum controllers are testable
+/// in pure C# against a fake env.
 /// <para>One decision batch per tick, row <c>i</c> = env <c>i</c>: <c>Agent</c>, <c>Observation</c>, the previous step's
 /// <c>Reward</c> and <c>Outcome</c>, its <c>FinalObservation</c> when it ended, <c>Start</c> (1 on an episode's first
 /// decision), <c>Mask</c> (the env's <see cref="IVectorEnv.WriteMasks"/>); the decider writes <c>Action</c> rows in
@@ -33,6 +34,7 @@ public sealed class TrainingLoop
     readonly byte[] _starts;
     readonly StepOutcome[] _outcomes;
     readonly ParamDraw[] _played;
+    readonly EnvMetrics _metrics = new();
     EpisodeParams? _params;
     bool _started;
     int _countedEpisodes = int.MaxValue;
@@ -87,6 +89,8 @@ public sealed class TrainingLoop
             for (int i = 0; i < count; i++) _played[i] = _params.Current(i);
         _env.Step(_actions, _observations, _rewards, _outcomes, _finalObservations);
         Steps += count;
+        _env.TakeMetrics(_metrics);
+        RecordMetrics();
 
         for (int i = 0; i < count; i++)
         {
@@ -168,6 +172,17 @@ public sealed class TrainingLoop
         _starts.CopyTo(rows.Column(Std.Columns.Start));
         var agents = rows.Column(Std.Columns.Agent);
         for (int i = 0; i < count; i++) agents[i] = i;
+    }
+
+    /// <summary>Tagged with the draw the step played, so a metric of an episode's last step counts for that episode's table.</summary>
+    void RecordMetrics()
+    {
+        for (int i = 0; i < _metrics.Count; i++)
+        {
+            var (env, metric, value) = _metrics[i];
+            _session?.Record(metric, value, _played[env].Version);
+        }
+        _metrics.Clear();
     }
 
     void EpisodeEnded(in EpisodeSummary episode)

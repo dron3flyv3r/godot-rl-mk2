@@ -6,41 +6,11 @@ using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Keys;
 using GodotRL.Models;
+using GodotRL.Policies;
 using GodotRL.State;
 using GodotRL.Training.Session;
 
 namespace GodotRL.Training;
-
-public sealed record SessionOptions
-{
-    /// <summary>Steps to train for; null = no budget (a stop condition or the user ends the run).</summary>
-    public long? TotalSteps { get; init; }
-    public int ProgressEpisodes { get; init; } = 100;
-    /// <summary>A reached goal is noted once; training goes on.</summary>
-    public bool KeepTrainingAfterGoal { get; init; }
-    public bool KeepBest { get; init; } = true;
-    public int KeepCheckpoints { get; init; } = 5;
-    /// <summary>Evaluate every this many updates; null = progress comes from training episodes.</summary>
-    public int? EvaluateEvery { get; init; }
-    public int EvaluationEpisodes { get; init; } = 10;
-    /// <summary>Null: nothing written (tests, quick headless runs).</summary>
-    public RunFolder? Folder { get; init; }
-    public IEvaluationRunner? Evaluation { get; init; }
-    /// <summary>Null: no curriculum (stage <see cref="StageRef.None"/>, table version <see cref="TableVersion.None"/>).</summary>
-    public CurriculumDriver? Curriculum { get; init; }
-    /// <summary>
-    /// The session registers <see cref="Curriculum"/> in its state tree as <c>curriculum</c> (single-session runs:
-    /// <see cref="TrainingLoop"/>). False when the driver is shared and saved once elsewhere (the Academy's run state).
-    /// </summary>
-    public bool SaveCurriculum { get; init; } = true;
-    /// <summary>
-    /// How progress readings rank for keep-best. Null: the one callback implementing
-    /// <see cref="IProgressRanking"/>, else <c>new DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.
-    /// </summary>
-    public IProgressRanking? Ranking { get; init; }
-    /// <summary>Module traffic across processes; null = a local router (<see cref="ProcessRole.Local"/>).</summary>
-    public ModuleRouter? Messages { get; init; }
-}
 
 /// <summary>
 /// One behavior's run: a state machine with one after-update sequence (<see cref="EndUpdate"/>) and one finish
@@ -62,11 +32,12 @@ public sealed record SessionOptions
 public sealed class TrainingSession : IDisposable
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    static readonly VerifyCases VerifyRows = new();
 
     readonly TrainerContext _trainerContext;
     readonly ITrainerFactory _factory;
     readonly Action<StageRef> _onStageChanged;
-    readonly Func<ModelFile> _exportModel;
+    readonly Func<ModelFile?> _exportModel;
     readonly Dictionary<string, string> _metadata = new(StringComparer.Ordinal);
     SessionRun? _run;
     StageRef _stage = StageRef.None;
@@ -81,13 +52,17 @@ public sealed class TrainingSession : IDisposable
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(callbacks);
-        _trainerContext = context;
+        _trainerContext = context with { TotalSteps = options.TotalSteps ?? context.TotalSteps };
         _factory = factory;
         Options = options;
         Callbacks = callbacks;
         Context = new TrainingContext(this);
         _onStageChanged = OnStageChanged;
         _exportModel = ExportModel;
+
+        if (options.TotalSteps is { } budget && context.TotalSteps is { } trainerBudget && budget != trainerBudget)
+            RLLog.Report(new Diagnostic(Severity.Warning, BudgetConflict, context.Behavior,
+                $"The session's budget ({budget:N0} steps) and the trainer context's ({trainerBudget:N0}) differ; the session's is used."));
 
         var problems = new DiagnosticList();
         callbacks.Check(problems);
@@ -208,7 +183,7 @@ public sealed class TrainingSession : IDisposable
 
         if (Options.Folder is { } folder && !run.IsPreflight)
         {
-            folder.WriteModel(RunFolder.Model, ExportModel());
+            WriteModel(folder, RunFolder.Model);
             folder.WriteRunJson(RunStatus.Running);
         }
 
@@ -284,6 +259,8 @@ public sealed class TrainingSession : IDisposable
     }
 
     public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused");
+    public static readonly DiagnosticCode BudgetConflict = new("session.budget_conflict");
+    public static readonly DiagnosticCode ExportVerifyFailed = new("session.export_verify_failed");
 
     /// <summary>Module messages every call; <c>OnPoll</c> about once a second of wall time, never during an update.</summary>
     public void Poll()
@@ -307,7 +284,7 @@ public sealed class TrainingSession : IDisposable
         StopListening();
         if (wasRunning && reason.Status != RunStatus.Failed && Options.Folder is { } folder && _run is { } run)
         {
-            folder.WriteModel(RunFolder.Model, ExportModel());
+            WriteModel(folder, RunFolder.Model);
             WriteCheckpoint(run.Trainer.UpdateCount);
         }
         State = reason.Status == RunStatus.Failed ? SessionState.Failed : SessionState.Finished;
@@ -438,12 +415,29 @@ public sealed class TrainingSession : IDisposable
         Callbacks.Progress(reading, Context);
     }
 
-    /// <summary>The final-level model with the metadata every callback's <c>OnExport</c> adds; every model file the session writes comes from here.</summary>
-    ModelFile ExportModel()
+    /// <summary>
+    /// The final-level model with the metadata every callback's <c>OnExport</c> adds; every model file the session
+    /// writes comes from here. A trainer with a <see cref="PolicyModel"/> has the file checked by
+    /// <see cref="ModelExport.Verify"/>: a file that acts unlike the policy is reported (<see cref="ExportVerifyFailed"/>)
+    /// and null, so no file is overwritten by it.
+    /// </summary>
+    ModelFile? ExportModel()
     {
         _metadata.Clear();
         Callbacks.Export(_metadata, Context);
-        return Run.Trainer.Export(ModelLevel.Final, _metadata);
+        var trainer = Run.Trainer;
+        var model = trainer.Export(ModelLevel.Final, _metadata);
+        if (trainer.Get<PolicyModel>() is not { } policy) return model;
+        var report = ModelExport.Verify(model, policy, VerifyRows);
+        if (report.Passed) return model;
+        RLLog.Report(new Diagnostic(Severity.Error, ExportVerifyFailed, Behavior,
+            $"the exported model acts unlike the trained policy, so it was not written: {report.Diagnostics}"));
+        return null;
+    }
+
+    void WriteModel(RunFolder folder, string name)
+    {
+        if (ExportModel() is { } model) folder.WriteModel(name, model);
     }
 
     void WriteCheckpoint(int update)
@@ -466,7 +460,7 @@ public sealed class TrainingSession : IDisposable
         var completed = _stage;
         _stage = stage;
         if (stage.Index > completed.Index && !completed.IsNone && Curriculum!.SaveAtCompletion && Options.Folder is { } folder)
-            folder.WriteModel(RunFolder.StageComplete(completed.Index), ExportModel());
+            WriteModel(folder, RunFolder.StageComplete(completed.Index));
         Run.Progress.Clear();
         Callbacks.StageChanged(stage, Context);
     }

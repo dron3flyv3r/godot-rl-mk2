@@ -1,0 +1,102 @@
+using System.Collections.Generic;
+using Godot;
+using GodotRL.Bridge;
+using GodotRL.Curriculum;
+using GodotRL.Diagnostics;
+using GodotRL.Training;
+
+namespace GodotRL.Academy;
+
+/// <summary>
+/// The run's per-episode draws: one provider per behavior (from the setups covering it), behind a single
+/// dispatching Callable in Engine meta (<c>RLContract.Meta.ParamProvider</c>) that GDScript agents call after their
+/// environment reset. An agent whose behavior no provider covers draws <see cref="ParamDraw.None"/>.
+/// </summary>
+internal sealed class ParamProviders
+{
+    readonly IReadOnlyList<ModuleRun> _modules;
+    readonly DiagnosticList _diagnostics;
+    readonly Dictionary<Resource, ParamProvider?> _byBehavior = new();
+    Callable _installed;
+
+    public ParamProviders(IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
+    {
+        _modules = modules;
+        _diagnostics = diagnostics;
+    }
+
+    /// <summary>Whether any module registered a provider.</summary>
+    public bool Any
+    {
+        get
+        {
+            foreach (var run in _modules)
+                if (run.Setup.ParamProvider is not null) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Puts the dispatching Callable in Engine meta when any provider exists.</summary>
+    public void Install()
+    {
+        if (!Any) return;
+        _installed = Callable.From<Node, Godot.Collections.Dictionary>(Draw);
+        Engine.Singleton.SetMeta(RLContract.Meta.ParamProvider, _installed);
+    }
+
+    /// <summary>Removes the Callable, only when the slot still holds this run's.</summary>
+    public void Remove()
+    {
+        if (!Engine.Singleton.HasMeta(RLContract.Meta.ParamProvider)) return;
+        if (Engine.Singleton.GetMeta(RLContract.Meta.ParamProvider).AsCallable().Equals(_installed))
+            Engine.Singleton.RemoveMeta(RLContract.Meta.ParamProvider);
+    }
+
+    /// <summary>One episode's draw for the agent node <paramref name="agent"/>, under <c>RLContract.ParamDraw</c> keys.</summary>
+    public Godot.Collections.Dictionary Draw(Node agent)
+    {
+        var values = new Godot.Collections.Dictionary();
+        var draw = BehaviorOf(agent) is { } behavior && ProviderOf(behavior) is { } provider
+            ? provider(agent, values)
+            : ParamDraw.None;
+        return new Godot.Collections.Dictionary
+        {
+            [RLContract.ParamDraw.Stage] = draw.Stage.Index,
+            [RLContract.ParamDraw.TableVersion] = draw.Version.ToWire(),
+            [RLContract.ParamDraw.Label] = draw.Label,
+            [RLContract.ParamDraw.Revisit] = draw.Revisit,
+            [RLContract.ParamDraw.Values] = values,
+        };
+    }
+
+    ParamProvider? ProviderOf(Resource behavior)
+    {
+        if (_byBehavior.TryGetValue(behavior, out var known)) return known;
+        ParamProvider? provider = null;
+        string? by = null;
+        foreach (var (module, setup) in _modules)
+        {
+            if (setup.ParamProvider is null || !setup.Covers(behavior)) continue;
+            if (provider is null)
+            {
+                provider = setup.ParamProvider;
+                by = module.Name;
+            }
+            else
+            {
+                var problem = new Diagnostic(Severity.Error, CallbackList.ExclusiveConflict, module.Name,
+                    $"Both {by} and {module.Name} draw episode parameters for {behavior.ResourcePath}; keep one of them.");
+                _diagnostics.Add(problem);
+                RLLog.Report(problem);
+            }
+        }
+        return _byBehavior[behavior] = provider;
+    }
+
+    static Resource? BehaviorOf(Node agent)
+    {
+        if (!agent.HasMethod(RLContract.Agent.Core)) return null;
+        var core = agent.Call(RLContract.Agent.Core).AsGodotObject();
+        return core?.Call(RLContract.Core.Behavior).AsGodotObject() as Resource;
+    }
+}

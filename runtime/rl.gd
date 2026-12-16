@@ -2,7 +2,10 @@ class_name RL
 extends RefCounted
 ## GDScript entry points for game code; the same facade as C#'s RL. Each call finds the node's agent
 ## (the node itself or its nearest agent ancestor) and goes through its _rl_core(), so it works for
-## agents of both languages.
+## agents of both languages. A node without an agent is ignored.
+
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
 
 ## A process's role. Mirrors GodotRL.Distributed.ProcessRole.
 enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
@@ -10,44 +13,72 @@ enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
 enum EpisodeResult { NONE, SUCCESS, FAILURE }
 
 
-## Adds reward to the agent of `node` (RLStd.Rewards.UNLABELED without a source).
+## Adds reward to the agent of `node` (unlabeled without a source).
 static func add_reward(node: Node, amount: float, source: RLRewardSource = null) -> void:
-	push_error("RL.add_reward: not implemented")
+	var core := _core_of(node)
+	if core != null:
+		core.add_reward(amount, source)
 
 
 ## Ends the episode of the agent of `node` at the end of this step.
 static func end_episode(node: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
-	push_error("RL.end_episode: not implemented")
+	var core := _core_of(node)
+	if core != null:
+		core.end_episode(result)
 
 
 ## Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.
 static func interrupt(node: Node) -> void:
-	push_error("RL.interrupt: not implemented")
+	var core := _core_of(node)
+	if core != null:
+		core.interrupt()
 
 
 ## A game metric (game/<name>), tagged with the agent's draw version for the curriculum.
 static func record(node: Node, metric: RLMetric, value: float) -> void:
-	push_error("RL.record: not implemented")
+	var core := _core_of(node)
+	if core != null:
+		core.record(metric, value)
 
 
-## The agent node of `node` (itself or its nearest agent ancestor); null when none.
+## The agent node of `node` (itself, its nearest agent ancestor, or the agent a body names through
+## Contract.Meta.AGENT_OF_BODY); null when none.
 static func agent_of(node: Node) -> Node:
-	push_error("RL.agent_of: not implemented")
+	var cursor := node
+	while cursor != null:
+		if cursor.has_method(Contract.Agent.CORE):
+			return cursor
+		if cursor.has_meta(Contract.Meta.AGENT_OF_BODY):
+			return cursor.get_meta(Contract.Meta.AGENT_OF_BODY)
+		cursor = cursor.get_parent()
 	return null
 
 
 ## The RLEnvironment above `node`; null when none.
 static func environment_of(node: Node) -> RLEnvironment:
-	push_error("RL.environment_of: not implemented")
+	var cursor := node.get_parent() if node != null else null
+	while cursor != null:
+		if cursor is RLEnvironment:
+			return cursor
+		cursor = cursor.get_parent()
 	return null
 
 
 ## This process's role; ProcessRole.NONE without an Academy.
 static func role() -> ProcessRole:
-	return ProcessRole.NONE
+	return Engine.get_meta(Contract.Meta.ROLE, ProcessRole.NONE)
 
 
 ## The node's reproducible random stream (node/<path> under the run's seed); random without an Academy.
 static func rng_for(node: Node) -> RandomNumberGenerator:
-	push_error("RL.rng_for: not implemented")
-	return null
+	if not Engine.has_meta(Contract.Meta.SEED):
+		var generator := RandomNumberGenerator.new()
+		generator.randomize()
+		return generator
+	var run: RefCounted = SeedSequence.root(Engine.get_meta(Contract.Meta.SEED))
+	return run.spawn("node/%s" % node.get_path()).rng()
+
+
+static func _core_of(node: Node) -> RefCounted:
+	var agent := agent_of(node)
+	return agent.call(Contract.Agent.CORE) if agent != null else null

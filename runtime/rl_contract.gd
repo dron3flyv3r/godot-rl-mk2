@@ -37,6 +37,7 @@ class Core:
 ## The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents.
 class Stepper:
 	const AGENTS := &"agents"
+	const VERSION := &"version"
 	const SET_DRIVEN_EXTERNALLY := &"set_driven_externally"
 	const CLOSE_ALL := &"close_all"
 	const BEGIN_ALL := &"begin_all"
@@ -50,6 +51,7 @@ class Behavior:
 	const MODEL := &"model"
 	const DETERMINISTIC := &"deterministic"
 	const NAME := &"behavior_name"
+	const DISPLAY_NAME := &"get_display_name"
 	const ALGORITHM := &"algorithm"
 
 
@@ -62,6 +64,8 @@ class Meta:
 	const PARAM_PROVIDER := &"godot_rl_param_provider"
 	## The GDScript stepper node, created by the first GDScript agent.
 	const GD_STEPPER := &"godot_rl_gd_stepper"
+	## The run's seed (an int) while an Academy runs: RL.rng_for() derives node streams from it.
+	const SEED := &"godot_rl_seed"
 
 
 ## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> value).
@@ -79,6 +83,7 @@ class Group:
 
 class Scripts:
 	const BEHAVIOR := "res://addons/godot_rl/runtime/rl_behavior.gd"
+	const ENVIRONMENT := "res://addons/godot_rl/runtime/env/rl_environment.gd"
 
 
 class DiagnosticCodes:

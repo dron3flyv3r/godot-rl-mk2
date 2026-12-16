@@ -2,10 +2,30 @@ extends RefCounted
 ## The agent core every GDScript agent node returns from _rl_core(). The GDScript stepper ticks it
 ## (driven by the C# stepper in a batch when training, on its own otherwise); C# reaches it only
 ## through the Core names in rl_contract.gd. Preloaded, no class_name.
+##
+## One tick: tick_close() (the open step closes when due: rewards, step penalty, max steps, outcome,
+## episode end), then tick_begin() (episode begin after the environment reset, observation, mask,
+## and a decision by the action source, or by the outside decider when external), then tick_end()
+## (_on_actions()).
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const EpisodeStateMachine := preload("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")
 const RewardLedger := preload("res://addons/godot_rl/runtime/agents/reward_ledger.gd")
+const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
+const ActionSource := preload("res://addons/godot_rl/runtime/agents/action_source.gd")
+const HeuristicSource := preload("res://addons/godot_rl/runtime/agents/heuristic_source.gd")
+const RandomSource := preload("res://addons/godot_rl/runtime/agents/random_source.gd")
+const InferenceSource := preload("res://addons/godot_rl/runtime/agents/inference_source.gd")
+const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_source.gd")
+
+const NO_OBSERVATIONS := &"agent.no_observations"
+const OBSERVATION_CHANGED := &"agent.observation_changed"
+const ALL_CHOICES_FORBIDDEN := &"agent.all_choices_forbidden"
+const REWARD_OUTSIDE_EPISODE := &"agent.reward_outside_episode"
+const NO_MODEL := &"agent.no_model"
+const RANDOM_WITHOUT_TRAINING := &"agent.random_without_training"
+
+static var STEP_PENALTY := RLRewardSource.new(RLStd.Rewards.STEP_PENALTY)
 
 var _body: Node
 var _behavior: RLBehavior
@@ -16,6 +36,39 @@ var _external := false
 var _model_override: RLModel
 ## The current episode's draw: Contract.ParamDraw keys; empty without a curriculum.
 var _param_draw := {}
+
+var _stepper: Node
+var _index := -1
+var _environment: RLEnvironment
+var _actions: RLActionSet
+var _setup_done := false
+var _components: Array[RLAgentComponent] = []
+
+var _observation := PackedFloat32Array()
+## Locked by the first collected row; -1 before.
+var _observation_size := -1
+var _tensor_layout: Array[Dictionary] = []
+var _final_observation := PackedFloat32Array()
+var _mask := PackedByteArray()
+
+var _heuristic := HeuristicSource.new()
+var _random: RandomSource
+var _inference: InferenceSource
+var _external_source := ExternalSource.new()
+## A model that failed to bind; retried only when the model changes.
+var _failed_model: RLModel
+
+var _decision_due := false
+var _decided := false
+var _awaiting_actions := false
+var _has_acted := false
+
+## Phase 1 results, read by the stepper right after tick_close().
+var closed_step := false
+var close_reward := 0.0
+var close_outcome: Contract.StepOutcome = Contract.StepOutcome.CONTINUED
+## The episode that ended in phase 1 of this tick; null otherwise.
+var ended_summary: RLEpisodeSummary
 
 
 func _init(body_: Node) -> void:
@@ -38,36 +91,135 @@ func model_override() -> RLModel:
 	return _model_override
 
 
-## The agent entered the tree: bind to the behavior and claim a stepper slot (agent_stepper.ensure()).
-## Pending: gd-agent-runtime.
+## Plays this model whatever the behavior's mode (a game switching an agent to its trained model).
+func set_model_override(model: RLModel) -> void:
+	_model_override = model
+
+
+## The agent's RLActionSet member, found once; null when it has none (reported).
+func action_set() -> RLActionSet:
+	_ensure_setup()
+	return _actions
+
+
+## The agent's slot in the GDScript stepper (the group index C# sees).
+func stepper_index() -> int:
+	return _index
+
+
+## The agent entered the tree: claim a stepper slot (the stepper is created by the first agent) and
+## join the environment above it. Called from the leaf's ENTER_TREE notification.
 func entered_tree() -> void:
-	pass
+	_stepper = AgentStepper.ensure(_body.get_tree())
+	_index = _stepper.claim(_body)
+	_environment = RL.environment_of(_body)
+	if _environment != null:
+		_environment._agent_entered(_body)
+	_episode.bind()
 
 
-## The agent left the tree: depart (trained) or release the slot.
+## The agent left the tree: release the slot.
 func exited_tree() -> void:
-	pass
+	if is_instance_valid(_stepper):
+		_stepper.release(_body)
+	if _environment != null and is_instance_valid(_environment):
+		_environment._agent_exited(_body)
+	_environment = null
 
 
 ## Phase 1 (from the stepper): close the previous step (reward, outcome) before any agent begins.
 func tick_close() -> void:
-	push_error("agent_runtime.tick_close: not implemented")
+	closed_step = false
+	ended_summary = null
+	if not _ensure_setup() or not _episode.tick(_body.decision_period):
+		return
+	if _body.max_steps > 0 and _episode.steps >= _body.max_steps:
+		_episode.request(Contract.EndRequest.INTERRUPT)
+	if _body.step_penalty != 0.0:
+		_ledger.add(-_body.step_penalty, STEP_PENALTY)
+	for component in _components:
+		component.on_step(_body)
+	close_outcome = _episode.close_step()
+	close_reward = _ledger.take_step()
+	closed_step = true
+	if close_outcome == Contract.StepOutcome.CONTINUED:
+		_decision_due = true
+		return
+	if _external:
+		_collect_final_observation()
+	_finish_episode()
 
 
 ## Phase 2: begin (environment reset, _draw_params(), _on_episode_begin), observe, decide locally
 ## unless external.
 func tick_begin() -> void:
-	push_error("agent_runtime.tick_begin: not implemented")
+	_decided = false
+	_awaiting_actions = false
+	if not _ensure_setup():
+		return
+	if _episode.awaits_begin():
+		if _environment != null and not _environment._may_begin(_body):
+			return
+		_begin_episode()
+	if not _decision_due or not _episode.is_acting():
+		return
+	_decision_due = false
+	if not _collect_observation() or not _collect_mask():
+		return
+	if _external:
+		_awaiting_actions = true
+		_decided = true
+		return
+	var source := _source()
+	if source == null:
+		return
+	_actions.set_values(source.act(self, _observation, _mask))
+	_decided = true
 
 
-## Phase 2, after actions: _on_actions(), step count, max-steps truncation.
+## Phase 2, after actions: the step count, then _on_actions() (every tick with repeat_actions,
+## else on decision ticks).
 func tick_end() -> void:
-	push_error("agent_runtime.tick_end: not implemented")
+	_episode.acted(_decided)
+	_has_acted = _has_acted or _decided
+	if _has_acted and _episode.is_acting() and (_decided or _body.repeat_actions):
+		_body._on_actions()
+	_decided = false
+
+
+## True between begin_all() and apply_actions() when the outside decider owes this agent its actions.
+func awaits_actions() -> bool:
+	return _awaiting_actions
+
+
+## This decision's observation row (valid after tick_begin()).
+func observation() -> PackedFloat32Array:
+	return _observation
+
+
+func mask() -> PackedByteArray:
+	return _mask
+
+
+## The last observation of the episode that ended this tick (external agents only).
+func final_observation() -> PackedFloat32Array:
+	return _final_observation
+
+
+func action_size() -> int:
+	return _actions.schema().size() if action_set() != null else 0
 
 
 ## Action values in agent units, written into the agent's RLActionSet.
 func set_action_values(values: PackedFloat32Array) -> void:
-	push_error("agent_runtime.set_action_values: not implemented")
+	receive_actions(values, 0)
+
+
+## One agent's row of a batch of decided actions, starting at `offset`.
+func receive_actions(values: PackedFloat32Array, offset: int) -> void:
+	_external_source.receive(values, offset, action_size())
+	_actions.set_values(_external_source.act(self, _observation, _mask))
+	_awaiting_actions = false
 
 
 func set_external(value: bool) -> void:
@@ -78,11 +230,21 @@ func is_external() -> bool:
 	return _external
 
 
+func is_in_episode() -> bool:
+	return _episode.is_acting()
+
+
+## A whole-arena reset asked for this agent: its episode ends (truncated, unless an end was already
+## requested) at the next close.
 func end_for_reset() -> void:
-	push_error("agent_runtime.end_for_reset: not implemented")
+	_episode.request(Contract.EndRequest.INTERRUPT)
 
 
 func add_reward(amount: float, source: RLRewardSource = null) -> void:
+	if not _episode.is_acting() or _episode.in_begin:
+		RLLog.warn_once(REWARD_OUTSIDE_EPISODE, "Rewards outside an episode (in _on_episode_begin or a reset) are ignored.",
+				str(_body.get_path()))
+		return
 	_ledger.add(amount, source)
 
 
@@ -101,12 +263,14 @@ func record(metric: RLMetric, value: float) -> void:
 
 ## C# RL.Record lands here: the metric by name and reduce (RLMetric.Reduce values).
 func record_by_name(name: StringName, reduce: int, value: float) -> void:
-	push_error("agent_runtime.record_by_name: not implemented")
+	if is_instance_valid(_stepper):
+		_stepper.queue_record(_index, name, reduce, value, draw_table_version())
 
 
 ## C# RL.AddReward lands here: the source by name, one RLRewardSource cached per name.
 func add_reward_by_name(amount: float, source_name: StringName) -> void:
-	push_error("agent_runtime.add_reward_by_name: not implemented")
+	var unlabeled := source_name.is_empty() or source_name == RLStd.Rewards.UNLABELED
+	add_reward(amount, null if unlabeled else RewardLedger.source_named(source_name))
 
 
 func episode_count() -> int:
@@ -124,15 +288,16 @@ func episode_reward() -> float:
 ## {"branches": [{"name", "kind", "size", "low", "high", "labels", "head"}]} from the agent's
 ## RLActionSet; "head" (a head id) only when a field chose one through _rl_head_for().
 func action_spec() -> Dictionary:
-	push_error("agent_runtime.action_spec: not implemented")
-	return {}
+	return {"branches": action_set().schema().branches() if action_set() != null else []}
 
 
 ## {"size", "names", "tensors": [{"name", "shape"}]} from the first collected row: the packed vector's
-## size and value names, then each tensor key in write order.
+## size and value names, then each tensor key in write order. Collects a row when none was yet.
 func observation_spec() -> Dictionary:
-	push_error("agent_runtime.observation_spec: not implemented")
-	return {}
+	if _observation_size < 0:
+		_collect_observation()
+	var names := _writer.names if not _writer.names.has("") else PackedStringArray()
+	return {"size": maxi(_observation_size, 0), "names": names, "tensors": _tensor_layout}
 
 
 ## The current episode's draw (Contract.ParamDraw keys); empty without a curriculum.
@@ -158,3 +323,138 @@ func _draw_params() -> void:
 		var provider: Callable = Engine.get_meta(Contract.Meta.PARAM_PROVIDER)
 		if provider.is_valid():
 			_param_draw = provider.call(_body)
+
+
+func _ensure_setup() -> bool:
+	if _setup_done:
+		return _actions != null
+	_setup_done = true
+	var member := RLSchema.find_member(_body, RLActionSet)
+	if member.diagnostic != null:
+		RLLog.report(member.diagnostic)
+		return false
+	_actions = _body.get(member.property)
+	for diagnostic in _actions.schema().diagnostics:
+		RLLog.report(diagnostic)
+	if _actions.schema().has_errors():
+		_actions = null
+		return false
+	for component: RLAgentComponent in _body.components:
+		if component != null:
+			_components.append(component.duplicate())
+	return true
+
+
+func _begin_episode() -> void:
+	_draw_params()
+	_ledger.clear_episode()
+	_episode.begin()
+	_episode.in_begin = true
+	for component in _components:
+		component.on_episode_begin(_body)
+	_body._on_episode_begin()
+	_episode.in_begin = false
+	if _inference != null:
+		_inference.reset_memory()
+	_decision_due = true
+
+
+func _finish_episode() -> void:
+	var summary := RLEpisodeSummary.new()
+	summary.agent = _index
+	summary.reward = _ledger.episode_total
+	summary.length = _episode.steps
+	summary.result = _episode.pending_result
+	summary.stage = draw_stage()
+	summary.table_version = draw_table_version()
+	summary.sources = _ledger.by_source
+	ended_summary = summary
+	_body._on_episode_ended(summary)
+	_body.episode_ended.emit(summary)
+	if _environment != null:
+		_environment._agent_episode_ended(_body, summary)
+
+
+func _collect_observation() -> bool:
+	_writer.clear()
+	_body._collect_observations(_writer)
+	var size := _writer.size()
+	if _observation_size < 0:
+		if size == 0:
+			RLLog.error_once(NO_OBSERVATIONS, "_collect_observations() wrote no values.", str(_body.get_path()))
+			return false
+		_lock_layout(size)
+	elif size != _observation_size:
+		RLLog.error_once(OBSERVATION_CHANGED, "The observation has %d values; the first one had %d." % [size, _observation_size],
+				str(_body.get_path()))
+		return false
+	_observation.resize(size)
+	_writer.write_row(_observation, 0)
+	return true
+
+
+func _lock_layout(size: int) -> void:
+	_observation_size = size
+	_writer.record_names = false
+	for key in _writer.tensor_keys:
+		_tensor_layout.append({"name": String(key.name), "shape": key.shape})
+
+
+## The final observation of an ended step; zeros of the locked size when it cannot be collected.
+func _collect_final_observation() -> void:
+	_final_observation.resize(maxi(_observation_size, 0))
+	_final_observation.fill(0.0)
+	if _collect_observation():
+		for i in _observation.size():
+			_final_observation[i] = _observation[i]
+
+
+func _collect_mask() -> bool:
+	_actions.allow_all()
+	_body._write_action_mask()
+	_actions.write_mask(_mask)
+	for field in _actions.schema().fields:
+		if field.space_discrete and ActionSource.nearest_allowed(_mask, field.mask_offset, field.choices, 0) < 0:
+			RLLog.error_once(ALL_CHOICES_FORBIDDEN, "The mask forbids every choice of '%s'." % field.name, str(_body.get_path()))
+			return false
+	return true
+
+
+## The source that acts for this agent now: a model override, else the behavior's mode (no
+## behavior: heuristic). TRAIN without a session plays randomly.
+func _source() -> RefCounted:
+	if _model_override != null:
+		return _bound_inference(_model_override)
+	if _behavior == null:
+		return _heuristic
+	match _behavior.mode:
+		RLBehavior.BehaviorMode.HEURISTIC:
+			return _heuristic
+		RLBehavior.BehaviorMode.INFERENCE:
+			if _behavior.model == null:
+				RLLog.error_once(NO_MODEL, "INFERENCE mode needs a model.", _behavior.get_display_name())
+				return null
+			return _bound_inference(_behavior.model)
+		_:
+			RLLog.warn_once(RANDOM_WITHOUT_TRAINING, "TRAIN mode without a running training session: acting randomly.",
+					_behavior.get_display_name())
+			if _random == null:
+				_random = RandomSource.new(RL.rng_for(_body))
+			return _random
+
+
+func _bound_inference(model: RLModel) -> RefCounted:
+	if _inference != null and _inference.model == model:
+		return _inference
+	if model == _failed_model:
+		return null
+	var source := InferenceSource.new()
+	var diagnostics: Array[RLDiagnostic] = []
+	var deterministic := _behavior.deterministic if _behavior != null else true
+	if not source.bind(model, _actions.schema(), _observation_size, deterministic, RL.rng_for(_body).seed, diagnostics):
+		_failed_model = model
+		for diagnostic in diagnostics:
+			RLLog.report(diagnostic)
+		return null
+	_inference = source
+	return _inference

@@ -1,10 +1,19 @@
 extends RefCounted
 ## Rewards of the open step and the episode, with totals per RLRewardSource. Preloaded, no class_name.
 
+## Sources named from C# (add_reward_by_name), one per name.
+static var _sources_by_name := {}
+
 var step_total := 0.0
 var episode_total := 0.0
 ## RLRewardSource (or null for unlabeled) -> float
 var by_source := {}
+
+
+static func source_named(source_name: StringName) -> RLRewardSource:
+	if not _sources_by_name.has(source_name):
+		_sources_by_name[source_name] = RLRewardSource.new(source_name)
+	return _sources_by_name[source_name]
 
 
 func add(amount: float, source: RLRewardSource) -> void:
@@ -19,7 +28,10 @@ func take_step() -> float:
 	return total
 
 
+## A new episode. The previous totals dictionary is handed over, not cleared, so its episode summary
+## keeps it.
 func clear_episode() -> void:
 	step_total = 0.0
 	episode_total = 0.0
-	by_source.clear()
+	by_source = {}
+

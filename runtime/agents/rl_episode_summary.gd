@@ -18,3 +18,20 @@ var sources := {}
 
 func total_of(source: RLRewardSource) -> float:
 	return sources.get(source, 0.0)
+
+
+## The wire form (Contract.EpisodeSlot), sources by name (unlabeled as RLStd.Rewards.UNLABELED).
+func to_slots() -> Array:
+	var totals := {}
+	for source: RLRewardSource in sources:
+		totals[source.name if source != null else RLStd.Rewards.UNLABELED] = sources[source]
+	var slots := []
+	slots.resize(Contract.EpisodeSlot.COUNT)
+	slots[Contract.EpisodeSlot.AGENT] = agent
+	slots[Contract.EpisodeSlot.REWARD] = reward
+	slots[Contract.EpisodeSlot.LENGTH] = length
+	slots[Contract.EpisodeSlot.RESULT] = result
+	slots[Contract.EpisodeSlot.STAGE] = stage
+	slots[Contract.EpisodeSlot.TABLE_VERSION] = table_version
+	slots[Contract.EpisodeSlot.SOURCES] = totals
+	return slots

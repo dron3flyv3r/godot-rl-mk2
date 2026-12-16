@@ -18,6 +18,9 @@ const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtim
 @export var repeat_actions := true
 @export var components: Array[RLAgentComponent] = []
 
+## After _on_episode_ended(), with the same summary.
+signal episode_ended(summary: RLEpisodeSummary)
+
 var _runtime := AgentRuntime.new(self)
 
 
@@ -32,7 +35,7 @@ func _notification(what: int) -> void:
 		_runtime.exited_tree()
 
 
-## The one protocol member steppers call.
+## The one protocol member steppers and the RL facade call.
 func _rl_core() -> RefCounted:
 	_runtime.set_behavior(behavior)
 	return _runtime

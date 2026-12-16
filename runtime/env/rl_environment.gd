@@ -5,6 +5,12 @@ extends Node
 
 signal agent_episode_ended(agent: Node, summary: RLEpisodeSummary)
 
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
+
+var _agents: Array[Node] = []
+var _reset_tick := -1
+
 
 ## Puts the arena back in a start state. Called once per arena episode: when every agent under it has
 ## ended its episode (or end_episode_all() was called), in the begin phase, before any of its agents
@@ -16,9 +22,39 @@ func _on_reset() -> void:
 
 ## Ends the episode of every agent under the arena at the end of this step; the arena then resets once.
 func end_episode_all(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
-	push_error("RLEnvironment.end_episode_all: not implemented")
+	for agent in _agents:
+		agent.call(Contract.Agent.CORE).end_episode(result)
 
 
+## The agents under this arena, in the order they entered the tree.
 func agents() -> Array[Node]:
-	push_error("RLEnvironment.agents: not implemented")
-	return []
+	return _agents
+
+
+## The agent runtime: an agent under this arena entered the tree.
+func _agent_entered(agent: Node) -> void:
+	if not _agents.has(agent):
+		_agents.append(agent)
+
+
+func _agent_exited(agent: Node) -> void:
+	_agents.erase(agent)
+
+
+## The agent runtime, before an agent begins an episode: false while an arena mate is still in its
+## episode; otherwise the arena resets and the agent may begin. Every agent waiting in the tick of a
+## reset begins after it.
+func _may_begin(agent: Node) -> bool:
+	var tick: int = AgentStepper.current().ticks
+	if _reset_tick == tick:
+		return true
+	for other in _agents:
+		if other != agent and other.call(Contract.Agent.CORE).is_in_episode():
+			return false
+	_reset_tick = tick
+	_on_reset()
+	return true
+
+
+func _agent_episode_ended(agent: Node, summary: RLEpisodeSummary) -> void:
+	agent_episode_ended.emit(agent, summary)

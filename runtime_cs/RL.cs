@@ -1,8 +1,10 @@
-using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
+using GodotRL.Bridge;
 using GodotRL.Distributed;
 using GodotRL.Keys;
+using GodotRL.Seeding;
 using GodotRL.Training;
 
 namespace GodotRL;
@@ -17,24 +19,72 @@ namespace GodotRL;
 /// </summary>
 public static class RL
 {
+    static readonly ConditionalWeakTable<GodotRL.Keys.Key, StringName> s_names = new();
+
     /// <summary>Headless training from a test scene: forwards to <see cref="TrainingLoop.Run"/>.</summary>
     public static TrainResult Train(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
         IEnumerable<TrainingCallback>? callbacks = null) => TrainingLoop.Run(env, trainer, totalSteps, callbacks);
 
     /// <summary>Adds reward to the agent of <paramref name="node"/> (<c>Std.Rewards.Unlabeled</c> without a source).</summary>
-    public static void AddReward(Node node, float amount, RewardSource? source = null) => throw new NotImplementedException();
+    public static void AddReward(Node node, float amount, RewardSource? source = null) =>
+        CoreOf(node)?.Call(RLContract.Core.AddRewardByName, amount, NameOf(source ?? Std.Rewards.Unlabeled));
+
     /// <summary>Ends the episode of the agent of <paramref name="node"/> at the end of this step.</summary>
-    public static void EndEpisode(Node node, EpisodeResult result = EpisodeResult.None) => throw new NotImplementedException();
+    public static void EndEpisode(Node node, EpisodeResult result = EpisodeResult.None) =>
+        CoreOf(node)?.Call(RLContract.Core.EndEpisode, (int)result);
+
     /// <summary>Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.</summary>
-    public static void Interrupt(Node node) => throw new NotImplementedException();
+    public static void Interrupt(Node node) => CoreOf(node)?.Call(RLContract.Core.Interrupt);
+
     /// <summary>A game metric (<c>game/…</c>), tagged with the agent's draw version for the curriculum.</summary>
-    public static void Record(Node node, Metric metric, float value) => throw new NotImplementedException();
+    public static void Record(Node node, Metric metric, float value) =>
+        CoreOf(node)?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, value);
+
     /// <summary>The agent node of <paramref name="node"/> (itself or its nearest agent ancestor); null when none.</summary>
-    public static Node? AgentOf(Node node) => throw new NotImplementedException();
+    public static Node? AgentOf(Node node)
+    {
+        for (Node? cursor = node; cursor is not null; cursor = cursor.GetParent())
+        {
+            if (cursor.HasMethod(RLContract.Agent.Core)) return cursor;
+            if (cursor.HasMeta(RLContract.Meta.AgentOfBody)) return cursor.GetMeta(RLContract.Meta.AgentOfBody).AsGodotObject() as Node;
+        }
+        return null;
+    }
+
     /// <summary>The <c>RLEnvironment</c> above <paramref name="node"/>; null when none.</summary>
-    public static Node? EnvironmentOf(Node node) => throw new NotImplementedException();
+    public static Node? EnvironmentOf(Node node)
+    {
+        for (Node? cursor = node.GetParent(); cursor is not null; cursor = cursor.GetParent())
+            if (cursor.GetScript().AsGodotObject() is Script script && Extends(script, RLContract.Scripts.Environment)) return cursor;
+        return null;
+    }
+
     /// <summary>This process's role; <see cref="ProcessRole.None"/> without an Academy.</summary>
-    public static ProcessRole Role => throw new NotImplementedException();
+    public static ProcessRole Role =>
+        Engine.Singleton.HasMeta(RLContract.Meta.Role) ? (ProcessRole)Engine.Singleton.GetMeta(RLContract.Meta.Role).AsInt32() : ProcessRole.None;
+
     /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed).</summary>
-    public static RandomNumberGenerator RngFor(Node node) => throw new NotImplementedException();
+    public static RandomNumberGenerator RngFor(Node node)
+    {
+        var generator = new RandomNumberGenerator();
+        if (!Engine.Singleton.HasMeta(RLContract.Meta.Seed))
+        {
+            generator.Randomize();
+            return generator;
+        }
+        var run = SeedSequence.Root(Engine.Singleton.GetMeta(RLContract.Meta.Seed).AsInt64());
+        generator.Seed = unchecked((ulong)run.Spawn($"node/{node.GetPath()}").Seed);
+        return generator;
+    }
+
+    static GodotObject? CoreOf(Node node) => AgentOf(node)?.Call(RLContract.Agent.Core).AsGodotObject();
+
+    static StringName NameOf(GodotRL.Keys.Key key) => s_names.GetValue(key, static k => new StringName(k.Name));
+
+    static bool Extends(Script script, string path)
+    {
+        for (Script? cursor = script; cursor is not null; cursor = cursor.GetBaseScript())
+            if (cursor.ResourcePath == path) return true;
+        return false;
+    }
 }

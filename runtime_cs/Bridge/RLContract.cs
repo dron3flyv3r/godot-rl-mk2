@@ -39,7 +39,7 @@ internal static class RLContract
     public static class Stepper
     {
         public static readonly StringName
-            Agents = "agents", SetDrivenExternally = "set_driven_externally",
+            Agents = "agents", Version = "version", SetDrivenExternally = "set_driven_externally",
             CloseAll = "close_all", BeginAll = "begin_all", ApplyActions = "apply_actions", EndAll = "end_all",
             TakeRecords = "take_records";
     }
@@ -47,13 +47,13 @@ internal static class RLContract
     public static class Behavior
     {
         public static readonly StringName Mode = "mode", Model = "model", Deterministic = "deterministic",
-            Name = "behavior_name", Algorithm = "algorithm";
+            Name = "behavior_name", DisplayName = "get_display_name", Algorithm = "algorithm";
     }
 
     public static class Meta
     {
         public static readonly StringName AgentOfBody = "_rl_agent", Role = "godot_rl_role",
-            ParamProvider = "godot_rl_param_provider", GdStepper = "godot_rl_gd_stepper";
+            ParamProvider = "godot_rl_param_provider", GdStepper = "godot_rl_gd_stepper", Seed = "godot_rl_seed";
     }
 
     /// <summary>Keys of the Dictionary a param provider returns for one episode (a <c>ParamDraw</c> plus values).</summary>
@@ -71,6 +71,7 @@ internal static class RLContract
     public static class Scripts
     {
         public const string Behavior = "res://addons/godot_rl/runtime/rl_behavior.gd";
+        public const string Environment = "res://addons/godot_rl/runtime/env/rl_environment.gd";
     }
 
     public static class DiagnosticCodes

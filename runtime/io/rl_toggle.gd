@@ -3,17 +3,17 @@ extends RefCounted
 ## A two-way action field (off, on) with a mask: forbid_if() turns "on" off for this step.
 
 var value := false
-var _on_allowed := true
+var _allowed := PackedByteArray([1, 1])
 
 
 func forbid_if(condition: bool) -> void:
 	if condition:
-		_on_allowed = false
+		_allowed[1] = 0
 
 
 func allow_all() -> void:
-	_on_allowed = true
+	_allowed[1] = 1
 
 
 func mask() -> PackedByteArray:
-	return PackedByteArray([1, 1 if _on_allowed else 0])
+	return _allowed

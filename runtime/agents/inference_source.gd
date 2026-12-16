@@ -1,7 +1,93 @@
 extends "res://addons/godot_rl/runtime/agents/action_source.gd"
-## The inference action source. Preloaded, no class_name.
+## The inference action source: a trained model on the GDScript runtime (no .NET needed). bind()
+## matches the model to the agent once per model: observation size, then branches by name (by position
+## when the model's branches are unnamed) with the same kind and size; a continuous range that differs
+## is rescaled (warned once). act() reorders masks into the model's order and values back into the
+## agent's. Preloaded, no class_name.
+
+const OBSERVATION_SIZE := &"binding.observation_size"
+const BRANCH_COUNT := &"binding.branch_count"
+const MISSING_BRANCH := &"binding.missing_branch"
+const BRANCH_KIND := &"binding.branch_kind"
+const RANGE_RESCALED := &"binding.range_rescaled"
+
+var model: RLModel
+var agent: RLPolicyAgent
+## The agent's field of each model branch, in model order.
+var _fields: Array[RLField] = []
+var _model_mask := PackedByteArray()
+var _values := PackedFloat32Array()
 
 
-func act(_runtime: RefCounted, _observation: PackedFloat32Array, _mask: PackedByteArray) -> PackedFloat32Array:
-	push_error("inference_source.act: not implemented")
-	return PackedFloat32Array()
+## False (with diagnostics) when the model does not fit the agent.
+func bind(model_: RLModel, actions: RLSchema, observation_size: int, deterministic: bool, seed: int,
+		diagnostics: Array[RLDiagnostic]) -> bool:
+	model = model_
+	var path := model.resource_path if not model.resource_path.is_empty() else "model"
+	var policy := model.shared_policy(diagnostics)
+	if policy == null:
+		return false
+	if model.header.observation_size != observation_size:
+		return _refuse(diagnostics, OBSERVATION_SIZE, path, "The model reads %d observation values; the agent writes %d."
+				% [model.header.observation_size, observation_size])
+	var slots := policy.layout.slots
+	if slots.size() != actions.fields.size():
+		return _refuse(diagnostics, BRANCH_COUNT, path, "The model has %d action branches; the agent has %d."
+				% [slots.size(), actions.fields.size()])
+	var by_name := slots.all(func(slot: RLActionLayout.Slot) -> bool: return not slot.branch.name.is_empty())
+	for i in slots.size():
+		var branch := slots[i].branch
+		var field := _field_named(actions, branch.name) if by_name else actions.fields[i]
+		if field == null:
+			return _refuse(diagnostics, MISSING_BRANCH, path, "The agent has no action '%s'." % branch.name)
+		if not _same_shape(branch, field):
+			return _refuse(diagnostics, BRANCH_KIND, "%s.%s" % [path, branch.name],
+					"The model's branch and the agent's field differ in kind or size.")
+		if not field.space_discrete and (branch.low != field.low or branch.high != field.high):
+			RLLog.warn_once(RANGE_RESCALED, "The model acts in %s..%s; values are rescaled to %s..%s."
+					% [branch.low, branch.high, field.low, field.high], "%s.%s" % [path, branch.name])
+		_fields.append(field)
+	agent = policy.new_agent(seed)
+	agent.deterministic = deterministic
+	_model_mask.resize(policy.layout.mask_size)
+	_values.resize(actions.size())
+	return true
+
+
+func act(_runtime: RefCounted, observation: PackedFloat32Array, mask: PackedByteArray) -> PackedFloat32Array:
+	var slots := agent.policy.layout.slots
+	for i in slots.size():
+		for c in slots[i].mask_size:
+			_model_mask[slots[i].mask + c] = mask[_fields[i].mask_offset + c]
+	var actions := agent.act(observation, _model_mask)
+	for i in slots.size():
+		var slot := slots[i]
+		var field := _fields[i]
+		for k in field.size:
+			var value := actions[slot.value + k]
+			if not field.space_discrete and slot.branch.high != slot.branch.low:
+				value = field.low + (value - slot.branch.low) * (field.high - field.low) / (slot.branch.high - slot.branch.low)
+			_values[field.offset + k] = value
+	return _values
+
+
+func reset_memory() -> void:
+	agent.reset_memory()
+
+
+static func _field_named(actions: RLSchema, name: StringName) -> RLField:
+	for field in actions.fields:
+		if field.name == name:
+			return field
+	return null
+
+
+static func _same_shape(branch: RLActionBranch, field: RLField) -> bool:
+	if (branch.kind == RLActionBranch.ActionBranchKind.DISCRETE) != field.space_discrete:
+		return false
+	return branch.size == (field.choices if field.space_discrete else field.size)
+
+
+static func _refuse(diagnostics: Array[RLDiagnostic], code: StringName, path: String, message: String) -> bool:
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+	return false

@@ -5,25 +5,62 @@ extends RefCounted
 ##
 ## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped).
 ## The row is the packed vector, then each tensor in write order.
+##
+## Sensors are written with add_sensor(): their keys' names get the sensor's node name in front
+## ("RayCastSensor/distance"). An agent adds the sensors below it on its own.
+
+const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
 const BAD_VALUE := &"observation.bad_value"
 const BAD_RANGE := &"observation.bad_range"
+const NOT_A_SENSOR := &"observation.not_a_sensor"
+const BAD_SCALED := &"observation.bad_scaled"
 
 var values := PackedFloat32Array()
 var names := PackedStringArray()
-## Tensor keys in write order and their values, which follow the vector in the row.
+## Tensor keys in write order, their full names and values, which follow the vector in the row.
 var tensor_keys: Array[RLObservationKey] = []
+var tensor_names := PackedStringArray()
 var tensor_values := PackedFloat32Array()
 ## Names are recorded only until the layout is fixed.
 var record_names := true
+## The agent being observed for; sensors get it with their call.
+var agent: Node
+
+var _prefix := ""
+var _prefixes := PackedStringArray()
+var _sensors_written := PackedInt64Array()
+var _bridged_tensors := {}
 
 
 func clear() -> void:
 	values.resize(0)
 	tensor_values.resize(0)
 	tensor_keys.clear()
+	_prefix = ""
+	_prefixes.resize(0)
+	_sensors_written.resize(0)
 	if record_names:
 		names.resize(0)
+		tensor_names.resize(0)
+
+
+## Writes a sensor (any node with the sensor protocol, either language) under its own name. A sensor already written
+## in this row is skipped, so an agent's own call and the agent's automatic one do not repeat it.
+func add_sensor(sensor: Node) -> void:
+	if not sensor.has_method(SensorContract.WRITE):
+		RLLog.error_once(NOT_A_SENSOR, "Not a sensor: it has no %s." % SensorContract.WRITE, str(sensor.get_path()))
+		return
+	var id := sensor.get_instance_id()
+	if _sensors_written.has(id):
+		return
+	_sensors_written.append(id)
+	_prefixes.append(_prefix)
+	if record_names:
+		_prefix = "%s%s/" % [_prefix, sensor.name]
+	sensor.call(SensorContract.WRITE, self, agent)
+	_prefix = _prefixes[_prefixes.size() - 1]
+	_prefixes.resize(_prefixes.size() - 1)
 
 
 ## Adds a value (float, int, bool, Vector2, Vector3, or a packed array for a values key) under a key,
@@ -69,8 +106,39 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 	if not _range_ok(key):
 		return
 	tensor_keys.append(key)
+	if record_names:
+		tensor_names.append(_prefix + String(key.name))
 	for v in data:
 		tensor_values.append(_scaled(key, v))
+
+
+## Values a C# sensor already scaled to -1..1. `value_names` has one name per value while record_names is true,
+## else it is empty.
+func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray()) -> void:
+	values.append_array(scaled)
+	if not record_names:
+		return
+	if value_names.size() != scaled.size():
+		RLLog.error_once(BAD_SCALED, "%d names for %d values." % [value_names.size(), scaled.size()], _prefix)
+		value_names = PackedStringArray()
+		value_names.resize(scaled.size())
+	for value_name in value_names:
+		names.append(_prefix + value_name)
+
+
+## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares.
+func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array) -> void:
+	var key: RLObservationKey = _bridged_tensors.get(tensor_name)
+	if key == null or key.shape != shape:
+		key = RLObservationKey.tensor(StringName(tensor_name), shape)
+		_bridged_tensors[tensor_name] = key
+	if scaled.size() != key.size:
+		RLLog.error_once(BAD_VALUE, "%d values for a tensor of %d." % [scaled.size(), key.size], _prefix + tensor_name)
+		return
+	tensor_keys.append(key)
+	if record_names:
+		tensor_names.append(_prefix + tensor_name)
+	tensor_values.append_array(scaled)
 
 
 ## Floats in the row: the vector and every tensor.
@@ -90,7 +158,7 @@ func write_row(into: PackedFloat32Array, offset: int) -> void:
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 	values.append(_scaled(key, value) if _range_ok(key) else 0.0)
 	if record_names:
-		names.append(String(key.name) if key.size == 1 else "%s/%d" % [key.name, component])
+		names.append(_prefix + (String(key.name) if key.size == 1 else "%s/%d" % [key.name, component]))
 
 
 func _scaled(key: RLObservationKey, value: float) -> float:

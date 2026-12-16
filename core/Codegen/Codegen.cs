@@ -14,7 +14,7 @@ public enum GenerateTarget
 {
     /// <summary>The addon's own committed files (config leaves, <c>rl_catalog.gd</c>, spatial leaves).</summary>
     Plugin,
-    /// <summary><c>res://godot_rl_generated/</c> in a user project (outside layers, outside config leaves).</summary>
+    /// <summary>A user project: <c>godot_rl_generated/</c> (outside config leaves) and the leaves of every outside leaf template, beside it.</summary>
     Project,
 }
 
@@ -38,7 +38,7 @@ public static class Codegen
     /// <summary>
     /// Every <see cref="CodegenEmitter"/>'s files for <paramref name="target"/>, in catalog order. <see cref="GenerateTarget.Plugin"/>:
     /// <c>rl_catalog.gd</c>, the built-in algorithm config leaves and the spatial leaves from their templates;
-    /// <see cref="GenerateTarget.Project"/>: the leaves of outside algorithm configs.
+    /// <see cref="GenerateTarget.Project"/>: the leaves of outside algorithm configs and of outside leaf templates.
     /// </summary>
     public static IReadOnlyList<GeneratedFile> Generate(GenerateTarget target, string projectRoot, DiagnosticList diagnostics)
     {

@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Godot;
+using GodotRL.Bridge;
+using GodotRL.Diagnostics;
+using GodotRL.Observations;
+
+namespace GodotRL;
+
+/// <summary>
+/// What a C# sensor writes its observations into (<c>Write(RLObservationWriter obs)</c>). Each value is scaled to
+/// -1..1 by its <see cref="ObservationKey{T}"/> as it is added; when the sensor returns, its values cross to the
+/// agent's writer in one call, with their names on the first row only. After that row a write builds no key names
+/// and reuses its buffers; what it allocates is the engine's own wrapper for the values it hands over (one
+/// <see cref="Variant"/> per crossing: one for the values, one more for each tensor).
+/// </summary>
+public sealed class RLObservationWriter
+{
+    public static readonly DiagnosticCode WrongTensorSize = new("observation.tensor_size");
+
+    readonly List<string> _names = [];
+    readonly Dictionary<ObservationKey, TensorBuffer> _tensors = [];
+    readonly Variant[] _valuesCall = new Variant[1];
+    readonly Variant[] _namedValuesCall = new Variant[2];
+    readonly Variant[] _tensorCall = new Variant[3];
+    float[] _values = new float[16];
+    float[] _sent = [];
+    string[] _sentNames = [];
+    int _count;
+    bool _recording;
+    GodotObject? _target;
+
+    /// <summary>Adds one value of the key's type, scaled to -1..1 by the key's range.</summary>
+    public void Add<T>(ObservationKey<T> key, in T value) where T : unmanaged
+    {
+        int size = key.ObservedSize;
+        if (_count + size > _values.Length) Array.Resize(ref _values, Math.Max(_values.Length * 2, _count + size));
+        key.Observe(value, _values.AsSpan(_count, size));
+        if (_recording) RecordNames(key.Name, size);
+        _count += size;
+    }
+
+    /// <summary>
+    /// Adds a tensor input of its own (row-major, channels last), clamped to -1..1. It must hold as many values as the key's shape.
+    /// It crosses at once, so the tensors of a row keep the order they were added in.
+    /// </summary>
+    public void AddTensor(ObservationKey key, ReadOnlySpan<float> values)
+    {
+        if (!_tensors.TryGetValue(key, out var buffer)) _tensors[key] = buffer = new TensorBuffer(key);
+        if (values.Length != buffer.Values.Length)
+        {
+            RLLog.ErrorOnce(WrongTensorSize, $"{values.Length} values for a tensor of {buffer.Values.Length}.", key.Name);
+            return;
+        }
+        for (int i = 0; i < values.Length; i++) buffer.Values[i] = Math.Clamp(values[i], -1f, 1f);
+        _tensorCall[0] = buffer.Name;
+        _tensorCall[1] = Variant.From(buffer.Values);
+        _tensorCall[2] = buffer.Shape;
+        Send(RLContract.Sensor.Writer.AddScaledTensor, _tensorCall);
+        _tensorCall[1].Dispose();
+    }
+
+    /// <summary>Starts a sensor's write into <paramref name="target"/>, the agent's GDScript writer.</summary>
+    internal void Begin(GodotObject target)
+    {
+        _target = target;
+        _recording = target.Get(RLContract.Sensor.Writer.RecordNames).AsBool();
+        _count = 0;
+        _names.Clear();
+    }
+
+    /// <summary>Hands the values (and, while the layout is recorded, their names) to the agent's writer.</summary>
+    internal void Finish()
+    {
+        if (_sent.Length != _count) _sent = new float[_count];
+        Array.Copy(_values, _sent, _count);
+        if (!_recording)
+        {
+            _valuesCall[0] = Variant.From(_sent);
+            Send(RLContract.Sensor.Writer.AddScaled, _valuesCall);
+            _valuesCall[0].Dispose();
+            return;
+        }
+        if (_sentNames.Length != _names.Count) _sentNames = new string[_names.Count];
+        _names.CopyTo(_sentNames);
+        _namedValuesCall[0] = Variant.From(_sent);
+        _namedValuesCall[1] = Variant.From(_sentNames);
+        Send(RLContract.Sensor.Writer.AddScaled, _namedValuesCall);
+        _namedValuesCall[0].Dispose();
+        _namedValuesCall[1].Dispose();
+    }
+
+    void Send(StringName method, Variant[] arguments) => _target!.Call(method, arguments).Dispose();
+
+    void RecordNames(string name, int size)
+    {
+        if (size == 1) _names.Add(name);
+        else
+            for (int i = 0; i < size; i++) _names.Add($"{name}/{i.ToString(CultureInfo.InvariantCulture)}");
+    }
+
+    /// <summary>A tensor key's buffer and the arguments that never change between rows: its name and shape as engine values.</summary>
+    sealed class TensorBuffer(ObservationKey key)
+    {
+        public readonly float[] Values = new float[key.DeclaredShape!.Size];
+        public readonly Variant Name = Variant.From(key.Name);
+        public readonly Variant Shape = Variant.From(key.DeclaredShape!.ToArray());
+    }
+}

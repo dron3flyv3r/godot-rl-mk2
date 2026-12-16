@@ -4,5 +4,40 @@ class_name RLSensor2D
 extends Node2D
 ## A sensor on a Node2D: a node that adds observations for the agent it belongs to. RLSensor, RLSensor2D and
 ## RLSensor3D share their API and differ only in their base; the 2D and 3D sensors have a position, for rays and
-## areas that follow the body. Generated from runtime/sensors/sensor_leaf.gd.template, the one place their shared
-## members are written.
+## areas that follow the body. Generated from runtime/sensors/sensor_leaf.gd.template, the one place the sensor
+## protocol is written for GDScript. runtime_cs/Sensors/sensor_leaf.cs.template is its C# twin.
+##
+## Override _write(). An agent finds every sensor below it by this protocol and writes it before its own
+## _collect_observations(); the keys' names get the sensor's node name in front ("CoinSensor/distance"). Every
+## decision must write the same number of values.
+## [codeblock]
+## extends RLSensor3D
+## static var DISTANCE := RLObservationKey.scalar(&"distance", 0.0, 20.0)
+## func _write(obs: RLObservationWriter) -> void:
+##     obs.add(DISTANCE, global_position.distance_to(target.global_position))
+## [/codeblock]
+
+const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
+
+## Write this sensor on its own when it is below an agent. Turn it off to add it yourself with
+## RLObservationWriter.add_sensor().
+@export var auto_collect := true
+
+## The agent being observed for, set before every _write().
+var agent: Node
+
+
+## Writes this sensor's observations. Override this.
+func _write(_obs: RLObservationWriter) -> void:
+	pass
+
+
+## The sensor protocol (SensorContract.WRITE): called by RLObservationWriter.add_sensor().
+func _rl_sensor_write(writer: RLObservationWriter, for_agent: Node) -> void:
+	agent = for_agent
+	_write(writer)
+
+
+## The sensor protocol (SensorContract.AUTO_COLLECT).
+func _rl_sensor_auto_collect() -> bool:
+	return auto_collect

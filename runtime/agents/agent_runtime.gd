@@ -19,6 +19,7 @@ const InferenceSource := preload("res://addons/godot_rl/runtime/agents/inference
 const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_source.gd")
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
+const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
 
 const NO_OBSERVATIONS := &"agent.no_observations"
 const OBSERVATION_CHANGED := &"agent.observation_changed"
@@ -37,6 +38,7 @@ var _behavior: RLBehavior
 var _episode := EpisodeStateMachine.new()
 var _ledger := RewardLedger.new()
 var _writer := RLObservationWriter.new()
+var _sensors: SensorCollector
 var _external := false
 var _model_override: RLModel
 ## The current episode's draw: Contract.ParamDraw keys; empty without a curriculum.
@@ -78,6 +80,7 @@ var ended_summary: RLEpisodeSummary
 
 func _init(body_: Node) -> void:
 	_body = body_
+	_sensors = SensorCollector.new(body_)
 
 
 func body() -> Node:
@@ -122,6 +125,7 @@ func entered_tree() -> void:
 	if _environment != null:
 		_environment._agent_entered(_body)
 	_claim_body()
+	_sensors.connect_tree(_body.get_tree())
 	_episode.bind()
 
 
@@ -132,6 +136,7 @@ func exited_tree() -> void:
 	if _environment != null and is_instance_valid(_environment):
 		_environment._agent_exited(_body)
 	_environment = null
+	_sensors.disconnect_tree(_body.get_tree())
 	_release_body()
 
 
@@ -406,6 +411,8 @@ func _finish_episode() -> void:
 
 func _collect_observation() -> bool:
 	_writer.clear()
+	_writer.agent = _body
+	_sensors.write_into(_writer)
 	_body._collect_observations(_writer)
 	var size := _writer.size()
 	if _observation_size < 0:
@@ -425,10 +432,10 @@ func _collect_observation() -> bool:
 func _lock_layout(size: int) -> void:
 	_observation_size = size
 	_writer.record_names = false
-	for key in _writer.tensor_keys:
+	for i in _writer.tensor_keys.size():
 		_tensor_layout.append({
-			SpecKeys.ObservationSpec.TENSOR_NAME: String(key.name),
-			SpecKeys.ObservationSpec.TENSOR_SHAPE: key.shape,
+			SpecKeys.ObservationSpec.TENSOR_NAME: _writer.tensor_names[i],
+			SpecKeys.ObservationSpec.TENSOR_SHAPE: _writer.tensor_keys[i].shape,
 		})
 
 

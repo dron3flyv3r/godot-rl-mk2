@@ -31,5 +31,9 @@ func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	return {&"options": flat, &"weights": weights}
 
 
+func field_properties() -> Array[StringName]:
+	return [&"options", &"vector_options"]
+
+
 func describe() -> String:
 	return "one of %s" % [options]

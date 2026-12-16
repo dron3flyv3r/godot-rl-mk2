@@ -26,5 +26,9 @@ func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	return {&"min": flat_of(min, min_vector, field, problems), &"max": flat_of(max, max_vector, field, problems)}
 
 
+func field_properties() -> Array[StringName]:
+	return [&"min", &"max", &"min_vector", &"max_vector"]
+
+
 func describe() -> String:
 	return "%s … %s" % [min, max]

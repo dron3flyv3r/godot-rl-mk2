@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MethodInfo = System.Reflection.MethodInfo;
 using GodotRL.NN;
 using GodotRL.NN.Layers;
 using GodotRL.Seeding;
@@ -9,7 +10,8 @@ namespace GodotRL.Testing;
 
 /// <summary>
 /// Conformance kit for layers: the shapes and parameter count <see cref="LayerType.Analyze"/> finds on the shape
-/// device match the built module, and the module's gradients (inputs and parameters) match finite differences.
+/// device match the built module, and the module's gradients (inputs, parameters, and a memory layer's state through
+/// its output and next state) match finite differences.
 /// </summary>
 public static class LayerConformance
 {
@@ -27,8 +29,6 @@ public static class LayerConformance
         var module = layer.Build(settings, inputs);
         if (module.ParameterCount() != report.ParameterCount)
             throw new ConformanceFailure($"'{layer.Id}': the module has {module.ParameterCount()} parameters, Analyze found {report.ParameterCount}.");
-        if (module is not TensorModule tensorModule) return;
-
         var rng = new Rng(0x1A7E5);
         foreach (var (_, value) in module.NamedTensors()) Init.Uniform(value, rng, -1f, 1f);
         var leaves = new List<Tensor>();
@@ -42,15 +42,25 @@ public static class LayerConformance
             batch[i].RequiresGrad = true;
             leaves.Add(batch[i]);
         }
+        var state = report.StateSize > 0
+            ? Tensor.From(OpConformance.Draw(InputDomain.Smooth, Rows * report.StateSize, rng), Rows, report.StateSize)
+            : null;
+        var run = new Run(module, batch, state);
+        if (state is not null)
+        {
+            state.RequiresGrad = true;
+            leaves.Add(state);
+        }
+        int inputLeaves = leaves.Count;
         leaves.AddRange(module.Parameters());
 
-        var output = Forward(tensorModule, batch);
+        var output = run.Output(out var checkedValues);
         if (report.Output is { } expected && !Matches(output.Shape, expected, inputs.Count == 0 ? 1 : Rows))
             throw new ConformanceFailure($"'{layer.Id}': the module gives {ShapeUtil.Format(output.Shape)}, Analyze found {expected} per row.");
         if (leaves.Count == 0) return;
-        var weights = new float[output.Size];
+        var weights = new float[checkedValues.Size];
         for (int k = 0; k < weights.Length; k++) weights[k] = rng.NextFloat() * 2f - 1f;
-        (output * Tensor.From(output.Device, weights, output.Shape)).Sum().Backward();
+        (checkedValues * Tensor.From(checkedValues.Device, weights, checkedValues.Shape)).Sum().Backward();
 
         for (int l = 0; l < leaves.Count; l++)
         {
@@ -60,26 +70,51 @@ public static class LayerConformance
             for (int j = 0; j < values.Length; j++)
             {
                 float kept = values[j];
-                double up = LossWith(tensorModule, batch, weights, leaf, j, kept + Step);
-                double down = LossWith(tensorModule, batch, weights, leaf, j, kept - Step);
+                double up = LossWith(run, weights, leaf, j, kept + Step);
+                double down = LossWith(run, weights, leaf, j, kept - Step);
                 Set(leaf, j, kept);
                 float numeric = (float)((up - down) / (2.0 * Step));
                 if (!tolerance.Close(analytic[j], numeric))
                     throw new ConformanceFailure(
-                        $"'{layer.Id}' gradient of {(l < batch.Length ? $"input {l}" : $"parameter {l - batch.Length}")}, " +
+                        $"'{layer.Id}' gradient of {LeafName(l, batch.Length, inputLeaves)}, " +
                         $"element {j}: backward gives {analytic[j]}, finite differences {numeric}.");
             }
         }
     }
 
-    static Tensor Forward(TensorModule module, Tensor[] batch) =>
-        module.Forward(batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch));
+    static string LeafName(int leaf, int inputs, int inputLeaves) =>
+        leaf < inputs ? $"input {leaf}" : leaf < inputLeaves ? "the state" : $"parameter {leaf - inputLeaves}";
 
-    static double LossWith(TensorModule module, Tensor[] batch, float[] weights, Tensor leaf, int index, float value)
+    /// <summary>
+    /// One forward pass of the layer: a <see cref="TensorModule"/>'s output, or a memory layer's step from the given
+    /// state, whose next state is checked with its output.
+    /// </summary>
+    sealed class Run(Module module, Tensor[] batch, Tensor? state)
+    {
+        readonly MethodInfo? _step = module is TensorModule ? null : module.GetType().GetMethod(nameof(RecurrentLayerModule<LayerSettings>.Step));
+
+        public Tensor Output(out Tensor checkedValues)
+        {
+            var x = batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch);
+            if (_step is null)
+            {
+                checkedValues = ((TensorModule)module).Forward(x);
+                return checkedValues;
+            }
+            object?[] args = [x, state, null, default(ForwardContext)];
+            var output = (Tensor)_step.Invoke(module, args)!;
+            var next = (Tensor)args[2]!;
+            checkedValues = Tensor.Concat([output.Reshape(output.SizeOf(0), -1), next]);
+            return output;
+        }
+    }
+
+    static double LossWith(Run run, float[] weights, Tensor leaf, int index, float value)
     {
         Set(leaf, index, value);
         using var _ = Autograd.NoGrad();
-        var output = Forward(module, batch).Read();
+        run.Output(out var checkedValues);
+        var output = checkedValues.Read();
         double loss = 0;
         for (int k = 0; k < output.Length; k++) loss += (double)weights[k] * output[k];
         return loss;

@@ -25,7 +25,7 @@ public interface IMultiInputKernel : IInferenceKernel
     void Run(ReadOnlySpan<int> inputOffsets, ReadOnlySpan<float> scratch, Span<float> output, int rows);
 }
 
-/// <summary>A memory layer's kernel: reads each row's state, writes its next state. No memory layer is built in yet.</summary>
+/// <summary>A memory layer's kernel: reads each row's state, writes its next state (the built-in ones: LSTM, GRU).</summary>
 public interface IRecurrentKernel : IInferenceKernel
 {
     int StateSize { get; }

@@ -75,23 +75,26 @@ func _build(model: RLModel, diagnostics: Array[RLDiagnostic]) -> bool:
 	input_size = header.observation_size
 	var value_of := {}
 	var widths := PackedInt32Array()
-	if not _build_inputs(header, value_of, widths, diagnostics):
+	var shapes: Array[PackedInt32Array] = []
+	if not _build_inputs(header, value_of, widths, shapes, diagnostics):
 		return false
 	var nodes: Array = header.graph.get("nodes", [])
 	for node: Dictionary in nodes:
-		var step := _build_step(model, node, value_of, widths, diagnostics)
+		var step := _build_step(model, node, value_of, widths, shapes, diagnostics)
 		if step == null:
 			return false
 		step.value = _values.size()
 		value_of[StringName(node["id"])] = step.value
 		_values.append(PackedFloat64Array())
 		widths.append(step.kernel.output_size)
+		var shape := step.kernel.output_shape
+		shapes.append(shape if not shape.is_empty() else PackedInt32Array([step.kernel.output_size]))
 		_steps.append(step)
 	return _find_output(header, value_of, widths, diagnostics)
 
 
 func _build_inputs(header: RLModelHeader, value_of: Dictionary, widths: PackedInt32Array,
-		diagnostics: Array[RLDiagnostic]) -> bool:
+		shapes: Array[PackedInt32Array], diagnostics: Array[RLDiagnostic]) -> bool:
 	var offsets := header.observation_offsets()
 	for data: Dictionary in header.graph.get("inputs", []):
 		var id := StringName(data.get("id", ""))
@@ -102,8 +105,10 @@ func _build_inputs(header: RLModelHeader, value_of: Dictionary, widths: PackedIn
 		if not offsets.has(name):
 			return _fail(diagnostics, RLModel.BAD_HEADER, path, "No observation input is named '%s'." % name)
 		var width := 1
+		var shape := PackedInt32Array()
 		for d: Variant in data.get("shape", []):
-			width *= RLModelHeader.int_of(d)
+			shape.append(RLModelHeader.int_of(d))
+			width *= shape[-1]
 		var input := GraphInput.new()
 		input.offset = offsets[name]
 		input.width = width
@@ -112,12 +117,13 @@ func _build_inputs(header: RLModelHeader, value_of: Dictionary, widths: PackedIn
 		value_of[id] = input.value
 		_values.append(PackedFloat64Array())
 		widths.append(width)
+		shapes.append(shape)
 		_inputs.append(input)
 	return true
 
 
 func _build_step(model: RLModel, node: Dictionary, value_of: Dictionary, widths: PackedInt32Array,
-		diagnostics: Array[RLDiagnostic]) -> Step:
+		shapes: Array[PackedInt32Array], diagnostics: Array[RLDiagnostic]) -> Step:
 	var path := "graph.nodes.%s" % node["id"]
 	var op := StringName(node["op"])
 	var kernel := LayerKernels.create(op)
@@ -139,6 +145,7 @@ func _build_step(model: RLModel, node: Dictionary, value_of: Dictionary, widths:
 		step.sources.append(value_of[source_id])
 		step.arguments.append(PackedFloat64Array())
 		setup.input_sizes.append(widths[value_of[source_id]])
+		setup.input_shapes.append(shapes[value_of[source_id]])
 	kernel.setup(setup)
 	if setup.failed:
 		return null

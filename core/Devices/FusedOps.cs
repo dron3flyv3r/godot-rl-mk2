@@ -18,14 +18,14 @@ public interface IFusedSgd
     void SgdStep(Tensor parameter, Tensor grad, Tensor? velocity, float learningRate, float momentum, float weightDecay);
 }
 
-/// <summary>A device with a fused LSTM cell, used by memory layers when they are added.</summary>
+/// <summary>A device with a fused LSTM cell (<see cref="Ops.LstmCell"/>); without it the cell runs as tensor ops.</summary>
 public interface IFusedLstm
 {
     Tensor LstmCell(Tensor gates, Tensor c);
     (Tensor Gates, Tensor C) LstmCellBackward(Tensor gates, Tensor c, Tensor next, Tensor grad);
 }
 
-/// <summary>A device with a fused GRU cell, used by memory layers when they are added.</summary>
+/// <summary>A device with a fused GRU cell (<see cref="Ops.GruCell"/>); without it the cell runs as tensor ops.</summary>
 public interface IFusedGru
 {
     Tensor GruCell(Tensor gates, Tensor hidden);

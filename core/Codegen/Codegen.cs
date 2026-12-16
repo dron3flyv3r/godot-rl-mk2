@@ -36,24 +36,16 @@ public static class Codegen
     public static readonly DiagnosticCode MissingGdKernel = new("codegen.missing_gd_kernel");
 
     /// <summary>
-    /// <see cref="GenerateTarget.Plugin"/>: <c>rl_catalog.gd</c> (measured against the GDScript kernels under
-    /// <paramref name="projectRoot"/>) and the leaf of every built-in algorithm config.
+    /// Every <see cref="CodegenEmitter"/>'s files for <paramref name="target"/>, in catalog order. <see cref="GenerateTarget.Plugin"/>:
+    /// <c>rl_catalog.gd</c>, the built-in algorithm config leaves and the spatial leaves from their templates;
     /// <see cref="GenerateTarget.Project"/>: the leaves of outside algorithm configs.
     /// </summary>
     public static IReadOnlyList<GeneratedFile> Generate(GenerateTarget target, string projectRoot, DiagnosticList diagnostics)
     {
+        diagnostics.AddRange(Catalog<CodegenEmitter>.Problems);
         var files = new List<GeneratedFile>();
-        bool builtin = target == GenerateTarget.Plugin;
-        if (builtin)
-        {
-            var kernels = GdKernelScan.Find(projectRoot, diagnostics);
-            var manifest = CatalogManifest.Build(kernels);
-            CheckKernels(manifest, kernels, diagnostics);
-            files.Add(GdCatalogEmitter.Emit(manifest));
-        }
-        string folder = builtin ? ConfigLeafEmitter.PluginFolder : ConfigLeafEmitter.ProjectFolder;
-        foreach (var kind in Catalog<AlgorithmKind>.All.Where(k => k.IsBuiltin == builtin))
-            if (ConfigLeafEmitter.Emit(kind, folder, diagnostics) is { } leaf) files.Add(leaf);
+        foreach (var emitter in Catalog<CodegenEmitter>.All)
+            files.AddRange(emitter.Emit(target, projectRoot, diagnostics));
         return files;
     }
 

@@ -14,16 +14,27 @@ namespace GodotRL.Codegen;
 /// per entry (named like the property, part prefix dropped), a <c>Use…</c> toggle before an optional value, a
 /// <c>…Schedule</c> slot per schedule, and <c>CreateCore</c>, which builds the config from the exports.
 /// </summary>
-internal static class ConfigLeafEmitter
+public sealed class ConfigLeafEmitter : CodegenEmitter
 {
-    public const string PluginFolder = "addons/godot_rl/training/Config";
-    public const string ProjectFolder = "godot_rl_generated/configs";
+    internal const string PluginFolder = "addons/godot_rl/training/Config";
+    internal const string ProjectFolder = "godot_rl_generated/configs";
 
     public static readonly DiagnosticCode NameCollision = new("codegen.name_collision");
     public static readonly DiagnosticCode ScheduleDefault = new("codegen.schedule_default");
 
+    public override string Id => "config_leaves";
+
+    /// <summary>The leaf of every built-in algorithm (Plugin target) or of every outside one (Project target).</summary>
+    public override IEnumerable<GeneratedFile> Emit(GenerateTarget target, string projectRoot, DiagnosticList diagnostics)
+    {
+        bool builtin = target == GenerateTarget.Plugin;
+        string folder = builtin ? PluginFolder : ProjectFolder;
+        foreach (var kind in Catalog<AlgorithmKind>.All.Where(k => k.IsBuiltin == builtin))
+            if (Emit(kind, folder, diagnostics) is { } leaf) yield return leaf;
+    }
+
     /// <summary>The leaf in <paramref name="folder"/>; null when the config cannot be expressed (each reason is a diagnostic).</summary>
-    public static GeneratedFile? Emit(AlgorithmKind kind, string folder, DiagnosticList diagnostics)
+    internal static GeneratedFile? Emit(AlgorithmKind kind, string folder, DiagnosticList diagnostics)
     {
         var schema = ConfigSchema.Of(kind.ConfigType);
         var problems = new DiagnosticList();

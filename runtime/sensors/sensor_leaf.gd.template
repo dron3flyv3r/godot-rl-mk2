@@ -1,0 +1,10 @@
+#leaf RLSensor extends Node
+#leaf RLSensor2D extends Node2D
+#leaf RLSensor3D extends Node3D
+@tool
+class_name {{class}}
+extends {{base}}
+## A sensor on a {{base}}: a node that adds observations for the agent it belongs to. RLSensor, RLSensor2D and
+## RLSensor3D share their API and differ only in their base; the 2D and 3D sensors have a position, for rays and
+## areas that follow the body. Generated from runtime/sensors/sensor_leaf.gd.template, the one place their shared
+## members are written.

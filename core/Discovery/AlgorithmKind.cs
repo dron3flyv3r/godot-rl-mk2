@@ -8,7 +8,7 @@ using GodotRL.Diagnostics;
 namespace GodotRL.Discovery;
 
 /// <summary>An algorithm as the catalog sees it: traits, config type, the generated Inspector leaf's name, a factory.</summary>
-public sealed class AlgorithmKind : Descriptor
+public sealed class AlgorithmKind : ConfigKind
 {
     internal AlgorithmKind(Type algorithmType, Type configType, Type storeType, AlgorithmTraits traits)
     {
@@ -19,13 +19,12 @@ public sealed class AlgorithmKind : Descriptor
     }
 
     public Type AlgorithmType { get; }
-    public Type ConfigType { get; }
+    public override Type ConfigType { get; }
     public Type StoreType { get; }
     public AlgorithmTraits Traits { get; }
     public override string Id => Traits.Id;
     public override string Label => Traits.Label;
-    /// <summary>The generated Inspector resource: <c>"RL" + ConfigType.Name</c> (RLPpoConfig).</summary>
-    public string LeafName => "RL" + ConfigType.Name;
+    public override Type FamilyType => typeof(AlgorithmConfig);
 
     public static readonly DiagnosticCode UnknownConfig = new("catalog.unknown_config");
 

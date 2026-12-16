@@ -2,6 +2,7 @@
 #nullable enable
 using Godot;
 using GodotRL.Diagnostics;
+using static GodotRL.ConfigLeaves;
 
 namespace GodotRL;
 
@@ -28,20 +29,12 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     /// <summary>Networks with memory train on chunks of this many consecutive steps of one agent.</summary>
     [ExportGroup("Memory")]
     [Export(PropertyHint.Range, "1,256,1,or_greater")] public int SequenceLength { get; set; } = 16;
-    /// <summary>Step size. Lower is slower but steadier; a schedule may decay it to 0.</summary>
+    /// <summary>How the network is trained: the kind of optimizer, its learning rate and gradient clipping.</summary>
     [ExportGroup("Optimizer")]
-    [Export(PropertyHint.Range, "0,1,1e-06,exp")] public double LearningRate { get; set; } = 0.0007;
-    /// <summary>Turns Max grad norm on; off leaves it unset.</summary>
-    [Export] public bool UseMaxGradNorm { get; set; } = true;
-    /// <summary>Gradient clipping (global norm).</summary>
-    [Export(PropertyHint.Range, "0,10,0.01,or_greater")] public float MaxGradNorm { get; set; } = 0.5f;
-    /// <summary>Adam epsilon.</summary>
-    [Export] public float Epsilon { get; set; } = 1E-05f;
+    [Export] public RLOptimizerConfig? Optimizer { get; set; } = new RLAdamConfig { LearningRate = 0.0007, Epsilon = 1E-05f };
     /// <summary>How Entropy Coef changes over the run; empty keeps it constant.</summary>
     [ExportGroup("Schedules")]
     [Export] public RLSchedule? EntropyCoefSchedule { get; set; }
-    /// <summary>How Learning Rate changes over the run; empty keeps it constant.</summary>
-    [Export] public RLSchedule? LearningRateSchedule { get; set; }
 
     protected override global::GodotRL.Algorithms.A2c.A2cConfig CreateCore(DiagnosticList diagnostics) => new()
     {
@@ -54,11 +47,6 @@ public partial class RLA2cConfig : RLAlgorithmConfig
         EntropyCoef = ScheduleOf(EntropyCoef, EntropyCoefSchedule),
         NormalizeAdvantages = NormalizeAdvantages,
         SequenceLength = SequenceLength,
-        Optimizer = new()
-        {
-            LearningRate = ScheduleOf(LearningRate, LearningRateSchedule),
-            MaxGradNorm = UseMaxGradNorm ? MaxGradNorm : (float?)null,
-            Epsilon = Epsilon,
-        },
+        Optimizer = SlotOf(Optimizer, new global::GodotRL.Algorithms.A2c.A2cConfig().Optimizer, diagnostics, nameof(Optimizer)),
     };
 }

@@ -2,6 +2,7 @@
 #nullable enable
 using Godot;
 using GodotRL.Diagnostics;
+using static GodotRL.ConfigLeaves;
 
 namespace GodotRL;
 
@@ -36,18 +37,15 @@ public partial class RLSacConfig : RLAlgorithmConfig
     [Export(PropertyHint.Range, "0,100000,1,or_greater")] public int WarmupSteps { get; set; } = 1000;
     /// <summary>Save the replay buffer in checkpoints, so a resumed run continues exactly (large files). Off: a resumed run refills it, without a second warm-up.</summary>
     [Export] public bool SaveReplay { get; set; } = false;
-    /// <summary>Step size. Lower is slower but steadier; a schedule may decay it to 0.</summary>
-    [ExportGroup("Optimizer")]
-    [Export(PropertyHint.Range, "0,1,1e-06,exp")] public double LearningRate { get; set; } = 0.0003;
-    /// <summary>Turns Max grad norm on; off leaves it unset.</summary>
-    [Export] public bool UseMaxGradNorm { get; set; }
-    /// <summary>Gradient clipping (global norm).</summary>
-    [Export(PropertyHint.Range, "0,10,0.01,or_greater")] public float MaxGradNorm { get; set; } = 0f;
-    /// <summary>Adam epsilon.</summary>
-    [Export] public float Epsilon { get; set; } = 1E-08f;
-    /// <summary>How Learning Rate changes over the run; empty keeps it constant.</summary>
-    [ExportGroup("Schedules")]
-    [Export] public RLSchedule? LearningRateSchedule { get; set; }
+    /// <summary>Trains the policy. Its learning rate is the live learning-rate knob.</summary>
+    [ExportGroup("Actor optimizer")]
+    [Export] public RLOptimizerConfig? ActorOptimizer { get; set; } = new RLAdamConfig { UseMaxGradNorm = false };
+    /// <summary>Trains the twin Q critics.</summary>
+    [ExportGroup("Critic optimizer")]
+    [Export] public RLOptimizerConfig? CriticOptimizer { get; set; } = new RLAdamConfig { UseMaxGradNorm = false };
+    /// <summary>Tunes the entropy temperature α.</summary>
+    [ExportGroup("Temperature optimizer")]
+    [Export] public RLOptimizerConfig? TemperatureOptimizer { get; set; } = new RLAdamConfig { UseMaxGradNorm = false };
 
     protected override global::GodotRL.Algorithms.Sac.SacConfig CreateCore(DiagnosticList diagnostics) => new()
     {
@@ -63,11 +61,8 @@ public partial class RLSacConfig : RLAlgorithmConfig
         Capacity = Capacity,
         WarmupSteps = WarmupSteps,
         SaveReplay = SaveReplay,
-        Optimizer = new()
-        {
-            LearningRate = ScheduleOf(LearningRate, LearningRateSchedule),
-            MaxGradNorm = UseMaxGradNorm ? MaxGradNorm : (float?)null,
-            Epsilon = Epsilon,
-        },
+        ActorOptimizer = SlotOf(ActorOptimizer, new global::GodotRL.Algorithms.Sac.SacConfig().ActorOptimizer, diagnostics, nameof(ActorOptimizer)),
+        CriticOptimizer = SlotOf(CriticOptimizer, new global::GodotRL.Algorithms.Sac.SacConfig().CriticOptimizer, diagnostics, nameof(CriticOptimizer)),
+        TemperatureOptimizer = SlotOf(TemperatureOptimizer, new global::GodotRL.Algorithms.Sac.SacConfig().TemperatureOptimizer, diagnostics, nameof(TemperatureOptimizer)),
     };
 }

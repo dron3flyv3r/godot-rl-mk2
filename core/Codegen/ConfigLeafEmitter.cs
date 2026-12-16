@@ -10,9 +10,10 @@ using GodotRL.Discovery;
 namespace GodotRL.Codegen;
 
 /// <summary>
-/// Writes an algorithm's Inspector resource (<c>RLPpoConfig</c>) from its config's <c>[Hyper]</c> properties: one export
-/// per entry (named like the property, part prefix dropped), a <c>Use…</c> toggle before an optional value, a
-/// <c>…Schedule</c> slot per schedule, and <c>CreateCore</c>, which builds the config from the exports.
+/// Writes the Inspector resource of every <see cref="ConfigKind"/> (<c>RLPpoConfig</c>, <c>RLAdamConfig</c>) from its config's
+/// <c>[Hyper]</c> properties: one export per entry (named like the property, part prefix dropped), a <c>Use…</c> toggle
+/// before an optional value, a <c>…Schedule</c> slot per schedule, one resource export per slot (holding the kind the
+/// config holds by default), and <c>CreateCore</c>, which builds the config from the exports.
 /// </summary>
 public sealed class ConfigLeafEmitter : CodegenEmitter
 {
@@ -21,28 +22,33 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
 
     public static readonly DiagnosticCode NameCollision = new("codegen.name_collision");
     public static readonly DiagnosticCode ScheduleDefault = new("codegen.schedule_default");
+    public static readonly DiagnosticCode NestedSlot = new("codegen.nested_slot");
 
     public override string Id => "config_leaves";
 
-    /// <summary>The leaf of every built-in algorithm (Plugin target) or of every outside one (Project target).</summary>
+    /// <summary>The leaf of every built-in kind (Plugin target) or of every outside one (Project target).</summary>
     public override IEnumerable<GeneratedFile> Emit(GenerateTarget target, string projectRoot, DiagnosticList diagnostics)
     {
         bool builtin = target == GenerateTarget.Plugin;
         string folder = builtin ? PluginFolder : ProjectFolder;
-        foreach (var kind in Catalog<AlgorithmKind>.All.Where(k => k.IsBuiltin == builtin))
+        foreach (var kind in ConfigKinds.All.Where(k => k.IsBuiltin == builtin))
             if (Emit(kind, folder, diagnostics) is { } leaf) yield return leaf;
     }
 
     /// <summary>The leaf in <paramref name="folder"/>; null when the config cannot be expressed (each reason is a diagnostic).</summary>
-    internal static GeneratedFile? Emit(AlgorithmKind kind, string folder, DiagnosticList diagnostics)
+    internal static GeneratedFile? Emit(ConfigKind kind, string folder, DiagnosticList diagnostics)
     {
         var schema = ConfigSchema.Of(kind.ConfigType);
         var problems = new DiagnosticList();
         var at = problems.Under(kind.LeafName);
         at.AddRange(schema.Problems);
-        var exports = schema.Entries.Select(e => new Export(e, ScheduleOf(e, at))).ToList();
-        foreach (var clash in exports.GroupBy(e => e.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
-            at.Error(NameCollision, clash.Key, $"{string.Join(" and ", clash.Select(e => e.Entry.Path))} would share the export '{clash.Key}'.");
+        var exports = schema.Entries.Where(e => !e.InSlot).Select(e => new Export(e, ScheduleOf(e, e.Default, at))).ToList();
+        var slots = schema.Slots.Select(slot => new SlotExport(slot, OverridesOf(slot, at), kind.ConfigType)).ToList();
+        foreach (var slot in slots.Where(s => s.Slot.Parts.Count > 0))
+            at.Error(NestedSlot, slot.Slot.Path, "A slot must sit directly on the config, not inside a part or another slot.");
+        foreach (var clash in exports.Select(e => (e.Name, Path: e.Entry.Path)).Concat(slots.Select(s => (s.Name, Path: s.Slot.Path)))
+                     .GroupBy(e => e.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            at.Error(NameCollision, clash.Key, $"{string.Join(" and ", clash.Select(e => e.Path))} would share the export '{clash.Key}'.");
         diagnostics.AddRange(problems);
         if (problems.HasErrors) return null;
 
@@ -51,20 +57,24 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         b.Append("#nullable enable\n");
         b.Append("using Godot;\n");
         b.Append("using GodotRL.Diagnostics;\n");
+        b.Append("using static GodotRL.ConfigLeaves;\n");
         b.Append('\n');
         b.Append("namespace GodotRL;\n");
         b.Append('\n');
         b.Append("/// <summary>").Append(Xml(kind.Label)).Append(": the Inspector face of <see cref=\"").Append(TypeName(kind.ConfigType))
             .Append("\"/>, generated from its [Hyper] properties.</summary>\n");
         b.Append("[GlobalClass]\n");
-        b.Append("public partial class ").Append(kind.LeafName).Append(" : RLAlgorithmConfig\n");
+        b.Append("public partial class ").Append(kind.LeafName).Append(" : ").Append(kind.LeafBase).Append('\n');
         b.Append("{\n");
 
         string? openGroup = null;
-        foreach (var group in exports.Select(e => e.Entry.Group).Distinct().OrderBy(g => g is null ? 0 : 1))
-            foreach (var export in exports.Where(e => e.Entry.Group == group))
+        var members = exports.Cast<LeafMember>().Concat(slots).ToList();
+        foreach (var group in members.Select(m => m.Group).Distinct().OrderBy(g => g is null ? 0 : 1))
+            foreach (var member in members.Where(m => m.Group == group))
             {
-                AppendExport(b, export, group != openGroup ? group : null);
+                string? opens = group != openGroup ? group : null;
+                if (member is Export export) AppendExport(b, export, opens);
+                else AppendSlot(b, (SlotExport)member, opens);
                 openGroup = group;
             }
         var schedules = exports.Where(e => e.Entry.Kind == HyperKind.Schedule).ToList();
@@ -77,30 +87,73 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
                 AppendGroup(b, group);
                 group = null;
                 b.Append("    [Export] public RLSchedule? ").Append(s.Name).Append("Schedule { get; set; }");
-                if (s.Shape is { } endFactor) b.Append(" = new RLLinearSchedule { EndFactor = ").Append(Double(endFactor)).Append(" };");
+                if (s.Shape is { } endFactor) b.Append(" = ").Append(ShapeLiteral(endFactor)).Append(';');
                 b.Append('\n');
             }
         }
 
         b.Append('\n');
         b.Append("    protected override ").Append(TypeName(kind.ConfigType)).Append(" CreateCore(DiagnosticList diagnostics) => new()\n");
-        AppendInitializer(b, exports, [], "    ");
+        AppendInitializer(b, exports, slots, [], "    ");
         b.Append(";\n");
         b.Append("}\n");
         return new GeneratedFile($"{folder}/{kind.LeafName}.cs", b.ToString());
     }
 
     /// <summary>One export: its entry, and for a schedule its start value and, when it decays linearly, the end factor.</summary>
-    sealed record Export(HyperEntry Entry, (double Start, double? Shape)? Schedule)
+    sealed record Export(HyperEntry Entry, (double Start, double? Shape)? Schedule) : LeafMember
     {
-        public string Name => Entry.Property.Name;
+        public override string Name => Entry.Property.Name;
+        public override string? Group => Entry.Group;
         public double? Shape => Schedule?.Shape;
     }
 
-    static (double Start, double? Shape)? ScheduleOf(HyperEntry entry, DiagnosticList problems)
+    /// <summary>A slot's export, and the settings its default kind has that differ from that kind's own defaults, as export assignments.</summary>
+    sealed record SlotExport(SlotEntry Slot, IReadOnlyList<(string Name, string Literal)> Overrides, Type Owner) : LeafMember
+    {
+        public override string Name => Slot.Property.Name;
+        public override string? Group => Slot.Group;
+    }
+
+    abstract record LeafMember
+    {
+        public abstract string Name { get; }
+        public abstract string? Group { get; }
+    }
+
+    /// <summary>The slot's default kind written as the export assignments its leaf needs: only what differs from the kind's own defaults.</summary>
+    static IReadOnlyList<(string Name, string Literal)> OverridesOf(SlotEntry slot, DiagnosticList problems)
+    {
+        var overrides = new List<(string Name, string Literal)>();
+        foreach (var entry in ConfigSchema.Of(slot.Default.GetType()).Entries)
+        {
+            var own = Assignments(entry, entry.Default, problems).ToDictionary(a => a.Name, a => a.Literal);
+            overrides.AddRange(Assignments(entry, entry.Get(slot.Default), problems).Where(a => !own.TryGetValue(a.Name, out var literal) || literal != a.Literal));
+        }
+        return overrides;
+    }
+
+    /// <summary>What the leaf's exports hold for <paramref name="value"/> of <paramref name="entry"/>: its value, the toggle of an optional, the shape of a schedule.</summary>
+    static IEnumerable<(string Name, string Literal)> Assignments(HyperEntry entry, object? value, DiagnosticList problems)
+    {
+        string name = entry.Property.Name;
+        if (entry.Kind == HyperKind.Schedule)
+        {
+            var schedule = ScheduleOf(entry, value, problems);
+            yield return (name, Literal(entry, schedule?.Start));
+            yield return (name + "Schedule", schedule?.Shape is { } endFactor ? ShapeLiteral(endFactor) : "null");
+            yield break;
+        }
+        if (entry.IsOptional) yield return ("Use" + name, value is null ? "false" : "true");
+        if (value is not null || !entry.IsOptional) yield return (name, Literal(entry, value));
+    }
+
+    static string ShapeLiteral(double endFactor) => "new RLLinearSchedule { EndFactor = " + Double(endFactor) + " }";
+
+    static (double Start, double? Shape)? ScheduleOf(HyperEntry entry, object? value, DiagnosticList problems)
     {
         if (entry.Kind != HyperKind.Schedule) return null;
-        switch (entry.Default)
+        switch (value)
         {
             case ConstantSchedule c:
                 return (c.Value, null);
@@ -110,7 +163,7 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
                 return (0, null);
             default:
                 problems.Error(ScheduleDefault, entry.Path,
-                    $"The default {entry.Default?.GetType().Name ?? "null"} cannot be shown in the Inspector; use a constant or a linear schedule from a non-zero start.");
+                    $"The default {value?.GetType().Name ?? "null"} cannot be shown in the Inspector; use a constant or a linear schedule from a non-zero start.");
                 return null;
         }
     }
@@ -135,12 +188,23 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
             .Append(" { get; set; } = ").Append(DefaultLiteral(export)).Append(";\n");
     }
 
+    /// <summary>A slot's lines: doc comment, the group it opens (if any), and the resource export holding the default kind.</summary>
+    static void AppendSlot(StringBuilder b, SlotExport slot, string? opensGroup)
+    {
+        string kindLeaf = "RL" + slot.Slot.Default.GetType().Name;
+        b.Append("    /// <summary>").Append(Xml(slot.Slot.Attribute.Help ?? slot.Slot.Label)).Append("</summary>\n");
+        AppendGroup(b, opensGroup);
+        b.Append("    [Export] public RL").Append(slot.Slot.SlotType.Name).Append("? ").Append(slot.Name).Append(" { get; set; } = new ").Append(kindLeaf);
+        if (slot.Overrides.Count == 0) b.Append("();\n");
+        else b.Append(" { ").Append(string.Join(", ", slot.Overrides.Select(o => $"{o.Name} = {o.Literal}"))).Append(" };\n");
+    }
+
     static void AppendGroup(StringBuilder b, string? group)
     {
         if (group is not null) b.Append("    [ExportGroup(\"").Append(group).Append("\")]\n");
     }
 
-    static void AppendInitializer(StringBuilder b, List<Export> exports, IReadOnlyList<System.Reflection.PropertyInfo> parts, string indent)
+    static void AppendInitializer(StringBuilder b, List<Export> exports, List<SlotExport> slots, IReadOnlyList<System.Reflection.PropertyInfo> parts, string indent)
     {
         b.Append(indent).Append("{\n");
         string inner = indent + "    ";
@@ -156,9 +220,13 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
             var part = export.Entry.Parts[parts.Count];
             if (!written.Add(part)) continue;
             b.Append(inner).Append(part.Name).Append(" = new()\n");
-            AppendInitializer(b, exports, [.. parts, part], inner);
+            AppendInitializer(b, exports, slots, [.. parts, part], inner);
             b.Append(",\n");
         }
+        if (parts.Count == 0)
+            foreach (var slot in slots)
+                b.Append(inner).Append(slot.Name).Append(" = SlotOf(").Append(slot.Name).Append(", new ").Append(TypeName(slot.Owner))
+                    .Append("().").Append(slot.Name).Append(", diagnostics, nameof(").Append(slot.Name).Append(")),\n");
         b.Append(indent).Append('}');
     }
 
@@ -206,10 +274,12 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
 
     static double PowerOfTenBelow(double v) => Math.Pow(10, Math.Floor(Math.Log10(v)));
 
-    static string DefaultLiteral(Export export)
+    static string DefaultLiteral(Export export) =>
+        Literal(export.Entry, export.Entry.Kind == HyperKind.Schedule ? export.Schedule!.Value.Start : export.Entry.Default);
+
+    /// <summary>C# source for <paramref name="value"/> of <paramref name="e"/>'s export; an unset optional shows its fallback.</summary>
+    static string Literal(HyperEntry e, object? value)
     {
-        var e = export.Entry;
-        object? value = e.Kind == HyperKind.Schedule ? export.Schedule!.Value.Start : e.Default;
         if (value is null) value = e.IsOptional ? FallbackFor(e) : null;
         return value switch
         {

@@ -30,7 +30,7 @@ public sealed class A2c : Algorithm<A2cConfig, Rollout>
         ArgumentNullException.ThrowIfNull(setup);
         _gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
         setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
-        _optimizer = setup.Optimizer(config.Optimizer, setup.Policy.Parameters());
+        _optimizer = setup.Optimizer(OptimizerSlot.Main, config.Optimizer, setup.Policy.Parameters());
         _policyLoss = setup.LossGroup(LossGroupKey.Policy, new A2cPolicyLoss(config.NormalizeAdvantages), new EntropyBonus());
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _wholeRollout = setup.Policy.State.HasMemory

@@ -1,6 +1,7 @@
 using GodotRL.Config;
 using GodotRL.Diagnostics;
 using GodotRL.NN.Graphs;
+using GodotRL.Optim;
 using GodotRL.Policies;
 using GodotRL.Tensors;
 using GodotRL.Training;
@@ -32,7 +33,11 @@ public sealed record SacConfig : AlgorithmConfig
     public int WarmupSteps { get; init; } = 1000;
     [Hyper(Group = "Replay", Help = "Save the replay buffer in checkpoints, so a resumed run continues exactly (large files). Off: a resumed run refills it, without a second warm-up.")]
     public bool SaveReplay { get; init; }
-    [Hyper(Group = "Optimizer")] public OptimizerSettings Optimizer { get; init; } = new() { LearningRate = 3e-4, MaxGradNorm = null, Epsilon = 1e-8f };
+    [Hyper(Group = "Actor optimizer", Help = "Trains the policy. Its learning rate is the live learning-rate knob.")] public OptimizerConfig ActorOptimizer { get; init; } = DefaultOptimizer;
+    [Hyper(Group = "Critic optimizer", Help = "Trains the twin Q critics.")] public OptimizerConfig CriticOptimizer { get; init; } = DefaultOptimizer;
+    [Hyper(Group = "Temperature optimizer", Help = "Tunes the entropy temperature α.")] public OptimizerConfig TemperatureOptimizer { get; init; } = DefaultOptimizer;
+
+    static AdamConfig DefaultOptimizer => new() { LearningRate = 3e-4, MaxGradNorm = null, Epsilon = 1e-8f };
 
     /// <summary>Two layers of 256 with ReLU (SB3's); the actor and each Q critic on a torso of their own.</summary>
     public override PolicySource DefaultNetwork => NetworkTemplate.Mlp([256, 256], Ops.Relu, Sharing.PerHead);

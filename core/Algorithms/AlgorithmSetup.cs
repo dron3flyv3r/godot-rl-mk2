@@ -83,19 +83,20 @@ public sealed class AlgorithmSetup
     }
 
     /// <summary>
-    /// An Adam optimizer over <paramref name="parameters"/>, registered in <see cref="State"/> as <c>optimizer</c>,
-    /// <c>optimizer_1</c>, … in the order they are made. The first one also declares <c>Std.Knobs.LearningRate</c>
-    /// over <c>settings.LearningRate</c>.
+    /// The optimizer <paramref name="config"/> builds over <paramref name="parameters"/>, registered in <see cref="State"/> as
+    /// <paramref name="slot"/>'s state name. It steps at the config's learning-rate schedule; the slot's knob, when it has
+    /// one, offers that rate live. <see cref="UpdateContext.Step"/> clips to the config's gradient norm and records the norm
+    /// under the slot's metric.
     /// </summary>
-    public Optimizer Optimizer(OptimizerSettings settings, IReadOnlyList<Tensor> parameters)
+    public Optimizer Optimizer(OptimizerSlot slot, OptimizerConfig config, IReadOnlyList<Tensor> parameters)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(slot);
+        ArgumentNullException.ThrowIfNull(config);
         Open();
-        int index = _host.Optimizers.Count;
-        var learningRate = index == 0 ? Knob(Std.Knobs.LearningRate, settings.LearningRate) : null;
-        var optimizer = new Adam(parameters, (float)settings.LearningRate.At(_host.Clock), epsilon: settings.Epsilon);
-        _host.State.Add(NumberedName("optimizer", index), optimizer);
-        _host.Optimizers.Add(new OptimizerEntry(optimizer, settings, learningRate));
+        var learningRate = slot.LearningRate is { } knob ? Knob(knob, config.LearningRate) : null;
+        var optimizer = config.Create(parameters, (float)config.LearningRate.At(_host.Clock));
+        _host.State.Add(slot.StateName, optimizer);
+        _host.Optimizers.Add(new OptimizerEntry(optimizer, slot, config, learningRate));
         return optimizer;
     }
 
@@ -148,14 +149,14 @@ public sealed class AlgorithmSetup
         _sealed ? throw DiagnosticException.Of(Sealed, "setup", "The algorithm setup is valid during the algorithm's constructor only.") : this;
 }
 
-/// <summary>An optimizer made by <see cref="AlgorithmSetup.Optimizer"/>: its settings and, for the first, its learning-rate knob.</summary>
-internal sealed record OptimizerEntry(Optimizer Optimizer, OptimizerSettings Settings, KnobControl<float>? LearningRate)
+/// <summary>An optimizer made by <see cref="AlgorithmSetup.Optimizer"/>: its slot, its config and the slot's learning-rate knob.</summary>
+internal sealed record OptimizerEntry(Optimizer Optimizer, OptimizerSlot Slot, OptimizerConfig Config, KnobControl<float>? LearningRate)
 {
     /// <summary>The optimizer never steps below this rate: a schedule decaying to 0 still moves the weights.</summary>
     public const float MinLearningRate = 1e-8f;
 
     public float LearningRateAt(in TrainingClock clock) =>
-        MathF.Max(MinLearningRate, LearningRate?.Value ?? (float)Settings.LearningRate.At(clock));
+        MathF.Max(MinLearningRate, LearningRate?.Value ?? (float)Config.LearningRate.At(clock));
 }
 
 /// <summary>What an algorithm runs against: the trainer's policy, columns, state and the parts the setup declared.</summary>

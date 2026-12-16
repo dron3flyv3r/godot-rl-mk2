@@ -1,10 +1,12 @@
 class_name RLLog
 extends RefCounted
-## GodotRL's log, formatted exactly like the C# RLLog ("GodotRL: " prefix).
+## GodotRL's log, formatted exactly like the C# RLLog ("GodotRL: " prefix). Every diagnostic reported (report(),
+## warn_once(), error_once()) also reaches the listeners, which collect them (the scene check, the editor link).
 
 const PREFIX := "GodotRL: "
 
 static var _seen := {}
+static var _listeners: Array[Callable] = []
 
 
 static func info(message: String) -> void:
@@ -20,6 +22,8 @@ static func error(message: String) -> void:
 
 
 static func report(diagnostic: RLDiagnostic) -> void:
+	for listener in _listeners:
+		listener.call(diagnostic)
 	match diagnostic.severity:
 		RLDiagnostic.Severity.ERROR:
 			error(diagnostic.format())
@@ -32,12 +36,12 @@ static func report(diagnostic: RLDiagnostic) -> void:
 ## Warns once per (code, path).
 static func warn_once(code: StringName, message: String, path := "") -> void:
 	if is_new(code, path):
-		warn(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, code, path, message).format())
+		report(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, code, path, message))
 
 
 static func error_once(code: StringName, message: String, path := "") -> void:
 	if is_new(code, path):
-		error(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message).format())
+		report(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
 
 
 ## True the first time (code, path) is seen; records it.
@@ -51,3 +55,13 @@ static func is_new(code: StringName, path := "") -> bool:
 
 static func reset_once() -> void:
 	_seen.clear()
+
+
+## `listener(diagnostic: RLDiagnostic)` is called with every diagnostic reported from now on.
+static func add_listener(listener: Callable) -> void:
+	if not _listeners.has(listener):
+		_listeners.append(listener)
+
+
+static func remove_listener(listener: Callable) -> void:
+	_listeners.erase(listener)

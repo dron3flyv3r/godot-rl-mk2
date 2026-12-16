@@ -8,6 +8,7 @@ extends Node
 ## their behaviors say.
 
 const AcademyContract := preload("res://addons/godot_rl/runtime/training/academy_contract.gd")
+const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const NEEDS_DOTNET := &"academy.needs_dotnet"
 
 ## When the game quits after every session ended. HEADLESS and ALWAYS quit only when the Academy is part
@@ -43,6 +44,16 @@ var _engine: Node
 func _enter_tree() -> void:
 	if _engine == null:
 		_engine = _find_or_make_engine()
+
+
+## The C# engine node (AcademyRunner), or null without .NET.
+func engine() -> Node:
+	return _engine
+
+
+## The run so far (academy_status.gd): sessions, their progress, the problems found; null without .NET.
+func status() -> RefCounted:
+	return AcademyStatus.read(self)
 
 
 ## Ends every session now (StoppedByUser): each writes its model and a checkpoint.

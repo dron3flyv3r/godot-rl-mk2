@@ -16,6 +16,11 @@ var tensor_keys: Array[RLObservationKey] = []
 var tensor_values := PackedFloat32Array()
 ## Names are recorded only until the layout is fixed.
 var record_names := true
+## While true, every vector value is also kept as given (before scaling) beside its key, for tools that show or
+## check what an agent observes.
+var inspect := false
+var raw_values := PackedFloat32Array()
+var raw_keys: Array[RLObservationKey] = []
 
 
 func clear() -> void:
@@ -24,6 +29,9 @@ func clear() -> void:
 	tensor_keys.clear()
 	if record_names:
 		names.resize(0)
+	if inspect:
+		raw_values.resize(0)
+		raw_keys.clear()
 
 
 ## Adds a value (float, int, bool, Vector2, Vector3, or a packed array for a values key) under a key,
@@ -89,6 +97,9 @@ func write_row(into: PackedFloat32Array, offset: int) -> void:
 
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 	values.append(_scaled(key, value) if _range_ok(key) else 0.0)
+	if inspect:
+		raw_values.append(value)
+		raw_keys.append(key)
 	if record_names:
 		names.append(String(key.name) if key.size == 1 else "%s/%d" % [key.name, component])
 

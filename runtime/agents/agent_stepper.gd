@@ -86,6 +86,7 @@ static func current() -> Node:
 func _join(root: Window) -> void:
 	if not is_inside_tree():
 		root.add_child(self)
+	RLGameLink.ensure(root)
 
 
 func _notification(what: int) -> void:

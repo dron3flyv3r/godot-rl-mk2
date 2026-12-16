@@ -31,6 +31,8 @@ public sealed class TrainingContext
     /// <summary>The current stage's recent episodes.</summary>
     public EpisodeWindow Episodes => _session.ProgressWindow;
     public ProgressReading? LastProgress => _session.LastProgress;
+    /// <summary>The reading the kept best model was saved at (the session's ranking decides); null before one.</summary>
+    public ProgressReading? BestProgress => _session.BestProgress;
     public TrainedPolicy Policy => _session.Policy;
 
     public KnobControl<T> Knob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> =>

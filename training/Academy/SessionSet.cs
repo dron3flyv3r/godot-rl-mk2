@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Godot;
 using GodotRL.Bridge;
+using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
@@ -43,6 +44,15 @@ internal sealed class SessionSet : IDisposable
 
     public IReadOnlyList<TrainingSession> Sessions => _sessions;
     public IUpdateRoute Route { get; }
+
+    /// <summary>Every session built so far, with its progress and description, in build order.</summary>
+    public IEnumerable<SessionView> Views
+    {
+        get
+        {
+            foreach (var built in _byBehavior.Values) yield return built.View;
+        }
+    }
 
     public bool AnyActive
     {
@@ -202,7 +212,17 @@ internal sealed class SessionSet : IDisposable
             Ranking = components.Ranking,
             Messages = Route.Messages,
         };
+        var description = new RunDescription(plan.Name)
+        {
+            RunName = _settings.RunName,
+            Scene = _settings.Scene,
+            Seed = _settings.Seed,
+            Algorithm = factory as AlgorithmConfig,
+        };
+        var progress = new RunProgress();
         var callbacks = new CallbackList(ErrorPolicy.Collect, scoped);
+        callbacks.Add(description, nameof(RunDescription));
+        callbacks.Add(progress, nameof(RunProgress));
         foreach (var (callback, label) in components.Callbacks) callbacks.Add(callback, label);
         if (_settings.StopAtReward is { } target) callbacks.Add(new StopAtReward(target), nameof(StopAtReward));
         if (_settings.PrintProgress) callbacks.Add(new ConsoleProgress(), nameof(ConsoleProgress));
@@ -212,7 +232,8 @@ internal sealed class SessionSet : IDisposable
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
 
         var session = new TrainingSession(context, factory, options, callbacks);
-        var built = new Built(session, session.Trainer is not null ? new SessionSink(session, first.Observation) : null);
+        var view = new SessionView(session, progress, description, first.Observation.TotalSize, first.Actions.Branches.Count);
+        var built = new Built(session, session.Trainer is not null ? new SessionSink(session, first.Observation) : null, view);
         session.Ended += ended =>
         {
             Route.Close(ended);
@@ -220,7 +241,8 @@ internal sealed class SessionSet : IDisposable
         };
         _sessions.Add(session);
         Route.Open(session);
-        session.Begin();
+        if (_settings.Preflight) session.BeginPreflight();
+        else session.Begin();
         return built;
     }
 
@@ -270,8 +292,8 @@ internal sealed class SessionSet : IDisposable
     static readonly DiagnosticCode MissingAlgorithm = new("behavior.no_algorithm");
     internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 
-    /// <summary>A behavior's session and its sink; no sink when the session could not build a trainer.</summary>
-    sealed record Built(TrainingSession Session, SessionSink? Sink)
+    /// <summary>A behavior's session and its sink (none when the session could not build a trainer), and its status view.</summary>
+    sealed record Built(TrainingSession Session, SessionSink? Sink, SessionView View)
     {
         Resource? _endedModel;
         bool _endedModelLoaded;

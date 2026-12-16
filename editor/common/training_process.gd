@@ -1,0 +1,114 @@
+@tool
+extends RefCounted
+## A launch request run in a headless Godot process of its own (the launcher scene, the request on its command
+## line; a fixed frame step, so it runs as fast as the machine allows), joined to this process by the status channel (debug_server_channel.gd). The launcher status follows
+## what it reports. Its output (standard output and errors) is read into `output` instead of this process's console.
+## poll() it every frame. stop() asks the game to end its training (each session writes its model and a checkpoint)
+## and quit; kill() ends the process at once. Preloaded, no class_name.
+
+const DebugServerChannel := preload("res://addons/godot_rl/editor/common/debug_server_channel.gd")
+const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+
+signal message_received(message: RLDebugMessage)
+signal output_received(text: String)
+signal ended()
+
+## The most output kept, in characters; older output is dropped.
+const OUTPUT_LIMIT := 1 << 20
+const READ_CHUNK := 65536
+
+var request: RLLaunchRequest
+var channel := DebugServerChannel.new()
+var status := LauncherStatus.new()
+var pid := -1
+## The Godot binary the process runs (this one by default) and the project it opens.
+var executable := OS.get_executable_path()
+var project := ProjectSettings.globalize_path("res://")
+## What the process printed so far (the newest OUTPUT_LIMIT characters).
+var output := ""
+var _pipes: Array[FileAccess] = []
+var _ended := false
+
+
+func _init() -> void:
+	channel.received.connect(_on_received)
+
+
+## The command line of the process for `request_`.
+func arguments(request_: RLLaunchRequest) -> PackedStringArray:
+	var args := PackedStringArray(["--headless", "--fixed-fps", str(Engine.physics_ticks_per_second), "--path", project])
+	if channel.port > 0:
+		args.append_array(["--remote-debug", channel.address()])
+	args.append(RLLauncher.SCENE)
+	args.append("--")
+	args.append_array(request_.to_args())
+	return args
+
+
+## Starts the process; false when it could not start.
+func start(request_: RLLaunchRequest) -> bool:
+	request = request_
+	_ended = false
+	if channel.port == 0:
+		channel.listen()
+	output = ""
+	var started := OS.execute_with_pipe(executable, arguments(request_), false)
+	if started.is_empty():
+		pid = -1
+		return false
+	pid = started["pid"]
+	_pipes = [started["stdio"], started["stderr"]]
+	status.started(request_)
+	return true
+
+
+func is_running() -> bool:
+	return pid > 0 and OS.is_process_running(pid)
+
+
+func poll() -> void:
+	channel.poll()
+	_read_output()
+	if pid > 0 and not _ended and not OS.is_process_running(pid):
+		_ended = true
+		channel.poll()
+		_read_output()
+		status.process_ended()
+		ended.emit()
+
+
+func send(command: RLDebugCommand) -> bool:
+	return channel.send(command)
+
+
+## Ends training gracefully: the game stops every session (models and checkpoints written) and quits.
+func stop() -> bool:
+	return send(RLStopCommand.new())
+
+
+func kill() -> void:
+	if is_running():
+		OS.kill(pid)
+
+
+func close() -> void:
+	channel.close()
+	for pipe in _pipes:
+		pipe.close()
+	_pipes.clear()
+
+
+## Reads what the pipes hold now; a process whose output nobody reads would stop when the pipe is full.
+func _read_output() -> void:
+	for pipe in _pipes:
+		var bytes := pipe.get_buffer(READ_CHUNK)
+		while not bytes.is_empty():
+			var text := bytes.get_string_from_utf8()
+			output = (output + text).right(OUTPUT_LIMIT)
+			output_received.emit(text)
+			bytes = pipe.get_buffer(READ_CHUNK)
+
+
+func _on_received(message: RLDebugMessage) -> void:
+	status.on_message(message)
+	message_received.emit(message)

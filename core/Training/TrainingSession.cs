@@ -133,6 +133,7 @@ public sealed class TrainingSession : IDisposable
             Curriculum.StageChanged += _onStageChanged;
             _listening = true;
         }
+        DescribeSections();
         Options.Folder?.WriteRunJson(RunStatus.Running);
         _run!.StartClocks();
         Callbacks.TrainingStarted(Context);
@@ -355,6 +356,14 @@ public sealed class TrainingSession : IDisposable
         }
     }
 
+    /// <summary>Every callback that is an <see cref="IRunJsonSection"/> writes its section into run.json.</summary>
+    void DescribeSections()
+    {
+        if (Options.Folder is not { } folder) return;
+        foreach (var callback in Callbacks)
+            if (callback is IRunJsonSection section) folder.Describe(section);
+    }
+
     void FailAtStart(FinishReason reason)
     {
         _run = null;
@@ -431,8 +440,10 @@ public sealed class TrainingSession : IDisposable
         _metadata.Clear();
         Callbacks.Export(_metadata, Context);
         var trainer = Run.Trainer;
+        var policy = trainer.Get<PolicyModel>();
+        if (policy is not null) _metadata[ModelOrigin.VerifiedBy] = ModelOrigin.CSharpRuntime;
         var model = trainer.Export(ModelLevel.Final, _metadata);
-        if (trainer.Get<PolicyModel>() is not { } policy) return model;
+        if (policy is null) return model;
         var report = ModelExport.Verify(model, policy, VerifyRows);
         if (report.Passed) return model;
         RLLog.Report(new Diagnostic(Severity.Error, ExportVerifyFailed, Behavior,

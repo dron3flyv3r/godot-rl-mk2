@@ -308,6 +308,16 @@ func episode_reward() -> float:
 	return _ledger.episode_total
 
 
+## This episode's reward per RLRewardSource (null: unlabeled) so far; a new dictionary each episode.
+func episode_reward_by_source() -> Dictionary:
+	return _ledger.by_source
+
+
+## The writer of this agent's observations, for tools that inspect them (RLObservationWriter.inspect).
+func observation_writer() -> RLObservationWriter:
+	return _writer
+
+
 ## The agent's RLActionSet as branches (SpecKeys.ActionBranch); a branch names a head only when its
 ## field chose one through _rl_head_for().
 func action_spec() -> Dictionary:

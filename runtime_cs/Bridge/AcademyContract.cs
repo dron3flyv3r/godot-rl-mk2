@@ -5,7 +5,8 @@ namespace GodotRL.Bridge;
 
 /// <summary>
 /// Every name the GDScript Academy (<c>RLAcademy</c>, rl_academy.gd) and its C# engine (<c>AcademyRunner</c>) use to
-/// reach each other, and the agent core members the engine calls when a session ends.
+/// reach each other, and the model the engine loads when a session ends (its agents then
+/// play it through <see cref="RLContract.Core.SetModelOverride"/>).
 /// </summary>
 [GdMirror("res://addons/godot_rl/runtime/training/academy_contract.gd", Member = "")]
 internal static class AcademyContract
@@ -28,5 +29,5 @@ internal static class AcademyContract
 
     /// <summary>The model a session wrote, loaded for its agents: <c>RLModel.load_file(path)</c>.</summary>
     public const string ModelScript = "res://addons/godot_rl/runtime/inference/rl_model.gd";
-    public static readonly StringName ModelLoadFile = "load_file", SetModelOverride = "set_model_override";
+    public static readonly StringName ModelLoadFile = "load_file";
 }

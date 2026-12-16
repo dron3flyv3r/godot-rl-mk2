@@ -54,7 +54,7 @@ internal sealed class GdAgentProxy : IAgent
 
     public void PlayModel(Resource model)
     {
-        if (GodotObject.IsInstanceValid(Core)) Core.Call(AcademyContract.SetModelOverride, model);
+        if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.SetModelOverride, model);
     }
 
     /// <summary>The proxy for a node with <c>_rl_core()</c>; null when it has none.</summary>

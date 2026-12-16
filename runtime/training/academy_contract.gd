@@ -1,6 +1,6 @@
 extends RefCounted
-## Every name the GDScript Academy (rl_academy.gd) and its C# engine use to reach each other, and the agent
-## core members the engine calls when a session ends. runtime_cs/Bridge/AcademyContract.cs holds the same
+## Every name the GDScript Academy (rl_academy.gd) and its C# engine use to reach each other, and the model
+## the engine loads when a session ends. runtime_cs/Bridge/AcademyContract.cs holds the same
 ## names. Preloaded, no class_name.
 
 ## The engine the Academy makes its first child (.NET builds only).
@@ -29,7 +29,6 @@ const PROGRESS_EPISODES := &"progress_episodes"
 const PRINT_PROGRESS := &"print_progress"
 
 ## When a session ends, its agents play the model it wrote: RLModel.load_file(path), then the agent
-## core's set_model_override(model).
+## core's set_model_override(model) (rl_contract.gd Core).
 const MODEL_SCRIPT := "res://addons/godot_rl/runtime/inference/rl_model.gd"
 const MODEL_LOAD_FILE := &"load_file"
-const SET_MODEL_OVERRIDE := &"set_model_override"

@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using GodotRL.Keys;
 
@@ -28,7 +27,7 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
     const byte ValueRecord = 1;
     const int ValueSize = 1 + 2 + 8 + 8 + 4;
 
-    static readonly Metric[] StandardOrder = DeclaredMetrics();
+    static readonly Metric[] StandardOrder = [.. KeyIndex.Declared<Metric>()];
 
     readonly Dictionary<Metric, ushort> _ids = new();
     readonly byte[] _value = new byte[ValueSize];
@@ -181,14 +180,5 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
         var bytes = reader.ReadBytes(length);
         if (bytes.Length < length) throw new EndOfStreamException();
         return Encoding.UTF8.GetString(bytes);
-    }
-
-    static Metric[] DeclaredMetrics()
-    {
-        var fields = typeof(Std.Metrics).GetFields(BindingFlags.Public | BindingFlags.Static);
-        var metrics = new List<Metric>(fields.Length);
-        foreach (var field in fields)
-            if (field.GetValue(null) is Metric metric) metrics.Add(metric);
-        return metrics.ToArray();
     }
 }

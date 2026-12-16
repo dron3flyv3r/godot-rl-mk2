@@ -31,7 +31,7 @@ internal static partial class RLContract
             SetExternal = "set_external", IsExternal = "is_external",
             AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt", Record = "record",
             RecordByName = "record_by_name", AddRewardByName = "add_reward_by_name",
-            Body = "body", Behavior = "behavior", ModelOverride = "model_override", EpisodeCount = "episode_count",
+            Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
             ParamDraw = "param_draw";
@@ -108,12 +108,12 @@ internal enum CloseSlot
 
 /// <summary>
 /// Columns of <c>begin_all()</c>'s packed Array: the externally decided agents that decide this tick, observations
-/// and masks concatenated in <c>Agents</c> order, each agent's draw stage and table version (wire form).
+/// and masks concatenated in <c>Agents</c> order.
 /// </summary>
 [GdMirror(RLContract.Script)]
 internal enum DecisionSlot
 {
-    Agents, Observations, Masks, Stages, TableVersions,
+    Agents, Observations, Masks,
     Count,
 }
 

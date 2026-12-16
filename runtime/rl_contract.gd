@@ -24,6 +24,7 @@ class Core:
 	const BODY := &"body"
 	const BEHAVIOR := &"behavior"
 	const MODEL_OVERRIDE := &"model_override"
+	const SET_MODEL_OVERRIDE := &"set_model_override"
 	const EPISODE_COUNT := &"episode_count"
 	const EPISODE_STEPS := &"episode_steps"
 	const EPISODE_REWARD := &"episode_reward"
@@ -112,7 +113,7 @@ class TableVersion:
 enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, COUNT }
 
 ## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick.
-enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, STAGES, TABLE_VERSIONS, COUNT }
+enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, COUNT }
 
 ## Slots of one ended episode in CloseSlot.EPISODES (the RLEpisodeSummary fields).
 enum EpisodeSlot { AGENT, REWARD, LENGTH, RESULT, STAGE, TABLE_VERSION, SOURCES, COUNT }

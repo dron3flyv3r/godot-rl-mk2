@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
@@ -206,12 +205,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         ]);
     }
 
-    static GraphNode Node(string id, LayerSettings settings, params string[] inputs) => new(id, LayerOf(settings), settings, inputs);
-
-    /// <summary>The layer type that takes <paramref name="settings"/>.</summary>
-    static LayerType LayerOf(LayerSettings settings) =>
-        Catalog<LayerType>.All.FirstOrDefault(type => type.SettingsType == settings.GetType())
-        ?? throw new InvalidOperationException($"No layer type takes {settings.GetType().Name}.");
+    static GraphNode Node(string id, LayerSettings settings, params string[] inputs) => new(id, LayerType.Of(settings), settings, inputs);
 
     /// <summary>A normalized copy of raw observations [rows, size].</summary>
     public Tensor Normalize(Tensor observations)

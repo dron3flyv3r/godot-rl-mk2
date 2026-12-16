@@ -15,12 +15,14 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     /// <summary>Normalized observations are clipped to ± this.</summary>
     [Export(PropertyHint.Range, "0,100,0.1,or_greater")] public float ObservationClip { get; set; } = 10f;
     /// <summary>Environment steps collected per update (all agents).</summary>
+    [ExportGroup("Rollout")]
     [Export(PropertyHint.Range, "1,65536,1,or_greater")] public int StepsPerUpdate { get; set; } = 2048;
     /// <summary>Rows per minibatch.</summary>
     [Export(PropertyHint.Range, "1,8192,1,or_greater")] public int BatchSize { get; set; } = 64;
     /// <summary>Passes over the rollout per update.</summary>
     [Export(PropertyHint.Range, "1,50,1,or_greater")] public int Epochs { get; set; } = 10;
     /// <summary>Discount.</summary>
+    [ExportGroup("Loss")]
     [Export(PropertyHint.Range, "0,1,0.001")] public float Gamma { get; set; } = 0.99f;
     /// <summary>GAE lambda.</summary>
     [Export(PropertyHint.Range, "0,1,0.001")] public float Lambda { get; set; } = 0.95f;
@@ -31,6 +33,7 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     /// <summary>Entropy bonus.</summary>
     [Export] public double EntropyCoef { get; set; } = 0.0;
     /// <summary>Turns Target Kl on; off leaves it unset.</summary>
+    [ExportGroup("Optional")]
     [Export] public bool UseTargetKl { get; set; }
     /// <summary>Stop the update's epochs at 1.5 × this KL.</summary>
     [Export] public float TargetKl { get; set; } = 0f;

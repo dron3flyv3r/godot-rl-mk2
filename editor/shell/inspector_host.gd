@@ -12,7 +12,9 @@ var sections: Array[RLInspectorSection] = []
 
 func _init(context: RLEditorContext) -> void:
 	for view in ViewCatalog.create(RLInspectorSection, context):
-		sections.append(view)
+		var section: RLInspectorSection = view
+		section.context = context
+		sections.append(section)
 
 
 func can_handle(object: Object) -> bool:

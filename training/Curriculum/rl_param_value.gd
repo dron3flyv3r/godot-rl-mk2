@@ -23,6 +23,12 @@ const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
 @abstract func describe() -> String
 
 
+## The settings that hold a value of the parameter's own kind (a number for a number field, a Vector3 for a vector field,
+## a list of either): the Inspector shows each with the range of the parameter it is set for. The other settings (a
+## number of steps, weights) are plain.
+@abstract func field_properties() -> Array[StringName]
+
+
 ## `number` (or `vector`, for a vector field) as the field's flat values; the field's value kind says what
 ## the entry means (Kind.from_number). Problems go to `problems`.
 static func flat_of(number: float, vector: Vector3, field: RLField, problems: Array[RLDiagnostic]) -> PackedFloat32Array:

@@ -5,6 +5,7 @@ extends EditorInspectorPlugin
 
 const InspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
 const InspectorSink := preload("res://addons/godot_rl/editor/shell/inspector_sink.gd")
+const PropertyShell := preload("res://addons/godot_rl/editor/shell/property_shell.gd")
 
 
 class PluginSink:
@@ -16,7 +17,7 @@ class PluginSink:
 		plugin.add_custom_control(control)
 
 	func add_property_editor(property: StringName, editor: Control) -> void:
-		plugin.add_property_editor(property, editor)
+		plugin.add_property_editor(property, editor if editor is EditorProperty else PropertyShell.new(property, editor))
 
 
 var host: InspectorHost

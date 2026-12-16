@@ -22,5 +22,9 @@ func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	return {&"value": flat_of(value, vector, field, problems)}
 
 
+func field_properties() -> Array[StringName]:
+	return [&"value", &"vector"]
+
+
 func describe() -> String:
 	return "%s" % value

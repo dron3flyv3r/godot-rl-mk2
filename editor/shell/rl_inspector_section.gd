@@ -8,6 +8,10 @@ extends RLEditorView
 
 const InspectorSink := preload("res://addons/godot_rl/editor/shell/inspector_sink.gd")
 
+## What the section's host was built with: the hub, the run library and the editor. Set when the host creates the
+## section, before the Inspector lists anything.
+var context: RLEditorContext
+
 
 func title() -> String:
 	return ""

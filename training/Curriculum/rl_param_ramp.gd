@@ -29,5 +29,9 @@ func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	return {&"from": flat_of(from, from_vector, field, problems), &"to": flat_of(to, to_vector, field, problems), &"steps": steps}
 
 
+func field_properties() -> Array[StringName]:
+	return [&"from", &"to", &"from_vector", &"to_vector"]
+
+
 func describe() -> String:
 	return "%s → %s over %d steps" % [from, to, steps]

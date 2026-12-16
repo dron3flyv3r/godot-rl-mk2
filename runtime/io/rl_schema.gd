@@ -155,7 +155,7 @@ static func _name_of(script: Script) -> String:
 
 
 func _read(script: Script, mode: Mode) -> void:
-	var sample: Object = script.new() if script.can_instantiate() else null
+	var sample: Object = script.new() if _can_sample(script) else null
 	var path := _name_of(script)
 	for property in script.get_script_property_list():
 		var name: StringName = property["name"]
@@ -174,6 +174,12 @@ func _read(script: Script, mode: Mode) -> void:
 		field.mask_offset = _mask_size
 		_mask_size += field.mask_size()
 		fields.append(field)
+
+
+## A script is sampled to read its declared values. The editor reports can_instantiate() false for every script that is not
+## @tool, yet new() works there (a game's action set or parameter script is read in the Inspector).
+static func _can_sample(script: Script) -> bool:
+	return script.can_instantiate() or (Engine.is_editor_hint() and not script.is_abstract())
 
 
 func _field_of(property: Dictionary, value: Variant, path: String) -> RLField:

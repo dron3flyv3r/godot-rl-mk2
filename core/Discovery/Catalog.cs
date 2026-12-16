@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using GodotRL.Diagnostics;
 
 namespace GodotRL.Discovery;
@@ -12,27 +13,42 @@ namespace GodotRL.Discovery;
 /// <summary>What every catalog and the key index share: which assemblies are scanned and what is built-in.</summary>
 public static class Catalog
 {
-    /// <summary>The namespaces of <c>runtime_cs/</c> and <c>training/</c>.</summary>
-    public static readonly FrozenSet<string> PluginNamespaces =
-        new[] { "GodotRL", "GodotRL.Bridge", "GodotRL.Academy", "GodotRL.Fields" }.ToFrozenSet(StringComparer.Ordinal);
+    static readonly ConditionalWeakTable<Assembly, FrozenSet<string>> PluginNamespacesByAssembly = new();
 
     /// <summary>
-    /// Declared by the core assembly, or in one of the plugin's own Godot-side namespaces (the plugin compiles into
-    /// the game's assembly, so the assembly alone cannot tell). Outside code in another <c>GodotRL.*</c> namespace
-    /// is not built-in and needs a dotted id.
+    /// Declared by the core assembly, or in a namespace of the plugin's own Godot-side code (the plugin compiles into
+    /// the game's assembly, so the assembly alone cannot tell): one with a <see cref="PluginNamespaceAttribute"/>
+    /// type in the same assembly. Outside code in another <c>GodotRL.*</c> namespace is not built-in and needs a
+    /// dotted id.
     /// </summary>
     public static bool IsBuiltinType(Type declaredBy) =>
-        declaredBy.Assembly == typeof(Descriptor).Assembly || PluginNamespaces.Contains(declaredBy.Namespace ?? "");
+        declaredBy.Assembly == typeof(Descriptor).Assembly || PluginNamespacesOf(declaredBy.Assembly).Contains(declaredBy.Namespace ?? "");
+
+    /// <summary>
+    /// The namespaces <paramref name="assembly"/> marks with <see cref="PluginNamespaceAttribute"/>; reflection runs
+    /// once per assembly, at the first catalog or key index build that asks.
+    /// </summary>
+    public static IReadOnlySet<string> PluginNamespacesOf(Assembly assembly) =>
+        PluginNamespacesByAssembly.GetValue(assembly, static a => TypesOf(a)
+            .Where(t => t.IsDefined(typeof(PluginNamespaceAttribute), inherit: false) && IsPluginNamespaceName(t.Namespace))
+            .Select(t => t.Namespace!)
+            .ToFrozenSet(StringComparer.Ordinal));
+
+    static bool IsPluginNamespaceName(string? ns) =>
+        ns is not null && (ns == "GodotRL" || ns.StartsWith("GodotRL.", StringComparison.Ordinal));
+
+    static Type[] TypesOf(Assembly assembly, bool exportedOnly = false)
+    {
+        try { return exportedOnly ? assembly.GetExportedTypes() : assembly.GetTypes(); }
+        catch (ReflectionTypeLoadException e) { return e.Types.Where(t => t is not null).ToArray()!; }
+    }
 
     /// <summary>The types of every loaded assembly marked <c>[assembly: GodotRLExtension]</c>, in a stable order.</summary>
     internal static IEnumerable<Type> ExtensionTypes(bool exportedOnly)
     {
         foreach (var assembly in ExtensionAssemblies())
         {
-            Type[] types;
-            try { types = exportedOnly ? assembly.GetExportedTypes() : assembly.GetTypes(); }
-            catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).ToArray()!; }
-            foreach (var t in types) yield return t;
+            foreach (var t in TypesOf(assembly, exportedOnly)) yield return t;
         }
     }
 
@@ -47,7 +63,7 @@ public static class Catalog
     internal static IReadOnlyList<Descriptor> ItemsOf(Type kind, IEnumerable<Type> types)
     {
         var build = CatalogOf(kind).GetMethod(nameof(Catalog<Descriptor>.BuildFrom), BindingFlags.NonPublic | BindingFlags.Static)!;
-        var built = (System.Runtime.CompilerServices.ITuple)build.Invoke(null, [types])!;
+        var built = (ITuple)build.Invoke(null, [types])!;
         return ((System.Collections.IEnumerable)built[0]!).Cast<Descriptor>().ToArray();
     }
 
@@ -105,9 +121,6 @@ public static class Catalog<T> where T : Descriptor
         var s = Build(types);
         return (s.Items, s.Problems);
     }
-
-    /// <summary>The namespaces of <c>runtime_cs/</c> and <c>training/</c>.</summary>
-    internal static FrozenSet<string> PluginNamespaces => Catalog.PluginNamespaces;
 
     static Snapshot Current
     {

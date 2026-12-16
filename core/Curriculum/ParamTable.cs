@@ -11,6 +11,9 @@ namespace GodotRL.Curriculum;
 /// <summary>
 /// An immutable table: the stage, its label and version, and one distribution per field of the parameter
 /// schema. Same table, same rng state, same draw. Serialized for checkpoints and workers.
+/// <para>Revisits: with <see cref="RevisitShare"/> &gt; 0, a draw replays one of <see cref="Revisits"/> (picked
+/// uniformly) with that probability. The draw then carries the revisited table's stage and label, this table's
+/// version and <c>Revisit = true</c>, so it never counts for the current stage's goal.</para>
 /// </summary>
 public sealed class ParamTable
 {
@@ -36,9 +39,25 @@ public sealed class ParamTable
     public FieldSchema Fields { get; }
     public IReadOnlyList<ParamDistribution> Values { get; }
     public bool IsRevisit { get; init; }
+    /// <summary>Earlier tables a draw may replay (without revisits of their own).</summary>
+    public IReadOnlyList<ParamTable> Revisits { get; init; } = [];
+    /// <summary>0..1: the share of draws that replay one of <see cref="Revisits"/>.</summary>
+    public double RevisitShare { get; init; }
 
     /// <summary>One episode's values, in field order, into <paramref name="values"/> (<c>Fields.Size</c> floats).</summary>
     public ParamDraw Draw(Rng rng, Span<float> values)
+    {
+        if (Revisits.Count > 0 && RevisitShare > 0 && rng.NextDouble() < RevisitShare)
+        {
+            var revisit = Revisits[Revisits.Count == 1 ? 0 : rng.NextInt(Revisits.Count)];
+            revisit.DrawValues(rng, values);
+            return new ParamDraw(revisit.Stage, Version, revisit.Label, true);
+        }
+        DrawValues(rng, values);
+        return new ParamDraw(Stage, Version, Label, IsRevisit);
+    }
+
+    void DrawValues(Rng rng, Span<float> values)
     {
         var slots = Fields.Slots;
         for (int i = 0; i < slots.Count; i++)
@@ -48,10 +67,10 @@ public sealed class ParamTable
                 throw new ArgumentException($"A draw writes {Fields.Size} values; the span holds {values.Length}.", nameof(values));
             Values[i].Draw(rng, values.Slice(slot.Offset, slot.Size));
         }
-        return new ParamDraw(Stage, Version, Label, IsRevisit);
     }
 
-    public ParamTable WithVersion(TableVersion version) => new(Stage, Label, version, Fields, Values) { IsRevisit = IsRevisit };
+    public ParamTable WithVersion(TableVersion version) =>
+        new(Stage, Label, version, Fields, Values) { IsRevisit = IsRevisit, Revisits = Revisits, RevisitShare = RevisitShare };
 
     public void Write(StateWriter w)
     {
@@ -65,6 +84,10 @@ public sealed class ParamTable
             value.Text("kind", Values[i].Kind.Id);
             Values[i].Write(value);
         }
+        if (Revisits.Count == 0) return;
+        w.Doubles(RevisitShareKey, [RevisitShare]);
+        w.Ints(RevisitsKey, [Revisits.Count]);
+        for (int i = 0; i < Revisits.Count; i++) Revisits[i].Write(w.Child(RevisitName(i)));
     }
 
     /// <summary>Kinds resolve through <c>Catalog&lt;ParamDistributionKind&gt;</c> (a file boundary).</summary>
@@ -98,9 +121,19 @@ public sealed class ParamTable
             else values[i] = kind.Read(value, slot, diagnostics);
         }
         if (diagnostics.HasErrors) throw new DiagnosticException(diagnostics);
+        var revisits = new ParamTable[r.Has(RevisitsKey) && r.Ints(RevisitsKey) is [var count] ? count : 0];
+        for (int i = 0; i < revisits.Length; i++) revisits[i] = Read(r.Child(RevisitName(i)), fields, diagnostics, kinds);
+        double share = revisits.Length > 0 ? r.Doubles(RevisitShareKey)[0] : 0;
         if (r.Diagnostics.HasErrors) throw new DiagnosticException(r.Diagnostics);
-        return new ParamTable(new StageRef(head[0]), label, TableVersion.FromWire(head[1]), fields, values) { IsRevisit = head[2] != 0 };
+        return new ParamTable(new StageRef(head[0]), label, TableVersion.FromWire(head[1]), fields, values)
+        {
+            IsRevisit = head[2] != 0, Revisits = revisits, RevisitShare = share,
+        };
     }
+
+    const string RevisitsKey = "revisits", RevisitShareKey = "revisit_share";
+
+    static string RevisitName(int index) => "revisit_" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static IEnumerable<string> FieldNames(FieldSchema fields)
     {

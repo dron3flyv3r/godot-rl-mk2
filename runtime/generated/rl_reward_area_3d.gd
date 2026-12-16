@@ -2,8 +2,8 @@
 class_name RLRewardArea3D
 extends Area3D
 ## Pays a reward to the agent whose body touches this area, without code: goals, checkpoints, kill zones. Give it a
-## collision shape, a reward and a source. It reacts to physics bodies, not areas. A body's agent is the agent the body
-## is or is under, else an agent directly under the body; bodies without one are ignored.
+## collision shape, a reward and a source. It reacts to physics bodies, not areas. A body's agent is RL.agent_of(body): the
+## agent the body is or is under, or the agent directly under the body; bodies without one are ignored.
 ## RLRewardArea2D and RLRewardArea3D differ only in their base; both are generated from
 ## runtime/env/reward_area_leaf.gd.template.
 
@@ -95,11 +95,6 @@ func _pay(agent: Node, amount: float) -> void:
 ## The body's agent when target_groups lets it be paid; null otherwise.
 func _target_agent(body: Node) -> Node:
 	var agent := RL.agent_of(body)
-	if agent == null:
-		for child in body.get_children():
-			if child.has_method(Contract.Agent.CORE):
-				agent = child
-				break
 	if agent == null or target_groups.is_empty():
 		return agent
 	for group in target_groups:

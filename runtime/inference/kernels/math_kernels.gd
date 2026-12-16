@@ -151,6 +151,7 @@ class MapKernel:
 		if not context.require_inputs(1):
 			return
 		output_size = context.input_sizes[0]
+		output_shape = context.input_shapes[0]
 		_function = MapFunction.of(context, "fn", &"identity")
 		_low = context.number("low", -INF)
 		_high = context.number("high", INF)
@@ -199,6 +200,7 @@ class BinaryKernel:
 			context.fail("Inputs of %d and %d values do not broadcast." % [_a_width, _b_width])
 			return
 		output_size = maxi(_a_width, _b_width)
+		output_shape = context.input_shapes[0] if _a_width == output_size else context.input_shapes[1]
 
 
 	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:

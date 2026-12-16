@@ -4,7 +4,8 @@ class_name RLAgent2D
 extends Node2D
 ## A learning agent on a Node2D. RLAgent, RLAgent2D and RLAgent3D share this API and differ only in their base: the
 ## 2D and 3D agents have a transform, so what sits under them follows the body. All three delegate to agent_runtime.gd
-## and are generated from runtime/agents/agent_leaf.gd.template.
+## and are generated from runtime/agents/agent_leaf.gd.template. The settings below reach the runtime typed, through
+## agent_settings.gd.
 ## The agent's body is the game's own node: a subclass declares it typed, e.g.
 ## @onready var body := get_parent() as CharacterBody3D.
 
@@ -18,14 +19,29 @@ var _runtime := AgentRuntime.new(self)
 		behavior = value
 		_runtime.set_behavior(value)
 ## Truncate the episode after this many steps; 0 = no limit.
-@export_range(0, 100000, 1) var max_steps := 0
+@export_range(0, 100000, 1) var max_steps := 0:
+	set(value):
+		max_steps = value
+		_runtime.settings.max_steps = value
 ## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
-@export_range(0.0, 1.0, 0.0001) var step_penalty := 0.0
+@export_range(0.0, 1.0, 0.0001) var step_penalty := 0.0:
+	set(value):
+		step_penalty = value
+		_runtime.settings.step_penalty = value
 ## Decide every n physics ticks.
-@export_range(1, 100, 1) var decision_period := 1
+@export_range(1, 100, 1) var decision_period := 1:
+	set(value):
+		decision_period = value
+		_runtime.settings.decision_period = value
 ## Repeat the last actions between decisions.
-@export var repeat_actions := true
-@export var components: Array[RLAgentComponent] = []
+@export var repeat_actions := true:
+	set(value):
+		repeat_actions = value
+		_runtime.settings.repeat_actions = value
+@export var components: Array[RLAgentComponent] = _runtime.settings.components:
+	set(value):
+		components = value
+		_runtime.settings.components = value
 
 ## After _on_episode_ended(), with the same summary.
 signal episode_ended(summary: RLEpisodeSummary)

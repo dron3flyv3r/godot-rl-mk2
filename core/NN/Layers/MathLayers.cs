@@ -42,7 +42,11 @@ public sealed class MapLayer : LayerModule<MapSettings>
     public static IInferenceKernel Kernel(MapSettings settings, KernelContext context) => MapKernel.Create(settings, context);
 }
 
-/// <summary>A broadcasting binary op of two inputs (add, sub, mul, div, minimum, maximum).</summary>
+/// <summary>
+/// A broadcasting binary op of two inputs (add, sub, mul, div, minimum, maximum). A flat input <c>[r, n]</c> (r = 1 or the
+/// rows: a constant) also matches an input whose rows hold n values in more axes (<c>[rows, h, w, c]</c>, h·w·c = n), as
+/// both runtimes see every row flat: a normalizer's statistics apply to a grid observation.
+/// </summary>
 public sealed record BinarySettings(OpKind Op) : LayerSettings;
 
 [Layer("binary", Name = "Binary", Category = LayerCategory.Math, Inputs = 2, Export = LayerExport.Node)]
@@ -56,8 +60,20 @@ public sealed class BinaryLayer : LayerModule<BinarySettings>
     }
 
     public ShapeList Inputs { get; }
-    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) => Tensor.Binary(Settings.Op, x[0], x[1]);
+    protected override Tensor Compute(LayerInputs x, in ForwardContext ctx) =>
+        Tensor.Binary(Settings.Op, ShapedLike(x[0], x[1]), ShapedLike(x[1], x[0]));
+
     public static string Summary(BinarySettings settings) => settings.Op.Label;
+
+    /// <summary><paramref name="flat"/> in <paramref name="other"/>'s row shape when its rows hold as many values.</summary>
+    static Tensor ShapedLike(Tensor flat, Tensor other)
+    {
+        if (flat.Rank != 2 || other.Rank <= 2 || other.SizeOf(0) == 0 || other.Size / other.SizeOf(0) != flat.SizeOf(1)) return flat;
+        Span<int> shape = stackalloc int[other.Rank];
+        other.Shape.CopyTo(shape);
+        shape[0] = flat.SizeOf(0);
+        return flat.Reshape(shape);
+    }
     public static IInferenceKernel Kernel(BinarySettings settings, KernelContext context) => BinaryKernel.Create(settings, context);
 }
 

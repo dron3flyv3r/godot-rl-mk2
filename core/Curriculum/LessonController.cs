@@ -11,8 +11,10 @@ namespace GodotRL.Curriculum;
 /// <para><b>Steps in a lesson</b>: the largest step count among the behaviors, each counted from its total at the
 /// lesson's start. <b>Ramps</b> move only in the lesson that sets them; the goal counts episodes (and metric values)
 /// only from the table published once they reached their end, so it measures the lesson's final values. Revisit
-/// draws carry their earlier lesson and never count. The window starts empty in every lesson and must be full.</para>
-/// <para>Resume: the lesson, its steps, the goal window and the change log. If the lessons changed since the save, the
+/// draws carry their earlier lesson and never count. An episode goal keeps one window per behavior and is met only
+/// when every behavior's window passes; a metric goal keeps one window. Windows start empty in every lesson and must
+/// be full.</para>
+/// <para>Resume: the lesson, its steps, the goal windows and the change log. If the lessons changed since the save, the
 /// lesson is clamped and restarts; if the lesson's goal measures something else now, its window starts empty
 /// (both are <see cref="CurriculumCodes.ResumeChanged"/> warnings).</para>
 /// </summary>
@@ -24,7 +26,7 @@ public sealed class LessonController : ParamController
     Dictionary<string, long> _start = new(StringComparer.Ordinal);
     readonly Dictionary<string, long> _totals = new(StringComparer.Ordinal);
     IReadOnlyList<ParamTable> _revisits = [];
-    GoalWindow _window = new(1);
+    GoalWindows _windows = new(1);
     int _index;
     long _stepsInStage;
     /// <summary>The first table version whose episodes count for the goal; 0 while the lesson's ramps move.</summary>
@@ -71,13 +73,14 @@ public sealed class LessonController : ParamController
             case GoalMeasure.Steps:
                 return;
             case GoalMeasure.Metric:
-                if (!republished && ctx.Metrics.TryGet(goal.Metric!, out float value)) _window.Add(value);
+                if (!republished && ctx.Metrics.TryGet(goal.Metric!, out float value)) _windows.Add(GoalWindows.Run, value);
                 return;
         }
-        foreach (var e in ctx.Episodes)
+        for (int i = 0; i < ctx.Episodes.Count; i++)
         {
+            var e = ctx.Episodes[i];
             if (e.Stage != Stage || e.TableVersion.Number < _goalVersion || !e.TableVersion.CountsForGoals) continue;
-            _window.Add(goal.Measure switch
+            _windows.Add(ctx.EpisodeBehaviors[i], goal.Measure switch
             {
                 GoalMeasure.SuccessRate => e.Result == EpisodeResult.Success ? 1 : 0,
                 GoalMeasure.Reward => e.Reward,
@@ -93,9 +96,8 @@ public sealed class LessonController : ParamController
         if (goal is null) return new GoalProgress(Stage, null, _stepsInStage, rampsDone, double.NaN, 0, 0, false);
         bool ready = rampsDone && _stepsInStage >= goal.MinSteps;
         if (!goal.UsesWindow) return new GoalProgress(Stage, goal, _stepsInStage, rampsDone, _stepsInStage, 0, 0, ready && goal.Passes(_stepsInStage));
-        double mean = _window.Mean();
-        return new GoalProgress(Stage, goal, _stepsInStage, rampsDone, mean, _window.Count, _window.Capacity,
-            ready && _window.Full && goal.Passes(mean));
+        var (value, count, passes) = _windows.Judge(goal.Measure == GoalMeasure.Metric ? [GoalWindows.Run] : _totals.Keys, goal);
+        return new GoalProgress(Stage, goal, _stepsInStage, rampsDone, value, count, _windows.Capacity, ready && passes);
     }
 
     void Advance(long step)
@@ -110,7 +112,7 @@ public sealed class LessonController : ParamController
 
     void StartLesson()
     {
-        _window = new GoalWindow(Lesson.Goal?.Window ?? 1);
+        _windows = new GoalWindows(Lesson.Goal?.Window ?? 1);
         _goalVersion = 0;
         _revisits = Revisits();
         PublishLesson(keepVersion: false);
@@ -152,7 +154,7 @@ public sealed class LessonController : ParamController
         WriteSteps(w, "start", _start);
         WriteSteps(w, "totals", _totals);
         w.Text("goal", Signature(Lesson.Goal));
-        w.Doubles("window", _window.ToArray());
+        _windows.Save(w);
         var stages = new int[_changes.Count * 2];
         var steps = new double[_changes.Count * 2];
         for (int i = 0; i < _changes.Count; i++)
@@ -174,7 +176,6 @@ public sealed class LessonController : ParamController
         _totals.Clear();
         foreach (var (behavior, total) in ReadSteps(r, "totals")) _totals[behavior] = total;
         string goal = r.Text("goal");
-        var window = r.Doubles("window").ToArray();
         var stages = r.Ints("change_stages");
         var steps = r.Doubles("change_steps");
         _changes.Clear();
@@ -190,7 +191,7 @@ public sealed class LessonController : ParamController
         {
             _start = new Dictionary<string, long>(_totals, StringComparer.Ordinal);
             _stepsInStage = 0;
-            _window = new GoalWindow(Lesson.Goal?.Window ?? 1);
+            _windows = new GoalWindows(Lesson.Goal?.Window ?? 1);
             _goalVersion = 0;
             _revisits = Revisits();
             PublishLesson(keepVersion: true);
@@ -203,9 +204,8 @@ public sealed class LessonController : ParamController
         _revisits = Revisits();
         PublishLesson(keepVersion: true);
         _goalVersion = goalVersion;
-        _window = new GoalWindow(Lesson.Goal?.Window ?? 1);
-        if (goal == Signature(Lesson.Goal))
-            for (int k = Math.Max(0, window.Length - _window.Capacity); k < window.Length; k++) _window.Add(window[k]);
+        _windows = new GoalWindows(Lesson.Goal?.Window ?? 1);
+        if (goal == Signature(Lesson.Goal)) _windows.Load(r);
         else
             r.Diagnostics.Warn(CurriculumCodes.ResumeChanged, "curriculum", $"Lesson {_index}'s goal changed since it was saved; its window starts empty.");
         MarkRampsDone();

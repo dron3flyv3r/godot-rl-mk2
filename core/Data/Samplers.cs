@@ -16,6 +16,9 @@ public sealed class ShuffleSampler(int batchSize, bool shuffle = true) : ISample
     public int BatchSize { get; } = batchSize >= 1 ? batchSize : throw new ArgumentOutOfRangeException(nameof(batchSize));
     public bool Shuffle { get; } = shuffle;
 
+    /// <summary>Every row in store order, as one batch (A2C's whole rollout).</summary>
+    public static ShuffleSampler Whole() => new(int.MaxValue, shuffle: false);
+
     /// <summary>The permutation continues from the last epoch while the store holds as many rows; it restarts in order otherwise.</summary>
     public IEnumerable<BatchPlan> Batches(ExperienceStore store, Rng rng)
     {

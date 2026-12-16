@@ -45,7 +45,7 @@ static func record(node: Node, metric: RLMetric, value: float) -> void:
 
 
 ## The agent node of `node` (itself, its nearest agent ancestor, or the agent a body names through
-## Contract.Meta.AGENT_OF_BODY); null when none.
+## Contract.Meta.AGENT_OF_BODY: an agent directly under a physics body or area names itself there); null when none.
 static func agent_of(node: Node) -> Node:
 	var cursor := node
 	while cursor != null:

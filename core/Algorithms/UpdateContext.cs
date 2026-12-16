@@ -18,7 +18,6 @@ public sealed class UpdateContext
     readonly TensorArena _arena;
     readonly LossBatch _batch;
     readonly List<(Metric Metric, float Value)> _pending = new();
-    int[] _allRows = [];
 
     internal UpdateContext(AlgorithmHost host, Rng rng, MetricFrame frame, TensorArena arena)
     {
@@ -51,22 +50,6 @@ public sealed class UpdateContext
                 yield return _batch;
             }
         }
-    }
-
-    /// <summary>
-    /// Every row in store order as one batch; no arena scope of its own. A policy with memory needs its sequences:
-    /// <c>Batches(store, new SequenceSampler(length, int.MaxValue))</c> gives them all in one batch.
-    /// </summary>
-    public LossBatch All(ExperienceStore store)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        if (_host.Policy.State.HasMemory)
-            throw new InvalidOperationException("A policy with memory trains on sequences; use Batches with SequenceSampler(length, int.MaxValue).");
-        int count = checked((int)store.Count);
-        if (_allRows.Length < count) _allRows = new int[count];
-        for (int i = 0; i < count; i++) _allRows[i] = i;
-        _batch.Reset(store.Steps, new BatchPlan(_allRows.AsMemory(0, count)));
-        return _batch;
     }
 
     /// <summary>

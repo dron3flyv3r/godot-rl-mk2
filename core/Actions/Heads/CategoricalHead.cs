@@ -5,8 +5,8 @@ using GodotRL.Tensors;
 namespace GodotRL.Actions;
 
 /// <summary>
-/// Discrete branches: <c>n</c> logits. Training: log-softmax with masked classes at a finite -1e8. Inference:
-/// masked argmax (ties: first) or masked softmax(logits / T) sample.
+/// Discrete branches: <c>n</c> logits. Training: log-softmax with masked classes at a finite -1e8; its mode is the
+/// inference choice. Inference: masked argmax of the logits (ties: first) or masked softmax(logits / T) sample.
 /// </summary>
 public sealed class CategoricalHead : ActionHeadKind
 {
@@ -31,11 +31,16 @@ public sealed class CategoricalHead : ActionHeadKind
     {
         int _rows;
         int _classes;
+        /// <summary>The branch's raw logits and the agents' mask with this branch's offset in it, for <see cref="Mode"/>.</summary>
+        Tensor _logits = null!;
+        Tensor? _mask;
+        int _maskOffset;
 
         public Distribution Filled(Tensor logits, in BranchSlot slot, in HeadInputs inputs)
         {
             _rows = logits.SizeOf(0);
             _classes = slot.ParamSize;
+            (_logits, _mask, _maskOffset) = (logits, inputs.Mask, slot.Mask);
             if (HeadTensors.TemperatureColumn(inputs, _rows) is { } temperature) logits = logits / temperature;
             if (inputs.Mask is { } mask) logits = logits + MaskOffsets(mask, slot);
             LogProbs = logits.LogSoftmax();
@@ -77,21 +82,23 @@ public sealed class CategoricalHead : ActionHeadKind
         public (Tensor Value, Tensor LogProb) RSample(Rng rng) =>
             throw new NotSupportedException("A categorical head cannot be reparameterized.");
 
+        /// <summary>
+        /// The inference kernel's greedy choice on the raw logits (allowed classes, ties: first; nothing allowed: 0), so
+        /// training and both runtimes pick alike when two logits nearly tie (log-softmax rounding could merge them).
+        /// </summary>
         public Tensor Mode()
         {
-            var logProbs = LogProbs.Read();
+            var logits = _logits.Read();
+            var mask = _mask is { } m ? m.Read() : default;
+            int maskWidth = _mask?.SizeOf(-1) ?? 0;
             var choices = Tensor.Zeros(_rows, 1);
             using var write = choices.OpenWrite();
-            for (int r = 0; r < _rows; r++) write.Values[r] = ArgMax(logProbs.Slice(r * _classes, _classes));
+            for (int r = 0; r < _rows; r++)
+            {
+                var allowed = mask.IsEmpty ? mask : mask.Slice(r * maskWidth + _maskOffset, _classes);
+                write.Values[r] = Math.Max(0, ChoiceKernel.BestAllowed(logits.Slice(r * _classes, _classes), allowed));
+            }
             return choices;
-        }
-
-        static int ArgMax(ReadOnlySpan<float> values)
-        {
-            int best = 0;
-            for (int c = 1; c < values.Length; c++)
-                if (values[c] > values[best]) best = c;
-            return best;
         }
 
         public Tensor LogProb(Tensor values) => LogProbs.Gather(values);
@@ -120,8 +127,18 @@ public sealed class CategoricalHead : ActionHeadKind
         }
 
         static bool Allowed(ReadOnlySpan<byte> mask, int choice) => mask.IsEmpty || mask[choice] != 0;
+        static bool Allowed(ReadOnlySpan<float> mask, int choice) => mask.IsEmpty || mask[choice] != 0f;
 
         static int BestAllowed(ReadOnlySpan<float> logits, ReadOnlySpan<byte> mask)
+        {
+            int best = -1;
+            for (int c = 0; c < logits.Length; c++)
+                if (Allowed(mask, c) && (best < 0 || logits[c] > logits[best])) best = c;
+            return best;
+        }
+
+        /// <summary>The same choice with the training mask (floats, 0 = forbidden); -1 when nothing is allowed.</summary>
+        internal static int BestAllowed(ReadOnlySpan<float> logits, ReadOnlySpan<float> mask)
         {
             int best = -1;
             for (int c = 0; c < logits.Length; c++)

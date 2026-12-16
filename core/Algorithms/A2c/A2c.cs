@@ -35,7 +35,7 @@ public sealed class A2c : Algorithm<A2cConfig, Rollout>
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _wholeRollout = setup.Policy.State.HasMemory
             ? new SequenceSampler(config.SequenceLength, int.MaxValue)
-            : new ShuffleSampler(int.MaxValue, shuffle: false);
+            : ShuffleSampler.Whole();
     }
 
     protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);

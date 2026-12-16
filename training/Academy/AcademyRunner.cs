@@ -139,8 +139,9 @@ public partial class AcademyRunner : Node
         {
             var setup = new RunSetup(seeds, route, isPreflight: false, _diagnostics.Under(module.Name),
                 [.. module.Behaviors], _runState.ForModule(module));
-            _modules.Add(new ModuleRun(module, setup));
+            int errors = ErrorCount(_diagnostics);
             module.ConfigureRun(setup);
+            _modules.Add(new ModuleRun(module, setup) { Failed = ErrorCount(_diagnostics) > errors });
         }
         if (ResumeFrom is { } folder) _runState.TryLoad(Path.Combine(folder, RunFolder.RunState), _diagnostics);
         _providers = new ParamProviders(_modules, _diagnostics);
@@ -177,6 +178,14 @@ public partial class AcademyRunner : Node
             _driven.Remove(group);
             Stepper!.StopDriving(group);
         }
+    }
+
+    static int ErrorCount(DiagnosticList diagnostics)
+    {
+        int count = 0;
+        foreach (var d in diagnostics.All)
+            if (d.Severity == Severity.Error) count++;
+        return count;
     }
 
     static bool Contains(IReadOnlyList<IAgentGroup> groups, IAgentGroup group)

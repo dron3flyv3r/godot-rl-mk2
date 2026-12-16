@@ -88,9 +88,10 @@ public sealed class CurriculumDriver : IStateful
     public bool IsCurrent(StageRef stage) => stage == Stage;
     internal bool SaveAtCompletion => _source?.SaveAtCompletion ?? false;
 
-    public void OnEpisodeEnded(in EpisodeSummary episode)
+    /// <summary>An episode of the behavior named <paramref name="behavior"/>; a controller may judge each behavior on its own episodes.</summary>
+    public void OnEpisodeEnded(string behavior, in EpisodeSummary episode)
     {
-        if (_controller is not null && CountsNow(episode.Stage, episode.TableVersion)) _context.Add(episode);
+        if (_controller is not null && CountsNow(episode.Stage, episode.TableVersion)) _context.Add(behavior, episode);
     }
 
     /// <summary>Filtered by <see cref="IParameterSource.ControllerMetrics"/>; stale and pinned versions dropped.</summary>

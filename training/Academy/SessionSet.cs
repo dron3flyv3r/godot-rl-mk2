@@ -104,7 +104,8 @@ internal sealed class SessionSet : IDisposable
 
     /// <summary>
     /// What the modules covering the behavior named <paramref name="behavior"/> give its session. A component set by two of them is
-    /// <c>training.exclusive_conflict</c> (the first is kept).
+    /// <c>training.exclusive_conflict</c> (the first is kept); a covering module whose setup failed is
+    /// <c>training.module_failed</c>.
     /// </summary>
     public static SessionComponents ComponentsFor(string behavior, IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
     {
@@ -113,9 +114,13 @@ internal sealed class SessionSet : IDisposable
         string? curriculumBy = null, rankingBy = null;
         var callbacks = new List<(TrainingCallback, string)>();
         var transforms = new List<StepTransform>();
-        foreach (var (module, setup) in modules)
+        foreach (var run in modules)
         {
+            var (module, setup) = run;
             if (!setup.Covers(behavior)) continue;
+            if (run.Failed)
+                diagnostics.Error(ModuleFailed, module.Name,
+                    $"{module.Name} could not be set up (see its errors); behavior '{behavior}' does not train without it.");
             Take(setup.Curriculum, ref curriculum, ref curriculumBy, module.Name, "drive the curriculum", diagnostics);
             Take(setup.Ranking, ref ranking, ref rankingBy, module.Name, "rank models", diagnostics);
             if (module.CreateCallback() is { } callback) callbacks.Add((callback, module.Name));
@@ -173,9 +178,11 @@ internal sealed class SessionSet : IDisposable
                 $"Behavior '{plan.Name}' trains but has no algorithm; set its algorithm to a config (RLPpoConfig).");
             return null;
         }
-        var factory = algorithm.ToCore(scoped);
-        var components = ComponentsFor(plan.Name, _modules, scoped);
-        if (scoped.HasErrors) return null;
+        var problems = new DiagnosticList();
+        var factory = algorithm.ToCore(problems);
+        var components = ComponentsFor(plan.Name, _modules, problems);
+        scoped.AddRange(problems);
+        if (problems.HasErrors) return null;
 
         var first = plan.Agents[0];
         var context = new TrainerContext(first.Observation, first.Actions, _settings.Seeds.Spawn($"behavior/{plan.Name}"))
@@ -261,6 +268,7 @@ internal sealed class SessionSet : IDisposable
     }
 
     static readonly DiagnosticCode MissingAlgorithm = new("behavior.no_algorithm");
+    internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 
     /// <summary>A behavior's session and its sink; no sink when the session could not build a trainer.</summary>
     sealed record Built(TrainingSession Session, SessionSink? Sink)

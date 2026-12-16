@@ -18,6 +18,7 @@ const RandomSource := preload("res://addons/godot_rl/runtime/agents/random_sourc
 const InferenceSource := preload("res://addons/godot_rl/runtime/agents/inference_source.gd")
 const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_source.gd")
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
+const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
 
 const NO_OBSERVATIONS := &"agent.no_observations"
 const OBSERVATION_CHANGED := &"agent.observation_changed"
@@ -28,7 +29,10 @@ const RANDOM_WITHOUT_TRAINING := &"agent.random_without_training"
 
 static var STEP_PENALTY := RLRewardSource.new(RLStd.Rewards.STEP_PENALTY)
 
+## The agent leaf this core runs. Its parent, when a physics body, is the agent's body (Contract.Meta.AGENT_OF_BODY).
 var _body: Node
+## Written by the leaf's exports.
+var settings := AgentSettings.new()
 var _behavior: RLBehavior
 var _episode := EpisodeStateMachine.new()
 var _ledger := RewardLedger.new()
@@ -109,13 +113,15 @@ func stepper_index() -> int:
 
 
 ## The agent entered the tree: claim a stepper slot (the stepper is created by the first agent) and
-## join the environment above it. Called from the leaf's ENTER_TREE notification.
+## join the environment above it; a physics body parent names this agent (RL.agent_of(body)). Called from the leaf's
+## ENTER_TREE notification.
 func entered_tree() -> void:
 	_stepper = AgentStepper.ensure(_body.get_tree())
 	_index = _stepper.claim(_body)
 	_environment = RL.environment_of(_body)
 	if _environment != null:
 		_environment._agent_entered(_body)
+	_claim_body()
 	_episode.bind()
 
 
@@ -126,18 +132,33 @@ func exited_tree() -> void:
 	if _environment != null and is_instance_valid(_environment):
 		_environment._agent_exited(_body)
 	_environment = null
+	_release_body()
+
+
+## The agent's body is its parent when that is a physics body or area: game code holding the body (a collision, a
+## reward area) reaches the agent through RL.agent_of(body). A body that already names another agent keeps it.
+func _claim_body() -> void:
+	var parent := _body.get_parent()
+	if (parent is CollisionObject2D or parent is CollisionObject3D) and not parent.has_meta(Contract.Meta.AGENT_OF_BODY):
+		parent.set_meta(Contract.Meta.AGENT_OF_BODY, _body)
+
+
+func _release_body() -> void:
+	var parent := _body.get_parent()
+	if parent != null and parent.has_meta(Contract.Meta.AGENT_OF_BODY) and parent.get_meta(Contract.Meta.AGENT_OF_BODY) == _body:
+		parent.remove_meta(Contract.Meta.AGENT_OF_BODY)
 
 
 ## Phase 1 (from the stepper): close the previous step (reward, outcome) before any agent begins.
 func tick_close() -> void:
 	closed_step = false
 	ended_summary = null
-	if not _ensure_setup() or not _episode.tick(_body.decision_period):
+	if not _ensure_setup() or not _episode.tick(settings.decision_period):
 		return
-	if _body.max_steps > 0 and _episode.steps >= _body.max_steps:
+	if settings.max_steps > 0 and _episode.steps >= settings.max_steps:
 		_episode.request(Contract.EndRequest.INTERRUPT)
-	if _body.step_penalty != 0.0:
-		_ledger.add(-_body.step_penalty, STEP_PENALTY)
+	if settings.step_penalty != 0.0:
+		_ledger.add(-settings.step_penalty, STEP_PENALTY)
 	for component in _components:
 		component.on_step(_body)
 	close_outcome = _episode.close_step()
@@ -183,7 +204,7 @@ func tick_begin() -> void:
 func tick_end() -> void:
 	_episode.acted(_decided)
 	_has_acted = _has_acted or _decided
-	if _has_acted and _episode.is_acting() and (_decided or _body.repeat_actions):
+	if _has_acted and _episode.is_acting() and (_decided or settings.repeat_actions):
 		_body._on_actions()
 	_decided = false
 
@@ -347,7 +368,7 @@ func _ensure_setup() -> bool:
 	if _actions.schema().has_errors():
 		_actions = null
 		return false
-	for component: RLAgentComponent in _body.components:
+	for component: RLAgentComponent in settings.components:
 		if component != null:
 			_components.append(component.duplicate())
 	return true

@@ -228,12 +228,14 @@ public sealed class TrainingSession : IDisposable
         if (IsActive && Run.Trainer.ReadyToUpdate) UpdateNow();
     }
 
+    /// <summary>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric (a mean per update).</summary>
     public void OnEpisodeEnded(in EpisodeSummary episode)
     {
         if (!IsActive) return;
         var run = Run;
         run.AddEpisode(episode, CountsForProgress(episode));
-        if (Curriculum is not null && !run.IsPreflight) Curriculum.OnEpisodeEnded(episode);
+        if (Curriculum is not null && !run.IsPreflight) Curriculum.OnEpisodeEnded(Behavior, episode);
+        foreach (var source in episode.Sources.Span) Record(source.Source.Metric, source.Total, episode.TableVersion);
         run.Metrics?.OnEpisodeEnded(episode, Context);
         Callbacks.EpisodeEnded(episode, Context);
     }

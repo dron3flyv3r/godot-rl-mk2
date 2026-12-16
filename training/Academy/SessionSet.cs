@@ -172,10 +172,13 @@ internal sealed class SessionSet : IDisposable
     Built? BuildSession(BehaviorPlan plan, DiagnosticList diagnostics)
     {
         var scoped = diagnostics.Under(plan.Name);
-        if (plan.Behavior.Algorithm is not RLAlgorithmConfig algorithm)
+        if (plan.Behavior.AlgorithmIgnored)
+            scoped.Warn(AlgorithmIgnored, plan.Behavior.Resource.ResourcePath,
+                $"Behavior '{plan.Name}' has an algorithm but does not override the Academy's default algorithm, so its own config is not used; turn on override algorithm.");
+        if (plan.Behavior.AlgorithmOr(_settings.DefaultAlgorithm) is not RLAlgorithmConfig algorithm)
         {
             scoped.Error(MissingAlgorithm, plan.Behavior.Resource.ResourcePath,
-                $"Behavior '{plan.Name}' trains but has no algorithm; set its algorithm to a config (RLPpoConfig).");
+                $"Behavior '{plan.Name}' trains but has no algorithm; set the Academy's default algorithm, or turn on the behavior's override algorithm and set a config (RLPpoConfig).");
             return null;
         }
         var problems = new DiagnosticList();
@@ -191,6 +194,7 @@ internal sealed class SessionSet : IDisposable
             Role = Route.Role,
             Transforms = components.Transforms,
             TotalSteps = _settings.TotalSteps,
+            Conditions = BehaviorConditions.Of(plan, scoped),
         };
         var options = new SessionOptions
         {
@@ -268,6 +272,7 @@ internal sealed class SessionSet : IDisposable
     }
 
     static readonly DiagnosticCode MissingAlgorithm = new("behavior.no_algorithm");
+    internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored");
     internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 
     /// <summary>A behavior's session and its sink; no sink when the session could not build a trainer.</summary>

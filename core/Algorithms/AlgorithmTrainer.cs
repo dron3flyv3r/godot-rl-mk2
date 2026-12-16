@@ -241,7 +241,8 @@ public sealed class AlgorithmTrainer : ITrainer
         foreach (var observer in _observers)
             foreach (var input in observation.Inputs)
                 fragments.Add(observer.ExportObservation(observation, input));
-        var context = new ExportContext(Policy, level) { ObservationFragments = fragments, Settings = PolicySettings };
+        var context = new ExportContext(Policy, level) { ObservationFragments = fragments, Settings = PolicySettings,
+            Training = _context.Conditions };
         if (metadata is not null)
             foreach (var (key, value) in metadata) context.Metadata[key] = value;
         return ModelExport.Export(context, new DiagnosticList());

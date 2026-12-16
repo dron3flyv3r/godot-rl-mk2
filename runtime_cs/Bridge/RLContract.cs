@@ -34,7 +34,7 @@ internal static partial class RLContract
             Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
-            ParamDraw = "param_draw";
+            ParamDraw = "param_draw", DecisionPeriod = "decision_period";
     }
 
     /// <summary>
@@ -53,7 +53,8 @@ internal static partial class RLContract
     public static class Behavior
     {
         public static readonly StringName Mode = "mode", Model = "model", Deterministic = "deterministic",
-            Name = "behavior_name", DisplayName = "get_display_name", Algorithm = "algorithm";
+            Name = "behavior_name", DisplayName = "get_display_name", Algorithm = "algorithm",
+            AlgorithmOr = "algorithm_or", AlgorithmIgnored = "algorithm_ignored";
     }
 
     public static class Meta

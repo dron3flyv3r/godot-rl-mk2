@@ -156,7 +156,7 @@ public partial class AcademyRunner : Node
         string? run = WritesNothing ? null
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, _settings.TotalSteps, run, ResumeFrom is not null, _runState, _settings.StopAtReward,
-            _settings.ProgressEpisodes, _settings.PrintProgress);
+            _settings.ProgressEpisodes, _settings.PrintProgress, _settings.DefaultAlgorithm);
     }
 
     List<RLAcademyModule> ModuleChildren()

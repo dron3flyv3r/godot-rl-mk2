@@ -18,6 +18,8 @@ internal interface IAgent
     BehaviorRef? Behavior { get; }
     ObservationSpec Observation { get; }
     ActionSpec Actions { get; }
+    /// <summary>Physics ticks between two decisions of this agent (its own when it overrides, else its behavior's).</summary>
+    int DecisionPeriod { get; }
     /// <summary>Decided outside the agent (a training session); set by the stepper when it claims the agent.</summary>
     bool IsExternal { get; set; }
     /// <summary>The agent plays <paramref name="model"/> (an <c>RLModel</c>) whatever its behavior's mode.</summary>

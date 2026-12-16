@@ -86,7 +86,7 @@ public sealed record NetworkTemplate(
         var encoders = new List<EncoderSpec>();
         foreach (var input in graph.Inputs)
         {
-            var layers = inStream.Where(n => n.Tag!.Value.Role == NodeRole.Encoder && n.Id.StartsWith(first + "_" + input.Id + "_", StringComparison.Ordinal))
+            var layers = inStream.Where(n => n.Tag!.Value.Role == NodeRole.Encoder && n.Id.StartsWith(first + "_" + NetworkGraph.IdFor(input.Id) + "_", StringComparison.Ordinal))
                 .Select(n => n.Settings).ToArray();
             if (layers.Length > 0) encoders.Add(new EncoderSpec(ObservationKey.Tensor(input.Name, input.Shape.Dims.ToArray()), layers));
         }
@@ -174,7 +174,7 @@ public sealed record NetworkTemplate(
             string end = key.Name;
             if (encoder is null) return end;
             for (int i = 0; i < encoder.Layers.Count; i++)
-                end = Emit($"{stream}_{key.Name}_{i}", encoder.Layers[i], end, new NodeTag(NodeRole.Encoder, group, stream));
+                end = Emit($"{stream}_{NetworkGraph.IdFor(key.Name)}_{i}", encoder.Layers[i], end, new NodeTag(NodeRole.Encoder, group, stream));
             return end;
         }
 

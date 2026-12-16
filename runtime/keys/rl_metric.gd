@@ -16,8 +16,6 @@ enum Reduce { MEAN, SUM, LAST, MIN, MAX }
 const INVALID_NAME := &"key.invalid_name"
 const GAME_PREFIX := "game/"
 
-static var _segment := RegEx.create_from_string("^[a-z0-9][a-z0-9_]*$")
-
 var name: StringName
 var label: String
 var group: MetricGroup
@@ -40,18 +38,9 @@ static func game(name_: StringName, format_ := MetricFormat.NUMBER, reduce_ := R
 	return RLMetric.new(StringName(GAME_PREFIX + name_), MetricGroup.GAME, format_, reduce_, label_)
 
 
-## The C# path rule: segments split by "/", each lowercase snake_case; the first may be a dotted owner ("lab.rnd/bonus").
+## The C# path rule (RLKeyName).
 static func is_valid_name(name_: StringName) -> bool:
-	var text := String(name_)
-	if text.is_empty():
-		return false
-	var segments := text.split("/")
-	for s in segments.size():
-		var parts: PackedStringArray = segments[s].split(".") if s == 0 else PackedStringArray([segments[s]])
-		for part in parts:
-			if _segment.search(part) == null:
-				return false
-	return true
+	return RLKeyName.is_valid_path(name_)
 
 
 ## The C# label rule: the last segment (after "/" or "."), underscores as spaces, the first letter capitalized.

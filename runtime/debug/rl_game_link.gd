@@ -4,8 +4,8 @@ extends Node
 ## (debug_messages.gd finds them), applies the commands that arrive, and carries out what they ask: pause, step
 ## once, pause after a reward, end an agent's episode, inspect an agent, stop or checkpoint training. In a
 ## preflight it runs the scene check. Made with the first agent when a debugger is connected (ensure()), or by
-## the launcher. It keeps running while the game is paused, and ticks after every agent. Commands are applied
-## between frames (a debugger may deliver them in the middle of a physics tick).
+## the launcher. It keeps running while the game is paused (a run stopped while paused still ends), and ticks after
+## every agent. Commands are applied between frames (a debugger may deliver them in the middle of a physics tick).
 
 const DebugMessages := preload("res://addons/godot_rl/runtime/debug/debug_messages.gd")
 const EngineDebuggerChannel := preload("res://addons/godot_rl/runtime/debug/engine_debugger_channel.gd")
@@ -189,6 +189,8 @@ func _process(_delta: float) -> void:
 		_due[i] = now + _reports[i].every_msec()
 		if _reports[i].collect(self):
 			send(_reports[i])
+	if not _ended and _run_finished():
+		_end_run()
 
 
 func _physics_process(_delta: float) -> void:
@@ -203,8 +205,6 @@ func _physics_process(_delta: float) -> void:
 			get_tree().paused = true
 	if pause_on_reward and watch.rewarded_this_tick():
 		get_tree().paused = true
-	if not _ended and _run_finished():
-		_end_run()
 
 
 func _run_finished() -> bool:

@@ -10,7 +10,7 @@ namespace GodotRL;
 /// position, for rays and areas that follow the body. Generated from <c>runtime_cs/Sensors/sensor_leaf.cs.template</c>, the one
 /// place the sensor protocol is written for C#; <c>runtime/sensors/sensor_leaf.gd.template</c> is its GDScript twin.
 /// <para>Override <see cref="Write"/>. A GDScript agent finds the sensor by the protocol, as it finds a GDScript sensor, and
-/// writes it before its own observations; the keys' names get the sensor's node name in front (<c>CoinSensor/distance</c>).
+/// writes it before its own observations; the keys' names get the sensor's node name in front as a key segment (<c>coin_sensor/distance</c>).
 /// Every decision must write the same number of values.</para>
 /// </summary>
 /// <example>

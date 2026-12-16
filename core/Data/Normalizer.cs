@@ -187,7 +187,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         ArgumentNullException.ThrowIfNull(input);
         Refresh();
         int offset = spec.OffsetOf(input), size = spec.ShapeOf(input).Size;
-        string id = input == ObservationKey.Vector ? "norm" : "norm_" + input.Name;
+        string id = input == ObservationKey.Vector ? "norm" : "norm_" + NetworkGraph.IdFor(input.Name);
         var mean = Node(id + "_mean", new ConstantSettings(size));
         var invStd = Node(id + "_inv_std", new ConstantSettings(size));
         GraphNode[] nodes =

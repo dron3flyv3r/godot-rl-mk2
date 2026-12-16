@@ -39,6 +39,13 @@ public sealed class NetworkGraph
     public static readonly DiagnosticCode BadNode = new("network.bad_node");
     public const int GraphVersion = 1;
 
+    /// <summary>
+    /// A node id built from any name, a path key's for one (<c>eyes/patch</c> → <c>eyes_patch</c>): a node id is a part
+    /// name, so the separators of part paths ('/' and '.') become '_'. Two names that meet are two nodes of one id, which
+    /// the graph check reports.
+    /// </summary>
+    public static string IdFor(string name) => name.Replace('/', '_').Replace('.', '_');
+
     public NetworkGraph(IReadOnlyList<GraphInput> inputs, IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphOutput> outputs)
     {
         Inputs = inputs;

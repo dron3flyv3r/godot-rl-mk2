@@ -19,7 +19,17 @@ public static class RLLog
     public static void Warn(string message) => Writer(Severity.Warning, Prefix + message);
     public static void Error(string message) => Writer(Severity.Error, Prefix + message);
 
-    public static void Report(Diagnostic diagnostic) => Writer(diagnostic.Severity, Prefix + diagnostic);
+    /// <summary>
+    /// Every diagnostic reported (<see cref="Report"/>, <see cref="WarnOnce"/>, <see cref="ErrorOnce"/>), for tools that
+    /// collect them; the Godot runtime forwards each to the GDScript log's listeners.
+    /// </summary>
+    public static event Action<Diagnostic>? Reported;
+
+    public static void Report(Diagnostic diagnostic)
+    {
+        Writer(diagnostic.Severity, Prefix + diagnostic);
+        Reported?.Invoke(diagnostic);
+    }
 
     public static void WarnOnce(DiagnosticCode code, string message, string path = "") =>
         Once(Severity.Warning, code, message, path);

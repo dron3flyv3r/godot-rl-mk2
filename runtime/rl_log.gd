@@ -1,7 +1,8 @@
 class_name RLLog
 extends RefCounted
 ## GodotRL's log, formatted exactly like the C# RLLog ("GodotRL: " prefix). Every diagnostic reported (report(),
-## warn_once(), error_once()) also reaches the listeners, which collect them (the scene check, the editor link).
+## warn_once(), error_once()) also reaches the listeners, which collect them (the scene check, the editor link), and so
+## does every diagnostic the C# log reports (deliver()).
 
 const PREFIX := "GodotRL: "
 
@@ -22,8 +23,7 @@ static func error(message: String) -> void:
 
 
 static func report(diagnostic: RLDiagnostic) -> void:
-	for listener in _listeners:
-		listener.call(diagnostic)
+	deliver(diagnostic)
 	match diagnostic.severity:
 		RLDiagnostic.Severity.ERROR:
 			error(diagnostic.format())
@@ -55,6 +55,12 @@ static func is_new(code: StringName, path := "") -> bool:
 
 static func reset_once() -> void:
 	_seen.clear()
+
+
+## Hands a diagnostic to the listeners without printing it: one the C# log already printed (log_contract.gd).
+static func deliver(diagnostic: RLDiagnostic) -> void:
+	for listener in _listeners:
+		listener.call(diagnostic)
 
 
 ## `listener(diagnostic: RLDiagnostic)` is called with every diagnostic reported from now on.

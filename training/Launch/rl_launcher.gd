@@ -50,19 +50,14 @@ func _ready() -> void:
 		return
 	scene_root = packed.instantiate()
 	var academies := _academies(scene_root)
-	if request.mode == RLLaunchRequest.LaunchMode.PLAY:
-		for academy in academies:
-			academy.get_parent().remove_child(academy)
-			academy.free()
-	elif academies.is_empty():
+	if academies.is_empty() and request.mode != RLLaunchRequest.LaunchMode.PLAY:
 		scene_root.free()
 		scene_root = null
 		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))
 		return
-	else:
-		for academy in academies:
-			request.apply_to(academy)
-			academy.quit_when_done = RLAcademy.QuitWhen.NEVER
+	for academy in academies:
+		request.apply_to(academy)
+		academy.quit_when_done = RLAcademy.QuitWhen.NEVER
 	add_child(scene_root)
 
 

@@ -8,7 +8,7 @@ extends Node3D
 ## protocol is written for GDScript. runtime_cs/Sensors/sensor_leaf.cs.template is its C# twin.
 ##
 ## Override _write(). An agent finds every sensor below it by this protocol and writes it before its own
-## _collect_observations(); the keys' names get the sensor's node name in front ("CoinSensor/distance"). Every
+## _collect_observations(); the keys' names get the sensor's node name in front as a key segment ("coin_sensor/distance"). Every
 ## decision must write the same number of values.
 ## [codeblock]
 ## extends RLSensor3D

@@ -20,6 +20,10 @@ internal sealed record LaunchSettings(LaunchMode Mode, string Scene, string? Res
     public static readonly LaunchSettings Default = new(LaunchMode.Train, "", null, null, DefaultPreflightTicks, null, null, null);
 
     public bool IsPreflight => Mode == LaunchMode.Preflight;
+    /// <summary>Play: no session is built and nothing is written; the agents play their behaviors' own sources.</summary>
+    public bool IsPlay => Mode == LaunchMode.Play;
+    /// <summary>Only a training run writes a run folder (and may resume one).</summary>
+    public bool WritesRun => Mode == LaunchMode.Train;
 
     public static LaunchSettings Read(Node academy, DiagnosticList diagnostics)
     {

@@ -19,8 +19,9 @@ namespace GodotRL.Academy;
 /// asks each module <see cref="RLAcademyModule.CreateRoute"/>, then calls each module's
 /// <see cref="RLAcademyModule.ConfigureRun"/> with its own <see cref="RunSetup"/>.
 /// <para>A launcher's request on the Academy (<see cref="LaunchSettings"/>) picks the mode: train (the default, also
-/// without a launcher), or preflight: every session runs as a preflight (the policy's untrained, random actions, no
-/// run folder, problems collected) for the request's physics ticks, then finishes. <see cref="Status"/> reports the run
+/// without a launcher); preflight: every session runs as a preflight (the policy's untrained, random actions, no
+/// run folder, problems collected) for the request's physics ticks, then finishes; or play: no session and no run
+/// folder, the agents play their behaviors' own sources until stopped. <see cref="Status"/> reports the run
 /// to GDScript (<see cref="RLContract.AcademyStatus"/>).</para>
 /// </summary>
 public partial class AcademyRunner : Node
@@ -42,6 +43,8 @@ public partial class AcademyRunner : Node
     string? _runFolder;
     int _ticks;
     bool _preflightDone;
+    bool _stopped;
+    bool _scanned;
     int _reported;
     IDisposable? _speedScope;
     SessionSet? _sessions;
@@ -83,8 +86,11 @@ public partial class AcademyRunner : Node
     {
         if (Stepper is null || _sessions is null) return;
         _ticks++;
+        if (_launch.IsPlay) return;
         if (_launch.IsPreflight && !_preflightDone && _ticks >= _launch.PreflightTicks) FinishPreflight();
-        if (!_registry.Scan(Root)) return;
+        bool changed = _registry.Scan(Root);
+        _scanned = true;
+        if (!changed) return;
         foreach (var group in _registry.Groups)
             if (_driven.Add(group))
             {
@@ -114,7 +120,12 @@ public partial class AcademyRunner : Node
         _modules.Clear();
     }
 
-    public void StopTraining() => _sessions?.Finish(new FinishReason(FinishKind.StoppedByUser, "stopped from the Academy", Name, nameof(AcademyRunner)));
+    /// <summary>Ends every running session (model, checkpoint, run.json); the run is finished from now on, sessions or not.</summary>
+    public void StopTraining()
+    {
+        _stopped = true;
+        _sessions?.Finish(new FinishReason(FinishKind.StoppedByUser, "stopped from the Academy", Name, nameof(AcademyRunner)));
+    }
 
     public void RequestCheckpoint()
     {
@@ -131,9 +142,16 @@ public partial class AcademyRunner : Node
         _speedScope = _speed.Apply(scale);
     }
 
-    /// <summary>True once every session has ended (none were built: false); a preflight once it ran its ticks.</summary>
-    public bool IsFinished() =>
-        _launch.IsPreflight ? _preflightDone : _sessions is { Sessions.Count: > 0 } sessions && !sessions.AnyActive;
+    /// <summary>
+    /// A preflight once it ran its ticks; play once stopped; training once stopped, once every session has ended, or,
+    /// when the agents were scanned and no session could be built, once the run found an error (nothing will train).
+    /// </summary>
+    public bool IsFinished() => _launch.Mode switch
+    {
+        LaunchMode.Preflight => _preflightDone,
+        LaunchMode.Play => _stopped,
+        _ => _stopped || (_sessions is { Sessions.Count: > 0 } sessions ? !sessions.AnyActive : _scanned && ErrorCount(_diagnostics) > 0),
+    };
 
     /// <summary>The run as GDScript reads it (<see cref="RLContract.AcademyStatusKeys"/>): mode, ticks, sessions, problems.</summary>
     public Godot.Collections.Dictionary Status() =>
@@ -152,7 +170,7 @@ public partial class AcademyRunner : Node
         if (_launch.TimeScale is { } timeScale) _settings = _settings with { TimeScale = timeScale };
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
         if (_launch.RunsFolder is { } runsFolder) _settings = _settings with { RunsFolder = runsFolder };
-        if (!_launch.IsPreflight) ResumeFrom ??= _launch.ResumeFrom;
+        if (_launch.WritesRun) ResumeFrom ??= _launch.ResumeFrom;
         var seeds = SeedSequence.Root(_settings.Seed);
         Engine.Singleton.SetMeta(RLContract.Meta.Seed, _settings.Seed);
         var modules = ModuleChildren();
@@ -176,7 +194,7 @@ public partial class AcademyRunner : Node
 
     RunSettings RunSettingsFor(SeedSequence seeds)
     {
-        _runFolder = WritesNothing || _launch.IsPreflight ? null
+        _runFolder = WritesNothing || !_launch.WritesRun ? null
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState, _settings.StopAtReward,
             _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsPreflight, _settings.Seed, _launch.RunName ?? "", SceneOf(),

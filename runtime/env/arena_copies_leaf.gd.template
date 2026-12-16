@@ -1,10 +1,12 @@
 #leaf RLArenaCopies extends Node2D cell=Vector2(column,row) spacing=1000.0
 #leaf RLArenaCopies3D extends Node3D cell=Vector3(column,0,row) spacing=100.0
+@tool
 class_name {{class}}
 extends {{base}}
 ## Fills a training scene with copies of a play scene, all learning as one behavior. The copies are named Arena0,
 ## Arena1, ... and laid out on a grid, `spacing` apart. Every agent in them that plays `play_behavior` (the same
-## resource, or one with its name) gets one shared training copy of it: mode TRAIN, the algorithm, the same name.
+## resource, or one with its name) gets one shared training copy of it: mode TRAIN, the same name, and the algorithm
+## in force: the copies node's when it overrides, else the play behavior's own when it overrides, else the Academy's.
 ## The play scene stays the single place that names the behavior. RLArenaCopies (a grid in the plane) and
 ## RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
 ## runtime/env/arena_copies_leaf.gd.template.
@@ -20,7 +22,7 @@ const AGENT_BEHAVIOR := &"behavior"
 @export var spacing := {{spacing}}
 ## The behavior the play scene's agents use; its training copy replaces it in every copy.
 @export var play_behavior: RLBehavior
-## Train the copies with `algorithm` below instead of the Academy's default algorithm.
+## Train the copies with `algorithm` below instead of what the play behavior or the Academy would give them.
 @export var override_algorithm := false:
 	set(value):
 		override_algorithm = value
@@ -55,14 +57,17 @@ func _ready() -> void:
 		add_child(copy)
 
 
-## A copy of `play` that trains under the same name, with `algorithm_` when `override_algorithm_` (else with the Academy's).
+## A copy of `play` that trains under the same name. With `override_algorithm_` it trains `algorithm_`; without, it keeps
+## the play behavior's own inherit-or-override pair (RLInherit), so the Academy's default applies only when neither
+## overrides.
 static func training_copy_of(play: RLBehavior, override_algorithm_: bool, algorithm_: Resource) -> RLBehavior:
 	var training: RLBehavior = play.duplicate() if play != null else RLBehavior.new()
 	if play != null:
 		training.behavior_name = StringName(play.get_display_name())
 	training.mode = RLBehavior.BehaviorMode.TRAIN
-	training.override_algorithm = override_algorithm_
-	training.algorithm = algorithm_
+	if override_algorithm_:
+		training.override_algorithm = true
+		training.algorithm = algorithm_
 	return training
 
 

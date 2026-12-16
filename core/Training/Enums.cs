@@ -1,9 +1,13 @@
+using GodotRL.Discovery;
+
 namespace GodotRL.Training;
 
 /// <summary>How a step ended. Mirrored as the <c>StepOutcome</c> enum of <c>rl_contract.gd</c> (same values).</summary>
+[GdMirror("res://addons/godot_rl/runtime/rl_contract.gd")]
 public enum StepOutcome : byte { Continued = 0, Terminated = 1, Truncated = 2 }
 
 /// <summary>How an episode ended, as the game reports it. Mirrored as <c>RL.EpisodeResult</c>.</summary>
+[GdMirror("res://addons/godot_rl/runtime/rl.gd")]
 public enum EpisodeResult : byte { None = 0, Success = 1, Failure = 2 }
 
 /// <summary>Why a run ended. Written to run.json as its snake_case id; no GDScript mirror.</summary>

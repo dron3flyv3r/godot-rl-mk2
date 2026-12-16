@@ -61,6 +61,7 @@ public interface IHeadKernel
 /// Descriptor of a branch distribution: parameter size, training distribution, inference kernel, stable id
 /// in the model header. The GDScript <c>RLHeadKernel</c> with the same id runs it on web and non-.NET builds.
 /// </summary>
+[GdCatalog("HEADS", KernelBases = ["RLHeadKernel"], KernelScripts = "HEAD_KERNEL_SCRIPTS")]
 public abstract class ActionHeadKind : Descriptor
 {
     public abstract HeadCaps Caps { get; }

@@ -33,6 +33,12 @@ public static class KeyIndex
     /// <summary>Everything the last scan found wrong.</summary>
     public static DiagnosticList Problems => Current.Problems;
 
+    /// <summary>
+    /// Every key of kind <typeparamref name="TKey"/> declared as a static readonly field (derived keys left out):
+    /// <see cref="Std"/>'s first, then by declaring type; each type's in declaration order.
+    /// </summary>
+    public static IReadOnlyList<TKey> Declared<TKey>() where TKey : Key => Current.Declared<TKey>();
+
     /// <summary>The declared key of kind <typeparamref name="TKey"/> with this name, or null.</summary>
     public static TKey? Find<TKey>(string name) where TKey : Key => Current.Find<TKey>(name);
 
@@ -88,6 +94,7 @@ public static class KeyIndex
         var problems = new DiagnosticList();
         var byName = new Dictionary<string, List<Key>>(StringComparer.Ordinal);
         var declaredBy = new Dictionary<Key, string>(ReferenceEqualityComparer.Instance);
+        var declared = new List<(Key Key, Type Type, FieldInfo Field)>();
 
         foreach (var type in types.Where(t => !t.IsGenericTypeDefinition).OrderBy(t => t.FullName, StringComparer.Ordinal))
             foreach (var field in KeyFieldsOf(type))
@@ -104,11 +111,16 @@ public static class KeyIndex
                 if (!Catalog.IsBuiltinType(type) && !key.IsGameFacing && !KeyName.HasOwner(key.Name))
                     problems.Warn(MissingOwner, where,
                         $"'{key.Name}' is declared outside the plugin; give it an owner ('lab.{key.Name}') so it cannot clash.");
+                declared.Add((key, type, field));
                 Add(key, where, reportConflict: !key.IsGameFacing);
                 foreach (var derived in key.DerivedKeys) Add(derived, where, reportConflict: false);
             }
 
-        return new Snapshot(byName.ToFrozenDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal), problems);
+        var inOrder = declared
+            .OrderBy(d => IsStd(d.Type) ? 0 : 1).ThenBy(d => IsStd(d.Type) ? d.Type.MetadataToken : 0)
+            .ThenBy(d => d.Type.FullName, StringComparer.Ordinal).ThenBy(d => d.Field.MetadataToken)
+            .Select(d => d.Key).Distinct(ReferenceEqualityComparer.Instance).Cast<Key>().ToArray();
+        return new Snapshot(byName.ToFrozenDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal), inOrder, problems);
 
         void Add(Key key, string where, bool reportConflict)
         {
@@ -127,6 +139,12 @@ public static class KeyIndex
         }
     }
 
+    static bool IsStd(Type type)
+    {
+        while (type.DeclaringType is { } outer) type = outer;
+        return type == typeof(Std);
+    }
+
     static IEnumerable<FieldInfo> KeyFieldsOf(Type type)
     {
         FieldInfo[] fields;
@@ -138,8 +156,10 @@ public static class KeyIndex
     static Exception Inner(Exception e) =>
         e is TargetInvocationException or TypeInitializationException && e.InnerException is not null ? Inner(e.InnerException) : e;
 
-    internal sealed record Snapshot(FrozenDictionary<string, Key[]> ByName, DiagnosticList Problems)
+    internal sealed record Snapshot(FrozenDictionary<string, Key[]> ByName, Key[] DeclaredKeys, DiagnosticList Problems)
     {
+        public TKey[] Declared<TKey>() where TKey : Key => DeclaredKeys.OfType<TKey>().ToArray();
+
         public TKey? Find<TKey>(string name) where TKey : Key
         {
             if (!ByName.TryGetValue(name, out var keys)) return null;

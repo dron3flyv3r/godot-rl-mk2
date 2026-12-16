@@ -1,74 +1,65 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using GodotRL.Actions;
-using GodotRL.Fields;
-using GodotRL.NN.Layers;
-using GodotRL.Tensors;
+using System.Reflection;
 
 namespace GodotRL.Discovery;
 
-/// <summary>What a built-in GDScript kernel serves: an action head or a layer node.</summary>
-public enum GdKernelRole : byte { Head = 0, Layer = 1 }
-
 /// <summary>
-/// A built-in GDScript kernel: the descriptor id it runs, the script it lives in (<c>res://…</c>) and the inner
-/// class (empty when the script itself is the kernel).
+/// Serializable snapshot of what GDScript must know of the catalog: what <c>Codegen</c> turns into
+/// <c>rl_catalog.gd</c>. Every part is found by attribute: <see cref="GdCatalogAttribute"/> families,
+/// <see cref="GdCatalogListAttribute"/> lists, <see cref="GdCatalogConstantAttribute"/> constants and
+/// <see cref="GdCatalogEnumAttribute"/> enums.
 /// </summary>
-public sealed record GdKernelScript(string Id, GdKernelRole Role, string ScriptPath, string InnerClass);
-
-/// <summary>Serializable snapshot of the catalog: what <c>Codegen</c> turns into <c>rl_catalog.gd</c>.</summary>
 public sealed record CatalogManifest
 {
-    public IReadOnlyList<Entry> Ops { get; init; } = Array.Empty<Entry>();
-    public IReadOnlyList<Entry> Layers { get; init; } = Array.Empty<Entry>();
-    public IReadOnlyList<Entry> Heads { get; init; } = Array.Empty<Entry>();
-    public IReadOnlyList<Entry> Algorithms { get; init; } = Array.Empty<Entry>();
-    public IReadOnlyList<Entry> ValueKinds { get; init; } = Array.Empty<Entry>();
-    /// <summary>Ops a layer may name as its activation, in catalog order.</summary>
-    public IReadOnlyList<string> Activations { get; init; } = Array.Empty<string>();
-    /// <summary>The GDScript kernels the manifest was measured against that run a descriptor: heads, then layers, in catalog order.</summary>
-    public IReadOnlyList<GdKernelScript> GdKernels { get; init; } = Array.Empty<GdKernelScript>();
-    public int ModelFormat { get; init; } = FormatVersion.NewestReadable;
+    /// <summary>Ordered by const name.</summary>
+    public IReadOnlyList<CatalogFamily> Families { get; init; } = [];
+    /// <summary>By declaring type, then declaration order.</summary>
+    public IReadOnlyList<CatalogList> Lists { get; init; } = [];
+    public IReadOnlyList<CatalogConstant> Constants { get; init; } = [];
+    public IReadOnlyList<Type> Enums { get; init; } = [];
 
-    /// <summary>One descriptor as GDScript sees it.</summary>
-    public sealed record Entry(string Id, string Label, bool IsBuiltin, int Since, GdSupport Gd);
-
-    /// <summary>The catalogs as they are, without GDScript kernels (every head and layer is <see cref="GdSupport.None"/>).</summary>
+    /// <summary>The catalogs as they are, without GDScript kernels (every entry is <see cref="GdSupport.None"/>).</summary>
     public static CatalogManifest Build() => Build([]);
 
     /// <summary>
-    /// The catalogs measured against GDScript kernels: a head or layer is <see cref="GdSupport.Kernel"/> when a kernel
-    /// with its id exists. A kernel whose id names no descriptor is left out.
+    /// The catalogs measured against GDScript kernels: an entry is <see cref="GdSupport.Kernel"/> when a kernel of its
+    /// family with its id exists. A kernel whose id names no descriptor is left out.
     /// </summary>
-    public static CatalogManifest Build(IReadOnlyList<GdKernelScript> gdKernels)
-    {
-        var heads = Catalog<ActionHeadKind>.All;
-        var layers = Catalog<LayerType>.All;
-        var headKernels = KernelsById(gdKernels, GdKernelRole.Head);
-        var layerKernels = KernelsById(gdKernels, GdKernelRole.Layer);
+    public static CatalogManifest Build(IReadOnlyList<GdKernelScript> gdKernels) =>
+        Build(Catalog.ExtensionTypes(exportedOnly: true), gdKernels, Catalog.ItemsOf);
 
+    /// <summary>A manifest of explicit types, their descriptors included (tests).</summary>
+    internal static CatalogManifest Build(IReadOnlyCollection<Type> types, IReadOnlyList<GdKernelScript> gdKernels) =>
+        Build(types, gdKernels, family => Catalog.ItemsOf(family, types));
+
+    static CatalogManifest Build(IEnumerable<Type> typeList, IReadOnlyList<GdKernelScript> gdKernels, Func<Type, IReadOnlyList<Descriptor>> itemsOf)
+    {
+        var types = typeList.OrderBy(t => t.FullName, StringComparer.Ordinal).ToArray();
         return new CatalogManifest
         {
-            Ops = Catalog<OpKind>.All.Select(op => Of(op, op.Gd)).ToArray(),
-            Layers = layers.Select(l => Of(l, layerKernels.ContainsKey(l.Id) ? GdSupport.Kernel : GdSupport.None)).ToArray(),
-            Heads = heads.Select(h => Of(h, headKernels.ContainsKey(h.Id) ? GdSupport.Kernel : GdSupport.None)).ToArray(),
-            Algorithms = Catalog<AlgorithmKind>.All.Select(a => Of(a, GdSupport.None)).ToArray(),
-            ValueKinds = Catalog<ValueKind>.All.Select(v => Of(v, GdSupport.None)).ToArray(),
-            Activations = Catalog<OpKind>.All.Where(op => op.Traits.HasFlag(OpTraits.Activation)).Select(op => op.Id).ToArray(),
-            GdKernels = heads.Where(h => headKernels.ContainsKey(h.Id)).Select(h => headKernels[h.Id])
-                .Concat(layers.Where(l => layerKernels.ContainsKey(l.Id)).Select(l => layerKernels[l.Id]))
-                .ToArray(),
+            Families = CatalogFamilies.Find(types).Select(f => FamilyOf(f, itemsOf(f), gdKernels)).ToArray(),
+            Lists = types.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(m => m.IsDefined(typeof(GdCatalogListAttribute)))
+                .OrderBy(m => m.DeclaringType!.FullName, StringComparer.Ordinal).ThenBy(m => m.MetadataToken)
+                .Select(CatalogList.Of).ToArray(),
+            Constants = types.SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(f => f.IsDefined(typeof(GdCatalogConstantAttribute)))
+                .Select(CatalogConstant.Of).ToArray(),
+            Enums = types.Where(t => t.IsEnum && t.IsDefined(typeof(GdCatalogEnumAttribute))).ToArray(),
         };
     }
 
-    static Dictionary<string, GdKernelScript> KernelsById(IReadOnlyList<GdKernelScript> kernels, GdKernelRole role)
+    static CatalogFamily FamilyOf(Type family, IReadOnlyList<Descriptor> items, IReadOnlyList<GdKernelScript> gdKernels)
     {
-        var byId = new Dictionary<string, GdKernelScript>(StringComparer.Ordinal);
-        foreach (var k in kernels)
-            if (k.Role == role) byId.TryAdd(k.Id, k);
-        return byId;
+        var gd = CatalogFamilies.AttributeOf(family);
+        var kernelById = new Dictionary<string, GdKernelScript>(StringComparer.Ordinal);
+        foreach (var k in gdKernels)
+            if (k.Family == family) kernelById.TryAdd(k.Id, k);
+        var entries = items.Select(d => new CatalogEntry(d.Id, d.Label, d.IsBuiltin, d.Since,
+            kernelById.ContainsKey(d.Id) ? GdSupport.Kernel : GdSupport.None, d.NeedsGdKernel)).ToArray();
+        var kernels = items.Where(d => kernelById.ContainsKey(d.Id)).Select(d => kernelById[d.Id]).ToArray();
+        return new CatalogFamily(family, gd.ConstName, entries, gd.KernelBases, gd.KernelScripts, kernels);
     }
-
-    static Entry Of(Descriptor d, GdSupport gd) => new(d.Id, d.Label, d.IsBuiltin, d.Since, gd);
 }

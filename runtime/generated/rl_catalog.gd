@@ -9,11 +9,12 @@ extends RefCounted
 ## Mirrors GodotRL.Discovery.GdSupport.
 enum GdSupport { NONE, LOWERED, KERNEL }
 
-const HEADS := [&"categorical", &"gaussian"]
+const HEADS := [&"categorical", &"gaussian", &"tanh_gaussian"]
 ## id -> [script path, inner class name or &"" for the script itself].
 const HEAD_KERNEL_SCRIPTS := {
 	&"categorical": ["res://addons/godot_rl/runtime/inference/heads/categorical_head.gd", &""],
 	&"gaussian": ["res://addons/godot_rl/runtime/inference/heads/gaussian_head.gd", &""],
+	&"tanh_gaussian": ["res://addons/godot_rl/runtime/inference/heads/tanh_gaussian_head.gd", &""],
 }
 const KERNELS := [&"binary", &"concat", &"constant", &"linear", &"map"]
 ## id -> [script path, inner class name or &"" for the script itself].

@@ -10,7 +10,8 @@ namespace GodotRL.NN.Graphs;
 /// <summary>
 /// What one graph forward pass reads: the inputs in graph input order, and for a graph with memory nodes the
 /// state [rows, StateSize] and episode starts [rows] (1 resets that row's state). With <see cref="Heads"/>, only those
-/// heads and the nodes they read are computed, and inputs nothing reads may be null.
+/// heads and the nodes they read are computed. An input may be null: the nodes that read it, and the heads they feed,
+/// are not computed (an acting pass leaves out the action a Q head reads).
 /// </summary>
 public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null,
                                            IReadOnlyList<Head>? Heads = null);
@@ -153,7 +154,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
 
         for (int n = 0; n < _modules.Length; n++)
         {
-            if (!needed[n])
+            if (!needed[n] || !HasInputs(n))
             {
                 if (_stateSizes[n] > 0) nextStates![n] = state!.SliceLast(_stateOffsets[n], _stateSizes[n]);
                 continue;
@@ -196,6 +197,13 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
         _lastHeads = heads;
         _lastNeeded = needed;
         return needed;
+    }
+
+    bool HasInputs(int node)
+    {
+        foreach (int source in _sources[node])
+            if (_values[source] is null) return false;
+        return true;
     }
 
     delegate Tensor RecurrentStep(LayerInputs x, Tensor state, out Tensor next, in ForwardContext ctx);

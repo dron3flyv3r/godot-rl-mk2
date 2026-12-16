@@ -1,3 +1,4 @@
+@tool
 class_name RLKeyName
 extends RefCounted
 ## The C# key-name rule (GodotRL.Keys.KeyName, path form) in GDScript: segments split by "/", each lowercase

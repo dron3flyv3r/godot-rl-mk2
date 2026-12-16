@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
@@ -188,18 +189,15 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         Refresh();
         int offset = spec.OffsetOf(input), size = spec.ShapeOf(input).Size;
         string id = input == ObservationKey.Vector ? "norm" : "norm_" + input.Name;
-        var map = Catalog<LayerType>.Get("map");
-        var binary = Catalog<LayerType>.Get("binary");
-        var constant = Catalog<LayerType>.Get("constant");
-        var mean = new GraphNode(id + "_mean", constant, new ConstantSettings(size), []);
-        var invStd = new GraphNode(id + "_inv_std", constant, new ConstantSettings(size), []);
+        var mean = Node(id + "_mean", new ConstantSettings(size));
+        var invStd = Node(id + "_inv_std", new ConstantSettings(size));
         GraphNode[] nodes =
         [
             mean,
-            new(id + "_sub", binary, new BinarySettings(Ops.Sub), [input.Name, mean.Id]),
+            Node(id + "_sub", new BinarySettings(Ops.Sub), input.Name, mean.Id),
             invStd,
-            new(id + "_mul", binary, new BinarySettings(Ops.Mul), [id + "_sub", invStd.Id]),
-            new(id, map, new MapSettings(Ops.Clamp, -Clip, Clip), [id + "_mul"]),
+            Node(id + "_mul", new BinarySettings(Ops.Mul), id + "_sub", invStd.Id),
+            Node(id, new MapSettings(Ops.Clamp, -Clip, Clip), id + "_mul"),
         ];
         return new GraphFragment(nodes, id,
         [
@@ -207,6 +205,13 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
             new(invStd, ConstantLayer.FixedValue, _invStd.AsSpan(offset, size).ToArray()),
         ]);
     }
+
+    static GraphNode Node(string id, LayerSettings settings, params string[] inputs) => new(id, LayerOf(settings), settings, inputs);
+
+    /// <summary>The layer type that takes <paramref name="settings"/>.</summary>
+    static LayerType LayerOf(LayerSettings settings) =>
+        Catalog<LayerType>.All.FirstOrDefault(type => type.SettingsType == settings.GetType())
+        ?? throw new InvalidOperationException($"No layer type takes {settings.GetType().Name}.");
 
     /// <summary>A normalized copy of raw observations [rows, size].</summary>
     public Tensor Normalize(Tensor observations)

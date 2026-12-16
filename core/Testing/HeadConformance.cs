@@ -7,8 +7,10 @@ namespace GodotRL.Testing;
 
 /// <summary>
 /// Conformance kit for heads: sizes, the kernel's greedy action against the distribution's mode, kernel samples
-/// against distribution samples, log-probabilities against the entropy, masks, bounds and the reparameterized
-/// gradient. Throws <see cref="ConformanceFailure"/> naming the check.
+/// against distribution samples, log-probabilities against the entropy, masks, bounds, the reparameterized
+/// gradient, and allocations: after warm-up the kernel allocates nothing, and the distribution's sample, mode,
+/// log-prob and entropy allocate no more for many rows than for few (storage comes from the
+/// <see cref="TensorArena"/>). Throws <see cref="ConformanceFailure"/> naming the check.
 /// </summary>
 public static class HeadConformance
 {
@@ -16,6 +18,7 @@ public static class HeadConformance
     const int Draws = 20_000;
     const float ParameterSpread = 0.75f;
     const float GradientStep = 1e-2f;
+    const int FewRows = 4, ManyRows = 64;
 
     /// <summary>
     /// Runs every check of <paramref name="head"/> on <paramref name="branch"/> with fixed seeds. Exact comparisons
@@ -31,6 +34,7 @@ public static class HeadConformance
         CheckGreedy(subject, tolerance);
         CheckSampling(subject);
         if (head.Caps.HasFlag(HeadCaps.Reparameterized)) CheckReparameterizedGradient(subject);
+        CheckAllocations(subject);
     }
 
     /// <summary>One head on a single-branch layout, with the parameter rows and masks every check uses.</summary>
@@ -65,16 +69,19 @@ public static class HeadConformance
         /// <summary>The distribution over the parameter and mask rows <paramref name="sources"/> (or over <paramref name="parameters"/> with those masks).</summary>
         public ActionDistribution Distribution(int[] sources, Tensor? parameters = null)
         {
-            parameters ??= Tensor.From(Gather(Parameters, Slot.ParamSize, sources), sources.Length, Slot.ParamSize);
-            Tensor? mask = null;
-            if (Slot.MaskSize > 0)
-            {
-                var bytes = Gather(Masks, Slot.MaskSize, sources);
-                var values = new float[bytes.Length];
-                for (int i = 0; i < values.Length; i++) values[i] = bytes[i];
-                mask = Tensor.From(values, sources.Length, Slot.MaskSize);
-            }
-            return new ActionDistribution(Layout, parameters, new HeadInputs(mask, null));
+            var (gathered, mask) = Inputs(sources);
+            return new ActionDistribution(Layout, parameters ?? gathered, new HeadInputs(mask, null));
+        }
+
+        /// <summary>The parameter rows <paramref name="sources"/> as a tensor, and their masks (null when the slot has none).</summary>
+        public (Tensor Parameters, Tensor? Mask) Inputs(int[] sources)
+        {
+            var parameters = Tensor.From(Gather(Parameters, Slot.ParamSize, sources), sources.Length, Slot.ParamSize);
+            if (Slot.MaskSize == 0) return (parameters, null);
+            var bytes = Gather(Masks, Slot.MaskSize, sources);
+            var values = new float[bytes.Length];
+            for (int i = 0; i < values.Length; i++) values[i] = bytes[i];
+            return (parameters, Tensor.From(values, sources.Length, Slot.MaskSize));
         }
 
         /// <summary>The scale a value is compared at: a continuous value's half range, else 1.</summary>
@@ -249,6 +256,57 @@ public static class HeadConformance
         int rows = parameters.SizeOf(0);
         var (value, logProb) = s.Distribution(new int[rows], parameters).RSample(new Rng(6));
         return (value * Tensor.From(valueWeights, rows, s.Slot.ValueSize)).Sum() + (logProb * Tensor.From(logProbWeights, rows)).Sum();
+    }
+
+    static void CheckAllocations(Subject s)
+    {
+        var action = new float[s.Slot.ValueSize];
+        var rng = new Rng(7);
+        var sample = ActMode.Sample();
+        void ActEveryRow()
+        {
+            for (int row = 0; row < GreedyRows; row++)
+            {
+                s.Slot.Kernel.Act(s.ParameterRow(row), s.MaskRow(row), ActMode.Deterministic, rng, action);
+                s.Slot.Kernel.Act(s.ParameterRow(row), s.MaskRow(row), sample, rng, action);
+            }
+        }
+        long kernel = AllocatedBy(ActEveryRow);
+        Expect(kernel == 0, s, $"the kernel allocates {kernel} bytes over {2 * GreedyRows} actions after warm-up; act from the spans it is given");
+
+        long few = DistributionBytes(s, FewRows), many = DistributionBytes(s, ManyRows);
+        Expect(few == many, s,
+            $"Sample, Mode, LogProb and Entropy allocate {few} bytes for {FewRows} rows and {many} for {ManyRows}; " +
+            "make tensors with Tensor operations (the TensorArena supplies their storage), not arrays per call");
+    }
+
+    /// <summary>What one decision-and-loss pass over <paramref name="rows"/> rows allocates inside a warmed-up arena.</summary>
+    static long DistributionBytes(Subject s, int rows)
+    {
+        var sources = new int[rows];
+        for (int i = 0; i < rows; i++) sources[i] = i % GreedyRows;
+        var (parameters, mask) = s.Inputs(sources);
+        var inputs = new HeadInputs(mask, null);
+        var arena = new TensorArena();
+        var rng = new Rng(8);
+        void Pass()
+        {
+            using var scope = arena.Begin();
+            using var noGrad = Autograd.NoGrad();
+            var distribution = new ActionDistribution(s.Layout, parameters, inputs);
+            distribution.LogProb(distribution.Sample(rng));
+            distribution.LogProb(distribution.Mode());
+            distribution.Entropy();
+        }
+        return AllocatedBy(Pass);
+    }
+
+    static long AllocatedBy(Action run)
+    {
+        for (int i = 0; i < 3; i++) run();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        run();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     static int[] AllRows()

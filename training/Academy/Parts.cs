@@ -105,8 +105,8 @@ internal sealed record RunSettings(SeedSequence Seeds, long? TotalSteps, string?
 /// One <see cref="TrainingSession"/> per behavior (built for any number; the sample has one); the Ended policy. Two
 /// different behavior resources with one name are <c>behavior.duplicate_name</c>. Each module's components (from
 /// its <see cref="RunSetup"/>) go only into the sessions of that module's behaviors. Per tick it polls every session
-/// through the run's <see cref="IUpdateRoute"/> (<see cref="LocalRoute"/>: update when ready, the update itself on
-/// a worker thread), never deciding locally how steps reach a trainer.
+/// through the run's <see cref="IUpdateRoute"/> (<see cref="LocalRoute"/>: update when ready, on the main thread, so
+/// callbacks may touch the scene), never deciding locally how steps reach a trainer.
 /// </summary>
 internal sealed class SessionSet : IDisposable
 {
@@ -212,11 +212,14 @@ internal sealed class SessionSet : IDisposable
         }
     }
 
-    /// <summary>Once per physics tick, after every agent ticked.</summary>
+    /// <summary>Once per physics tick, after every agent ticked: the session's own poll (module messages, callbacks), then the route's.</summary>
     public void Poll()
     {
         foreach (var session in _sessions)
+        {
+            session.Poll();
             if (session.IsActive) Route.Poll(session);
+        }
     }
 
     public void Finish(FinishReason reason)
@@ -273,7 +276,7 @@ internal sealed class SessionSet : IDisposable
         Route.Open(session);
         session.Begin();
         var layout = first.Actions.ResolveHeads(HeadCaps.None, scoped).Layout;
-        return new Built(session, new SessionSink(session, AgentShape.Of(first.Observation, first.Actions), layout));
+        return new Built(session, new SessionSink(session, first.Observation, layout));
     }
 
     static void Take<T>(T? offered, ref T? kept, ref string? keptBy, string by, string what, DiagnosticList diagnostics)

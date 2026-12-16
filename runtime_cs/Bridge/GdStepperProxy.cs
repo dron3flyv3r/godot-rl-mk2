@@ -103,17 +103,25 @@ internal sealed class GdStepperProxy : IAgentGroup
     public void TakeRecords(RecordedMetrics into)
     {
         var columns = _stepper.Call(RLContract.Stepper.TakeRecords).AsGodotArray();
-        into.Agents.AddRange(columns[(int)RecordSlot.Agents].AsInt32Array());
-        foreach (string name in columns[(int)RecordSlot.Metrics].AsStringArray()) into.Metrics.Add(WireKeys.Metric(name));
-        into.Values.AddRange(columns[(int)RecordSlot.Values].AsFloat32Array());
-        into.TableVersions.AddRange(columns[(int)RecordSlot.TableVersions].AsInt32Array());
+        int[] agents = columns[(int)RecordSlot.Agents].AsInt32Array();
+        string[] names = columns[(int)RecordSlot.Metrics].AsStringArray();
+        float[] values = columns[(int)RecordSlot.Values].AsFloat32Array();
+        int[] versions = columns[(int)RecordSlot.TableVersions].AsInt32Array();
+        for (int i = 0; i < agents.Length; i++)
+        {
+            if (WireKeys.Metric(names[i]) is not { } metric) continue;
+            into.Agents.Add(agents[i]);
+            into.Metrics.Add(metric);
+            into.Values.Add(values[i]);
+            into.TableVersions.Add(versions[i]);
+        }
     }
 
     void AddEpisode(Godot.Collections.Array slots, ClosedSteps into)
     {
         _sources.Clear();
         foreach (var (name, total) in slots[(int)EpisodeSlot.Sources].AsGodotDictionary())
-            _sources.Add(new SourceTotal(WireKeys.RewardSource(name.AsString()), total.AsSingle()));
+            if (WireKeys.RewardSource(name.AsString()) is { } source) _sources.Add(new SourceTotal(source, total.AsSingle()));
         into.AddEpisode(
             slots[(int)EpisodeSlot.Agent].AsInt32(),
             slots[(int)EpisodeSlot.Reward].AsSingle(),

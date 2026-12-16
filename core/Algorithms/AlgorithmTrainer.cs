@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using GodotRL.Actions;
 using GodotRL.Config;
 using GodotRL.Data;
@@ -46,7 +45,6 @@ namespace GodotRL.Algorithms;
 /// </summary>
 public sealed class AlgorithmTrainer : ITrainer
 {
-    public static readonly DiagnosticCode UnknownAlgorithm = new("algorithm.unknown");
     public static readonly DiagnosticCode MissingFinalObservation = new("algorithm.missing_final_observation");
     public static readonly DiagnosticCode NoAllowedAction = new("algorithm.no_allowed_action");
 
@@ -70,7 +68,7 @@ public sealed class AlgorithmTrainer : ITrainer
     readonly StepTable _added;
     int _fragmentRows;
 
-    public AlgorithmTrainer(AlgorithmConfig config, TrainerContext context) : this(config, context, KindOf(config)) { }
+    public AlgorithmTrainer(AlgorithmConfig config, TrainerContext context) : this(config, context, AlgorithmKind.For(config)) { }
 
     internal AlgorithmTrainer(AlgorithmConfig config, TrainerContext context, AlgorithmKind kind)
     {
@@ -80,6 +78,9 @@ public sealed class AlgorithmTrainer : ITrainer
         _context = context;
         var seeds = context.Seeds;
         var traits = kind.Traits;
+        config.Check(_diagnostics);
+        CheckLossTermGroups(config, traits, _diagnostics);
+        _diagnostics.ThrowIfErrors();
 
         var actions = context.Actions.ResolveHeads(traits.RequiredCaps, _diagnostics);
         _diagnostics.ThrowIfErrors();
@@ -103,7 +104,7 @@ public sealed class AlgorithmTrainer : ITrainer
         };
 
         var setup = new AlgorithmSetup(_host, rngs.Add("algorithm", seeds.Spawn("algorithm").Rng()));
-        Algorithm = Create(kind, config, setup);
+        Algorithm = kind.Create(config, setup);
         setup.Seal();
 
         _transforms = TransformsOf(config, context);
@@ -231,6 +232,9 @@ public sealed class AlgorithmTrainer : ITrainer
 
     public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => Knobs.TryGet(knob);
 
+    /// <summary>The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it) or its algorithm.</summary>
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T;
+
     public LossGroup? TryLossGroup(LossGroupKey key)
     {
         foreach (var group in _host.Groups)
@@ -248,21 +252,20 @@ public sealed class AlgorithmTrainer : ITrainer
 
     public void Dispose() { }
 
-    static AlgorithmKind KindOf(AlgorithmConfig config)
+    /// <summary>A config loss term whose group the algorithm never declares would be dropped silently: refuse it.</summary>
+    static void CheckLossTermGroups(AlgorithmConfig config, AlgorithmTraits traits, DiagnosticList diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(config);
-        foreach (var kind in Catalog<AlgorithmKind>.All)
-            if (kind.ConfigType == config.GetType()) return kind;
-        throw DiagnosticException.Of(UnknownAlgorithm, config.GetType().Name,
-            $"No algorithm in the catalog takes a {config.GetType().Name}.");
+        for (int i = 0; i < config.LossTerms.Count; i++)
+            if (config.LossTerms[i] is { } term && !Contains(traits.Groups, term.Group))
+                diagnostics.Error(LossGroup.UnknownGroup, $"{nameof(AlgorithmConfig.LossTerms)}.{i}",
+                    $"{term.GetType().Name} adds to the '{term.Group.Name}' loss group, which {traits.Label} does not have.");
     }
 
-    static Algorithm Create(AlgorithmKind kind, AlgorithmConfig config, AlgorithmSetup setup)
+    static bool Contains(IReadOnlyList<LossGroupKey> groups, LossGroupKey key)
     {
-        var constructor = kind.AlgorithmType.GetConstructor([kind.ConfigType, typeof(AlgorithmSetup)])
-                          ?? throw DiagnosticException.Of(AlgorithmSource.MissingConstructor, kind.Id,
-                              $"{kind.AlgorithmType.Name} has no ({kind.ConfigType.Name}, AlgorithmSetup) constructor.");
-        return (Algorithm)constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, [config, setup], null);
+        foreach (var group in groups)
+            if (group.Equals(key)) return true;
+        return false;
     }
 
     /// <summary>The columns the trainer itself writes: decision rows, settings, stored heads, memory.</summary>

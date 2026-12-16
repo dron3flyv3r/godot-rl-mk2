@@ -17,8 +17,8 @@ namespace GodotRL.Training;
 /// testable in pure C# against a fake env.
 /// <para>One decision batch per tick, row <c>i</c> = env <c>i</c>: <c>Agent</c>, <c>Observation</c>, the previous step's
 /// <c>Reward</c> and <c>Outcome</c>, its <c>FinalObservation</c> when it ended, <c>Start</c> (1 on an episode's first
-/// decision), <c>Mask</c>; the decider writes <c>Action</c> rows in network units, which the loop maps to agent units
-/// (<see cref="ActionLayout.ToAgent"/>) for the env. Allocation-free after the first step.</para>
+/// decision), <c>Mask</c> (the env's <see cref="IVectorEnv.WriteMasks"/>); the decider writes <c>Action</c> rows in
+/// agent units, which go to the env as they are. Allocation-free after the first step.</para>
 /// </summary>
 public sealed class TrainingLoop
 {
@@ -54,7 +54,7 @@ public sealed class TrainingLoop
         _seeds = envSeeds;
         _layout = env.Actions.ResolveHeads(HeadCaps.None, new DiagnosticList()).Layout;
         int count = env.Count, observation = env.Observation.TotalSize;
-        _batch = new DecisionBatch(BatchSpec(observation, _layout), count);
+        _batch = new DecisionBatch(DecisionBatch.SpecFor(env.Observation, _layout), count);
         _observations = new float[count * observation];
         _finalObservations = new float[count * observation];
         _rewards = new float[count];
@@ -82,7 +82,7 @@ public sealed class TrainingLoop
         FillBatch(count);
         _env.WriteMasks(_layout.MaskSize > 0 ? _batch.Rows.Column(Std.Columns.Mask) : Span<byte>.Empty);
         decider.Decide(_batch);
-        _layout.ToAgent(_batch.Rows.Column(Std.Columns.Action), _actions, count);
+        _batch.Rows.Column(Std.Columns.Action).CopyTo(_actions);
         if (_params is not null)
             for (int i = 0; i < count; i++) _played[i] = _params.Current(i);
         _env.Step(_actions, _observations, _rewards, _outcomes, _finalObservations);
@@ -180,20 +180,5 @@ public sealed class TrainingLoop
         }
         _ended++;
         _session?.OnEpisodeEnded(episode);
-    }
-
-    static StepSpec BatchSpec(int observation, ActionLayout layout)
-    {
-        var spec = new StepSpec();
-        spec.Add(Std.Columns.Agent);
-        spec.Add(Std.Columns.Observation, observation);
-        spec.Add(Std.Columns.FinalObservation, observation);
-        spec.Add(Std.Columns.Reward);
-        spec.Add(Std.Columns.Outcome);
-        spec.Add(Std.Columns.Start);
-        if (layout.MaskSize > 0) spec.Add(Std.Columns.Mask, layout.MaskSize);
-        spec.Add(Std.Columns.Action, layout.ValueSize);
-        spec.Freeze();
-        return spec;
     }
 }

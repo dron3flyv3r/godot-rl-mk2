@@ -5,6 +5,7 @@ using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Data;
 using GodotRL.Keys;
+using GodotRL.Observations;
 using GodotRL.Training;
 
 namespace GodotRL.Academy;
@@ -12,11 +13,12 @@ namespace GodotRL.Academy;
 /// <summary>
 /// The steps of one behavior's agents into its <see cref="TrainingSession"/>: each decision row carries the reward,
 /// outcome and final observation of the step the agent closed before it (the decision spec), ended episodes and
-/// game metrics go to the session as they come, and the trainer's stored actions come back in agent units.
+/// game metrics go to the session as they come, and the trainer's actions (agent units) go back to the agents.
 /// </summary>
 internal sealed class SessionSink : IAgentSink
 {
     readonly TrainingSession _session;
+    readonly ObservationSpec _observation;
     readonly ActionLayout _layout;
     readonly int _observationWidth;
     readonly List<PendingClose> _pending = new();
@@ -24,30 +26,17 @@ internal sealed class SessionSink : IAgentSink
     DecisionBatch _batch;
     int _capacity;
 
-    public SessionSink(TrainingSession session, AgentShape shape, ActionLayout layout)
+    public SessionSink(TrainingSession session, ObservationSpec observation, ActionLayout layout)
     {
         _session = session;
+        _observation = observation;
         _layout = layout;
-        _observationWidth = shape.ObservationWidth;
+        _observationWidth = observation.TotalSize;
         _batch = NewBatch(_capacity = 8);
     }
 
     /// <summary>The decision spec: what a decider reads and writes for one agent's decision.</summary>
-    public StepSpec DecisionSpec()
-    {
-        var spec = new StepSpec();
-        spec.Add(Std.Columns.Agent);
-        spec.Add(Std.Columns.Observation, _observationWidth);
-        spec.Add(Std.Columns.Mask, _layout.MaskSize);
-        spec.Add(Std.Columns.Outcome);
-        spec.Add(Std.Columns.Reward);
-        spec.Add(Std.Columns.FinalObservation, _observationWidth);
-        spec.Add(Std.Columns.Start);
-        spec.Add(Std.Columns.MemoryReset);
-        spec.Add(Std.Columns.Action, _layout.ValueSize);
-        spec.Freeze();
-        return spec;
-    }
+    public StepSpec DecisionSpec() => DecisionBatch.SpecFor(_observation, _layout);
 
     public void StepClosed(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> finalObservation)
     {
@@ -78,7 +67,7 @@ internal sealed class SessionSink : IAgentSink
         table.Count = rows.Count;
         for (int row = 0; row < rows.Count; row++) FillRow(table, row, rows);
         trainer.Decide(_batch);
-        _layout.ToAgent(table.Column(Std.Columns.Action), rows.Actions, rows.Count);
+        table.Column(Std.Columns.Action).CopyTo(rows.Actions);
     }
 
     void FillRow(StepTable table, int row, DecisionRows rows)
@@ -87,14 +76,13 @@ internal sealed class SessionSink : IAgentSink
         var close = agent < _pending.Count ? _pending[agent] : PendingClose.None;
         table.At(Std.Columns.Agent, row) = agent;
         rows.Observation(row).CopyTo(table.Row(Std.Columns.Observation, row));
-        rows.Mask(row).CopyTo(table.Row(Std.Columns.Mask, row));
+        if (_layout.MaskSize > 0) rows.Mask(row).CopyTo(table.Row(Std.Columns.Mask, row));
         table.At(Std.Columns.Outcome, row) = close.Outcome;
         table.At(Std.Columns.Reward, row) = close.Reward;
         var final = table.Row(Std.Columns.FinalObservation, row);
         if (close.Ended) _finals[agent].CopyTo(final);
         else final.Clear();
-        table.At(Std.Columns.Start, row) = (byte)(close.Closed ? 0 : 1);
-        table.At(Std.Columns.MemoryReset, row) = (byte)(!close.Closed || close.Ended ? 1 : 0);
+        table.At(Std.Columns.Start, row) = (byte)(!close.Closed || close.Ended ? 1 : 0);
         if (agent < _pending.Count) _pending[agent] = PendingClose.None;
     }
 

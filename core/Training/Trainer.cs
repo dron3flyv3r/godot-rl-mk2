@@ -171,8 +171,7 @@ public sealed class TrainedPolicy
 
 /// <summary>
 /// Plays a loaded model through the inference runtime (one <see cref="Inference.PolicyAgent"/> per row id). Writes
-/// action rows in network units, as a trainer does: the host maps them to agent units with
-/// <see cref="ActionLayout.ToAgent"/>.
+/// action rows in agent units, as a trainer does.
 /// </summary>
 public sealed class PolicyDecider : IDecider
 {
@@ -198,8 +197,8 @@ public sealed class PolicyDecider : IDecider
         {
             var agent = AgentFor(rows.At(Std.Columns.Agent, r));
             if (starts && rows.At(Std.Columns.Start, r) != 0) agent.ResetMemory();
-            var action = agent.Act(rows.Row(Std.Columns.Observation, r), masked ? rows.Row(Std.Columns.Mask, r) : default);
-            ToNetworkUnits(action, rows.Row(Std.Columns.Action, r));
+            agent.Act(rows.Row(Std.Columns.Observation, r), masked ? rows.Row(Std.Columns.Mask, r) : default)
+                 .CopyTo(rows.Row(Std.Columns.Action, r));
         }
     }
 
@@ -211,17 +210,5 @@ public sealed class PolicyDecider : IDecider
             _agents[id] = agent;
         }
         return agent;
-    }
-
-    /// <summary>The inverse of <see cref="ActionHeadKind.ToAgent"/>'s range mapping: choices stay, continuous values go back to [-1, 1].</summary>
-    void ToNetworkUnits(ReadOnlySpan<float> agent, Span<float> stored)
-    {
-        foreach (ref readonly var slot in _policy.Layout.Slots)
-        {
-            var from = agent.Slice(slot.Value, slot.ValueSize);
-            var to = stored.Slice(slot.Value, slot.ValueSize);
-            if ((slot.Head.Caps & HeadCaps.Discrete) != 0) from.CopyTo(to);
-            else for (int i = 0; i < from.Length; i++) to[i] = slot.Range.ToUnit(from[i]);
-        }
     }
 }

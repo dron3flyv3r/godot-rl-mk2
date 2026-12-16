@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Godot;
 using GodotRL.Bridge;
+using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Keys;
 using GodotRL.Seeding;
@@ -19,6 +20,9 @@ namespace GodotRL;
 /// </summary>
 public static class RL
 {
+    /// <summary><see cref="RngFor"/> met an engine-made node name; the stream key uses the sibling index instead.</summary>
+    public static readonly DiagnosticCode AutoNamedNode = new("rl.auto_named_node");
+
     static readonly ConditionalWeakTable<GodotRL.Keys.Key, StringName> s_names = new();
 
     /// <summary>Headless training from a test scene: forwards to <see cref="TrainingLoop.Run"/>.</summary>
@@ -63,7 +67,7 @@ public static class RL
     public static ProcessRole Role =>
         Engine.Singleton.HasMeta(RLContract.Meta.Role) ? (ProcessRole)Engine.Singleton.GetMeta(RLContract.Meta.Role).AsInt32() : ProcessRole.None;
 
-    /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed).</summary>
+    /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed, see <see cref="StreamKey"/>).</summary>
     public static RandomNumberGenerator RngFor(Node node)
     {
         var generator = new RandomNumberGenerator();
@@ -73,8 +77,28 @@ public static class RL
             return generator;
         }
         var run = SeedSequence.Root(Engine.Singleton.GetMeta(RLContract.Meta.Seed).AsInt64());
-        generator.Seed = unchecked((ulong)run.Spawn($"node/{node.GetPath()}").Seed);
+        generator.Seed = unchecked((ulong)run.Spawn($"node/{StreamKey(node)}").Seed);
         return generator;
+    }
+
+    /// <summary>
+    /// The node's path with each engine-made name (<c>@Node2D@12</c>, which differs between processes) replaced by
+    /// <c>#&lt;sibling index&gt;</c>, which is the same for the same instantiation order. Warns once when it replaces one.
+    /// </summary>
+    static string StreamKey(Node node)
+    {
+        string path = node.GetPath();
+        if (!path.Contains('@')) return path;
+        var segments = new List<string>();
+        for (var cursor = node; cursor is not null; cursor = cursor.GetParent())
+        {
+            string segment = cursor.Name;
+            segments.Add(segment.StartsWith('@') ? $"#{cursor.GetIndex()}" : segment);
+        }
+        segments.Reverse();
+        RLLog.WarnOnce(AutoNamedNode, "A node on this path has an engine-made name; its random stream follows its sibling "
+                                      + "index instead. Name the node to keep its stream when the scene changes.", path);
+        return "/" + string.Join('/', segments);
     }
 
     static GodotObject? CoreOf(Node node) => AgentOf(node)?.Call(RLContract.Agent.Core).AsGodotObject();

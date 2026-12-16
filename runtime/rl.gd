@@ -12,6 +12,9 @@ enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
 ## How the game says an episode ended. Mirrors GodotRL.Training.EpisodeResult.
 enum EpisodeResult { NONE, SUCCESS, FAILURE }
 
+## rng_for met a node or ancestor with an engine-made name ("@Node2D@12"); its stream key uses the sibling index instead.
+const AUTO_NAMED_NODE := &"rl.auto_named_node"
+
 
 ## Adds reward to the agent of `node` (unlabeled without a source).
 static func add_reward(node: Node, amount: float, source: RLRewardSource = null) -> void:
@@ -76,7 +79,25 @@ static func rng_for(node: Node) -> RandomNumberGenerator:
 		generator.randomize()
 		return generator
 	var run: RefCounted = SeedSequence.root(Engine.get_meta(Contract.Meta.SEED))
-	return run.spawn("node/%s" % node.get_path()).rng()
+	return run.spawn("node/%s" % _stream_key(node)).rng()
+
+
+## The node's path with each engine-made name ("@Node2D@12", which differs between processes) replaced by
+## "#<sibling index>", which is the same for the same instantiation order. Warns once when it replaces one.
+static func _stream_key(node: Node) -> String:
+	var path := String(node.get_path())
+	if not path.contains("@"):
+		return path
+	var segments := PackedStringArray()
+	var cursor := node
+	while cursor != null:
+		var segment := String(cursor.name)
+		segments.append("#%d" % cursor.get_index() if segment.begins_with("@") else segment)
+		cursor = cursor.get_parent()
+	segments.reverse()
+	RLLog.warn_once(AUTO_NAMED_NODE, "A node on this path has an engine-made name; its random stream follows its sibling "
+			+ "index instead. Name the node to keep its stream when the scene changes.", path)
+	return "/" + "/".join(segments)
 
 
 static func _core_of(node: Node) -> RefCounted:

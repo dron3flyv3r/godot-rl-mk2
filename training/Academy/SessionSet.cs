@@ -125,7 +125,7 @@ internal sealed class SessionSet : IDisposable
     }
 
     /// <summary>Builds the sessions of plans not built yet and claims every planned agent for its session's sink.</summary>
-    /// <remarks>An agent of a session that already ended is not claimed: it plays locally.</remarks>
+    /// <remarks>An agent of a session that already ended is not claimed: it plays that session's model locally.</remarks>
     public void Build(IReadOnlyList<BehaviorPlan> plans, AgentStepper stepper, DiagnosticList diagnostics)
     {
         _stepper = stepper;
@@ -136,8 +136,9 @@ internal sealed class SessionSet : IDisposable
                 if (BuildSession(plan, diagnostics) is not { } session) continue;
                 _byBehavior[plan.Behavior.Resource] = built = session;
             }
-            if (built.Sink is null || !built.Session.IsActive) continue;
-            foreach (var agent in plan.Agents) stepper.Claim(agent, built.Sink);
+            if (!built.Session.IsActive) PlayEndedModel(built, plan.Agents);
+            else if (built.Sink is not null)
+                foreach (var agent in plan.Agents) stepper.Claim(agent, built.Sink);
         }
     }
 
@@ -227,12 +228,15 @@ internal sealed class SessionSet : IDisposable
         _ending.Clear();
         _stepper.AgentsOf(built.Sink, _ending);
         if (_ending.Count == 0) return;
-        var model = ModelOf(built.Session);
-        foreach (var agent in _ending)
-        {
-            if (model is not null) agent.PlayModel(model);
-            _stepper.Release(agent);
-        }
+        PlayEndedModel(built, _ending);
+        foreach (var agent in _ending) _stepper.Release(agent);
+    }
+
+    /// <summary>Agents of an ended session play the model it wrote; without one they keep their behavior's own source.</summary>
+    static void PlayEndedModel(Built built, IReadOnlyList<IAgent> agents)
+    {
+        if (built.EndedModel is not { } model) return;
+        foreach (var agent in agents) agent.PlayModel(model);
     }
 
     /// <summary>The model the session wrote, as an <c>RLModel</c>; null when it wrote none or failed.</summary>
@@ -259,5 +263,20 @@ internal sealed class SessionSet : IDisposable
     static readonly DiagnosticCode MissingAlgorithm = new("behavior.no_algorithm");
 
     /// <summary>A behavior's session and its sink; no sink when the session could not build a trainer.</summary>
-    sealed record Built(TrainingSession Session, SessionSink? Sink);
+    sealed record Built(TrainingSession Session, SessionSink? Sink)
+    {
+        Resource? _endedModel;
+        bool _endedModelLoaded;
+
+        /// <summary>The model the ended session wrote, loaded once; null when it wrote none or failed.</summary>
+        public Resource? EndedModel
+        {
+            get
+            {
+                if (_endedModelLoaded) return _endedModel;
+                _endedModelLoaded = true;
+                return _endedModel = ModelOf(Session);
+            }
+        }
+    }
 }

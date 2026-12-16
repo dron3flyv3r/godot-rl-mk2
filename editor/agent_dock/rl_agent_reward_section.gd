@@ -1,0 +1,175 @@
+@tool
+class_name RLAgentRewardSection
+extends RLInspectedAgentSection
+## The reward: what each source gave in the last step and in the episode so far, the totals, and a graph of the
+## step reward over the episode (one point for each state report, so a step the game took between two reports does
+## not show).
+
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
+const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const AgentFormat := preload("res://addons/godot_rl/editor/agent_dock/agent_format.gd")
+
+const TOTAL_CAPTION := "Total"
+const COLUMNS := 3
+const CHART_LINES := 6.0
+## The most points the graph keeps; past it the oldest quarter goes.
+const MAX_POINTS := 2000
+
+var chart: RLChart
+## The step reward of each report of this episode; made with the first state (keys are not made while the plugin loads).
+var points: MetricSeries
+
+var _graph: ChartSeries
+var _table: GridContainer
+var _head_labels: Array[Label] = []
+var _sources := PackedStringArray()
+## Caption -> [step MonoLabel, episode MonoLabel] of each row, the total row last.
+var _amounts := {}
+var _captions: Array[String] = []
+var _episode := -1
+var _step := -1
+
+
+func order() -> int:
+	return 30
+
+
+func heading() -> String:
+	return "Reward"
+
+
+func build_body(_context: RLEditorContext) -> Control:
+	var column := VBoxContainer.new()
+	_table = GridContainer.new()
+	chart = RLChart.new()
+	_table.columns = COLUMNS
+	for caption in ["Source", "Step", "Episode"]:
+		var label := Label.new()
+		label.text = caption
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _head_labels.is_empty() else HORIZONTAL_ALIGNMENT_RIGHT
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _head_labels.is_empty() else Control.SIZE_FILL
+		_head_labels.append(label)
+		_table.add_child(label)
+	column.add_child(_table)
+	chart.smoothing = 0.0
+	chart.show_raw = false
+	column.add_child(chart)
+	return column
+
+
+## The table's rows by caption: each source, then the total.
+func row_captions() -> Array[String]:
+	return _captions
+
+
+func step_text_of(caption: String) -> String:
+	return (_amounts[caption][0] as MonoLabel).text
+
+
+func episode_text_of(caption: String) -> String:
+	return (_amounts[caption][1] as MonoLabel).text
+
+
+func update(state: AgentState) -> void:
+	if points == null:
+		_start_graph()
+	if _captions.is_empty() or state.source_names != _sources:
+		_rebuild_rows(state.source_names)
+	for i in _sources.size():
+		_show_amounts(_sources[i], state.source_step[i], state.source_episode[i])
+	_show_amounts(TOTAL_CAPTION, state.step_reward, state.episode_reward)
+	_style()
+	_follow_graph(state)
+
+
+func reset() -> void:
+	_episode = -1
+	_step = -1
+	if points != null:
+		points.clear()
+		chart.data_changed()
+
+
+func _start_graph() -> void:
+	points = MetricSeries.new(RLMetric.game(&"step_reward"))
+	_graph = ChartSeries.of("Step reward", Color(), points)
+	chart.set_series([_graph] as Array[ChartSeries])
+
+
+func _rebuild_rows(sources: PackedStringArray) -> void:
+	for child in _table.get_children().slice(COLUMNS):
+		_table.remove_child(child)
+		child.free()
+	_sources = sources.duplicate()
+	_amounts.clear()
+	_captions.clear()
+	for caption in _sources:
+		_add_row(caption, false)
+	_add_row(TOTAL_CAPTION, true)
+
+
+func _add_row(caption: String, total: bool) -> void:
+	var name_label := Label.new()
+	name_label.text = caption
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_table.add_child(name_label)
+	var step_label := MonoLabel.new()
+	var episode_label := MonoLabel.new()
+	_table.add_child(step_label)
+	_table.add_child(episode_label)
+	if total:
+		for label in [name_label, step_label, episode_label]:
+			label.add_theme_font_override(&"font", RLTheme.bold_font(label))
+	_amounts[caption] = [step_label, episode_label]
+	_captions.append(caption)
+
+
+func _show_amounts(caption: String, step_amount: float, episode_amount: float) -> void:
+	var labels: Array = _amounts[caption]
+	var step_label: MonoLabel = labels[0]
+	step_label.show_text(AgentFormat.signed(step_amount))
+	if is_zero_approx(step_amount):
+		step_label.set_tone(RLTheme.dim_text(step_label))
+	elif step_amount > 0.0:
+		step_label.set_tone(RLTheme.accent(step_label))
+	else:
+		step_label.set_tone(RLTheme.warning(step_label))
+	(labels[1] as MonoLabel).show_text(AgentFormat.signed(episode_amount))
+
+
+func _style() -> void:
+	var dim := RLTheme.dim_text(chart)
+	for label in _head_labels:
+		if label.get_theme_color(&"font_color") != dim:
+			label.add_theme_color_override(&"font_color", dim)
+	var minimum := Vector2(0.0, RLTheme.line_height(chart, CHART_LINES))
+	if chart.custom_minimum_size != minimum:
+		chart.custom_minimum_size = minimum
+	var accent := RLTheme.accent(chart)
+	if _graph.color != accent:
+		_graph.color = accent
+		chart.data_changed()
+
+
+func _follow_graph(state: AgentState) -> void:
+	if state.episode != _episode or state.episode_step < _step:
+		points.clear()
+	_episode = state.episode
+	if state.episode_step == _step and not points.is_empty():
+		return
+	_step = state.episode_step
+	points.append(state.episode_step, state.episode_seconds, state.step_reward)
+	if points.size() > MAX_POINTS:
+		_drop_oldest_quarter()
+	chart.data_changed()
+
+
+func _drop_oldest_quarter() -> void:
+	var keep := points.size() - MAX_POINTS / 4
+	points.steps = points.steps.slice(keep)
+	points.times = points.times.slice(keep)
+	points.values = points.values.slice(keep)

@@ -44,17 +44,29 @@ func observe(agents: Array[Node]) -> void:
 		_check_values(agent, writer)
 
 
+## Every value of the row, its sensors' and its tensors' included, against the range it is read with.
 func _check_values(agent: Node, writer: RLObservationWriter) -> void:
 	for i in writer.raw_values.size():
-		var value := writer.raw_values[i]
-		var key := writer.raw_keys[i]
-		var path := "%s:%s" % [agent.get_path(), key.name]
-		if not is_finite(value):
-			_add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, OBSERVATION_NOT_FINITE, path,
-					"The observation '%s' is %s." % [key.name, value]))
-		elif value < key.low or value > key.high:
-			_add(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, OUT_OF_RANGE, path,
-					"The observation '%s' was %s, outside its range %s..%s; the policy sees it clamped." % [key.name, value, key.low, key.high]))
+		var value_name := writer.names[i] if i < writer.names.size() else str(i)
+		_check_value(agent, value_name, writer.raw_values[i], writer.raw_low[i], writer.raw_high[i])
+	var offset := 0
+	for i in writer.tensor_keys.size():
+		var key: RLObservationKey = writer.tensor_keys[i]
+		var tensor_name := writer.tensor_names[i] if i < writer.tensor_names.size() else String(key.name)
+		for j in key.size:
+			if offset + j < writer.raw_tensor_values.size():
+				_check_value(agent, tensor_name, writer.raw_tensor_values[offset + j], key.low, key.high)
+		offset += key.size
+
+
+func _check_value(agent: Node, value_name: String, value: float, low: float, high: float) -> void:
+	var path := "%s:%s" % [agent.get_path(), value_name]
+	if not is_finite(value):
+		_add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, OBSERVATION_NOT_FINITE, path,
+				"The observation '%s' is %s." % [value_name, value]))
+	elif value < low or value > high:
+		_add(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, OUT_OF_RANGE, path,
+				"The observation '%s' was %s, outside its range %s..%s; the policy sees it clamped." % [value_name, value, low, high]))
 
 
 ## The report: everything collected, then the Academy's problems (status: academy_status.gd, may be null).

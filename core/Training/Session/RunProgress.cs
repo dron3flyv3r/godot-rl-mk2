@@ -13,7 +13,7 @@ namespace GodotRL.Training.Session;
 /// How far a session got, read live (a launcher's status) and written as run.json's <c>progress</c> section (a run
 /// list reads it without opening metrics.bin): steps and budget, updates, episodes, wall time, speed, the recent mean
 /// reward, the kept best reading and the step it was reached at, and the curriculum lesson. Saved in checkpoints, so a
-/// resumed run keeps counting. Preflight is not counted. It writes the steps and reward into every model's header
+/// resumed run keeps counting (episodes and wall time included). Preflight is not counted. It writes the steps and reward into every model's header
 /// (<see cref="ModelOrigin"/>).
 /// </summary>
 public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
@@ -31,6 +31,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
 
     TrainingContext? _context;
     ProgressReading? _seenBest;
+    TimeSpan _elapsedBefore;
 
     public string Name => Section;
 
@@ -40,7 +41,8 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
     public int Updates => _context?.Clock.Updates ?? 0;
     /// <summary>Episodes ended in training (not in preflight), across resumes.</summary>
     public long Episodes { get; private set; }
-    public TimeSpan Elapsed => _context?.Elapsed ?? TimeSpan.Zero;
+    /// <summary>Wall time spent training, across resumes.</summary>
+    public TimeSpan Elapsed => _elapsedBefore + (_context?.Elapsed ?? TimeSpan.Zero);
     /// <summary>The last update's speed; null before the first update.</summary>
     public float? StepsPerSecond { get; private set; }
     /// <summary>The mean reward of the current lesson's recent episodes; null before one ended.</summary>
@@ -106,11 +108,13 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
     {
         w.Long("episodes", Episodes);
         w.Long("best_step", BestStep);
+        w.Double("elapsed_seconds", Elapsed.TotalSeconds);
     }
 
     public void Load(StateReader r)
     {
         Episodes = r.Long("episodes");
         BestStep = r.Long("best_step");
+        _elapsedBefore = TimeSpan.FromSeconds(r.Double("elapsed_seconds"));
     }
 }

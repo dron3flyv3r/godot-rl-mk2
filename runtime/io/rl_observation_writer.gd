@@ -3,7 +3,7 @@ extends RefCounted
 ## Collects one agent's observation row. The first episode fixes the layout (names, sizes); later
 ## rows must match it. No string-named overloads.
 ##
-## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped).
+## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped); a flag is 0 or 1.
 ## The row is the packed vector, then each tensor in write order.
 ##
 ## Sensors are written with add_sensor(): their keys' names get the sensor's node name in front
@@ -26,11 +26,14 @@ var tensor_values := PackedFloat32Array()
 var record_names := true
 ## The agent being observed for; sensors get it with their call.
 var agent: Node
-## While true, every vector value is also kept as given (before scaling) beside its key, for tools that show or
-## check what an agent observes.
+## While true, every value of the row is also kept as given (before scaling) with the range it is read against, for
+## tools that show or check what an agent observes. raw_* line up with `values`; raw_tensor_values with
+## `tensor_values` (each tensor's range is its key's). A value added as-is has an unbounded range.
 var inspect := false
 var raw_values := PackedFloat32Array()
-var raw_keys: Array[RLObservationKey] = []
+var raw_low := PackedFloat32Array()
+var raw_high := PackedFloat32Array()
+var raw_tensor_values := PackedFloat32Array()
 
 var _prefix := ""
 var _prefixes := PackedStringArray()
@@ -50,7 +53,9 @@ func clear() -> void:
 		tensor_names.resize(0)
 	if inspect:
 		raw_values.resize(0)
-		raw_keys.clear()
+		raw_low.resize(0)
+		raw_high.resize(0)
+		raw_tensor_values.resize(0)
 
 
 ## Writes a sensor (any node with the sensor protocol, either language) under its own name. A sensor already written
@@ -102,6 +107,8 @@ func add(key: RLObservationKey, value: Variant) -> void:
 ## Adds an unnamed value as-is (prototypes).
 func add_value(value: float) -> void:
 	values.append(value)
+	if inspect:
+		_inspected(value, -INF, INF)
 	if record_names:
 		names.append("")
 
@@ -118,12 +125,18 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 		tensor_names.append(_prefix + String(key.name))
 	for v in data:
 		tensor_values.append(_scaled(key, v))
+	if inspect:
+		raw_tensor_values.append_array(data)
 
 
 ## Values a C# sensor already scaled to -1..1. `value_names` has one name per value while record_names is true,
-## else it is empty.
-func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray()) -> void:
+## else it is empty. While inspect is true, `raw`, `low` and `high` give each value as the sensor was given it and
+## its range (without them the scaled values stand in, read against -1..1).
+func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), raw := PackedFloat32Array(),
+		low := PackedFloat32Array(), high := PackedFloat32Array()) -> void:
 	values.append_array(scaled)
+	if inspect:
+		_inspected_many(scaled, raw, low, high)
 	if not record_names:
 		return
 	if value_names.size() != scaled.size():
@@ -134,8 +147,10 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray()) 
 		names.append(_prefix + value_name)
 
 
-## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares.
-func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array) -> void:
+## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares; while inspect is true, `raw` is
+## the values as the sensor was given them.
+func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array,
+		raw := PackedFloat32Array()) -> void:
 	var key: RLObservationKey = _bridged_tensors.get(tensor_name)
 	if key == null or key.shape != shape:
 		key = RLObservationKey.tensor(StringName(tensor_name), shape)
@@ -147,6 +162,8 @@ func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: P
 	if record_names:
 		tensor_names.append(_prefix + tensor_name)
 	tensor_values.append_array(scaled)
+	if inspect:
+		raw_tensor_values.append_array(raw if raw.size() == scaled.size() else scaled)
 
 
 ## Floats in the row: the vector and every tensor.
@@ -166,13 +183,29 @@ func write_row(into: PackedFloat32Array, offset: int) -> void:
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 	values.append(_scaled(key, value) if _range_ok(key) else 0.0)
 	if inspect:
-		raw_values.append(value)
-		raw_keys.append(key)
+		_inspected(value, key.low, key.high)
 	if record_names:
 		names.append(_prefix + (String(key.name) if key.size == 1 else "%s/%d" % [key.name, component]))
 
 
+func _inspected(value: float, low: float, high: float) -> void:
+	raw_values.append(value)
+	raw_low.append(low)
+	raw_high.append(high)
+
+
+func _inspected_many(scaled: PackedFloat32Array, raw: PackedFloat32Array, low: PackedFloat32Array, high: PackedFloat32Array) -> void:
+	var given := raw.size() == scaled.size() and low.size() == scaled.size() and high.size() == scaled.size()
+	for i in scaled.size():
+		if given:
+			_inspected(raw[i], low[i], high[i])
+		else:
+			_inspected(scaled[i], -1.0, 1.0)
+
+
 func _scaled(key: RLObservationKey, value: float) -> float:
+	if not key.scaled:
+		return value
 	return clampf(2.0 * (value - key.low) / (key.high - key.low) - 1.0, -1.0, 1.0)
 
 

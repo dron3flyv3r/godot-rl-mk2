@@ -13,7 +13,8 @@ namespace GodotRL;
 /// -1..1 by its <see cref="ObservationKey{T}"/> as it is added; when the sensor returns, its values cross to the
 /// agent's writer in one call, with their names on the first row only. After that row a write builds no key names
 /// and reuses its buffers; what it allocates is the engine's own wrapper for the values it hands over (one
-/// <see cref="Variant"/> per crossing: one for the values, one more for each tensor).
+/// <see cref="Variant"/> per crossing: one for the values, one more for each tensor). While the agent's writer is
+/// inspected (the Agent dock, the scene check), each value also crosses as given with the range it is read against.
 /// </summary>
 public sealed class RLObservationWriter
 {
@@ -23,12 +24,16 @@ public sealed class RLObservationWriter
     readonly Dictionary<ObservationKey, TensorBuffer> _tensors = [];
     readonly Variant[] _valuesCall = new Variant[1];
     readonly Variant[] _namedValuesCall = new Variant[2];
+    readonly Variant[] _inspectedValuesCall = new Variant[5];
     readonly Variant[] _tensorCall = new Variant[3];
+    readonly Variant[] _inspectedTensorCall = new Variant[4];
     float[] _values = new float[16];
+    float[] _raw = new float[16], _low = new float[16], _high = new float[16];
     float[] _sent = [];
     string[] _sentNames = [];
     int _count;
     bool _recording;
+    bool _inspecting;
     GodotObject? _target;
 
     /// <summary>Adds one value of the key's type, scaled to -1..1 by the key's range.</summary>
@@ -37,6 +42,11 @@ public sealed class RLObservationWriter
         int size = key.ObservedSize;
         if (_count + size > _values.Length) Array.Resize(ref _values, Math.Max(_values.Length * 2, _count + size));
         key.Observe(value, _values.AsSpan(_count, size));
+        if (_inspecting)
+        {
+            if (_count + size > _raw.Length) GrowInspection(_count + size);
+            key.Inspect(value, _raw.AsSpan(_count, size), _low.AsSpan(_count, size), _high.AsSpan(_count, size));
+        }
         if (_recording) RecordNames(key.Name, size);
         _count += size;
     }
@@ -54,11 +64,14 @@ public sealed class RLObservationWriter
             return;
         }
         for (int i = 0; i < values.Length; i++) buffer.Values[i] = Math.Clamp(values[i], -1f, 1f);
-        _tensorCall[0] = buffer.Name;
-        _tensorCall[1] = Variant.From(buffer.Values);
-        _tensorCall[2] = buffer.Shape;
-        Send(RLContract.Sensor.Writer.AddScaledTensor, _tensorCall);
-        _tensorCall[1].Dispose();
+        var call = _inspecting ? _inspectedTensorCall : _tensorCall;
+        call[0] = buffer.Name;
+        call[1] = Variant.From(buffer.Values);
+        call[2] = buffer.Shape;
+        if (_inspecting) call[3] = Variant.From(values.ToArray());
+        Send(RLContract.Sensor.Writer.AddScaledTensor, call);
+        call[1].Dispose();
+        if (_inspecting) call[3].Dispose();
     }
 
     /// <summary>Starts a sensor's write into <paramref name="target"/>, the agent's GDScript writer.</summary>
@@ -66,6 +79,7 @@ public sealed class RLObservationWriter
     {
         _target = target;
         _recording = target.Get(RLContract.Sensor.Writer.RecordNames).AsBool();
+        _inspecting = target.Get(RLContract.Sensor.Writer.Inspect).AsBool();
         _count = 0;
         _names.Clear();
     }
@@ -75,6 +89,11 @@ public sealed class RLObservationWriter
     {
         if (_sent.Length != _count) _sent = new float[_count];
         Array.Copy(_values, _sent, _count);
+        if (_inspecting)
+        {
+            SendInspected();
+            return;
+        }
         if (!_recording)
         {
             _valuesCall[0] = Variant.From(_sent);
@@ -89,6 +108,29 @@ public sealed class RLObservationWriter
         Send(RLContract.Sensor.Writer.AddScaled, _namedValuesCall);
         _namedValuesCall[0].Dispose();
         _namedValuesCall[1].Dispose();
+    }
+
+    /// <summary>The values with their names (none once the layout is fixed), each as given and its range.</summary>
+    void SendInspected()
+    {
+        if (_sentNames.Length != (_recording ? _names.Count : 0)) _sentNames = new string[_recording ? _names.Count : 0];
+        if (_recording) _names.CopyTo(_sentNames);
+        var call = _inspectedValuesCall;
+        call[0] = Variant.From(_sent);
+        call[1] = Variant.From(_sentNames);
+        call[2] = Variant.CreateFrom(_raw.AsSpan(0, _count));
+        call[3] = Variant.CreateFrom(_low.AsSpan(0, _count));
+        call[4] = Variant.CreateFrom(_high.AsSpan(0, _count));
+        Send(RLContract.Sensor.Writer.AddScaled, call);
+        foreach (var argument in call) argument.Dispose();
+    }
+
+    void GrowInspection(int needed)
+    {
+        int size = Math.Max(_raw.Length * 2, needed);
+        Array.Resize(ref _raw, size);
+        Array.Resize(ref _low, size);
+        Array.Resize(ref _high, size);
     }
 
     void Send(StringName method, Variant[] arguments) => _target!.Call(method, arguments).Dispose();

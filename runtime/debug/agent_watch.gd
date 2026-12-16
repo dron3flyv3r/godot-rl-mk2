@@ -6,6 +6,7 @@ extends RefCounted
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 
 var agent: Node
 var _core: RefCounted
@@ -60,6 +61,8 @@ func fill(state: AgentState, link: Node) -> bool:
 	state.path = agent.get_path()
 	var behavior: RLBehavior = _core.behavior()
 	state.behavior = behavior.get_display_name() if behavior != null else ""
+	state.decision_period = _core.decision_period()
+	state.repeat_actions = _core.repeat_actions()
 	state.episode = _core.episode_count()
 	state.episode_step = _core.episode_steps()
 	state.episode_seconds = float(_episode_ticks) / Engine.physics_ticks_per_second
@@ -94,12 +97,23 @@ func _fill_observation(state: AgentState) -> void:
 	var count := writer.raw_values.size()
 	state.observation_names = writer.names.slice(0, count)
 	state.observation_raw = writer.raw_values
-	state.observation_low.resize(count)
-	state.observation_high.resize(count)
-	for i in count:
-		state.observation_low[i] = writer.raw_keys[i].low
-		state.observation_high[i] = writer.raw_keys[i].high
-	state.observation_scaled = _core.observation().slice(0, count)
+	state.observation_low = writer.raw_low
+	state.observation_high = writer.raw_high
+	var row := _core.observation() as PackedFloat32Array
+	state.observation_scaled = row.slice(0, count)
+	state.tensors.clear()
+	var offset := count
+	for i in writer.tensor_keys.size():
+		var key: RLObservationKey = writer.tensor_keys[i]
+		var tensor := ObservedTensor.new()
+		tensor.name = writer.tensor_names[i] if i < writer.tensor_names.size() else String(key.name)
+		tensor.shape = key.shape
+		tensor.low = key.low
+		tensor.high = key.high
+		tensor.raw = writer.raw_tensor_values.slice(offset - count, offset - count + key.size)
+		tensor.scaled = row.slice(offset, offset + key.size)
+		state.tensors.append(tensor)
+		offset += key.size
 
 
 func _fill_action(state: AgentState) -> void:

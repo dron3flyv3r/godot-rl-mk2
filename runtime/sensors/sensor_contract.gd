@@ -13,9 +13,10 @@ const WRITE := &"_rl_sensor_write"
 const AUTO_COLLECT := &"_rl_sensor_auto_collect"
 
 
-## Methods of RLObservationWriter a C# sensor calls: its values already scaled to -1..1, with their names while the
-## layout is being recorded.
+## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while
+## RECORD_NAMES, and each value as given with its range while INSPECT.
 class Writer:
 	const ADD_SCALED := &"add_scaled"
 	const ADD_SCALED_TENSOR := &"add_scaled_tensor"
 	const RECORD_NAMES := &"record_names"
+	const INSPECT := &"inspect"

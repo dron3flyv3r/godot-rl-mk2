@@ -48,5 +48,25 @@ public sealed class ObservationKey<T> where T : unmanaged
     /// <summary>Writes the scaled value into <paramref name="into"/>, which holds <see cref="ObservedSize"/> floats. Allocation-free.</summary>
     public void Observe(in T value, Span<float> into) => _kind.Observe(value, Slot, into);
 
+    /// <summary>
+    /// For tools that show what an agent observes: each of the <see cref="ObservedSize"/> floats as the value gave it and
+    /// the range it is read against. A box value gives its components and the declared range (infinite ends without
+    /// one); a one-hot or a kind's own observed form gives the observed floats, 0..1 for a discrete space, else -1..1.
+    /// </summary>
+    public void Inspect(in T value, Span<float> raw, Span<float> low, Span<float> high)
+    {
+        var space = Slot.Space;
+        if (!space.IsDiscrete && ObservedSize == Slot.Size)
+        {
+            _kind.Encode(value, Slot, raw);
+            low[..Slot.Size].Fill(space.IsBounded ? space.Low : float.NegativeInfinity);
+            high[..Slot.Size].Fill(space.IsBounded ? space.High : float.PositiveInfinity);
+            return;
+        }
+        Observe(value, raw);
+        low[..ObservedSize].Fill(space.IsDiscrete ? 0f : -1f);
+        high[..ObservedSize].Fill(1f);
+    }
+
     public override string ToString() => Name;
 }

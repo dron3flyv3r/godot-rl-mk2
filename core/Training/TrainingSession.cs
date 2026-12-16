@@ -65,6 +65,7 @@ public sealed class TrainingSession : IDisposable
             RLLog.Report(new Diagnostic(Severity.Warning, BudgetConflict, context.Behavior,
                 $"The session's budget ({budget:N0} steps) and the trainer context's ({trainerBudget:N0}) differ; the session's is used."));
 
+        if (options.Folder is not null) AddRunSections(callbacks, context.Behavior, factory);
         var problems = new DiagnosticList();
         callbacks.Check(problems);
         Ranking = options.Ranking ?? callbacks.First<IProgressRanking>() ?? new DefaultRanking(byStage: options.Curriculum?.StageCount > 0);
@@ -357,6 +358,16 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>Every callback that is an <see cref="IRunJsonSection"/> writes its section into run.json.</summary>
+    /// <summary>
+    /// A session that writes a run folder describes its run and its progress in run.json, whoever drives it; a caller's own
+    /// <see cref="RunDescription"/> or <see cref="RunProgress"/> (with a run name, scene or seed) is kept.
+    /// </summary>
+    static void AddRunSections(CallbackList callbacks, string behavior, ITrainerFactory factory)
+    {
+        if (callbacks.First<RunDescription>() is null) callbacks.Add(new RunDescription(behavior) { Algorithm = factory as AlgorithmConfig });
+        if (callbacks.First<RunProgress>() is null) callbacks.Add(new RunProgress());
+    }
+
     void DescribeSections()
     {
         if (Options.Folder is not { } folder) return;

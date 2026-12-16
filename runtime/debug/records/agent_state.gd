@@ -1,11 +1,16 @@
 @tool
 extends RefCounted
 ## One agent as the Agent dock shows it, filled by agent_watch.gd. The observation arrays line up value by value
-## (the vector part of the row); the source arrays line up source by source; mask_names name each mask entry
-## ("field/choice"). Preloaded, no class_name.
+## (the vector part of the row, its sensors' values included); tensors holds each tensor input; the source arrays
+## line up source by source; mask_names name each mask entry ("field/choice"). Preloaded, no class_name.
+
+const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 
 var path := NodePath()
 var behavior := ""
+## Physics ticks between the agent's decisions (its own or its behavior's), and whether it repeats its action between them.
+var decision_period := 1
+var repeat_actions := false
 ## Episodes this agent began, its steps in this one and their game time in seconds.
 var episode := 0
 var episode_step := 0
@@ -21,6 +26,7 @@ var observation_raw := PackedFloat32Array()
 var observation_low := PackedFloat32Array()
 var observation_high := PackedFloat32Array()
 var observation_scaled := PackedFloat32Array()
+var tensors: Array[ObservedTensor] = []
 var action_names := PackedStringArray()
 var action_values := PackedFloat32Array()
 var mask_names := PackedStringArray()

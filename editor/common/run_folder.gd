@@ -109,18 +109,18 @@ func reload() -> bool:
 		return false
 	_json = data
 	status = _enum_of(RunStatus, _json.get(StatusKeys.STATUS, ""), RunStatus.RUNNING)
-	updated = String(_json.get(StatusKeys.UPDATED, ""))
+	updated = _text(_json, StatusKeys.UPDATED, "")
 	finish_reason = _enum_of(SessionStatus.FinishKind, _json[StatusKeys.FINISH_REASON], null) if _json.has(StatusKeys.FINISH_REASON) else null
-	finished_by = String(_json.get(StatusKeys.FINISHED_BY, ""))
-	finished_detail = String(_json.get(StatusKeys.FINISHED_DETAIL, ""))
+	finished_by = _text(_json, StatusKeys.FINISHED_BY, "")
+	finished_detail = _text(_json, StatusKeys.FINISHED_DETAIL, "")
 	var run := section(RunKeys.SECTION)
-	run_name = String(run.get(RunKeys.NAME, path.get_base_dir().get_file()))
-	behavior = String(run.get(RunKeys.BEHAVIOR, path.get_file()))
-	scene = String(run.get(RunKeys.SCENE, ""))
+	run_name = _text(run, RunKeys.NAME, path.get_base_dir().get_file())
+	behavior = _text(run, RunKeys.BEHAVIOR, path.get_file())
+	scene = _text(run, RunKeys.SCENE, "")
 	seed = _whole_or_null(run.get(RunKeys.SEED))
-	started = String(run.get(RunKeys.STARTED, ""))
-	algorithm = String(run.get(RunKeys.ALGORITHM, ""))
-	algorithm_label = String(run.get(RunKeys.ALGORITHM_LABEL, algorithm))
+	started = _text(run, RunKeys.STARTED, "")
+	algorithm = _text(run, RunKeys.ALGORITHM, "")
+	algorithm_label = _text(run, RunKeys.ALGORITHM_LABEL, algorithm)
 	algorithm_settings = run.get(RunKeys.ALGORITHM_SETTINGS, {})
 	var progress := section(ProgressKeys.SECTION)
 	steps = int(progress.get(ProgressKeys.STEPS, 0))
@@ -219,11 +219,19 @@ static func _number_between(file: String, prefix: String, suffix: String) -> Var
 	return int(digits) if digits.is_valid_int() else null
 
 
+## A text value of run.json; JSON null (a value left unknown) reads as the fallback.
+static func _text(data: Dictionary, key: String, fallback := "") -> String:
+	var value: Variant = data.get(key)
+	return fallback if value == null else String(value)
+
+
 static func _whole_or_null(value: Variant) -> Variant:
 	return int(value) if value != null else null
 
 
 ## The enum value whose snake_case id (as C# RunFolder.IdOf writes it) is `id`.
 static func _enum_of(names: Dictionary, id: Variant, fallback: Variant) -> Variant:
+	if id == null:
+		return fallback
 	var key := String(id).to_upper()
 	return names[key] if names.has(key) else fallback

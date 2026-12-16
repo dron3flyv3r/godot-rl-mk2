@@ -1,9 +1,9 @@
 extends RefCounted
 ## One object per built-in value kind id (float, int, bool, enum, vector2, vector3), the twin of the
 ## C# ValueKind descriptors. Each encodes a script value to flat floats and back, observes it, reads it
-## from plain data, checks it against the field's space and formats it. The ids come from
-## RLCatalog.VALUE_KINDS: find() builds its table from that list, and a parity test checks that every
-## catalog id has an object here and nothing else does. Preloaded, no class_name.
+## from plain data, checks it against the field's space and formats it. find() builds its table from the
+## classes here built on Kind (no list); a parity test checks that every RLCatalog.VALUE_KINDS id has an
+## object here and nothing else does. Preloaded, no class_name.
 
 const OUT_OF_RANGE := &"field.out_of_range"
 const BAD_DATA := &"field.bad_data"
@@ -285,33 +285,33 @@ class Vector3Kind:
 		return Vector3(values[offset], values[offset + 1], values[offset + 2])
 
 
-## The kind objects by catalog id. find() reads only the ids RLCatalog.VALUE_KINDS lists.
-const _KINDS := {
-	&"float": FloatKind,
-	&"int": IntKind,
-	&"bool": BoolKind,
-	&"enum": EnumKind,
-	&"vector2": Vector2Kind,
-	&"vector3": Vector3Kind,
-}
+const SCRIPT := "res://addons/godot_rl/runtime/io/value_kinds.gd"
 
+## The kind objects by id: every class of this file built on Kind, found once.
 static var _by_id := {}
 
 
-## The built-in kind with this id; null for an id the catalog does not list.
+## The built-in kind with this id; null for an id no kind here has.
 static func find(id: StringName) -> Kind:
-	if _by_id.is_empty():
-		for catalog_id: StringName in RLCatalog.VALUE_KINDS:
-			if _KINDS.has(catalog_id):
-				_by_id[catalog_id] = _KINDS[catalog_id].new()
-			else:
-				push_error("value_kinds.gd has no object for the catalog's value kind '%s'." % catalog_id)
+	_discover()
 	return _by_id.get(id)
 
 
 ## The ids this file has objects for (the parity test compares them with RLCatalog.VALUE_KINDS).
 static func ids() -> Array[StringName]:
+	_discover()
 	var result: Array[StringName] = []
-	for id: StringName in _KINDS:
-		result.append(id)
+	result.assign(_by_id.keys())
 	return result
+
+
+static func _discover() -> void:
+	if not _by_id.is_empty():
+		return
+	for member: Variant in (load(SCRIPT) as Script).get_script_constant_map().values():
+		if member is GDScript and (member as GDScript).get_base_script() == Kind:
+			var kind: Kind = member.new()
+			_by_id[kind.id] = kind
+	for catalog_id: StringName in RLCatalog.VALUE_KINDS:
+		if not _by_id.has(catalog_id):
+			push_error("value_kinds.gd has no object for the catalog's value kind '%s'." % catalog_id)

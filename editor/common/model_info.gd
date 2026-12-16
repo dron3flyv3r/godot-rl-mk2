@@ -3,7 +3,8 @@ extends RefCounted
 ## What the editor shows about a model file: where it came from (the origin a training run writes into every model,
 ## OriginKeys; a model of an unnamed run in its run folder is known by the folder), which runtimes have checked it (C#: the run verified the file before writing it; GDScript: checked
 ## here by building the GDScript policy and running it once), what it expects (observation size and names, action
-## branches), its network (layers and weight count) and all of its metadata. used_by() finds the project's files
+## branches), how it was trained to be played (its decision period), its network (layers and weight count) and all of
+## its metadata. used_by() finds the project's files
 ## that use it. read() returns null with problems for a file that cannot be read. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
@@ -32,6 +33,8 @@ var csharp_verified := false
 var gdscript_verified := false
 ## Why the GDScript runtime cannot run it; empty when it can.
 var gdscript_problems: Array[RLDiagnostic] = []
+## Physics ticks between two decisions the model was trained at; null when the model does not say.
+var decision_period: Variant = null
 var observation_size := 0
 var observation_names := PackedStringArray()
 var actions: Array[RLActionBranch] = []
@@ -60,6 +63,7 @@ func _describe(model_: RLModel) -> void:
 	origin_steps = int(metadata[OriginKeys.STEPS]) if metadata.has(OriginKeys.STEPS) else null
 	origin_reward = float(metadata[OriginKeys.REWARD]) if metadata.has(OriginKeys.REWARD) else null
 	csharp_verified = metadata.get(OriginKeys.VERIFIED_BY, "") == OriginKeys.C_SHARP_RUNTIME
+	decision_period = header.training.decision_period if header.training != null else null
 	observation_size = header.observation_size
 	observation_names = header.observation_names
 	actions = header.branches()

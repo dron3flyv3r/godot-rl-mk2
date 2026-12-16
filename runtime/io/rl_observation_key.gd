@@ -1,6 +1,6 @@
 class_name RLObservationKey
 extends RefCounted
-## A typed observation: name, size and declared range (values are scaled to -1..1 from it).
+## A typed observation: name, size and declared range (values are scaled to -1..1 from it, except a flag's).
 ## Declare once as a static var on the agent; pass to RLObservationWriter.add(), or for a tensor key
 ## (its own network input, e.g. an image for a conv encoder) to RLObservationWriter.add_tensor().
 
@@ -12,14 +12,19 @@ var low := -1.0
 var high := 1.0
 ## Value kind id from the catalog ("float", "bool", "vector2", ...).
 var kind: StringName = &"float"
+## False: the value is observed as given, not scaled from the range (a flag's 0 or 1, as a C# bool key observes it).
+var scaled := true
 
 
 static func scalar(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey:
 	return _make(name_, &"float", 1, low_, high_)
 
 
+## Observed as 0 or 1.
 static func flag(name_: StringName) -> RLObservationKey:
-	return _make(name_, &"bool", 1, 0.0, 1.0)
+	var key := _make(name_, &"bool", 1, 0.0, 1.0)
+	key.scaled = false
+	return key
 
 
 static func vector2(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey:

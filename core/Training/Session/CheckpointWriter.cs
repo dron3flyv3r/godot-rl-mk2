@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using GodotRL.Models;
+using GodotRL.State;
+
+namespace GodotRL.Training.Session;
+
+/// <summary>
+/// Writes the session's state tree through <see cref="CheckpointFile"/> as <c>checkpoints/update_&lt;n&gt;.rlckpt</c>;
+/// prunes to <see cref="Keep"/> files (fewer than 1: keeps all); resumes from the newest one.
+/// </summary>
+public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep)
+{
+    public static readonly Diagnostics.DiagnosticCode NothingToResume = new("checkpoint.none");
+    const string Prefix = "update_";
+    const string Extension = ".rlckpt";
+
+    public RunFolder Folder { get; } = folder;
+    public StateTree State { get; } = state;
+    public int Keep { get; } = keep;
+
+    public static string NameOf(int update) => Prefix + update.ToString(CultureInfo.InvariantCulture) + Extension;
+
+    public string Write(int update, PolicySignature signature)
+    {
+        string path = System.IO.Path.Combine(Folder.Path, RunFolder.Checkpoints, NameOf(update));
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        CheckpointFile.Write(path, State, signature);
+        Prune();
+        return path;
+    }
+
+    public bool TryResume(PolicySignature signature, Diagnostics.DiagnosticList diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        var saved = Saved();
+        if (saved.Count == 0)
+        {
+            diagnostics.Error(NothingToResume, Folder.Path, "The run has no checkpoint to resume from.");
+            return false;
+        }
+        var found = CheckpointFile.Read(saved[^1].Path, State, signature);
+        diagnostics.AddRange(found);
+        return !found.HasErrors;
+    }
+
+    /// <summary>The checkpoint files, oldest first.</summary>
+    public IReadOnlyList<(int Update, string Path)> Saved()
+    {
+        var saved = new List<(int, string)>();
+        string folder = System.IO.Path.Combine(Folder.Path, RunFolder.Checkpoints);
+        if (!Directory.Exists(folder)) return saved;
+        foreach (var path in Directory.GetFiles(folder, Prefix + "*" + Extension))
+        {
+            string number = System.IO.Path.GetFileNameWithoutExtension(path)[Prefix.Length..];
+            if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out int update)) saved.Add((update, path));
+        }
+        saved.Sort((a, b) => a.Item1.CompareTo(b.Item1));
+        return saved;
+    }
+
+    void Prune()
+    {
+        if (Keep < 1) return;
+        var saved = Saved();
+        for (int i = 0; i < saved.Count - Keep; i++) File.Delete(saved[i].Path);
+    }
+}

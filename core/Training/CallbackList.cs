@@ -3,48 +3,10 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
-using GodotRL.Algorithms;
-using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
-using GodotRL.Distributed;
-using GodotRL.Keys;
 
 namespace GodotRL.Training;
-
-/// <summary>Where a single-answer contract must have one answer.</summary>
-public enum ExclusiveScope : byte { Behavior, Scene }
-
-/// <summary>Marks a single-answer interface: two callbacks or modules answering it is a diagnostic.</summary>
-[AttributeUsage(AttributeTargets.Interface)]
-public sealed class ExclusiveAttribute(string what, ExclusiveScope scope = ExclusiveScope.Behavior) : Attribute
-{
-    public string What { get; } = what;
-    public ExclusiveScope Scope { get; } = scope;
-}
-
-/// <summary>A hook into a session. Override only the hooks you need; others cost nothing.</summary>
-public abstract class TrainingCallback
-{
-    public virtual void OnTrainingStarted(TrainingContext ctx) { }
-    /// <summary>The place to change knobs.</summary>
-    public virtual void BeforeUpdate(TrainingContext ctx) { }
-    public virtual void AfterUpdate(in UpdateInfo update, TrainingContext ctx) { }
-    public virtual void OnEpisodeEnded(in EpisodeSummary episode, TrainingContext ctx) { }
-    public virtual void OnMetrics(MetricFrame frame, TrainingContext ctx) { }
-    public virtual void OnProgress(in ProgressReading progress, TrainingContext ctx) { }
-    public virtual void OnStageChanged(StageRef stage, TrainingContext ctx) { }
-    /// <summary>After a checkpoint file was written (the Academy writes its run state beside it).</summary>
-    public virtual void OnCheckpoint(int update, string path, TrainingContext ctx) { }
-    /// <summary>About once a second of wall time, never during an update.</summary>
-    public virtual void OnPoll(TrainingContext ctx) { }
-    /// <summary>
-    /// Before the session writes a model file (the run's model, a best model, a stage's completion model, the final
-    /// one): add header metadata keys (a curriculum writes its lesson). Starts empty for every file.
-    /// </summary>
-    public virtual void OnExport(IDictionary<string, string> metadata, TrainingContext ctx) { }
-    public virtual void OnFinished(FinishReason why, TrainingContext ctx) { }
-}
 
 /// <summary>
 /// Callbacks in order, one array per overridden hook; checks exclusive contracts once.
@@ -321,55 +283,4 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
 
     static Diagnostic Problem(Hook hook, Entry entry, Exception e) =>
         new(Severity.Error, FinishReason.CallbackFailed, entry.Label, $"{HookMethods[(int)hook]} threw {e.GetType().Name}: {e.Message}");
-}
-
-/// <summary>One per session, reused across calls; reads through to the session.</summary>
-public sealed class TrainingContext
-{
-    readonly TrainingSession _session;
-    ModuleRouter? _localMessages;
-    CallbackList.Entry? _current;
-
-    internal TrainingContext(TrainingSession session) => _session = session;
-
-    public string Behavior => _session.Behavior;
-    public TrainingClock Clock => _session.Clock;
-    /// <summary>The run's step budget; <see cref="long.MaxValue"/> when it has none.</summary>
-    public long StepBudget => _session.Options.TotalSteps ?? long.MaxValue;
-    public TimeSpan Elapsed => _session.Elapsed;
-    public bool IsPreflight => _session.IsPreflight;
-    public StageRef Stage => _session.Options.Curriculum?.Stage ?? StageRef.None;
-    public int StageCount => _session.Options.Curriculum?.StageCount ?? 0;
-    /// <summary>No curriculum, or no stages: always true.</summary>
-    public bool IsInFinalStage(StageRef stage) =>
-        _session.Options.Curriculum is not { StageCount: > 0 } driver || driver.IsFinalStage(stage);
-    /// <summary>The current stage's recent episodes.</summary>
-    public EpisodeWindow Episodes => _session.ProgressWindow;
-    public ProgressReading? LastProgress => _session.LastProgress;
-    public TrainedPolicy Policy => _session.Policy;
-
-    public KnobControl<T> Knob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> =>
-        TryKnob(knob) ?? throw DiagnosticException.Of(KnobSet.NotOffered, knob.Name,
-            $"{_session.Trainer?.GetType().Name ?? "The trainer"} offers no knob '{knob.Name}'.");
-
-    public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => _session.Trainer?.TryKnob(knob);
-    public LossGroup? TryLossGroup(LossGroupKey key) => _session.Trainer?.TryLossGroup(key);
-    /// <summary>Module traffic across processes (<see cref="SessionOptions.Messages"/>; a local router in one process).</summary>
-    public ModuleRouter Messages => _session.Options.Messages ?? (_localMessages ??= new ModuleRouter(ProcessRole.Local));
-    /// <summary>The run folder; null when the session writes nothing (an outside logger writes next to the run here).</summary>
-    public Session.RunFolder? Folder => IsPreflight ? null : _session.Options.Folder;
-    /// <summary>A metric for the next update's frame (no table version: it never feeds a curriculum).</summary>
-    public void Record(Metric metric, float value) => _session.Record(metric, value, TableVersion.None);
-    /// <summary>Ends the run; <c>By</c> is the calling callback's label.</summary>
-    public void Finish(FinishKind kind, string detail = "") =>
-        _session.RequestFinish(new FinishReason(kind, detail, _current?.Label, _current?.Callback.GetType().Name));
-    public void RequestCheckpoint() => _session.RequestCheckpoint();
-
-    internal bool IsLive => _session.IsActive;
-    internal ErrorPolicy Errors => IsPreflight ? ErrorPolicy.Collect : _session.Callbacks.Policy;
-    internal void Enter(CallbackList.Entry entry) => _current = entry;
-    internal void Leave() => _current = null;
-
-    internal void FailedBy(CallbackList.Entry entry, Diagnostic problem) =>
-        _session.Finish(new FinishReason(FinishKind.Failed, problem.ToString(), entry.Label, entry.Callback.GetType().Name));
 }

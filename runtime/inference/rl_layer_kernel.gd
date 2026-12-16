@@ -6,6 +6,9 @@ extends RefCounted
 ## extending this one: layer_kernels.gd finds it through the global class list.
 
 var output_size := 0
+## The output's per-row shape when it is not flat (a convolution's [height, width, filters]); empty means
+## [output_size]. The next kernels read it as their input_shapes.
+var output_shape := PackedInt32Array()
 
 var _output := PackedFloat64Array()
 

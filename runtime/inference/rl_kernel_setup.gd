@@ -1,10 +1,13 @@
 class_name RLKernelSetup
 extends RefCounted
-## What a layer kernel is set up with: the node's dictionary, its input sizes, its weights by name.
+## What a layer kernel is set up with: the node's dictionary, its input sizes and shapes, its weights by name.
 ## A kernel that cannot run the node calls fail(); the graph then reports it and is not built.
 
 var node := {}
 var input_sizes := PackedInt32Array()
+## Each input's per-row shape ([height, width, channels] for a grid, [size] for a flat input); its product is the
+## matching input_sizes entry. Twin of KernelContext.Inputs.
+var input_shapes: Array[PackedInt32Array] = []
 var model: RLModel
 var diagnostics: Array[RLDiagnostic] = []
 var failed := false

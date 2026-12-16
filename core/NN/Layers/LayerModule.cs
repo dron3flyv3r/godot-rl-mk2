@@ -27,7 +27,7 @@ public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule 
     protected static DiagnosticException Problem(string message) => DiagnosticException.Of(BadInput, "", message);
 }
 
-/// <summary>A memory layer written as a module. Seam for memory layers; none is built in yet.</summary>
+/// <summary>A memory layer written as a module (the built-in ones: <see cref="Lstm"/>, <see cref="Gru"/>).</summary>
 public abstract class RecurrentLayerModule<TSettings>(TSettings settings) : Module where TSettings : LayerSettings
 {
     public TSettings Settings { get; } = settings;

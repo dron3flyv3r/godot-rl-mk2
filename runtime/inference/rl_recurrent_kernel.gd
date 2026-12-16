@@ -2,7 +2,7 @@
 class_name RLRecurrentKernel
 extends RLLayerKernel
 ## A memory layer's GDScript kernel (twin of GodotRL.Inference.IRecurrentKernel): reads each row's
-## state and leaves the next state in next_state(). No memory layer is built in yet.
+## state and leaves the next state in next_state(). The built-in ones: lstm and gru (memory_kernels.gd).
 
 
 @abstract func state_size() -> int

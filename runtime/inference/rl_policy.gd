@@ -8,6 +8,7 @@ var graph: RLKernelGraph
 var layout: RLActionLayout
 
 var _actions := PackedFloat32Array()
+var _fresh_state := PackedFloat64Array()
 
 
 static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
@@ -57,6 +58,8 @@ func act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, de
 	return _actions
 
 
-## The policy head's parameter rows (logits, means and log stds), for goldens and previews.
+## The policy head's parameter rows (logits, means and log stds), for goldens and previews; memory starts fresh.
 func parameters(observations: PackedFloat32Array, rows: int) -> PackedFloat64Array:
-	return graph.run(observations, rows)
+	if graph.state_size > 0 and _fresh_state.size() != rows * graph.state_size:
+		_fresh_state = graph.reset_state(rows)
+	return graph.run(observations, rows, _fresh_state)

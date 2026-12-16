@@ -78,12 +78,12 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
             using var noGrad = Autograd.NoGrad();
             var module = Build(settings, inputs);
             int parameters = module.ParameterCount();
-            if (module is not TensorModule layer)
-                return new LayerReport(null, parameters, StateSizeOf(module), summary, diagnostics);
             var batch = new Tensor[inputs.Count];
             for (int i = 0; i < batch.Length; i++) batch[i] = Tensor.Zeros(Batched(inputs[i]));
-            var output = layer.Forward(batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch));
-            return new LayerReport(Shape.Of(output.Shape[1..]), parameters, 0, summary, diagnostics);
+            var x = batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch);
+            int stateSize = StateSizeOf(module);
+            var output = module is TensorModule layer ? layer.Forward(x) : StepOnce(module, x, stateSize);
+            return new LayerReport(Shape.Of(output.Shape[1..]), parameters, stateSize, summary, diagnostics);
         }
         catch (DiagnosticException e)
         {
@@ -110,6 +110,22 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
             if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(RecurrentLayerModule<>))
                 return (int)t.GetProperty(nameof(RecurrentLayerModule<LayerSettings>.StateSize))!.GetValue(module)!;
         return 0;
+    }
+
+    /// <summary>A memory module's output for one step from a zero state (its <c>Step</c>, found by reflection: build time only).</summary>
+    static Tensor StepOnce(Module module, LayerInputs x, int stateSize)
+    {
+        var step = module.GetType().GetMethod(nameof(RecurrentLayerModule<LayerSettings>.Step))!;
+        object?[] args = [x, Tensor.Zeros(AnalyzeRows, stateSize), null, default(ForwardContext)];
+        try
+        {
+            return (Tensor)step.Invoke(module, args)!;
+        }
+        catch (TargetInvocationException e) when (e.InnerException is { } inner)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(inner).Throw();
+            throw;
+        }
     }
 
     public override Module Build(LayerSettings settings, ShapeList inputs)

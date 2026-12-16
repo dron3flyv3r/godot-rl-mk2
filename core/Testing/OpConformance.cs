@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Devices;
 using GodotRL.Seeding;
 using GodotRL.Tensors;
@@ -145,6 +146,12 @@ public static class OpConformance
     }
 }
 
+/// <summary>Reference cases of a family of built-in ops, found by <see cref="BuiltinCases"/> (no list to add them to).</summary>
+internal interface IBuiltinOpCases
+{
+    IEnumerable<OpCase> Cases();
+}
+
 /// <summary>The reference case of every op in <see cref="Ops"/>.</summary>
 internal static class BuiltinCases
 {
@@ -238,10 +245,18 @@ internal static class BuiltinCases
                 return o;
             }),
         };
+        foreach (var source in CaseSources()) cases.AddRange(source.Cases());
         var byOp = new Dictionary<OpKind, OpCase>();
         foreach (var c in cases) byOp.Add(c.Op, c);
         return byOp;
     }
+
+    /// <summary>Every <see cref="IBuiltinOpCases"/> class of the core, in name order: an op family's cases live next to it.</summary>
+    static IEnumerable<IBuiltinOpCases> CaseSources() =>
+        typeof(BuiltinCases).Assembly.GetTypes()
+            .Where(t => typeof(IBuiltinOpCases).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .Select(t => (IBuiltinOpCases)Activator.CreateInstance(t, nonPublic: true)!);
 
     static OpCase Map(OpKind op, InputDomain domain, Func<double, double> reference, OpArgs args = default) =>
         new(op, [Matrix], [domain], t => t[0].Map(op, args), x =>

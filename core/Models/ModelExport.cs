@@ -226,7 +226,7 @@ public static class ModelExport
     /// <summary>
     /// Runs <paramref name="cases"/> through the file on the C# runtime and through the training forward pass (the
     /// file's observation fragment nodes as training layers, then <paramref name="policy"/>), comparing the policy
-    /// parameter rows and the deterministic actions with the masks applied. A difference is <c>export.mismatch</c>.
+    /// parameter rows and the deterministic actions with the masks applied; memory starts fresh. A difference is <c>export.mismatch</c>.
     /// </summary>
     public static VerifyReport Verify(ModelFile model, PolicyModel policy, VerifyCases cases)
     {
@@ -256,7 +256,9 @@ public static class ModelExport
             worst.Offer(parameters[i], expected[i], $"parameters[{i % layout.ParameterSize}]", i / layout.ParameterSize);
 
         var actions = new float[rows * layout.ValueSize];
-        runtime.Act(observations, masks, [], [], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
+        var freshState = new float[rows * runtime.StateSize];
+        runtime.Graph.ResetState(freshState, rows);
+        runtime.Act(observations, masks, freshState, new float[freshState.Length], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
         var expectedActions = TrainingActions(layout, expected, masks, rows);
         for (int r = 0; r < rows; r++)
             foreach (var slot in layout.Slots)
@@ -362,7 +364,9 @@ public static class ModelExport
         var parameters = new float[rows * layout.ParameterSize];
         runtime.Parameters(observations, rows, parameters);
         var actions = new float[rows * layout.ValueSize];
-        runtime.Act(observations, masks, [], [], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
+        var freshState = new float[rows * runtime.StateSize];
+        runtime.Graph.ResetState(freshState, rows);
+        runtime.Act(observations, masks, freshState, new float[freshState.Length], rows, ActMode.Deterministic, new Rng(cases.Seed), actions);
         model.Write(GoldenWriter.ModelPath(path));
         GoldenWriter.Write(path, model, observations, masks, rows, parameters, actions, GoldenTolerance);
     }

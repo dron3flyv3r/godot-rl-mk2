@@ -1,11 +1,18 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 
 namespace GodotRL.Keys;
 
 /// <summary>
 /// The only route from a name back to a declared key, for file readers, wire decoders and the
-/// GDScript and editor bridges. Built once by scanning <c>static readonly</c> key fields.
+/// GDScript and editor bridges. Built once by scanning <c>static readonly</c> key fields (and the keys
+/// derived from them: <c>knob/…</c>, <c>reward/…</c>, <c>head/…</c>, <c>setting/…</c>).
 /// </summary>
 public static class KeyIndex
 {
@@ -13,18 +20,122 @@ public static class KeyIndex
     public static readonly DiagnosticCode ConflictingDeclaration = new("key.conflicting_declaration");
     public static readonly DiagnosticCode MissingOwner = new("key.missing_owner");
 
-    public static DiagnosticList Problems => throw new NotImplementedException();
+    static readonly object Gate = new();
+    static volatile Snapshot? _snapshot;
+    static readonly ConcurrentDictionary<string, Metric> RuntimeMetrics = new(StringComparer.Ordinal);
+    static readonly ConcurrentDictionary<string, RewardSource> RuntimeRewardSources = new(StringComparer.Ordinal);
+
+    static KeyIndex() => AppDomain.CurrentDomain.AssemblyLoad += (_, e) =>
+    {
+        if (e.LoadedAssembly.IsDefined(typeof(GodotRLExtensionAttribute))) _snapshot = null;
+    };
+
+    /// <summary>Everything the last scan found wrong.</summary>
+    public static DiagnosticList Problems => Current.Problems;
 
     /// <summary>The declared key of kind <typeparamref name="TKey"/> with this name, or null.</summary>
-    public static TKey? Find<TKey>(string name) where TKey : Key => throw new NotImplementedException();
+    public static TKey? Find<TKey>(string name) where TKey : Key => Current.Find<TKey>(name);
 
     /// <summary>
     /// The declared metric, or an undeclared one created once and cached by name: in
     /// <paramref name="groupIfUndeclared"/> (a <c>metrics.bin</c> reader passes the header's group).
     /// Metrics built at run time (<c>param/&lt;field&gt;</c> of a curriculum, <c>game/…</c>) resolve here too.
+    /// An invalid name is a <see cref="DiagnosticException"/> with <see cref="InvalidName"/>.
     /// </summary>
-    public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared = MetricGroup.Game) => throw new NotImplementedException();
+    public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared = MetricGroup.Game) =>
+        Find<Metric>(name) ?? RuntimeMetrics.GetOrAdd(name, static (n, group) => Checked(n, () => new Metric(n, group)), groupIfUndeclared);
 
     /// <summary>The declared reward source, or an undeclared one cached by name (episode summaries off the wire, GDScript sources).</summary>
-    public static RewardSource ResolveRewardSource(string name) => throw new NotImplementedException();
+    public static RewardSource ResolveRewardSource(string name) =>
+        Find<RewardSource>(name) ?? RuntimeRewardSources.GetOrAdd(name, static n => Checked(n, () => new RewardSource(n)));
+
+    /// <summary>A private index over explicit types (tests that need conflicting or badly named declarations).</summary>
+    internal static Snapshot BuildFrom(IEnumerable<Type> types) => Build(types);
+
+    static T Checked<T>(string name, Func<T> create) where T : Key
+    {
+        try { return create(); }
+        catch (ArgumentException e) { throw DiagnosticException.Of(InvalidName, name, e.Message); }
+    }
+
+    static Snapshot Current
+    {
+        get
+        {
+            var s = _snapshot;
+            if (s is not null) return s;
+            lock (Gate)
+            {
+                s = _snapshot ?? Build(Catalog.ExtensionTypes(exportedOnly: false));
+                _snapshot = s;
+                return s;
+            }
+        }
+    }
+
+    static Snapshot Build(IEnumerable<Type> types)
+    {
+        var problems = new DiagnosticList();
+        var byName = new Dictionary<string, List<Key>>(StringComparer.Ordinal);
+        var declaredBy = new Dictionary<Key, string>(ReferenceEqualityComparer.Instance);
+
+        foreach (var type in types.Where(t => !t.IsGenericTypeDefinition).OrderBy(t => t.FullName, StringComparer.Ordinal))
+            foreach (var field in KeyFieldsOf(type))
+            {
+                string where = $"{type.FullName}.{field.Name}";
+                Key? key;
+                try { key = (Key?)field.GetValue(null); }
+                catch (Exception e)
+                {
+                    problems.Error(InvalidName, where, Inner(e).Message);
+                    continue;
+                }
+                if (key is null) continue;
+                if (!Catalog.IsBuiltinType(type) && !key.IsGameFacing && !KeyName.HasOwner(key.Name))
+                    problems.Warn(MissingOwner, where,
+                        $"'{key.Name}' is declared outside the plugin; give it an owner ('lab.{key.Name}') so it cannot clash.");
+                Add(key, where, reportConflict: !key.IsGameFacing);
+                foreach (var derived in key.DerivedKeys) Add(derived, where, reportConflict: false);
+            }
+
+        return new Snapshot(byName.ToFrozenDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal), problems);
+
+        void Add(Key key, string where, bool reportConflict)
+        {
+            if (!byName.TryGetValue(key.Name, out var keys)) byName[key.Name] = keys = new List<Key>(1);
+            foreach (var known in keys)
+            {
+                if (ReferenceEquals(known, key)) return;
+                if (known.GetType() != key.GetType()) continue;
+                if (reportConflict)
+                    problems.Error(ConflictingDeclaration, where,
+                        $"{key.GetType().Name} '{key.Name}' is also declared by {declaredBy[known]}; declare it once and share it.");
+                return;
+            }
+            keys.Add(key);
+            declaredBy[key] = where;
+        }
+    }
+
+    static IEnumerable<FieldInfo> KeyFieldsOf(Type type)
+    {
+        FieldInfo[] fields;
+        try { fields = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly); }
+        catch (TypeLoadException) { return []; }
+        return fields.Where(f => f.IsInitOnly && typeof(Key).IsAssignableFrom(f.FieldType)).OrderBy(f => f.Name, StringComparer.Ordinal);
+    }
+
+    static Exception Inner(Exception e) =>
+        e is TargetInvocationException or TypeInitializationException && e.InnerException is not null ? Inner(e.InnerException) : e;
+
+    internal sealed record Snapshot(FrozenDictionary<string, Key[]> ByName, DiagnosticList Problems)
+    {
+        public TKey? Find<TKey>(string name) where TKey : Key
+        {
+            if (!ByName.TryGetValue(name, out var keys)) return null;
+            foreach (var key in keys)
+                if (key is TKey typed) return typed;
+            return null;
+        }
+    }
 }

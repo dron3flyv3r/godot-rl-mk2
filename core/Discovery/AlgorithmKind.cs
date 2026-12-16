@@ -27,10 +27,30 @@ public sealed class AlgorithmKind : Descriptor
     /// <summary>The generated Inspector resource: <c>"RL" + ConfigType.Name</c> (RLPpoConfig).</summary>
     public string LeafName => "RL" + ConfigType.Name;
 
-    /// <summary>Calls the <c>(TConfig, AlgorithmSetup)</c> constructor.</summary>
-    public Algorithm Create(AlgorithmConfig config, AlgorithmSetup setup) => throw new NotImplementedException();
+    public static readonly DiagnosticCode UnknownConfig = new("catalog.unknown_config");
 
-    public static AlgorithmKind For(AlgorithmConfig config) => throw new NotImplementedException();
+    /// <summary>Calls the <c>(TConfig, AlgorithmSetup)</c> constructor (once per trainer).</summary>
+    public Algorithm Create(AlgorithmConfig config, AlgorithmSetup setup)
+    {
+        if (!ConfigType.IsInstanceOfType(config))
+            throw new ArgumentException($"{Id} takes a {ConfigType.Name}, not a {config.GetType().Name}.", nameof(config));
+        try { return (Algorithm)AlgorithmType.GetConstructor([ConfigType, typeof(AlgorithmSetup)])!.Invoke([config, setup]); }
+        catch (TargetInvocationException e) when (e.InnerException is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            throw;
+        }
+    }
+
+    /// <summary>The kind whose config type is the config's type or its nearest base (a subclassed config keeps its algorithm).</summary>
+    public static AlgorithmKind For(AlgorithmConfig config)
+    {
+        for (var type = config.GetType(); type is not null && type != typeof(AlgorithmConfig); type = type.BaseType)
+            foreach (var kind in Catalog<AlgorithmKind>.All)
+                if (kind.ConfigType == type) return kind;
+        throw DiagnosticException.Of(UnknownConfig, config.GetType().Name,
+            $"No algorithm takes a {config.GetType().Name}; declare an Algorithm<{config.GetType().Name}, TStore> in an assembly marked [GodotRLExtension].");
+    }
 }
 
 /// <summary>Reads <see cref="Algorithm{TConfig,TStore}"/> subclasses with a static <c>Traits</c> field into kinds.</summary>

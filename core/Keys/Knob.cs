@@ -13,6 +13,7 @@ public abstract class Knob : Key
 
     public abstract ScalarKind Kind { get; }
     public Metric Metric { get; }
+    internal override Key[] DerivedKeys => [Metric];
 }
 
 public sealed class Knob<T> : Knob where T : unmanaged, IComparable<T>

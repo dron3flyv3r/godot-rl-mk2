@@ -11,7 +11,7 @@ namespace GodotRL.Config;
 /// <summary>Optimizer settings shared by configs.</summary>
 public sealed record OptimizerSettings
 {
-    [Hyper(Min = 1e-8, Max = 1, Log = true, Live = true, Help = "Step size. Lower is slower but steadier.")]
+    [Hyper(Min = 0, Max = 1, Log = true, Live = true, Help = "Step size. Lower is slower but steadier; a schedule may decay it to 0.")]
     public Schedule LearningRate { get; init; } = 3e-4;
     /// <summary>Clip the global gradient norm to this; null = no clipping.</summary>
     [Hyper(Min = 0, SoftMax = 10, Label = "Max grad norm", Help = "Gradient clipping (global norm).")]
@@ -53,7 +53,15 @@ public abstract record AlgorithmConfig : ITrainerFactory
     [CodeOnly] public virtual PolicySource DefaultNetwork => NetworkTemplate.Mlp(64, 64);
 
     /// <summary>The declared checks, then <see cref="CheckRules"/>. Not virtual: a subclass cannot skip the base.</summary>
-    public void Check(DiagnosticList diagnostics) => throw new System.NotImplementedException();
+    public void Check(DiagnosticList diagnostics)
+    {
+        ConfigSchema.Of(GetType()).Check(this, diagnostics);
+        for (int i = 0; i < Transforms.Count; i++)
+            if (Transforms[i] is null) diagnostics.Error(NullEntry, $"{nameof(Transforms)}.{i}", "is empty: add a transform or remove the entry.");
+        for (int i = 0; i < LossTerms.Count; i++)
+            if (LossTerms[i] is null) diagnostics.Error(NullEntry, $"{nameof(LossTerms)}.{i}", "is empty: add a loss term or remove the entry.");
+        CheckRules(diagnostics);
+    }
 
     protected virtual void CheckRules(DiagnosticList diagnostics) { }
 

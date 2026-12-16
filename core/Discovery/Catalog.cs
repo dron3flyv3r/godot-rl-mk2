@@ -9,6 +9,39 @@ using GodotRL.Diagnostics;
 
 namespace GodotRL.Discovery;
 
+/// <summary>What every catalog and the key index share: which assemblies are scanned and what is built-in.</summary>
+public static class Catalog
+{
+    /// <summary>The namespaces of <c>runtime_cs/</c> and <c>training/</c>.</summary>
+    public static readonly FrozenSet<string> PluginNamespaces =
+        new[] { "GodotRL", "GodotRL.Bridge", "GodotRL.Academy", "GodotRL.Fields" }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Declared by the core assembly, or in one of the plugin's own Godot-side namespaces (the plugin compiles into
+    /// the game's assembly, so the assembly alone cannot tell). Outside code in another <c>GodotRL.*</c> namespace
+    /// is not built-in and needs a dotted id.
+    /// </summary>
+    public static bool IsBuiltinType(Type declaredBy) =>
+        declaredBy.Assembly == typeof(Descriptor).Assembly || PluginNamespaces.Contains(declaredBy.Namespace ?? "");
+
+    /// <summary>The types of every loaded assembly marked <c>[assembly: GodotRLExtension]</c>, in a stable order.</summary>
+    internal static IEnumerable<Type> ExtensionTypes(bool exportedOnly)
+    {
+        foreach (var assembly in ExtensionAssemblies())
+        {
+            Type[] types;
+            try { types = exportedOnly ? assembly.GetExportedTypes() : assembly.GetTypes(); }
+            catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).ToArray()!; }
+            foreach (var t in types) yield return t;
+        }
+    }
+
+    static IEnumerable<Assembly> ExtensionAssemblies() =>
+        AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic && a.IsDefined(typeof(GodotRLExtensionAttribute)))
+            .OrderBy(a => a.FullName, StringComparer.Ordinal);
+}
+
 /// <summary>
 /// Every descriptor of kind <typeparamref name="T"/> in assemblies marked <c>[assembly: GodotRLExtension]</c>,
 /// found once (static readonly instances, parameterless classes, <see cref="DescriptorSource{T}"/>s) in a
@@ -53,17 +86,8 @@ public static class Catalog<T> where T : Descriptor
         return (s.Items, s.Problems);
     }
 
-    /// <summary>
-    /// Declared by the core assembly, or in one of the plugin's own Godot-side namespaces (the plugin compiles into
-    /// the game's assembly, so the assembly alone cannot tell). Outside code in another <c>GodotRL.*</c> namespace
-    /// is not built-in and needs a dotted id.
-    /// </summary>
-    static bool IsBuiltinType(Type declaredBy) =>
-        declaredBy.Assembly == typeof(Descriptor).Assembly || PluginNamespaces.Contains(declaredBy.Namespace ?? "");
-
     /// <summary>The namespaces of <c>runtime_cs/</c> and <c>training/</c>.</summary>
-    internal static readonly FrozenSet<string> PluginNamespaces =
-        new[] { "GodotRL", "GodotRL.Bridge", "GodotRL.Academy", "GodotRL.Fields" }.ToFrozenSet(StringComparer.Ordinal);
+    internal static FrozenSet<string> PluginNamespaces => Catalog.PluginNamespaces;
 
     static Snapshot Current
     {
@@ -73,22 +97,10 @@ public static class Catalog<T> where T : Descriptor
             if (s is not null) return s;
             lock (Gate)
             {
-                s = _snapshot ?? Build(ExtensionTypes());
+                s = _snapshot ?? Build(Catalog.ExtensionTypes(exportedOnly: true));
                 _snapshot = s;
                 return s;
             }
-        }
-    }
-
-    static IEnumerable<Type> ExtensionTypes()
-    {
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies().OrderBy(a => a.FullName, StringComparer.Ordinal))
-        {
-            if (assembly.IsDynamic || !assembly.IsDefined(typeof(GodotRLExtensionAttribute))) continue;
-            Type[] types;
-            try { types = assembly.GetExportedTypes(); }
-            catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).ToArray()!; }
-            foreach (var t in types) yield return t;
         }
     }
 
@@ -146,7 +158,7 @@ public static class Catalog<T> where T : Descriptor
         var accepted = new List<T>();
         foreach (var (d, declaredBy) in found)
         {
-            d.IsBuiltin = IsBuiltinType(declaredBy);
+            d.IsBuiltin = Catalog.IsBuiltinType(declaredBy);
             if (!IdIsValid(d.Id, d.IsBuiltin, out string why))
             {
                 problems.Error(CatalogCodes.BadId, declaredBy.FullName ?? declaredBy.Name, $"Id '{d.Id}' {why}; it is left out.");

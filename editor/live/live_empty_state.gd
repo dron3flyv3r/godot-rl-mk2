@@ -1,0 +1,55 @@
+@tool
+extends CenterContainer
+## What the Live page shows while nothing trains: what that means and a Train button that starts the launcher's default
+## entry. Preloaded, no class_name.
+
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+
+signal train_requested()
+
+const NOTHING := "Nothing is training."
+const HINT := "Start a run with Train, or play a scene that has an Academy."
+const STARTING := "Starting the run…"
+const NO_LAUNCHER := "Training from the editor needs the .NET editor."
+
+var title_label := Label.new()
+var hint_label := Label.new()
+var train_button := Button.new()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		train_button.icon = RLTheme.icon(self, &"Play")
+
+
+func _init() -> void:
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	add_child(column)
+	for label in [title_label, hint_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+	title_label.text = NOTHING
+	hint_label.text = HINT
+	train_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	train_button.pressed.connect(func() -> void: train_requested.emit())
+	column.add_child(train_button)
+
+
+## Nothing runs: the Train button of `entry` (the launcher's default entry; null when this editor cannot launch), enabled or
+## not, with `detail` as its tooltip.
+func show_idle(entry: RLLauncherEntry, enabled: bool, detail: String) -> void:
+	title_label.text = NOTHING
+	train_button.visible = entry != null
+	hint_label.text = HINT if entry != null else NO_LAUNCHER
+	if entry != null:
+		train_button.text = entry.title()
+		train_button.disabled = not enabled
+		train_button.tooltip_text = detail
+
+
+## The run was launched but reported nothing yet.
+func show_starting() -> void:
+	title_label.text = STARTING
+	hint_label.text = ""
+	train_button.visible = false

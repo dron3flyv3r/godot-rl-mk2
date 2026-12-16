@@ -25,6 +25,8 @@ public sealed class TrainingContext
     public bool IsPreflight => _session.IsPreflight;
     public StageRef Stage => _session.Options.Curriculum?.Stage ?? StageRef.None;
     public int StageCount => _session.Options.Curriculum?.StageCount ?? 0;
+    /// <summary>Where the current lesson's goal stands; null without a curriculum.</summary>
+    public GoalProgress? LessonGoal => _session.Options.Curriculum?.Goal;
     /// <summary>No curriculum, or no stages: always true.</summary>
     public bool IsInFinalStage(StageRef stage) =>
         _session.Options.Curriculum is not { StageCount: > 0 } driver || driver.IsFinalStage(stage);

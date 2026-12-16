@@ -36,6 +36,8 @@ public abstract class ParamController : IParamController
 
     public abstract bool OnUpdate(CurriculumContext ctx);
 
+    public virtual GoalProgress? GoalProgress => null;
+
     /// <summary>
     /// Makes this the current table, under the next version when its content (overrides applied) differs from the
     /// current one; <paramref name="keepVersion"/> keeps the version (a resumed controller republishing its table).

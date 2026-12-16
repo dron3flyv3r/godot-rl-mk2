@@ -17,6 +17,25 @@ public sealed record LessonGoal(GoalMeasure Measure, double Threshold, GoalCompa
     public const string Script = "res://addons/godot_rl/training/Curriculum/rl_lesson_goal.gd";
 
     public bool UsesWindow => Measure != GoalMeasure.Steps;
+
+    /// <summary>What the goal measures, in words ("Success rate").</summary>
+    public string Label => Measure switch
+    {
+        GoalMeasure.SuccessRate => "Success rate",
+        GoalMeasure.Reward => "Mean reward",
+        GoalMeasure.EpisodeLength => "Episode length",
+        GoalMeasure.Steps => "Steps in the lesson",
+        _ => Metric?.Label ?? "Metric",
+    };
+
+    /// <summary>How the goal's value and threshold are shown.</summary>
+    public MetricFormat Format => Measure switch
+    {
+        GoalMeasure.SuccessRate => MetricFormat.Percent,
+        GoalMeasure.Steps => MetricFormat.Count,
+        GoalMeasure.Metric => Metric?.Format ?? MetricFormat.Number,
+        _ => MetricFormat.Number,
+    };
     public bool Passes(double value) => Compare == GoalCompare.AtLeast ? value >= Threshold : value <= Threshold;
 
     public void Check(string path, DiagnosticList diagnostics)

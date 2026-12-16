@@ -32,8 +32,9 @@ public sealed class UpdateContext
     /// <summary>The update stream: minibatch order and any sampling an update does.</summary>
     public Rng Rng { get; }
     public TrainingClock Clock => _host.Clock;
-    public string? StopReason { get; private set; }
-    public bool Stopped => StopReason is not null;
+    /// <summary>The metric whose value ended the update early (PPO's <c>ApproxKl</c>); null while it runs to the end.</summary>
+    public Metric? StoppedBy { get; private set; }
+    public bool Stopped => StoppedBy is not null;
 
     /// <summary>One reused lazy batch per plan the sampler yields, each in its own arena scope.</summary>
     public IEnumerable<LossBatch> Batches<TStore>(TStore store, ISampler<TStore> sampler) where TStore : ExperienceStore
@@ -93,17 +94,17 @@ public sealed class UpdateContext
     public void Record(Metric metric, Tensor value) => _frame.Record(metric, value);
 
     /// <summary>Ends the update early (PPO's KL stop): <see cref="Batches{TStore}"/> yields nothing more.</summary>
-    public void Stop(string reason)
+    public void Stop(Metric because)
     {
-        ArgumentException.ThrowIfNullOrEmpty(reason);
-        StopReason = reason;
+        ArgumentNullException.ThrowIfNull(because);
+        StoppedBy = because;
     }
 
     /// <summary>Starts an update at <paramref name="clock"/>.</summary>
     internal void Begin(in TrainingClock clock)
     {
         _host.Clock = clock;
-        StopReason = null;
+        StoppedBy = null;
         _pending.Clear();
     }
 

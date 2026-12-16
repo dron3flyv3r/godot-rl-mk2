@@ -45,7 +45,8 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
     public static readonly Knob<float> ClipRange = new("clip_range", min: 0f, max: 1f);
     public static readonly Metric ApproxKl = new("train/approx_kl", MetricGroup.Learning, label: "Approximate KL");
     public static readonly Metric ClipFraction = new("train/clip_fraction", MetricGroup.Learning, MetricFormat.Percent);
-    public static readonly Metric EarlyStopEpoch = new("train/early_stop_epoch", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
+    /// <summary>The epochs an update ran: <c>Epochs</c>, or fewer after a KL stop.</summary>
+    public static readonly Metric EpochsRun = new("train/epochs", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
 
     /// <summary>Early stop when an epoch's mean approximate KL passes this many times <c>TargetKl</c>.</summary>
     public const float KlStopFactor = 1.5f;
@@ -63,7 +64,7 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
         _gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
         setup.Knob(ClipRange, config.ClipRange);
         setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
-        _optimizer = setup.Optimizer("adam", config.Optimizer, setup.Policy.Parameters());
+        _optimizer = setup.Optimizer(config.Optimizer, setup.Policy.Parameters());
         _policyLoss = setup.LossGroup(LossGroupKey.Policy, new PpoPolicyLoss(), new EntropyBonus());
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
@@ -101,11 +102,11 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
             epochs++;
             if (Config.TargetKl is { } target && epochBatches > 0 && epochKl / epochBatches > KlStopFactor * target)
             {
-                ctx.Stop("approx_kl");
+                ctx.Stop(because: ApproxKl);
                 break;
             }
         }
-        ctx.Record(EarlyStopEpoch, epochs);
+        ctx.Record(EpochsRun, epochs);
         ctx.Record(Std.Metrics.ExplainedVariance, _gae.ExplainedVariance(data.Steps));
     }
 

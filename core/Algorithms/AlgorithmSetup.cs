@@ -83,17 +83,18 @@ public sealed class AlgorithmSetup
     }
 
     /// <summary>
-    /// An optimizer over <paramref name="parameters"/>, registered in <see cref="State"/> under
-    /// <paramref name="name"/>. The first one also declares <c>Std.Knobs.LearningRate</c> over
-    /// <c>settings.LearningRate</c>.
+    /// An Adam optimizer over <paramref name="parameters"/>, registered in <see cref="State"/> as <c>optimizer</c>,
+    /// <c>optimizer_1</c>, … in the order they are made. The first one also declares <c>Std.Knobs.LearningRate</c>
+    /// over <c>settings.LearningRate</c>.
     /// </summary>
-    public Optimizer Optimizer(string name, OptimizerSettings settings, IReadOnlyList<Tensor> parameters)
+    public Optimizer Optimizer(OptimizerSettings settings, IReadOnlyList<Tensor> parameters)
     {
         ArgumentNullException.ThrowIfNull(settings);
         Open();
-        var learningRate = _host.Optimizers.Count == 0 ? Knob(Std.Knobs.LearningRate, settings.LearningRate) : null;
+        int index = _host.Optimizers.Count;
+        var learningRate = index == 0 ? Knob(Std.Knobs.LearningRate, settings.LearningRate) : null;
         var optimizer = new Adam(parameters, (float)settings.LearningRate.At(_host.Clock), epsilon: settings.Epsilon);
-        _host.State.Add(name, optimizer);
+        _host.State.Add(NumberedName("optimizer", index), optimizer);
         _host.Optimizers.Add(new OptimizerEntry(optimizer, settings, learningRate));
         return optimizer;
     }
@@ -132,11 +133,14 @@ public sealed class AlgorithmSetup
         ISampler<ExperienceStore> sampler = Open()._host.Policy.State.HasMemory
             ? new SequenceSampler(sequenceLength, Math.Max(1, batchSize / sequenceLength))
             : new ShuffleSampler(batchSize);
-        if (sampler is IStateful stateful)
-            _host.State.Add(_samplers == 0 ? "minibatches" : "minibatches_" + _samplers.ToString(System.Globalization.CultureInfo.InvariantCulture), stateful);
+        if (sampler is IStateful stateful) _host.State.Add(NumberedName("minibatches", _samplers), stateful);
         _samplers++;
         return sampler;
     }
+
+    /// <summary><paramref name="name"/> for the first, then <c>name_1</c>, <c>name_2</c>, ….</summary>
+    static string NumberedName(string name, int index) =>
+        index == 0 ? name : name + "_" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     internal void Seal() => _sealed = true;
 

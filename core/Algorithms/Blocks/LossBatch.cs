@@ -40,6 +40,10 @@ public sealed class LossBatch
     SequencePlan? _sequences;
     PolicyOutput? _output;
     Tensor?[]? _sequenceHeads;
+    readonly Tensor?[] _unrolledHeads;
+    readonly Tensor[][] _stepOutputs;
+    readonly bool[] _computed;
+    int[] _sequenceRows = [];
     IDistribution? _distribution;
     Tensor? _weights;
 
@@ -48,6 +52,11 @@ public sealed class LossBatch
         _host = host;
         _matrices = new Tensor?[host.Steps.Columns.Count];
         _columns = new Tensor?[host.Steps.Columns.Count];
+        int heads = host.Policy.Heads.Count;
+        _unrolledHeads = new Tensor?[heads];
+        _stepOutputs = new Tensor[heads][];
+        Array.Fill(_stepOutputs, []);
+        _computed = new bool[heads];
         foreach (var builtin in (ReadOnlySpan<LossValue>)[LossValues.LogProb, LossValues.Entropy, LossValues.LogRatio,
                                                           LossValues.Ratio, LossValues.StandardizedAdvantage, LossValues.Continues])
             AddValue(builtin, null);
@@ -91,7 +100,9 @@ public sealed class LossBatch
 
     /// <summary>The policy head's distribution under the stored masks and temperatures.</summary>
     public IDistribution Distribution =>
-        _distribution ??= new ActionDistribution(_host.Layout, Get(Std.Heads.Policy), new HeadInputs(Masks(), Temperatures()));
+        _distribution ??= new ActionDistribution(_host.Layout, Get(Std.Heads.Policy),
+                                                 new HeadInputs(StepMasks.Of(Steps, SourceRows, _host.Layout, _host.Device),
+                                                                StepTemperatures.Of(Steps, SourceRows, _host.Device)));
 
     public T Value<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => _host.Knobs.Get(knob).Value;
 
@@ -146,16 +157,22 @@ public sealed class LossBatch
     PolicyOutput Forward() =>
         _host.Policy.Forward(new PolicyInput(Matrix(Std.Columns.Observation)), ForwardContext.Updating());
 
-    /// <summary>The policy run slot by slot along every sequence, each head's outputs joined sequence-major, padding dropped.</summary>
+    /// <summary>
+    /// The policy run slot by slot along every sequence, each head's outputs joined sequence-major, padding dropped.
+    /// Its buffers are fields reused from minibatch to minibatch; the kept index array (<c>TakeRows</c>) comes from
+    /// the arena.
+    /// </summary>
     Tensor?[] UnrollSequences()
     {
         var sequences = _sequences!;
         int count = sequences.Count, length = sequences.Length;
         var heads = _host.Policy.Heads;
-        var parts = new Tensor[heads.Count][];
-        for (int h = 0; h < parts.Length; h++) parts[h] = new Tensor[length];
-        var computed = new bool[heads.Count];
-        var slotRows = new int[count];
+        for (int h = 0; h < heads.Count; h++)
+            if (_stepOutputs[h].Length != length) _stepOutputs[h] = new Tensor[length];
+        Array.Clear(_computed);
+        Array.Clear(_unrolledHeads);
+        Grow(ref _sequenceRows, count);
+        var slotRows = _sequenceRows.AsSpan(0, count);
         for (int s = 0; s < count; s++) slotRows[s] = _slotRows[s * length];
         var state = Gathered(Std.Columns.State, slotRows);
         for (int t = 0; t < length; t++)
@@ -165,21 +182,20 @@ public sealed class LossBatch
                                                               EpisodeStart: Flags(Std.Columns.MemoryReset, slotRows)),
                                               ForwardContext.Updating());
             for (int h = 0; h < heads.Count; h++)
-                if (computed[h] = output.Has(heads[h])) parts[h][t] = output[heads[h]];
+                if (_computed[h] = output.Has(heads[h])) _stepOutputs[h][t] = output[heads[h]];
             state = output.State ?? state;
         }
-        var realSlots = new int[Rows];
+        var realSlots = TensorArena.Current is { } arena ? arena.RentIndices(Rows) : new int[Rows];
         var realLengths = sequences.RealLengths.Span;
         for (int s = 0, k = 0; s < count; s++)
             for (int t = 0; t < realLengths[s]; t++) realSlots[k++] = s * length + t;
-        var joined = new Tensor?[heads.Count];
         for (int h = 0; h < heads.Count; h++)
         {
-            if (!computed[h]) continue;
-            int width = parts[h][0].SizeOf(-1);
-            joined[h] = Tensor.Concat(parts[h]).Reshape(count * length, width).TakeRows(realSlots);
+            if (!_computed[h]) continue;
+            int width = _stepOutputs[h][0].SizeOf(-1);
+            _unrolledHeads[h] = Tensor.Concat(_stepOutputs[h]).Reshape(count * length, width).TakeRows(realSlots);
         }
-        return joined;
+        return _unrolledHeads;
     }
 
     Tensor Compute(LossValue value, Func<LossBatch, Tensor>? provided)
@@ -227,9 +243,7 @@ public sealed class LossBatch
     internal static void Standardize(Span<float> values)
     {
         int m = values.Length;
-        double sum = 0;
-        foreach (float a in values) sum += a;
-        double mean = (float)(sum / m), squares = 0;
+        double mean = FloatAverage.Mean(values), squares = 0;
         foreach (float a in values) squares += (a - mean) * (a - mean);
         float std = (float)Math.Sqrt(squares / m) + 1e-8f;
         for (int i = 0; i < m; i++) values[i] = (float)((values[i] - mean) / std);
@@ -267,31 +281,6 @@ public sealed class LossBatch
         using var write = flags.OpenWrite();
         for (int i = 0; i < rows.Length; i++) write.Values[i] = Steps.At(column, rows[i]);
         return flags;
-    }
-
-    /// <summary>[rows, mask size] as 1 (allowed) and 0; null when the layout has no masks.</summary>
-    Tensor? Masks()
-    {
-        int width = _host.Layout.MaskSize;
-        if (width == 0 || !Steps.Spec.Has(Std.Columns.Mask)) return null;
-        var masks = Tensor.Zeros(_host.Device, Rows, width);
-        using var write = masks.OpenWrite();
-        for (int i = 0; i < Rows; i++)
-        {
-            var row = Steps.Row(Std.Columns.Mask, _sourceRows[i]);
-            for (int j = 0; j < width; j++) write.Values[i * width + j] = row[j];
-        }
-        return masks;
-    }
-
-    /// <summary>The stored temperatures [rows]; null when every row acted at 1 (no extra operation).</summary>
-    Tensor? Temperatures()
-    {
-        var column = Std.Settings.Temperature.Column;
-        if (!Steps.Spec.Has(column)) return null;
-        for (int i = 0; i < Rows; i++)
-            if (Steps.At(column, _sourceRows[i]) != 1f) return Get(column);
-        return null;
     }
 
     Tensor Vector(ReadOnlySpan<float> values)

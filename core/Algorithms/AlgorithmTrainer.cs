@@ -7,8 +7,6 @@ using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
 using GodotRL.Models;
-using GodotRL.NN;
-using GodotRL.NN.Graphs;
 using GodotRL.Policies;
 using GodotRL.Seeding;
 using GodotRL.State;
@@ -55,7 +53,7 @@ public sealed class AlgorithmTrainer : ITrainer
     public static readonly DiagnosticCode MissingFinalObservation = new("algorithm.missing_final_observation");
     public static readonly DiagnosticCode NoAllowedAction = new("algorithm.no_allowed_action");
 
-    static readonly Setting[] PolicySettings = [Std.Settings.Temperature];
+    internal static readonly Setting[] PolicySettings = [Std.Settings.Temperature];
 
     readonly TrainerContext _context;
     readonly AlgorithmHost _host;
@@ -68,10 +66,10 @@ public sealed class AlgorithmTrainer : ITrainer
     readonly MetricFrame _frame = new();
     readonly UpdateContext _update;
     readonly TensorArena _updateArena = new();
-    readonly Counters _counters = new();
+    readonly TrainerCounters _counters = new();
     readonly StateTree _snapshotParts = new();
     readonly DiagnosticList _diagnostics = new();
-    readonly Fragments _fragments;
+    readonly WaitingFragments _fragments;
     readonly StepTable _added;
 
     public AlgorithmTrainer(AlgorithmConfig config, TrainerContext context) : this(config, context, AlgorithmKind.For(config)) { }
@@ -123,9 +121,9 @@ public sealed class AlgorithmTrainer : ITrainer
         Knobs.Advance(_host.Clock);
         State.Add("knobs", Knobs);
         _log = State.Add("log", new StepLog(steps, 1, 64));
-        _fragments = State.Add("fragments", new Fragments(steps));
+        _fragments = State.Add("fragments", new WaitingFragments(steps));
         _added = new StepTable(steps, 64);
-        _tick = new DecisionTick(this, steps, rngs.Add("act", seeds.Spawn("act").Rng()));
+        _tick = new DecisionTick(_host, _log, Algorithm, _transforms, _observers, _counters, rngs.Add("act", seeds.Spawn("act").Rng()));
         State.Add("memory", _tick.Memory);
         State.Add("counters", _counters);
         _counters.Host = _host;
@@ -154,6 +152,8 @@ public sealed class AlgorithmTrainer : ITrainer
     internal ExperienceStore Store => _store;
     internal AlgorithmHost Host => _host;
     internal MetricFrame Frame => _frame;
+    /// <summary>The context of the last update (its <see cref="UpdateContext.StoppedBy"/>).</summary>
+    internal UpdateContext UpdateContext => _update;
     internal System.Collections.Generic.IReadOnlyList<StepTransform> Transforms => _transforms;
 
     public void Decide(DecisionBatch batch) => _tick.Run(batch);
@@ -345,405 +345,4 @@ public sealed class AlgorithmTrainer : ITrainer
             }
         }
     }
-
-    /// <summary>
-    /// Total steps, updates and the clock knobs were last advanced to, saved with the trainer; registered last, so
-    /// <see cref="Loaded"/> runs after every part loaded.
-    /// </summary>
-    sealed class Counters : IStateful
-    {
-        public long TotalSteps;
-        public int Updates;
-        public AlgorithmHost? Host;
-        public Action? Loaded;
-
-        public void Save(StateWriter w)
-        {
-            w.Long("total_steps", TotalSteps);
-            w.Long("updates", Updates);
-            w.Long("clock_steps", Host!.Clock.Steps);
-            w.Long("clock_updates", Host.Clock.Updates);
-        }
-
-        public void Load(StateReader r)
-        {
-            TotalSteps = r.Long("total_steps");
-            Updates = checked((int)r.Long("updates"));
-            Host!.Clock = Host.Clock with { Steps = r.Long("clock_steps"), Updates = checked((int)r.Long("clock_updates")) };
-            Loaded?.Invoke();
-        }
-    }
-
-    /// <summary>Prepared worker fragments kept (not copied) until the next update adds them to the store.</summary>
-    sealed class Fragments(StepSpec steps) : IStateful
-    {
-        readonly List<StepTable> _tables = new();
-
-        public int Rows { get; private set; }
-
-        public void Add(StepTable table)
-        {
-            _tables.Add(table);
-            Rows += table.Count;
-        }
-
-        public void MoveInto(StepTable added)
-        {
-            foreach (var table in _tables) added.Append(table);
-            _tables.Clear();
-            Rows = 0;
-        }
-
-        /// <summary>All waiting rows as one table.</summary>
-        public void Save(StateWriter w)
-        {
-            var all = new StepTable(steps, Rows);
-            foreach (var table in _tables) all.Append(table);
-            all.Write(w.Child("steps"));
-        }
-
-        public void Load(StateReader r)
-        {
-            var saved = StepTable.Read(r.Child("steps"));
-            saved.RequireSameLayout(steps);
-            _tables.Clear();
-            Rows = 0;
-            if (saved.Count > 0) Add(saved);
-        }
-    }
-
-    /// <summary>
-    /// One <see cref="Decide"/>: observe, close, transform the closed steps, act, open. Allocation-free once warmed up:
-    /// its arena reuses tensor objects, and the distribution and output holders are refilled, not rebuilt.
-    /// </summary>
-    sealed class DecisionTick
-    {
-        readonly AlgorithmTrainer _trainer;
-        readonly Rng _rng;
-        readonly TensorArena _arena = new() { ReusesTensors = true };
-        readonly DecisionBatch _acted;
-        readonly StepTable _closedSteps;
-        readonly AgentMemory _memory;
-        readonly FinalObservationForward _finalForward;
-        ActionDistribution? _distribution;
-        int[] _identity = [];
-        int[] _closedRows = [];
-        int[] _truncatedRows = [];
-        int[] _truncatedBatchRows = [];
-        bool[] _continues = [];
-
-        public DecisionTick(AlgorithmTrainer trainer, StepSpec steps, Rng rng)
-        {
-            _trainer = trainer;
-            _rng = rng;
-            _acted = new DecisionBatch(steps, 1);
-            _closedSteps = new StepTable(steps, 1);
-            _memory = new AgentMemory(trainer.Policy.State.Size);
-            _finalForward = new FinalObservationForward(trainer.Policy);
-        }
-
-        AlgorithmHost Host => _trainer._host;
-        StepLog Log => _trainer._log;
-        public AgentMemory Memory => _memory;
-
-        public void Forget(int agent) => _memory.Forget(agent);
-
-        public void Run(DecisionBatch batch)
-        {
-            ArgumentNullException.ThrowIfNull(batch);
-            int agents = batch.Agents;
-            if (agents == 0) return;
-            Grow(agents);
-            using (_arena.Begin())
-            {
-                Observe(batch.Rows);
-                int closed = CloseSteps(batch.Rows);
-                TransformClosedSteps(closed);
-                Act(batch);
-            }
-        }
-
-        /// <summary>Closes ended steps without acting; a continued row has no next observation here, so it is refused.</summary>
-        public void End(DecisionBatch steps)
-        {
-            ArgumentNullException.ThrowIfNull(steps);
-            var rows = steps.Rows;
-            if (rows.Count == 0) return;
-            if (!rows.Spec.Has(Std.Columns.Outcome) || !rows.Spec.Has(Std.Columns.FinalObservation))
-                throw new ArgumentException("Ended steps need Outcome and FinalObservation columns.", nameof(steps));
-            for (int i = 0; i < rows.Count; i++)
-                if (rows.At(Std.Columns.Outcome, i) == StepOutcome.Continued)
-                    throw new ArgumentException($"Row {i} continues; a continued step closes at the agent's next decision.", nameof(steps));
-            Grow(rows.Count);
-            using (_arena.Begin())
-            {
-                foreach (var observer in _trainer._observers) observer.Observe(rows, Std.Columns.FinalObservation);
-                int closed = CloseSteps(rows);
-                TransformClosedSteps(closed);
-            }
-        }
-
-        void Observe(StepTable rows)
-        {
-            foreach (var observer in _trainer._observers)
-            {
-                observer.Observe(rows, Std.Columns.Observation);
-                if (rows.Spec.Has(Std.Columns.FinalObservation)) observer.Observe(rows, Std.Columns.FinalObservation);
-            }
-        }
-
-        /// <summary>Closes the open step of every agent in the batch; returns how many closed.</summary>
-        int CloseSteps(StepTable rows)
-        {
-            var spec = rows.Spec;
-            bool hasReward = spec.Has(Std.Columns.Reward), hasOutcome = spec.Has(Std.Columns.Outcome);
-            bool hasFinal = spec.Has(Std.Columns.FinalObservation), hasStart = spec.Has(Std.Columns.Start);
-            int closed = 0, truncated = 0;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                int agent = rows.At(Std.Columns.Agent, i);
-                int open = Log.OpenRowOf(agent);
-                var outcome = hasOutcome ? rows.At(Std.Columns.Outcome, i) : StepOutcome.Continued;
-                if (open >= 0 && outcome == StepOutcome.Continued && hasStart && rows.At(Std.Columns.Start, i) != 0)
-                {
-                    Log.Drop(agent);
-                    open = -1;
-                }
-                _continues[i] = open >= 0 && outcome == StepOutcome.Continued;
-                if (open < 0) continue;
-                if (outcome != StepOutcome.Continued && !hasFinal)
-                    throw DiagnosticException.Of(MissingFinalObservation, "batch", "An ended step needs its final observation; the batch has no FinalObservation column.");
-                var next = outcome == StepOutcome.Continued ? rows.Row(Std.Columns.Observation, i) : rows.Row(Std.Columns.FinalObservation, i);
-                Log.Close(agent, hasReward ? rows.At(Std.Columns.Reward, i) : 0f, outcome, next);
-                _closedRows[closed++] = open;
-                if (outcome == StepOutcome.Truncated)
-                {
-                    _truncatedRows[truncated] = open;
-                    _truncatedBatchRows[truncated++] = i;
-                }
-            }
-            _trainer._counters.TotalSteps += closed;
-            if (truncated > 0) Truncated(rows, truncated);
-            return closed;
-        }
-
-        void Truncated(StepTable rows, int count)
-        {
-            int size = rows.Spec.WidthOf(Std.Columns.Observation);
-            var finals = Tensor.Zeros(Host.Device, count, size);
-            using (var write = finals.OpenWrite())
-                for (int k = 0; k < count; k++)
-                    rows.Row(Std.Columns.FinalObservation, _truncatedBatchRows[k]).CopyTo(write.Values.Slice(k * size, size));
-            Tensor? state = null;
-            if (_memory.Size > 0)
-            {
-                state = Tensor.Zeros(Host.Device, count, _memory.Size);
-                using var write = state.OpenWrite();
-                for (int k = 0; k < count; k++)
-                    _memory.CopyTo(rows.At(Std.Columns.Agent, _truncatedBatchRows[k]), write.Values.Slice(k * _memory.Size, _memory.Size));
-            }
-            _finalForward.Reset(finals, state);
-            _trainer.Algorithm.OnTruncatedUntyped(new TruncatedSteps(Log.Steps, _truncatedRows.AsSpan(0, count), finals, _finalForward));
-        }
-
-        void TransformClosedSteps(int closed)
-        {
-            if (closed == 0 || _trainer._transforms.Length == 0) return;
-            var rows = _closedRows.AsSpan(0, closed);
-            _closedSteps.Gather(Log.Steps, rows);
-            foreach (var transform in _trainer._transforms) transform.OnSteps(_closedSteps);
-            Log.Steps.CopyRows(_closedSteps, _identity.AsSpan(0, closed), rows);
-        }
-
-        void Act(DecisionBatch batch)
-        {
-            var rows = batch.Rows;
-            int n = rows.Count;
-            var all = _identity.AsSpan(0, n);
-            var acted = _acted.Rows;
-            acted.Count = 0;
-            acted.Count = n;
-            acted.CopyRows(rows, all, all);
-            foreach (var setting in PolicySettings)
-                if (!rows.Spec.Has(setting.Column)) acted.Column(setting.Column).Fill(setting.DefaultValue);
-
-            var policy = Host.Policy;
-            var (state, starts) = _memory.Size > 0 ? StartStates(acted) : (null, null);
-            PolicyOutput output;
-            using (Autograd.NoGrad())
-                output = policy.Forward(new PolicyInput(acted.Tensor(Std.Columns.Observation), State: state, EpisodeStart: starts),
-                                        ForwardContext.Acting);
-            var distribution = Distribution(output[Std.Heads.Policy], new HeadInputs(Masks(acted), Temperatures(acted)));
-            _trainer.Algorithm.ChooseUntyped(batch, distribution, _rng);
-
-            rows.Column(Std.Columns.Action).CopyTo(acted.Column(Std.Columns.Action));
-            Host.Layout.ToAgent(acted.Column(Std.Columns.Action), rows.Column(Std.Columns.Action), n);
-            distribution.LogProb(acted.Tensor(Std.Columns.Action)).CopyTo(acted.Column(Std.Columns.LogProb));
-            var heads = policy.Heads;
-            for (int h = 0; h < heads.Count; h++)
-                if (heads[h].Stored && output.Has(heads[h])) output[heads[h]].CopyTo(acted.Column(heads[h].Column));
-            if (_memory.Size > 0 && output.State is { } next) KeepStates(acted, next);
-            Log.Open(_acted, all);
-        }
-
-        ActionDistribution Distribution(Tensor parameters, in HeadInputs inputs)
-        {
-            if (_distribution is null) _distribution = new ActionDistribution(Host.Layout, parameters, inputs);
-            else _distribution.Reset(parameters, inputs);
-            return _distribution;
-        }
-
-        /// <summary>Each agent's state (zeros where its episode starts) into <c>State</c>, and the reset flags.</summary>
-        (Tensor State, Tensor Starts) StartStates(StepTable acted)
-        {
-            int n = acted.Count, size = _memory.Size;
-            bool hasStart = acted.Spec.Has(Std.Columns.Start);
-            var starts = Tensor.Zeros(Host.Device, n);
-            using (var write = starts.OpenWrite())
-                for (int i = 0; i < n; i++)
-                {
-                    bool reset = !_continues[i] || (hasStart && acted.At(Std.Columns.Start, i) != 0);
-                    acted.At(Std.Columns.MemoryReset, i) = reset ? (byte)1 : (byte)0;
-                    write.Values[i] = reset ? 1f : 0f;
-                    var row = acted.Row(Std.Columns.State, i);
-                    if (reset) row.Clear();
-                    else _memory.CopyTo(acted.At(Std.Columns.Agent, i), row);
-                }
-            return (acted.Tensor(Std.Columns.State), starts);
-        }
-
-        void KeepStates(StepTable acted, Tensor next)
-        {
-            var values = next.Read();
-            int size = _memory.Size;
-            for (int i = 0; i < acted.Count; i++) _memory.Set(acted.At(Std.Columns.Agent, i), values.Slice(i * size, size));
-        }
-
-        /// <summary>The batch's masks as 1 (allowed) and 0; a branch that allows nothing is the game's error.</summary>
-        Tensor? Masks(StepTable acted)
-        {
-            int width = Host.Layout.MaskSize;
-            if (width == 0) return null;
-            var bytes = acted.Column(Std.Columns.Mask);
-            for (int row = 0; row < acted.Count; row++)
-                foreach (var slot in Host.Layout.Slots)
-                    if (slot.MaskSize > 0 && !bytes.Slice(row * width + slot.Mask, slot.MaskSize).ContainsAnyExcept((byte)0))
-                        throw DiagnosticException.Of(NoAllowedAction, "agent " + acted.At(Std.Columns.Agent, row),
-                            $"The mask of action branch {slot.Index} allows no choice; write 1 for every allowed choice.");
-            var masks = Tensor.Zeros(Host.Device, acted.Count, width);
-            using var write = masks.OpenWrite();
-            for (int k = 0; k < bytes.Length; k++) write.Values[k] = bytes[k];
-            return masks;
-        }
-
-        static Tensor? Temperatures(StepTable acted)
-        {
-            var column = Std.Settings.Temperature.Column;
-            foreach (float temperature in acted.Column(column))
-                if (temperature != 1f) return acted.Tensor(column);
-            return null;
-        }
-
-        void Grow(int agents)
-        {
-            if (_identity.Length >= agents) return;
-            int size = Math.Max(agents, _identity.Length * 2);
-            _identity = new int[size];
-            for (int i = 0; i < size; i++) _identity[i] = i;
-            _closedRows = new int[size];
-            _truncatedRows = new int[size];
-            _truncatedBatchRows = new int[size];
-            _continues = new bool[size];
-        }
-    }
-}
-
-/// <summary>Each agent's recurrent state between its decisions (zeros for an agent not seen yet); saved by agent id.</summary>
-internal sealed class AgentMemory(int size) : IStateful
-{
-    readonly Dictionary<int, float[]> _states = new();
-
-    public int Size { get; } = size;
-
-    public void CopyTo(int agent, Span<float> into)
-    {
-        if (_states.TryGetValue(agent, out var state)) state.CopyTo(into);
-        else into.Clear();
-    }
-
-    public void Set(int agent, ReadOnlySpan<float> state)
-    {
-        if (!_states.TryGetValue(agent, out var stored)) _states[agent] = stored = new float[Size];
-        state.CopyTo(stored);
-    }
-
-    public void Forget(int agent) => _states.Remove(agent);
-
-    public void Save(StateWriter w)
-    {
-        var agents = new int[_states.Count];
-        _states.Keys.CopyTo(agents, 0);
-        Array.Sort(agents);
-        var values = new float[agents.Length * Size];
-        for (int i = 0; i < agents.Length; i++) _states[agents[i]].CopyTo(values, i * Size);
-        w.Ints("agents", agents);
-        w.Floats("states", values);
-    }
-
-    public void Load(StateReader r)
-    {
-        var agents = r.Ints("agents");
-        var values = r.Floats("states");
-        if (values.Length != agents.Length * Size)
-        {
-            r.Diagnostics.Error(StateReader.SizeMismatch, "memory", $"{values.Length} state values are saved for {agents.Length} agents of {Size}.");
-            return;
-        }
-        _states.Clear();
-        for (int i = 0; i < agents.Length; i++) Set(agents[i], values.Slice(i * Size, Size));
-    }
-}
-
-/// <summary>The policy over the final observations of truncated steps: one forward without gradient, on first use.</summary>
-internal sealed class FinalObservationForward(PolicyModel policy)
-{
-    Tensor? _observations;
-    Tensor? _state;
-    PolicyOutput? _output;
-
-    public void Reset(Tensor observations, Tensor? state)
-    {
-        _observations = observations;
-        _state = state;
-        _output = null;
-    }
-
-    public Tensor Evaluate(Head head)
-    {
-        if (_output is null)
-            using (Autograd.NoGrad())
-                _output = policy.Forward(new PolicyInput(_observations!, State: _state), ForwardContext.Acting);
-        return _output[head];
-    }
-}
-
-/// <summary>
-/// The starting weights of a graph policy (Engstrom et al. 2020): orthogonal, gain √2 in the body, 0.01 for the
-/// actor's head nodes, 1 for the critic's.
-/// </summary>
-internal static class PolicyInit
-{
-    public const float BodyGain = 1.41421356f, ActorHeadGain = 0.01f, CriticHeadGain = 1f;
-
-    /// <summary>A graph policy starts from zeros and gets this; any other policy keeps the weights its source gave it.</summary>
-    public static void Default(PolicyModel policy, Rng rng)
-    {
-        if (policy is not GraphPolicy graph) return;
-        foreach (var (id, module) in graph.Network.NamedChildren())
-            module.Initialize(InitScheme.Orthogonal(GainOf(graph.Network.Graph.FindNode(id)?.Tag)), rng);
-    }
-
-    static float GainOf(NodeTag? tag) => tag is { Role: NodeRole.Head } head
-        ? head.Branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain
-        : BodyGain;
 }

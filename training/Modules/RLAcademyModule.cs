@@ -13,7 +13,10 @@ namespace GodotRL;
 [GlobalClass]
 public abstract partial class RLAcademyModule : Node
 {
-    /// <summary>The behaviors this module applies to; empty = all. Its <see cref="RunSetup"/> is scoped to them.</summary>
+    /// <summary>
+    /// The behaviors this module applies to, by name (a training copy with the same name counts); empty = all. Its
+    /// <see cref="RunSetup"/> is scoped to them.
+    /// </summary>
     [Export(PropertyHint.TypeString, "24/17:RLBehavior")]
     public Godot.Collections.Array<Resource> Behaviors { get; set; } = new();
 

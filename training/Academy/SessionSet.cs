@@ -103,10 +103,10 @@ internal sealed class SessionSet : IDisposable
     }
 
     /// <summary>
-    /// What the modules covering <paramref name="behavior"/> give its session. A component set by two of them is
+    /// What the modules covering the behavior named <paramref name="behavior"/> give its session. A component set by two of them is
     /// <c>training.exclusive_conflict</c> (the first is kept).
     /// </summary>
-    public static SessionComponents ComponentsFor(Resource behavior, IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
+    public static SessionComponents ComponentsFor(string behavior, IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
     {
         CurriculumDriver? curriculum = null;
         IProgressRanking? ranking = null;
@@ -173,7 +173,7 @@ internal sealed class SessionSet : IDisposable
             return null;
         }
         var factory = algorithm.ToCore(scoped);
-        var components = ComponentsFor(plan.Behavior.Resource, _modules, scoped);
+        var components = ComponentsFor(plan.Name, _modules, scoped);
         if (scoped.HasErrors) return null;
 
         var first = plan.Agents[0];

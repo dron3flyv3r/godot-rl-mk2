@@ -16,7 +16,7 @@ internal sealed class ParamProviders
 {
     readonly IReadOnlyList<ModuleRun> _modules;
     readonly DiagnosticList _diagnostics;
-    readonly Dictionary<Resource, ParamProvider?> _byBehavior = new();
+    readonly Dictionary<string, ParamProvider?> _byBehavior = new();
     Callable _installed;
 
     public ParamProviders(IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
@@ -72,7 +72,8 @@ internal sealed class ParamProviders
         };
     }
 
-    ParamProvider? ProviderOf(Resource behavior)
+    /// <summary>The provider for the behavior named <paramref name="behavior"/> (a behavior's identity is its name).</summary>
+    ParamProvider? ProviderOf(string behavior)
     {
         if (_byBehavior.TryGetValue(behavior, out var known)) return known;
         ParamProvider? provider = null;
@@ -88,7 +89,7 @@ internal sealed class ParamProviders
             else
             {
                 var problem = new Diagnostic(Severity.Error, CallbackList.ExclusiveConflict, module.Name,
-                    $"Both {by} and {module.Name} draw episode parameters for {behavior.ResourcePath}; keep one of them.");
+                    $"Both {by} and {module.Name} draw episode parameters for behavior '{behavior}'; keep one of them.");
                 _diagnostics.Add(problem);
                 RLLog.Report(problem);
             }
@@ -104,10 +105,10 @@ internal sealed class ParamProviders
         return new ArenaReset(agent.GetInstanceId(), core?.Call(RLContract.Core.EpisodeCount).AsInt64() ?? 0);
     }
 
-    static Resource? BehaviorOf(Node agent)
+    static string? BehaviorOf(Node agent)
     {
         if (!agent.HasMethod(RLContract.Agent.Core)) return null;
         var core = agent.Call(RLContract.Agent.Core).AsGodotObject();
-        return core?.Call(RLContract.Core.Behavior).AsGodotObject() as Resource;
+        return core?.Call(RLContract.Core.Behavior).AsGodotObject() is Resource behavior ? new BehaviorRef(behavior).Name : null;
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
@@ -27,7 +28,11 @@ public sealed class RunSetup
         Diagnostics = diagnostics;
         Behaviors = behaviors;
         State = state;
+        foreach (var behavior in behaviors)
+            if (behavior is not null) _names.Add(new BehaviorRef(behavior).Name);
     }
+
+    readonly HashSet<string> _names = new();
 
     /// <summary>The run's root sequence; a module spawns its own stream (<c>Seeds.Spawn("curriculum")</c>).</summary>
     public SeedSequence Seeds { get; }
@@ -38,7 +43,10 @@ public sealed class RunSetup
     /// <summary>True for the preflight setup; the real run's setup follows.</summary>
     public bool IsPreflight { get; }
     public DiagnosticList Diagnostics { get; }
-    /// <summary>The behaviors (<c>RLBehavior</c> resources) this setup's components apply to; empty = all.</summary>
+    /// <summary>
+    /// The behaviors (<c>RLBehavior</c> resources) this setup's components apply to, by name: a training copy of one
+    /// (another resource with its name) is covered too. Empty = all.
+    /// </summary>
     public IReadOnlyList<Resource> Behaviors { get; }
     /// <summary>
     /// The module's own checkpointed state: the child <c>modules/&lt;module name&gt;</c> of the run's state tree, saved
@@ -65,12 +73,6 @@ public sealed class RunSetup
     /// </summary>
     public void RegisterParamProvider(ParamProvider provider) => ParamProvider = provider;
 
-    /// <summary>Whether this setup's components reach the sessions and agents of <paramref name="behavior"/>.</summary>
-    internal bool Covers(Resource behavior)
-    {
-        if (Behaviors.Count == 0) return true;
-        foreach (var covered in Behaviors)
-            if (covered == behavior) return true;
-        return false;
-    }
+    /// <summary>Whether this setup's components reach the sessions and agents of the behavior named <paramref name="behavior"/>.</summary>
+    internal bool Covers(string behavior) => Behaviors.Count == 0 || _names.Contains(behavior);
 }

@@ -32,7 +32,7 @@ namespace GodotRL.Training;
 public sealed class TrainingSession : IDisposable
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
-    static readonly VerifyCases VerifyRows = new();
+    static readonly VerifyCases VerifyRows = new() { RequireGdScript = false };
 
     readonly TrainerContext _trainerContext;
     readonly ITrainerFactory _factory;
@@ -419,7 +419,8 @@ public sealed class TrainingSession : IDisposable
     /// The final-level model with the metadata every callback's <c>OnExport</c> adds; every model file the session
     /// writes comes from here. A trainer with a <see cref="PolicyModel"/> has the file checked by
     /// <see cref="ModelExport.Verify"/>: a file that acts unlike the policy is reported (<see cref="ExportVerifyFailed"/>)
-    /// and null, so no file is overwritten by it.
+    /// and null, so no file is overwritten by it. An op the GDScript runtime lacks is not a failure here (a researcher's
+    /// own op): the export already warns about it.
     /// </summary>
     ModelFile? ExportModel()
     {

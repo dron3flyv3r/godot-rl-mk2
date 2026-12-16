@@ -7,8 +7,8 @@ extends RLDebugReport
 var pid := 0
 var scene := ""
 var launched := false
-## A LaunchRequest.LaunchMode value; meaningful when launched.
-var mode := 0
+## The id of the launch's mode (RLLaunchMode.id()) when launched.
+var mode := &""
 var has_academy := false
 
 
@@ -21,6 +21,6 @@ func collect(link: RLGameLink) -> bool:
 	var main := link.get_tree().current_scene
 	scene = main.scene_file_path if main != null else ""
 	launched = link.launch != null
-	mode = link.launch.mode if launched else 0
+	mode = link.launch.mode.id() if launched else &""
 	has_academy = link.academy() != null
 	return true

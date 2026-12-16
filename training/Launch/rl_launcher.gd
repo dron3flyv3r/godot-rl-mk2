@@ -1,10 +1,9 @@
 class_name RLLauncher
 extends Node
-## Runs a scene as a launch request asks (RLLaunchRequest). As the main scene of a process (rl_launcher.tscn, the
-## request on the command line) it quits when the run ends: 0 when it went well, 1 when a preflight found errors or
-## the scene could not run. start() runs a request under any parent, in this process.
+## Runs a scene as a launch request asks (RLLaunchRequest). As the main scene of a process
+## (rl_launcher.tscn, the request on the command line) it quits when the run ends: 0 when it went well,
+## 1 when a preflight found errors or the scene could not run. start() runs a request under any parent, in this process.
 
-const SCENE := "res://addons/godot_rl/training/Launch/rl_launcher.tscn"
 const NO_SCENE := &"launch.no_scene"
 const NO_ACADEMY := &"launch.no_academy"
 
@@ -50,7 +49,7 @@ func _ready() -> void:
 		return
 	scene_root = packed.instantiate()
 	var academies := _academies(scene_root)
-	if academies.is_empty() and request.mode != RLLaunchRequest.LaunchMode.PLAY:
+	if academies.is_empty() and request.mode.needs_academy():
 		scene_root.free()
 		scene_root = null
 		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))

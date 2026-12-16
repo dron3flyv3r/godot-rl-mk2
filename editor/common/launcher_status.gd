@@ -30,13 +30,7 @@ func started(request_: RLLaunchRequest) -> void:
 	status = null
 	check = null
 	problems.clear()
-	match request.mode:
-		RLLaunchRequest.LaunchMode.PREFLIGHT:
-			_enter(LauncherState.CHECKING)
-		RLLaunchRequest.LaunchMode.PLAY:
-			_enter(LauncherState.PLAYING)
-		_:
-			_enter(LauncherState.TRAINING)
+	_enter(state_of(request.mode))
 
 
 func on_message(message: RLDebugMessage) -> void:
@@ -58,6 +52,13 @@ func process_ended() -> void:
 	problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, ENDED_EARLY, request.scene if request != null else "",
 			"The process ended before the run reported its end; see its output."))
 	_enter(LauncherState.PROBLEM)
+
+
+## The busy state a launch in `mode` shows: what the mode does, not which mode it is.
+static func state_of(mode: RLLaunchMode) -> LauncherState:
+	if mode.is_check():
+		return LauncherState.CHECKING
+	return LauncherState.TRAINING if mode.builds_sessions() else LauncherState.PLAYING
 
 
 func is_busy() -> bool:

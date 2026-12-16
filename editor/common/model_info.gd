@@ -35,6 +35,10 @@ var gdscript_verified := false
 var gdscript_problems: Array[RLDiagnostic] = []
 ## Physics ticks between two decisions the model was trained at; null when the model does not say.
 var decision_period: Variant = null
+## Whether the agents repeated their action between decisions, and decisions per second ("15 decisions/s"); null when
+## the model does not say.
+var repeat_actions: Variant = null
+var decisions_per_second: Variant = null
 var observation_size := 0
 var observation_names := PackedStringArray()
 var actions: Array[RLActionBranch] = []
@@ -64,6 +68,8 @@ func _describe(model_: RLModel) -> void:
 	origin_reward = float(metadata[OriginKeys.REWARD]) if metadata.has(OriginKeys.REWARD) else null
 	csharp_verified = metadata.get(OriginKeys.VERIFIED_BY, "") == OriginKeys.C_SHARP_RUNTIME
 	decision_period = header.training.decision_period if header.training != null else null
+	repeat_actions = header.training.repeat_actions if header.training != null else null
+	decisions_per_second = header.training.decisions_per_second() if header.training != null else null
 	observation_size = header.observation_size
 	observation_names = header.observation_names
 	actions = header.branches()

@@ -25,7 +25,7 @@ static var current: RLGameLink
 
 ## The channel to the editor; set before the link enters the tree to use another than the debugger's.
 var channel: RefCounted
-## The launch request that started this game (training/Launch/launch_request.gd), or null.
+## The launch request that started this game (runtime/launch/launch_request.gd), or null.
 var launch: RefCounted
 var watch := AgentWatch.new()
 var pause_on_reward := false
@@ -72,7 +72,7 @@ func _ready() -> void:
 	for script in DebugMessages.periodic():
 		_reports.append(script.new())
 	_due.resize(_reports.size())
-	if launch != null and launch.is_preflight():
+	if launch != null and launch.mode.is_check():
 		check = SceneCheck.new()
 		check.start()
 	_say_hello.call_deferred()

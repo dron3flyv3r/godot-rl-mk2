@@ -1,0 +1,88 @@
+@tool
+extends GridContainer
+## Captions and their values in two columns ("Steps  152,000 / 150,000"), as in the run details and the Models
+## screen. set_value() adds a row the first time a caption is given and later changes only that row's text, so a view
+## can call it on every update without making nodes. Captions are dim, values plain; a value can be marked as a
+## warning. Preloaded, no class_name.
+
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+
+## caption -> [caption Label, value Label]
+var _rows := {}
+
+
+func _init() -> void:
+	columns = 2
+
+
+## Shows `value` beside `caption`; `tooltip` explains it on hover.
+func set_value(caption: String, value: String, tooltip := "") -> void:
+	var row: Array = _rows.get(caption, [])
+	if row.is_empty():
+		row = [_label(caption, true), _label("", false)]
+		_rows[caption] = row
+		add_child(row[0])
+		add_child(row[1])
+	var label: Label = row[1]
+	if label.text != value:
+		label.text = value
+	label.tooltip_text = tooltip
+
+
+## Marks a value as a warning (the editor's warning colour) or not.
+func set_warning(caption: String, warning: bool) -> void:
+	var row: Array = _rows.get(caption, [])
+	if row.is_empty():
+		return
+	var label: Label = row[1]
+	if warning:
+		label.add_theme_color_override(&"font_color", RLTheme.warning(self))
+	else:
+		label.remove_theme_color_override(&"font_color")
+
+
+func value_of(caption: String) -> String:
+	var row: Array = _rows.get(caption, [])
+	return (row[1] as Label).text if not row.is_empty() else ""
+
+
+func has_row(caption: String) -> bool:
+	return _rows.has(caption)
+
+
+func row_count() -> int:
+	return _rows.size()
+
+
+func remove_row(caption: String) -> void:
+	var row: Array = _rows.get(caption, [])
+	for label in row:
+		label.queue_free()
+	_rows.erase(caption)
+
+
+func clear_rows() -> void:
+	for caption in _rows.keys():
+		remove_row(caption)
+
+
+func _label(text: String, caption: bool) -> Label:
+	var label := Label.new()
+	label.text = text
+	if caption:
+		_style_caption(label)
+	else:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return label
+
+
+func _style_caption(label: Label) -> void:
+	if is_inside_tree():
+		label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		for row in _rows.values():
+			_style_caption(row[0])

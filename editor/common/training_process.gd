@@ -13,6 +13,8 @@ signal message_received(message: RLDebugMessage)
 signal output_received(text: String)
 signal ended()
 
+## The process's main scene: it reads the request from its command line and runs it (rl_launcher.gd, training side).
+const LAUNCHER_SCENE := "res://addons/godot_rl/training/Launch/rl_launcher.tscn"
 ## The most output kept, in characters; older output is dropped.
 const OUTPUT_LIMIT := 1 << 20
 const READ_CHUNK := 65536
@@ -39,7 +41,7 @@ func arguments(request_: RLLaunchRequest) -> PackedStringArray:
 	var args := PackedStringArray(["--headless", "--fixed-fps", str(Engine.physics_ticks_per_second), "--path", project])
 	if channel.port > 0:
 		args.append_array(["--remote-debug", channel.address()])
-	args.append(RLLauncher.SCENE)
+	args.append(LAUNCHER_SCENE)
 	args.append("--")
 	args.append_array(request_.to_args())
 	return args

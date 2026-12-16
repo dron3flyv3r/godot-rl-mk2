@@ -65,7 +65,9 @@ func fill(state: AgentState, link: Node) -> bool:
 	state.repeat_actions = _core.repeat_actions()
 	state.episode = _core.episode_count()
 	state.episode_step = _core.episode_steps()
-	state.episode_seconds = float(_episode_ticks) / Engine.physics_ticks_per_second
+	state.max_steps = _core.settings.max_steps if _core.settings.max_steps > 0 else null
+	state.lesson = _core.draw_stage() if _core.draw_stage() != Contract.StageRef.NONE else null
+	state.episode_seconds = float(_episode_ticks) * Engine.time_scale / Engine.physics_ticks_per_second
 	state.step_reward = _core.close_reward
 	state.episode_reward = _core.episode_reward()
 	_fill_sources(state)

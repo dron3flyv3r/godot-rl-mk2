@@ -1,12 +1,13 @@
 @tool
 extends RefCounted
-## One behavior's run folder, read for the editor: run.json (its status, the "run" description, the "progress" and
-## any other section a callback wrote), the models (latest, best, best and completed per lesson), the checkpoints
+## One behavior's run folder, read for the editor: run.json (its status and its sections, read typed with
+## section(RLRunProgress) and the like), the models (latest, best, best and completed per lesson), the checkpoints
 ## and the metrics file. The file names and keys are the C# RunFolder's. open() returns null for a folder without
 ## run.json; reload() reads run.json again. Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RunSections := preload("res://addons/godot_rl/runtime/training/sections/run_sections.gd")
 
 const MODEL := "model.rlmodel"
 const BEST := "best.rlmodel"
@@ -33,33 +34,6 @@ class StatusKeys:
 	const FINISHED_DETAIL := "finished_detail"
 
 
-class RunKeys:
-	const SECTION := "run"
-	const NAME := "name"
-	const BEHAVIOR := "behavior"
-	const SCENE := "scene"
-	const SEED := "seed"
-	const STARTED := "started"
-	const ALGORITHM := "algorithm"
-	const ALGORITHM_LABEL := "algorithm_label"
-	const ALGORITHM_SETTINGS := "algorithm_settings"
-
-
-class ProgressKeys:
-	const SECTION := "progress"
-	const STEPS := "steps"
-	const BUDGET := "budget"
-	const UPDATES := "updates"
-	const EPISODES := "episodes"
-	const ELAPSED_SECONDS := "elapsed_seconds"
-	const STEPS_PER_SECOND := "steps_per_second"
-	const REWARD := "reward"
-	const BEST_REWARD := "best_reward"
-	const BEST_STEP := "best_step"
-	const LESSON := "lesson"
-	const LESSONS := "lessons"
-
-
 var path := ""
 var status: RunStatus = RunStatus.RUNNING
 ## When run.json was last written (ISO 8601, UTC).
@@ -69,29 +43,14 @@ var finish_reason: Variant = null
 var finished_by := ""
 var finished_detail := ""
 
+## The run's name (its run folder's name when it has none), its behavior (the folder's name when unknown) and the
+## scene it trained, from the "run" section.
 var run_name := ""
 var behavior := ""
 var scene := ""
-var seed: Variant = null
-var started := ""
-## The algorithm's id ("ppo"), label ("PPO") and every setting, as its schema wrote them.
-var algorithm := ""
-var algorithm_label := ""
-var algorithm_settings := {}
-
-var steps := 0
-var budget: Variant = null
-var updates := 0
-var episodes := 0
-var elapsed_seconds := 0.0
-var steps_per_second: Variant = null
-var reward: Variant = null
-var best_reward: Variant = null
-var best_step := 0
-var lesson: Variant = null
-var lessons := 0
 
 var _json := {}
+var _sections: RunSections
 
 
 static func open(folder: String) -> RefCounted:
@@ -113,34 +72,18 @@ func reload() -> bool:
 	finish_reason = _enum_of(SessionStatus.FinishKind, _json[StatusKeys.FINISH_REASON], null) if _json.has(StatusKeys.FINISH_REASON) else null
 	finished_by = _text(_json, StatusKeys.FINISHED_BY, "")
 	finished_detail = _text(_json, StatusKeys.FINISHED_DETAIL, "")
-	var run := section(RunKeys.SECTION)
-	run_name = _text(run, RunKeys.NAME, path.get_base_dir().get_file())
-	behavior = _text(run, RunKeys.BEHAVIOR, path.get_file())
-	scene = _text(run, RunKeys.SCENE, "")
-	seed = _whole_or_null(run.get(RunKeys.SEED))
-	started = _text(run, RunKeys.STARTED, "")
-	algorithm = _text(run, RunKeys.ALGORITHM, "")
-	algorithm_label = _text(run, RunKeys.ALGORITHM_LABEL, algorithm)
-	algorithm_settings = run.get(RunKeys.ALGORITHM_SETTINGS, {})
-	var progress := section(ProgressKeys.SECTION)
-	steps = int(progress.get(ProgressKeys.STEPS, 0))
-	budget = _whole_or_null(progress.get(ProgressKeys.BUDGET))
-	updates = int(progress.get(ProgressKeys.UPDATES, 0))
-	episodes = int(progress.get(ProgressKeys.EPISODES, 0))
-	elapsed_seconds = float(progress.get(ProgressKeys.ELAPSED_SECONDS, 0.0))
-	steps_per_second = progress.get(ProgressKeys.STEPS_PER_SECOND)
-	reward = progress.get(ProgressKeys.REWARD)
-	best_reward = progress.get(ProgressKeys.BEST_REWARD)
-	best_step = int(progress.get(ProgressKeys.BEST_STEP, 0))
-	lesson = _whole_or_null(progress.get(ProgressKeys.LESSON))
-	lessons = int(progress.get(ProgressKeys.LESSONS, 0))
+	_sections = RunSections.new(_json)
+	var description: RLRunDescription = section(RLRunDescription)
+	run_name = description.run_name if not description.run_name.is_empty() else path.get_base_dir().get_file()
+	behavior = description.behavior if not description.behavior.is_empty() else path.get_file()
+	scene = description.scene
 	return true
 
 
-## A section of run.json by its name (a callback's own section); empty when absent.
-func section(name: String) -> Dictionary:
-	var value: Variant = _json.get(name)
-	return value if value is Dictionary else {}
+## The section `reader` reads (an RLRunSection script: RLRunDescription, RLRunProgress, RLRunShape or a
+## callback's own), filled from run.json.
+func section(reader: Script) -> RLRunSection:
+	return _sections.of(reader)
 
 
 func is_running() -> bool:
@@ -223,10 +166,6 @@ static func _number_between(file: String, prefix: String, suffix: String) -> Var
 static func _text(data: Dictionary, key: String, fallback := "") -> String:
 	var value: Variant = data.get(key)
 	return fallback if value == null else String(value)
-
-
-static func _whole_or_null(value: Variant) -> Variant:
-	return int(value) if value != null else null
 
 
 ## The enum value whose snake_case id (as C# RunFolder.IdOf writes it) is `id`.

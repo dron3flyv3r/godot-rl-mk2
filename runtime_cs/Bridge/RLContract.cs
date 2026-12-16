@@ -34,7 +34,7 @@ internal static partial class RLContract
             Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
-            ParamDraw = "param_draw", DecisionPeriod = "decision_period";
+            ParamDraw = "param_draw", DecisionPeriod = "decision_period", RepeatActions = "repeat_actions";
     }
 
     /// <summary>

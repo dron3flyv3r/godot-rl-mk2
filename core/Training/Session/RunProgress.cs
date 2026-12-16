@@ -16,12 +16,12 @@ namespace GodotRL.Training.Session;
 /// resumed run keeps counting (episodes and wall time included). Preflight is not counted. It writes the steps and reward into every model's header
 /// (<see cref="ModelOrigin"/>).
 /// </summary>
-public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
+public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
 {
     public const string Section = "progress";
 
     /// <summary>The keys of the <c>progress</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/editor/common/run_folder.gd", Member = "ProgressKeys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_progress.gd", Member = "Keys")]
     public static class Keys
     {
         public const string Section = RunProgress.Section, Steps = "steps", Budget = "budget", Updates = "updates",
@@ -33,7 +33,9 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunJsonSection
     ProgressReading? _seenBest;
     TimeSpan _elapsedBefore;
 
-    public string Name => Section;
+    public static readonly RunSectionKey SectionKey = new(Section);
+
+    public RunSectionKey Key => SectionKey;
 
     public long Steps => _context?.Clock.Steps ?? 0;
     /// <summary>The run's step budget; null without one.</summary>

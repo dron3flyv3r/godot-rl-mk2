@@ -1,19 +1,22 @@
 @tool
 class_name RLLaunchRequest
 extends RefCounted
-## What to do with a scene in a process of its own: train it, check it (a preflight: a few physics ticks of random
-## actions, nothing written, a scene check report at the end) or play it. A request travels to the new process as
-## command-line arguments (to_args(), from_args()) and reaches the Academy as a meta entry (META, Keys).
-## Overrides (time scale, total steps, runs folder) replace the Academy's own only when set.
+## What to do with a scene in a process of its own: its mode (an RLLaunchMode: train it, check it with a few physics
+## ticks of random actions, play it, or a project's own mode) and the scene. A request travels to the new process as
+## command-line arguments (to_args(), from_args()) and reaches the Academy as a meta entry (META, Keys) that carries
+## the mode's id and what it does, so the Academy needs no list of modes. Overrides (time scale, total steps, runs
+## folder) replace the Academy's own only when set.
 
 ## Where the launcher leaves the request on the Academy.
 const META := &"_rl_launch"
 
-enum LaunchMode { TRAIN, PREFLIGHT, PLAY }
+const LaunchModes := preload("res://addons/godot_rl/runtime/launch/launch_modes.gd")
 
 
 class Keys:
 	const MODE := &"mode"
+	const BUILDS_SESSIONS := &"builds_sessions"
+	const WRITES_RUN := &"writes_run"
 	const SCENE := &"scene"
 	const RESUME_FROM := &"resume_from"
 	const RUN_NAME := &"run_name"
@@ -28,7 +31,7 @@ class Args:
 	const PREFIX := "--rl-"
 
 
-var mode: LaunchMode = LaunchMode.TRAIN
+var mode: RLLaunchMode = RLTrainMode.new()
 ## The scene to run (res:// path).
 var scene := ""
 ## A run folder to continue from its newest checkpoint; empty: a new run.
@@ -52,14 +55,14 @@ static func train(scene_: String) -> RLLaunchRequest:
 
 static func preflight(scene_: String, ticks := 200) -> RLLaunchRequest:
 	var request := train(scene_)
-	request.mode = LaunchMode.PREFLIGHT
+	request.mode = RLPreflightMode.new()
 	request.preflight_ticks = ticks
 	return request
 
 
 static func play(scene_: String) -> RLLaunchRequest:
 	var request := train(scene_)
-	request.mode = LaunchMode.PLAY
+	request.mode = RLPlayMode.new()
 	return request
 
 
@@ -70,23 +73,19 @@ static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
 	return request
 
 
-func is_preflight() -> bool:
-	return mode == LaunchMode.PREFLIGHT
-
-
-func is_training() -> bool:
-	return mode == LaunchMode.TRAIN
-
-
-## The request as the Academy reads it (Keys); overrides only when set.
+## The request as the Academy reads it (Keys): the mode's id and what it does; the check's length only for a check;
+## overrides only when set.
 func to_dict() -> Dictionary:
 	var data := {
-		Keys.MODE: int(mode),
+		Keys.MODE: mode.id(),
+		Keys.BUILDS_SESSIONS: mode.builds_sessions(),
+		Keys.WRITES_RUN: mode.writes_run(),
 		Keys.SCENE: scene,
 		Keys.RESUME_FROM: resume_from,
 		Keys.RUN_NAME: run_name,
-		Keys.PREFLIGHT_TICKS: preflight_ticks,
 	}
+	if mode.is_check():
+		data[Keys.PREFLIGHT_TICKS] = preflight_ticks
 	if time_scale != null:
 		data[Keys.TIME_SCALE] = float(time_scale)
 	if total_steps != null:
@@ -98,7 +97,9 @@ func to_dict() -> Dictionary:
 
 static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	var request := RLLaunchRequest.new()
-	request.mode = clampi(int(data.get(Keys.MODE, LaunchMode.TRAIN)), 0, LaunchMode.size() - 1) as LaunchMode
+	var mode_: RLLaunchMode = LaunchModes.create(StringName(data.get(Keys.MODE, &"")))
+	if mode_ != null:
+		request.mode = mode_
 	request.scene = String(data.get(Keys.SCENE, ""))
 	request.resume_from = String(data.get(Keys.RESUME_FROM, ""))
 	request.run_name = String(data.get(Keys.RUN_NAME, ""))

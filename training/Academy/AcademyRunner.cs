@@ -86,8 +86,8 @@ public partial class AcademyRunner : Node
     {
         if (Stepper is null || _sessions is null) return;
         _ticks++;
-        if (_launch.IsPlay) return;
-        if (_launch.IsPreflight && !_preflightDone && _ticks >= _launch.PreflightTicks) FinishPreflight();
+        if (!_launch.BuildsSessions) return;
+        if (_launch.CheckTicks is { } checkTicks && !_preflightDone && _ticks >= checkTicks) FinishPreflight();
         bool changed = _registry.Scan(Root);
         _scanned = true;
         if (!changed) return;
@@ -143,19 +143,20 @@ public partial class AcademyRunner : Node
     }
 
     /// <summary>
-    /// A preflight once it ran its ticks; play once stopped; training once stopped, once every session has ended, or,
-    /// when the agents were scanned and no session could be built, once the run found an error (nothing will train).
+    /// A scene check once it ran its ticks; a launch that builds no sessions once stopped; training once stopped, once
+    /// every session has ended, or, when the agents were scanned and no session could be built, once the run found an
+    /// error (nothing will train).
     /// </summary>
-    public bool IsFinished() => _launch.Mode switch
+    public bool IsFinished()
     {
-        LaunchMode.Preflight => _preflightDone,
-        LaunchMode.Play => _stopped,
-        _ => _stopped || (_sessions is { Sessions.Count: > 0 } sessions ? !sessions.AnyActive : _scanned && ErrorCount(_diagnostics) > 0),
-    };
+        if (_launch.IsCheck) return _preflightDone;
+        if (!_launch.BuildsSessions) return _stopped;
+        return _stopped || (_sessions is { Sessions.Count: > 0 } sessions ? !sessions.AnyActive : _scanned && ErrorCount(_diagnostics) > 0);
+    }
 
     /// <summary>The run as GDScript reads it (<see cref="RLContract.AcademyStatusKeys"/>): mode, ticks, sessions, problems.</summary>
     public Godot.Collections.Dictionary Status() =>
-        StatusWriter.Academy(_launch, _ticks, IsFinished(), _settings.TimeScale, _runFolder, _sessions?.Views ?? [], _diagnostics);
+        StatusWriter.Academy(_launch, _ticks, IsFinished(), _settings.TimeScale, _runFolder, _sessions?.Reported ?? [], _diagnostics);
 
     /// <summary>The Academy (the parent): its parent's subtree holds the agents it trains.</summary>
     Node Academy => GetParent() ?? this;
@@ -178,7 +179,7 @@ public partial class AcademyRunner : Node
         Engine.Singleton.SetMeta(RLContract.Meta.Role, (int)route.Role);
         foreach (var module in modules)
         {
-            var setup = new RunSetup(seeds, route, _launch.IsPreflight, _diagnostics.Under(module.Name),
+            var setup = new RunSetup(seeds, route, _launch.IsCheck, _diagnostics.Under(module.Name),
                 [.. module.Behaviors], _runState.ForModule(module));
             int errors = ErrorCount(_diagnostics);
             module.ConfigureRun(setup);
@@ -197,7 +198,7 @@ public partial class AcademyRunner : Node
         _runFolder = WritesNothing || !_launch.WritesRun ? null
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState, _settings.StopAtReward,
-            _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsPreflight, _settings.Seed, _launch.RunName ?? "", SceneOf(),
+            _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsCheck, _settings.Seed, _launch.RunName ?? "", SceneOf(),
             _settings.DefaultAlgorithm);
     }
 
@@ -214,7 +215,7 @@ public partial class AcademyRunner : Node
     {
         _preflightDone = true;
         var kind = ErrorCount(_diagnostics) > 0 ? FinishKind.PreflightFailed : FinishKind.Completed;
-        _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.PreflightTicks} ticks", Name, nameof(AcademyRunner)));
+        _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.CheckTicks} ticks", Name, nameof(AcademyRunner)));
         Report();
     }
 

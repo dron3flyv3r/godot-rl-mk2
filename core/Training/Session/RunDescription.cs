@@ -14,12 +14,12 @@ namespace GodotRL.Training.Session;
 /// optimizer setting appears with no edit here). Saved in checkpoints, so a resumed run keeps its name and start. It
 /// writes the run, behavior and scene into every model's header (<see cref="ModelOrigin"/>).
 /// </summary>
-public sealed class RunDescription(string behavior) : TrainingCallback, IStateful, IRunJsonSection
+public sealed class RunDescription(string behavior) : TrainingCallback, IStateful, IRunSection
 {
     public const string Section = "run";
 
     /// <summary>The keys of the <c>run</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/editor/common/run_folder.gd", Member = "RunKeys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_description.gd", Member = "Keys")]
     public static class Keys
     {
         public const string Section = RunDescription.Section, Name = "name", Behavior = "behavior", Scene = "scene",
@@ -27,7 +27,9 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
             AlgorithmSettings = "algorithm_settings";
     }
 
-    public string Name => Section;
+    public static readonly RunSectionKey SectionKey = new(Section);
+
+    public RunSectionKey Key => SectionKey;
     public string Behavior { get; } = behavior;
     /// <summary>The run's name, a launcher's label; empty: the run is known by its folder (the name is then left out).</summary>
     public string RunName { get; set; } = "";

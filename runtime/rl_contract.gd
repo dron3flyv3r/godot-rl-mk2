@@ -33,6 +33,7 @@ class Core:
 	const PARAM_DRAW := &"param_draw"
 	## The decision period in force for this agent (its own when it overrides, else its behavior's).
 	const DECISION_PERIOD := &"decision_period"
+	const REPEAT_ACTIONS := &"repeat_actions"
 
 
 ## The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents.

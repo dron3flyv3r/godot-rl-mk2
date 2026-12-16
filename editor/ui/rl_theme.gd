@@ -1,0 +1,93 @@
+@tool
+extends RefCounted
+## The editor's look for GodotRL's own drawing, read from the theme a control sits under: inside the editor that is the
+## editor's theme (colors of type "Editor", fonts of type "EditorFonts", icons of type "EditorIcons"), so the views
+## follow the user's theme; nothing here holds a colour or size of its own. Run colours are derived from the editor's
+## accent: the accent first, then hues around the colour wheel at its saturation and value. Preloaded, no class_name.
+
+const EDITOR := &"Editor"
+const EDITOR_FONTS := &"EditorFonts"
+const EDITOR_ICONS := &"EditorIcons"
+## The golden angle as a share of a turn: consecutive run hues sit as far apart as they can.
+const HUE_STEP := 0.381966
+
+
+static func color(control: Control, name: StringName) -> Color:
+	return control.get_theme_color(name, EDITOR)
+
+
+static func accent(control: Control) -> Color:
+	return color(control, &"accent_color")
+
+
+static func text(control: Control) -> Color:
+	return color(control, &"font_color")
+
+
+## Captions and secondary text.
+static func dim_text(control: Control) -> Color:
+	return color(control, &"font_readonly_color")
+
+
+static func success(control: Control) -> Color:
+	return color(control, &"success_color")
+
+
+static func warning(control: Control) -> Color:
+	return color(control, &"warning_color")
+
+
+static func error(control: Control) -> Color:
+	return color(control, &"error_color")
+
+
+## The background of fields and plots (the darkest panel colour).
+static func field(control: Control) -> Color:
+	return color(control, &"dark_color_3")
+
+
+## Chart grid lines and separators.
+static func grid(control: Control) -> Color:
+	return color(control, &"separator_color")
+
+
+## A lesson change in a chart.
+static func lesson(control: Control) -> Color:
+	return warning(control)
+
+
+## Run `index`'s colour, the same in every chart, list and legend.
+static func run(control: Control, index: int) -> Color:
+	var base := accent(control)
+	var hue := fposmod(base.h + HUE_STEP * index, 1.0)
+	return Color.from_hsv(hue, maxf(base.s, 0.45), maxf(base.v, 0.75), 1.0)
+
+
+static func icon(control: Control, name: StringName) -> Texture2D:
+	return control.get_theme_icon(name, EDITOR_ICONS)
+
+
+static func has_icon(control: Control, name: StringName) -> bool:
+	return control.has_theme_icon(name, EDITOR_ICONS)
+
+
+static func font(control: Control) -> Font:
+	return control.get_theme_font(&"main", EDITOR_FONTS)
+
+
+static func mono_font(control: Control) -> Font:
+	return control.get_theme_font(&"source", EDITOR_FONTS)
+
+
+static func bold_font(control: Control) -> Font:
+	return control.get_theme_font(&"bold", EDITOR_FONTS)
+
+
+static func font_size(control: Control) -> int:
+	return control.get_theme_font_size(&"main_size", EDITOR_FONTS)
+
+
+
+## A size that grows with the editor's text: `lines` text lines of the main font.
+static func line_height(control: Control, lines := 1.0) -> float:
+	return font(control).get_height(font_size(control)) * lines

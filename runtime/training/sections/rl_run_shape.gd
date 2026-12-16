@@ -1,0 +1,45 @@
+@tool
+class_name RLRunShape
+extends RLRunSection
+## What a run trains (run.json and status section "shape"): the observation size, the action branches and their
+## sizes, and when known the conditions its agents decide under: decision period, repeated actions and physics tick
+## rate (null when the agents differed or the run had no engine).
+
+
+class Keys:
+	const SECTION := "shape"
+	const OBSERVATION_SIZE := "observation_size"
+	const ACTION_BRANCHES := "action_branches"
+	const ACTION_SIZES := "action_sizes"
+	const DECISION_PERIOD := "decision_period"
+	const REPEAT_ACTIONS := "repeat_actions"
+	const PHYSICS_TICKS_PER_SECOND := "physics_ticks_per_second"
+
+
+var observation_size := 0
+var action_branches := 0
+var action_sizes := PackedInt32Array()
+var decision_period: Variant = null
+var repeat_actions: Variant = null
+var physics_ticks_per_second: Variant = null
+
+
+func key() -> StringName:
+	return Keys.SECTION
+
+
+func read(data: Dictionary) -> void:
+	observation_size = int(data.get(Keys.OBSERVATION_SIZE, 0))
+	action_branches = int(data.get(Keys.ACTION_BRANCHES, 0))
+	action_sizes = PackedInt32Array(data.get(Keys.ACTION_SIZES, []))
+	decision_period = whole_or_null(data.get(Keys.DECISION_PERIOD))
+	var repeat: Variant = data.get(Keys.REPEAT_ACTIONS)
+	repeat_actions = repeat if repeat is bool else null
+	physics_ticks_per_second = whole_or_null(data.get(Keys.PHYSICS_TICKS_PER_SECOND))
+
+
+## Decisions per second ("15 decisions/s"); null when the conditions are unknown.
+func decisions_per_second() -> Variant:
+	if decision_period == null or physics_ticks_per_second == null:
+		return null
+	return float(physics_ticks_per_second) / int(decision_period)

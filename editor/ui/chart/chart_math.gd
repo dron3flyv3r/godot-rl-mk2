@@ -1,0 +1,82 @@
+@tool
+extends RefCounted
+## The numbers behind a chart: exponential smoothing, round tick positions, axis labels, and the nearest point to an
+## x. Preloaded, no class_name.
+
+
+## Exponential moving average: each point is smoothing * the previous smoothed value + (1 - smoothing) * itself; the
+## first point is itself. 0 leaves the values as they are.
+static func ema(values: PackedFloat32Array, smoothing: float, into: PackedFloat32Array) -> PackedFloat32Array:
+	into.resize(values.size())
+	var weight := clampf(smoothing, 0.0, 0.999)
+	var last := 0.0
+	for i in values.size():
+		last = values[i] if i == 0 else last * weight + values[i] * (1.0 - weight)
+		into[i] = last
+	return into
+
+
+## About `count` round positions between low and high (steps of 1, 2 or 5 times a power of ten).
+static func ticks(low: float, high: float, count := 4) -> PackedFloat64Array:
+	var result := PackedFloat64Array()
+	if not (high > low) or count < 1:
+		return result
+	var raw := (high - low) / count
+	var power := pow(10.0, floor(log(raw) / log(10.0)))
+	var step := power
+	for factor: float in [1.0, 2.0, 5.0, 10.0]:
+		step = power * factor
+		if step >= raw:
+			break
+	var value: float = ceil(low / step) * step
+	while value <= high + step * 1e-6:
+		result.append(value)
+		value += step
+	return result
+
+
+## A step count as an axis label: 950, 50k, 1.2M.
+static func steps_label(value: float) -> String:
+	var magnitude := absf(value)
+	if magnitude >= 1e6:
+		return _trimmed(value / 1e6) + "M"
+	if magnitude >= 1e3:
+		return _trimmed(value / 1e3) + "k"
+	return str(roundi(value))
+
+
+## Seconds as an axis label: 0:45, 12:05, 1:02:03.
+static func time_label(seconds: float) -> String:
+	var whole := maxi(roundi(seconds), 0)
+	if whole >= 3600:
+		return "%d:%02d:%02d" % [whole / 3600, (whole / 60) % 60, whole % 60]
+	return "%d:%02d" % [whole / 60, whole % 60]
+
+
+## A value as an axis or tooltip label, with as many decimals as its size needs.
+static func value_label(value: float) -> String:
+	var magnitude := absf(value)
+	if magnitude >= 1000.0:
+		return steps_label(value)
+	if magnitude >= 10.0 or is_zero_approx(value):
+		return "%.1f" % value
+	if magnitude >= 1.0:
+		return "%.2f" % value
+	return "%.3f" % value
+
+
+## The index of the point whose x is nearest `x` in ascending `xs`; -1 when empty.
+static func nearest(xs: PackedFloat64Array, x: float) -> int:
+	if xs.is_empty():
+		return -1
+	var i := xs.bsearch(x)
+	if i <= 0:
+		return 0
+	if i >= xs.size():
+		return xs.size() - 1
+	return i if absf(xs[i] - x) < absf(x - xs[i - 1]) else i - 1
+
+
+static func _trimmed(value: float) -> String:
+	var text := "%.1f" % value
+	return text.trim_suffix(".0")

@@ -44,6 +44,7 @@ internal sealed class GdAgentProxy : IAgent
     public ActionSpec Actions => _actions ??= ReadActions(Core.Call(RLContract.Core.ActionSpec).AsGodotDictionary());
 
     public int DecisionPeriod => Core.Call(RLContract.Core.DecisionPeriod).AsInt32();
+    public bool RepeatActions => Core.Call(RLContract.Core.RepeatActions).AsBool();
 
     public bool IsExternal
     {

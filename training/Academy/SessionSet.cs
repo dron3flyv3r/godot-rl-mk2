@@ -45,12 +45,12 @@ internal sealed class SessionSet : IDisposable
     public IReadOnlyList<TrainingSession> Sessions => _sessions;
     public IUpdateRoute Route { get; }
 
-    /// <summary>Every session built so far, with its progress and description, in build order.</summary>
-    public IEnumerable<SessionView> Views
+    /// <summary>Every session built so far, one per behavior, in build order: what the status reports.</summary>
+    public IEnumerable<TrainingSession> Reported
     {
         get
         {
-            foreach (var built in _byBehavior.Values) yield return built.View;
+            foreach (var built in _byBehavior.Values) yield return built.Session;
         }
     }
 
@@ -236,8 +236,7 @@ internal sealed class SessionSet : IDisposable
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
 
         var session = new TrainingSession(context, factory, options, callbacks);
-        var view = new SessionView(session, progress, description, first.Observation.TotalSize, first.Actions.Branches.Count);
-        var built = new Built(session, session.Trainer is not null ? new SessionSink(session, first.Observation) : null, view);
+        var built = new Built(session, session.Trainer is not null ? new SessionSink(session, first.Observation) : null);
         session.Ended += ended =>
         {
             Route.Close(ended);
@@ -297,8 +296,8 @@ internal sealed class SessionSet : IDisposable
     internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored");
     internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 
-    /// <summary>A behavior's session and its sink (none when the session could not build a trainer), and its status view.</summary>
-    sealed record Built(TrainingSession Session, SessionSink? Sink, SessionView View)
+    /// <summary>A behavior's session and its sink (none when the session could not build a trainer).</summary>
+    sealed record Built(TrainingSession Session, SessionSink? Sink)
     {
         Resource? _endedModel;
         bool _endedModelLoaded;

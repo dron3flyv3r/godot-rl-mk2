@@ -1,0 +1,63 @@
+@tool
+class_name RLRunProgress
+extends RLRunSection
+## How far a run got (run.json and status section "progress"): steps and budget, updates, episodes, wall time, speed,
+## the recent mean reward, the kept best reward and the step it was reached at, and the curriculum lesson. A value
+## not known yet is null: budget without total steps, speed before the first update, rewards before the first
+## episode, lesson without a curriculum.
+
+
+class Keys:
+	const SECTION := "progress"
+	const STEPS := "steps"
+	const BUDGET := "budget"
+	const UPDATES := "updates"
+	const EPISODES := "episodes"
+	const ELAPSED_SECONDS := "elapsed_seconds"
+	const STEPS_PER_SECOND := "steps_per_second"
+	const REWARD := "reward"
+	const BEST_REWARD := "best_reward"
+	const BEST_STEP := "best_step"
+	const LESSON := "lesson"
+	const LESSONS := "lessons"
+
+
+var steps := 0
+var budget: Variant = null
+var updates := 0
+var episodes := 0
+var elapsed_seconds := 0.0
+var steps_per_second: Variant = null
+## Mean reward of the current lesson's recent episodes.
+var reward: Variant = null
+var best_reward: Variant = null
+## The step the best reward was reached at; null before one.
+var best_step: Variant = null
+## The current lesson's index (0 first); null without a curriculum.
+var lesson: Variant = null
+var lessons := 0
+
+
+func key() -> StringName:
+	return Keys.SECTION
+
+
+func read(data: Dictionary) -> void:
+	steps = int(data.get(Keys.STEPS, 0))
+	budget = whole_or_null(data.get(Keys.BUDGET))
+	updates = int(data.get(Keys.UPDATES, 0))
+	episodes = int(data.get(Keys.EPISODES, 0))
+	elapsed_seconds = float(data.get(Keys.ELAPSED_SECONDS, 0.0))
+	steps_per_second = number_or_null(data.get(Keys.STEPS_PER_SECOND))
+	reward = number_or_null(data.get(Keys.REWARD))
+	best_reward = number_or_null(data.get(Keys.BEST_REWARD))
+	best_step = whole_or_null(data.get(Keys.BEST_STEP))
+	lesson = whole_or_null(data.get(Keys.LESSON))
+	lessons = int(data.get(Keys.LESSONS, 0))
+
+
+## Steps done as a share of the budget (0..1), or null without a budget.
+func fraction_done() -> Variant:
+	if budget == null or int(budget) <= 0:
+		return null
+	return clampf(float(steps) / float(budget), 0.0, 1.0)

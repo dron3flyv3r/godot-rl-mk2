@@ -12,7 +12,7 @@ namespace GodotRL.Training.Session;
 /// <summary>
 /// A run's folder layout: <c>model.rlmodel</c>, <c>best.rlmodel</c>, <c>best_stage_&lt;n&gt;.rlmodel</c>,
 /// <c>stage_&lt;n&gt;_complete.rlmodel</c>, <c>metrics.bin</c>, <c>checkpoints/update_&lt;n&gt;.rlckpt</c>, <c>run.json</c>.
-/// Atomic writes. run.json holds the status and one object per <see cref="IRunJsonSection"/> described here. The
+/// Atomic writes. run.json holds the status and one object per <see cref="IRunSection"/> of <see cref="Sections"/>. The
 /// editor's <c>run_folder.gd</c> reads the same names.
 /// </summary>
 [GdMirror("res://addons/godot_rl/editor/common/run_folder.gd", Member = "")]
@@ -38,8 +38,6 @@ public sealed class RunFolder
         public const string Status = "status", Updated = "updated", FinishReason = "finish_reason", FinishedBy = "finished_by",
             FinishedByType = "finished_by_type", FinishedDetail = "finished_detail";
     }
-
-    readonly List<IRunJsonSection> _sections = new();
 
     RunFolder(string path, bool resumed)
     {
@@ -68,20 +66,8 @@ public sealed class RunFolder
     public static string BestOfStage(int stage) => BestOfStagePrefix + Number(stage) + ModelExtension;
     public static string StageComplete(int stage) => StageCompletePrefix + Number(stage) + StageCompleteSuffix + ModelExtension;
 
-    /// <summary>The sections run.json holds, in the order they were described.</summary>
-    public IReadOnlyList<IRunJsonSection> Sections => _sections;
-
-    /// <summary>
-    /// Writes <paramref name="section"/> into run.json from the next write on, under its <see cref="IRunJsonSection.Name"/>.
-    /// A second section with a taken name replaces the first.
-    /// </summary>
-    public void Describe(IRunJsonSection section)
-    {
-        ArgumentNullException.ThrowIfNull(section);
-        int taken = _sections.FindIndex(s => s.Name == section.Name);
-        if (taken >= 0) _sections[taken] = section;
-        else _sections.Add(section);
-    }
+    /// <summary>The sections run.json holds, in the order they were described (a session shares its own).</summary>
+    public RunSections Sections { get; init; } = new();
 
     /// <summary>The absolute path of a file in the run (<paramref name="name"/> is one of the names above).</summary>
     public string Of(string name) => System.IO.Path.Combine(Path, name);
@@ -109,12 +95,7 @@ public sealed class RunFolder
             json.WriteString(StatusKeys.FinishedByType, finish.ByType);
             json.WriteString(StatusKeys.FinishedDetail, finish.Detail);
         }
-        foreach (var section in _sections)
-        {
-            json.WriteStartObject(section.Name);
-            section.Write(json);
-            json.WriteEndObject();
-        }
+        Sections.WriteAll(json);
         json.WriteEndObject();
     });
 

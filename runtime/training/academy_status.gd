@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## A training run as its Academy reports it: the launch mode (LaunchRequest.LaunchMode), physics ticks so far, whether
+## A training run as its Academy reports it: the launch mode's id (RLLaunchMode.id()), physics ticks so far, whether
 ## every session ended, the engine speed, the run folder (empty when nothing is written), one SessionStatus per
 ## behavior and the problems the run found. read(academy) asks the C# engine (METHOD) and reads its dictionary
 ## (Keys, DiagnosticKeys). Preloaded, no class_name.
@@ -30,9 +30,9 @@ class DiagnosticKeys:
 	const MESSAGE := &"message"
 
 
-var mode := 0
+var mode := &""
 var ticks := 0
-## The preflight's length in ticks, or null when the run is not a preflight.
+## The scene check's length in ticks, or null when the run is not a check.
 var preflight_ticks: Variant = null
 var finished := false
 var time_scale := 1.0
@@ -51,7 +51,7 @@ static func read(academy: RLAcademy) -> RefCounted:
 
 static func from_dict(data: Dictionary) -> RefCounted:
 	var status: RefCounted = load("res://addons/godot_rl/runtime/training/academy_status.gd").new()
-	status.mode = int(data.get(Keys.MODE, 0))
+	status.mode = StringName(data.get(Keys.MODE, &""))
 	status.ticks = int(data.get(Keys.TICKS, 0))
 	status.preflight_ticks = data.get(Keys.PREFLIGHT_TICKS)
 	status.finished = bool(data.get(Keys.FINISHED, false))

@@ -20,7 +20,7 @@ internal static partial class RLContract
     }
 
     /// <summary>
-    /// The run: its <see cref="LaunchMode"/>, physics ticks so far, the preflight's length (preflight only), whether it is
+    /// The run: its launch mode's id, physics ticks so far, the scene check's length (a check only), whether it is
     /// finished, the engine speed, the run folder (absent when nothing is written), the sessions and the problems.
     /// </summary>
     [GdMirror(AcademyStatus.Script, Member = "Keys")]
@@ -31,18 +31,15 @@ internal static partial class RLContract
     }
 
     /// <summary>
-    /// One behavior's session: its state (a <c>SessionState</c>), counters, speed, rewards, lesson, folder, how it
-    /// finished (a <c>FinishKind</c>), and what it trains (algorithm label, observation size, action branches). A value
-    /// that is unknown is absent.
+    /// One behavior's session: its state (a <c>SessionState</c>), its folder, how it finished (a <c>FinishKind</c>), and
+    /// its run sections by key (the objects run.json holds: description, progress, shape and every callback's own). A
+    /// value that is unknown is absent.
     /// </summary>
     [GdMirror(AcademyStatus.SessionScript, Member = "Keys")]
     public static class SessionStatusKeys
     {
-        public static readonly StringName Behavior = "behavior", State = "state", Steps = "steps", Budget = "budget",
-            Updates = "updates", Episodes = "episodes", ElapsedSeconds = "elapsed_seconds", StepsPerSecond = "steps_per_second",
-            Reward = "reward", BestReward = "best_reward", BestStep = "best_step", Lesson = "lesson", Lessons = "lessons",
-            Folder = "folder", Finish = "finish", FinishDetail = "finish_detail", Algorithm = "algorithm",
-            ObservationSize = "observation_size", ActionBranches = "action_branches";
+        public static readonly StringName Behavior = "behavior", State = "state", Folder = "folder", Finish = "finish",
+            FinishDetail = "finish_detail", Sections = "sections";
     }
 
     /// <summary>One problem (a <c>Diagnostic</c>): severity as its <c>Severity</c> value, code, path and message.</summary>

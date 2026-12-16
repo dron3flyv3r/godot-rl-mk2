@@ -28,6 +28,7 @@ public sealed class AlgorithmSetup
     readonly AlgorithmHost _host;
     readonly Rng _rng;
     bool _sealed;
+    int _samplers;
 
     internal AlgorithmSetup(AlgorithmHost host, Rng rng)
     {
@@ -123,12 +124,19 @@ public sealed class AlgorithmSetup
     /// Minibatches of about <paramref name="batchSize"/> rows: a <see cref="ShuffleSampler"/> for a policy without
     /// memory, a <see cref="SequenceSampler"/>(<paramref name="sequenceLength"/>, batchSize / sequenceLength) for one
     /// with memory (<c>Policy.State.Size &gt; 0</c>). <see cref="LossBatch"/> unrolls the sequences, so an algorithm
-    /// written against this call trains either kind of policy unchanged.
+    /// written against this call trains either kind of policy unchanged. A sampler with state (the shuffle's running
+    /// permutation) goes into <see cref="State"/> as <c>minibatches</c>, <c>minibatches_1</c>, ….
     /// </summary>
-    public ISampler<ExperienceStore> Minibatches(int batchSize, int sequenceLength = 16) =>
-        Open()._host.Policy.State.HasMemory
+    public ISampler<ExperienceStore> Minibatches(int batchSize, int sequenceLength = 16)
+    {
+        ISampler<ExperienceStore> sampler = Open()._host.Policy.State.HasMemory
             ? new SequenceSampler(sequenceLength, Math.Max(1, batchSize / sequenceLength))
             : new ShuffleSampler(batchSize);
+        if (sampler is IStateful stateful)
+            _host.State.Add(_samplers == 0 ? "minibatches" : "minibatches_" + _samplers.ToString(System.Globalization.CultureInfo.InvariantCulture), stateful);
+        _samplers++;
+        return sampler;
+    }
 
     internal void Seal() => _sealed = true;
 

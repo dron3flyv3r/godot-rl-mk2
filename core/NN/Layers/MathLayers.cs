@@ -104,16 +104,19 @@ public sealed class ConcatLayer : LayerModule<ConcatSettings>
                 if (inputs[i][axis] != inputs[0][axis]) throw Problem($"Input {i} is {inputs[i]}, input 0 is {inputs[0]}: only the last axis may differ.");
         }
         Inputs = inputs;
+        _parts = new Tensor[inputs.Count];
     }
+
+    readonly Tensor[] _parts;
 
     public ShapeList Inputs { get; }
 
     protected override Tensor Compute(LayerInputs x, in ForwardContext ctx)
     {
         if (x.Count == 1) return x[0];
-        var parts = new Tensor[x.Count];
-        for (int i = 0; i < parts.Length; i++) parts[i] = x[i];
-        return Tensor.Concat(parts);
+        if (x.Count != _parts.Length) throw Problem($"Built for {_parts.Length} inputs; got {x.Count}.");
+        for (int i = 0; i < _parts.Length; i++) _parts[i] = x[i];
+        return Tensor.Concat(_parts);
     }
 
     public static IInferenceKernel Kernel(ConcatSettings settings, KernelContext context) => ConcatKernel.Create(settings, context);

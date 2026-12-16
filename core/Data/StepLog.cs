@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using GodotRL.Actions;
 using GodotRL.Keys;
+using GodotRL.Diagnostics;
 using GodotRL.Observations;
+using GodotRL.State;
 using GodotRL.Training;
 
 namespace GodotRL.Data;
@@ -52,9 +54,13 @@ public sealed class DecisionBatch
 /// The acting side's record of each agent's trajectory: open and closed steps in the order they happened,
 /// with the row of the same agent's next step. <c>Algorithm.Prepare</c> reads whole trajectories here (GAE)
 /// before the trainer cuts the closed rows into the store (learner) or a fragment (worker).
+/// <para>Saved whole (rows, their state and links), so a trainer loaded from a checkpoint holds the same pending
+/// steps as the one that wrote it.</para>
 /// </summary>
-public sealed class StepLog
+public sealed class StepLog : IStateful
 {
+    public static readonly DiagnosticCode BadState = new("steps.bad_log");
+
     enum RowState : byte { Open, Closed, Dropped }
 
     readonly Dictionary<int, int> _openOf = new();
@@ -173,6 +179,48 @@ public sealed class StepLog
             _lastOf.Add(agents[row], row);
         }
         ClosedCount = 0;
+    }
+
+    public void Save(StateWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        Steps.Write(w.Child("steps"));
+        w.Bytes("row_states", System.Runtime.InteropServices.MemoryMarshal.AsBytes(_state.AsSpan(0, Steps.Count)));
+        w.Ints("next", _next.AsSpan(0, Steps.Count));
+    }
+
+    /// <summary>Rows, states and links as saved; the open and last row of each agent follow from them.</summary>
+    public void Load(StateReader r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        var saved = StepTable.Read(r.Child("steps"));
+        saved.RequireSameLayout(Steps.Spec);
+        var states = r.Bytes("row_states");
+        var next = r.Ints("next");
+        if (states.Length != saved.Count || next.Length != saved.Count)
+            throw DiagnosticException.Of(BadState, "log", $"{saved.Count} rows are saved with {states.Length} states and {next.Length} links.");
+        Steps.Count = 0;
+        Steps.Append(saved);
+        EnsureRowCapacity();
+        _openOf.Clear();
+        _lastOf.Clear();
+        ClosedCount = 0;
+        var agents = Steps.Column(Std.Columns.Agent);
+        var outcomes = Steps.Column(Std.Columns.Outcome);
+        for (int row = 0; row < saved.Count; row++)
+        {
+            var state = (RowState)states[row];
+            if (state is not (RowState.Open or RowState.Closed or RowState.Dropped) || next[row] < -1 || next[row] >= saved.Count)
+                throw DiagnosticException.Of(BadState, "log", $"Row {row} has state {states[row]} and next row {next[row]}.");
+            _state[row] = state;
+            _next[row] = next[row];
+            int agent = agents[row];
+            if (state == RowState.Open) _openOf[agent] = row;
+            if (state == RowState.Closed) ClosedCount++;
+            bool continues = state == RowState.Open || (state == RowState.Closed && outcomes[row] == StepOutcome.Continued);
+            if (continues) _lastOf[agent] = row;
+            else _lastOf.Remove(agent);
+        }
     }
 
     int CheckRow(int row) =>

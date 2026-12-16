@@ -38,6 +38,11 @@ public abstract class TrainingCallback
     public virtual void OnCheckpoint(int update, string path, TrainingContext ctx) { }
     /// <summary>About once a second of wall time, never during an update.</summary>
     public virtual void OnPoll(TrainingContext ctx) { }
+    /// <summary>
+    /// Before the session writes a model file (the run's model, a best model, a stage's completion model, the final
+    /// one): add header metadata keys (a curriculum writes its lesson). Starts empty for every file.
+    /// </summary>
+    public virtual void OnExport(IDictionary<string, string> metadata, TrainingContext ctx) { }
     public virtual void OnFinished(FinishReason why, TrainingContext ctx) { }
 }
 
@@ -111,14 +116,14 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
 
     internal readonly record struct Entry(TrainingCallback Callback, string Label);
 
-    internal enum Hook { TrainingStarted, BeforeUpdate, AfterUpdate, EpisodeEnded, Metrics, Progress, StageChanged, Checkpoint, Poll, Finished }
+    internal enum Hook { TrainingStarted, BeforeUpdate, AfterUpdate, EpisodeEnded, Metrics, Progress, StageChanged, Checkpoint, Poll, Finished, Export }
 
     static readonly string[] HookMethods =
     [
         nameof(TrainingCallback.OnTrainingStarted), nameof(TrainingCallback.BeforeUpdate), nameof(TrainingCallback.AfterUpdate),
         nameof(TrainingCallback.OnEpisodeEnded), nameof(TrainingCallback.OnMetrics), nameof(TrainingCallback.OnProgress),
         nameof(TrainingCallback.OnStageChanged), nameof(TrainingCallback.OnCheckpoint), nameof(TrainingCallback.OnPoll),
-        nameof(TrainingCallback.OnFinished),
+        nameof(TrainingCallback.OnFinished), nameof(TrainingCallback.OnExport),
     ];
 
     static readonly ConcurrentDictionary<Type, bool[]> OverridesByType = new();
@@ -277,6 +282,24 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
             catch (Exception e)
             {
                 var problem = Problem(Hook.Finished, items[i], e);
+                if (ctx.Errors == ErrorPolicy.Collect) Collected.Add(problem);
+                else RLLog.Report(problem);
+            }
+            finally { ctx.Leave(); }
+        }
+    }
+
+    /// <summary>Every callback adds its keys; a problem is logged (or collected), never ends the run mid-write.</summary>
+    internal void Export(IDictionary<string, string> metadata, TrainingContext ctx)
+    {
+        var items = Hooked(Hook.Export);
+        for (int i = 0; i < items.Length; i++)
+        {
+            ctx.Enter(items[i]);
+            try { items[i].Callback.OnExport(metadata, ctx); }
+            catch (Exception e)
+            {
+                var problem = Problem(Hook.Export, items[i], e);
                 if (ctx.Errors == ErrorPolicy.Collect) Collected.Add(problem);
                 else RLLog.Report(problem);
             }

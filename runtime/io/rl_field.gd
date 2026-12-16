@@ -1,6 +1,7 @@
 class_name RLField
 extends RefCounted
-## Twin of GodotRL.Fields.FieldSlot: one typed script field of an action set or parameter set.
+## Twin of GodotRL.Fields.FieldSlot: one typed script field of an action set or parameter set. A
+## field without a finite range has low = -INF or high = INF.
 
 var name: StringName
 var label: String
@@ -29,6 +30,14 @@ var default_value: Variant
 
 func mask_size() -> int:
 	return choices if space_discrete else 0
+
+
+## The choice index of a declared value; -1 when it is not one. Without declared values the choices
+## are 0 … choices - 1.
+func index_of_choice(value: int) -> int:
+	if choice_values.is_empty():
+		return value if value >= 0 and value < choices else -1
+	return choice_values.find(value)
 
 
 ## The action-spec branch: {"name", "kind", "size", "low", "high", "labels", "head"}; "head" only when

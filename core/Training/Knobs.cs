@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using GodotRL.Config;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
+using GodotRL.State;
 
 namespace GodotRL.Training;
 
@@ -16,6 +18,9 @@ public abstract class KnobControl
     public abstract bool Overridden { get; }
     internal abstract float Recorded { get; }
     internal abstract void Advance(in TrainingClock clock);
+    /// <summary>The override and how long it lasts; the base value comes from the clock.</summary>
+    internal abstract void Save(StateWriter w);
+    internal abstract void Load(StateReader r);
 }
 
 public sealed class KnobControl<T> : KnobControl where T : unmanaged, IComparable<T>
@@ -70,6 +75,28 @@ public sealed class KnobControl<T> : KnobControl where T : unmanaged, IComparabl
         _base = Clamped(_baseValue(clock));
     }
 
+    internal override void Save(StateWriter w)
+    {
+        w.Long("overridden", _hasOverride ? 1 : 0);
+        w.Bytes("value", MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in _override)));
+        w.Long("until", _overrideUntil ?? -1);
+    }
+
+    internal override void Load(StateReader r)
+    {
+        bool overridden = r.Long("overridden") != 0;
+        var value = r.Bytes("value");
+        long until = r.Long("until");
+        if (value.Length != Unsafe.SizeOf<T>())
+        {
+            r.Diagnostics.Error(StateReader.SizeMismatch, _knob.Name, $"{value.Length} bytes are saved for the value, {Unsafe.SizeOf<T>()} are expected.");
+            return;
+        }
+        _hasOverride = overridden;
+        _override = MemoryMarshal.Read<T>(value);
+        _overrideUntil = until >= 0 ? until : null;
+    }
+
     void Apply(T value, long? until)
     {
         if (_set is { Locked: true })
@@ -86,9 +113,11 @@ public sealed class KnobControl<T> : KnobControl where T : unmanaged, IComparabl
 
 /// <summary>
 /// A trainer's knobs, declared by its algorithm through <c>AlgorithmSetup.Knob</c>. One per trainer, never
-/// static. Refuses changes during an update; records each knob's metric after an update.
+/// static. Refuses changes during an update; records each knob's metric after an update. Its state is each knob's
+/// override (value and end), under the knob's name; base values follow the clock, so a loader calls
+/// <see cref="Advance"/> after loading.
 /// </summary>
-public sealed class KnobSet
+public sealed class KnobSet : IStateful
 {
     public static readonly DiagnosticCode Missing = new("knob.missing");
     public static readonly DiagnosticCode SetDuringUpdate = new("knob.set_during_update");
@@ -127,6 +156,20 @@ public sealed class KnobSet
     }
 
     internal bool Locked { get; set; }
+
+    public void Save(StateWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        foreach (var control in _controls) control.Save(w.Child(control.Knob.Name));
+    }
+
+    /// <summary>A knob not in the saved state keeps no override (a knob added since the save).</summary>
+    public void Load(StateReader r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        foreach (var control in _controls)
+            if (r.HasChild(control.Knob.Name)) control.Load(r.Child(control.Knob.Name));
+    }
 
     KnobControl? Find(Knob knob)
     {

@@ -32,7 +32,8 @@ public interface ITrainer : IDecider, IDisposable
     int UpdateCount { get; }
     PolicySignature Signature { get; }
     PolicySnapshot Snapshot();
-    ModelFile Export(ModelLevel level = ModelLevel.Final);
+    /// <summary>The policy as a model file; <paramref name="metadata"/> goes into its header (a session's <c>OnExport</c> keys).</summary>
+    ModelFile Export(ModelLevel level = ModelLevel.Final, IReadOnlyDictionary<string, string>? metadata = null);
     StateTree State { get; }
     void Load(PolicySnapshot snapshot);
     StepTable TakeSteps();

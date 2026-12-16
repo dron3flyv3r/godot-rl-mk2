@@ -56,6 +56,12 @@ internal static class RLContract
             ParamProvider = "godot_rl_param_provider", GdStepper = "godot_rl_gd_stepper", Seed = "godot_rl_seed";
     }
 
+    /// <summary>Methods of an arena (<c>RLEnvironment</c>) C# calls.</summary>
+    public static class Arena
+    {
+        public static readonly StringName ResetIndex = "reset_index";
+    }
+
     /// <summary>Keys of the Dictionary a param provider returns for one episode (a <c>ParamDraw</c> plus values).</summary>
     public static class ParamDraw
     {

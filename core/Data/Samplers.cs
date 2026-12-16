@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.Seeding;
+using GodotRL.State;
 
 namespace GodotRL.Data;
 
 /// <summary>One epoch of row batches (a Fisher-Yates shuffle, carried over between epochs); the last may be short.</summary>
-public sealed class ShuffleSampler(int batchSize, bool shuffle = true) : ISampler<ExperienceStore>
+public sealed class ShuffleSampler(int batchSize, bool shuffle = true) : ISampler<ExperienceStore>, IStateful
 {
     int[] _order = [];
     int _ordered;
@@ -37,6 +38,22 @@ public sealed class ShuffleSampler(int batchSize, bool shuffle = true) : ISample
         if (_order.Length < count) _order = new int[count];
         for (int i = 0; i < count; i++) _order[i] = i;
         _ordered = count;
+    }
+
+    /// <summary>The permutation the next epoch continues from.</summary>
+    public void Save(StateWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        w.Ints("order", _order.AsSpan(0, _ordered));
+    }
+
+    public void Load(StateReader r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        var order = r.Ints("order");
+        if (_order.Length < order.Length) _order = new int[order.Length];
+        order.CopyTo(_order);
+        _ordered = order.Length;
     }
 }
 

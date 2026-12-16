@@ -17,7 +17,8 @@ public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = 
 
 /// <summary>
 /// The outputs of one graph forward pass, by head, and the next state. Each pass returns its own, so an output stays
-/// valid while later passes run (a critic's target pass beside the pass it bootstraps).
+/// valid while later passes run (a critic's target pass beside the pass it bootstraps). In a scope of an arena that
+/// reuses tensors, a later scope reuses the object, as it reuses the tensors.
 /// </summary>
 public sealed class GraphOutputs
 {
@@ -44,6 +45,13 @@ public sealed class GraphOutputs
     public Tensor? State { get; internal set; }
 
     internal void Set(int output, Tensor value) => _values[output] = value;
+
+    internal GraphOutputs Cleared()
+    {
+        Array.Clear(_values);
+        State = null;
+        return this;
+    }
 }
 
 /// <summary>
@@ -63,6 +71,10 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
     readonly Head[] _outputHeads;
     readonly Dictionary<string, int> _valueOf = new(StringComparer.Ordinal);
     readonly bool[] _all;
+    readonly ScopedReuse<GraphOutputs> _outputs;
+    readonly Tensor[][] _gathered;
+    readonly Tensor[] _nextStates;
+    readonly Tensor[] _stateParts;
     IReadOnlyList<Head>? _lastHeads;
     bool[]? _lastNeeded;
 
@@ -106,6 +118,14 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
         for (int o = 0; o < _outputHeads.Length; o++) _outputHeads[o] = graph.Outputs[o].Head;
         _all = new bool[_modules.Length];
         Array.Fill(_all, true);
+        _outputs = new ScopedReuse<GraphOutputs>(() => new GraphOutputs(_outputHeads));
+        _gathered = new Tensor[_modules.Length][];
+        for (int n = 0; n < _modules.Length; n++) _gathered[n] = _sources[n].Length > 1 ? new Tensor[_sources[n].Length] : [];
+        _nextStates = new Tensor[_modules.Length];
+        int memoryNodes = 0;
+        foreach (int size in _stateSizes)
+            if (size > 0) memoryNodes++;
+        _stateParts = new Tensor[memoryNodes];
     }
 
     public NetworkGraph Graph { get; }
@@ -129,7 +149,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
         }
         var needed = Needed(inputs.Heads);
         var state = StateSize > 0 ? StartedState(inputs, rows) : null;
-        Tensor[]? nextStates = StateSize > 0 ? new Tensor[_modules.Length] : null;
+        var nextStates = StateSize > 0 ? _nextStates : null;
 
         for (int n = 0; n < _modules.Length; n++)
         {
@@ -149,7 +169,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
             _values[Graph.Inputs.Count + n] = ToRows(y, rows);
         }
 
-        var outputs = new GraphOutputs(_outputHeads);
+        var outputs = _outputs.Next().Cleared();
         for (int o = 0; o < _outputValues.Length; o++)
             if (_values[_outputValues[o]] is { } value) outputs.Set(o, value);
         outputs.State = nextStates is null ? null : JoinStates(nextStates);
@@ -188,7 +208,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
     {
         var sources = _sources[node];
         if (sources.Length == 1) return new LayerInputs(_values[sources[0]]!);
-        var parts = new Tensor[sources.Length];
+        var parts = _gathered[node];
         for (int i = 0; i < parts.Length; i++) parts[i] = _values[sources[i]]!;
         return new LayerInputs(parts);
     }
@@ -197,7 +217,8 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
     static Tensor ToRows(Tensor y, int rows)
     {
         if (y.Rank < 2 || y.SizeOf(0) == rows || y.SizeOf(0) != 1) return y;
-        var shape = y.Shape.ToArray();
+        Span<int> shape = stackalloc int[y.Rank];
+        y.Shape.CopyTo(shape);
         shape[0] = rows;
         return y.BroadcastTo(shape);
     }
@@ -211,9 +232,9 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
 
     Tensor JoinStates(Tensor[] nextStates)
     {
-        var parts = new List<Tensor>();
+        int count = 0;
         for (int n = 0; n < nextStates.Length; n++)
-            if (_stateSizes[n] > 0) parts.Add(nextStates[n]);
-        return parts.Count == 1 ? parts[0] : Tensor.Concat(parts);
+            if (_stateSizes[n] > 0) _stateParts[count++] = nextStates[n];
+        return count == 1 ? _stateParts[0] : Tensor.Concat(_stateParts);
     }
 }

@@ -10,6 +10,7 @@ const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_steppe
 
 var _agents: Array[Node] = []
 var _reset_tick := -1
+var _resets := 0
 
 
 ## Puts the arena back in a start state. Called once per arena episode: when every agent under it has
@@ -18,6 +19,13 @@ var _reset_tick := -1
 ## for the others (it begins with them); a single-agent arena resets with each episode of its agent.
 func _on_reset() -> void:
 	pass
+
+
+## How many times the arena has reset. Every agent that begins after one reset reads the same index,
+## so a curriculum that draws once per arena reset (a whole-arena scope) tells a sibling of the same
+## reset from a new reset. The param provider gets the environment with each agent's draw.
+func reset_index() -> int:
+	return _resets
 
 
 ## Ends the episode of every agent under the arena at the end of this step; the arena then resets once.
@@ -52,6 +60,7 @@ func _may_begin(agent: Node) -> bool:
 		if other != agent and other.call(Contract.Agent.CORE).is_in_episode():
 			return false
 	_reset_tick = tick
+	_resets += 1
 	_on_reset()
 	return true
 

@@ -20,26 +20,30 @@ public sealed class CategoricalHead : ActionHeadKind
     public override int ParameterSize(ActionBranch branch) => branch.Size;
 
     public override IDistribution Build(Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
-        new Distribution(parameters, slot, inputs);
+        new Distribution().Filled(parameters, slot, inputs);
+
+    public override IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
+        (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
 
     public override IHeadKernel Kernel(in BranchSlot slot) => new ChoiceKernel();
 
     sealed class Distribution : IDistribution
     {
-        readonly int _rows;
-        readonly int _classes;
+        int _rows;
+        int _classes;
 
-        public Distribution(Tensor logits, in BranchSlot slot, in HeadInputs inputs)
+        public Distribution Filled(Tensor logits, in BranchSlot slot, in HeadInputs inputs)
         {
             _rows = logits.SizeOf(0);
             _classes = slot.ParamSize;
             if (HeadTensors.TemperatureColumn(inputs, _rows) is { } temperature) logits = logits / temperature;
             if (inputs.Mask is { } mask) logits = logits + MaskOffsets(mask, slot);
             LogProbs = logits.LogSoftmax();
+            return this;
         }
 
         /// <summary>[rows, classes], normalized.</summary>
-        Tensor LogProbs { get; }
+        Tensor LogProbs { get; set; } = null!;
 
         /// <summary>0 where allowed, <see cref="MaskedLogit"/> where masked.</summary>
         static Tensor MaskOffsets(Tensor mask, in BranchSlot slot) =>

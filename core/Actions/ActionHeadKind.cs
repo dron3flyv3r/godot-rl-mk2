@@ -74,6 +74,14 @@ public abstract class ActionHeadKind : Descriptor
     public virtual int? DefaultRank(ActionBranchKind kind) => null;
 
     public abstract IDistribution Build(Tensor parameters, in BranchSlot slot, in HeadInputs inputs);
+
+    /// <summary>
+    /// <see cref="Build"/> that may refill <paramref name="previous"/> (what this kind built for the same slot before,
+    /// no longer in use) instead of making a new one: the acting tick rebuilds every decision and allocates nothing
+    /// when every head does this. Default: <see cref="Build"/>.
+    /// </summary>
+    public virtual IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
+        Build(parameters, slot, inputs);
     public abstract IHeadKernel Kernel(in BranchSlot slot);
 
     /// <summary>Stored values to agent units; default copies discrete and maps continuous with <c>FromUnit(clamp(-1, 1))</c>.</summary>

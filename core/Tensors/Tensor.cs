@@ -13,10 +13,10 @@ namespace GodotRL.Tensors;
 /// </summary>
 public sealed partial class Tensor
 {
-    readonly int[] _shape;
+    int[] _shape;
     Storage _storage;
-    readonly TensorArena? _arena;
-    readonly int _generation;
+    TensorArena? _arena;
+    int _generation;
     bool _requiresGrad;
     bool _writing;
     Storage? _gradSpare;
@@ -38,6 +38,36 @@ public sealed partial class Tensor
         _shape = shape;
     }
 
+    /// <summary>An empty object of one rank for an arena that reuses tensor objects (<see cref="TensorArena.ReusesTensors"/>).</summary>
+    internal static Tensor ForReuse(int rank) => new(null!, new int[rank], persistent: true);
+
+    /// <summary>
+    /// A result on <paramref name="storage"/>: a reused object (its own copy of the shape) inside a scope of an arena
+    /// that reuses tensors, else a new one that keeps <paramref name="shape"/> (shapes never change, so they are shared).
+    /// </summary>
+    static Tensor Make(Storage storage, int[] shape) =>
+        TensorArena.Current is { ReusesTensors: true } arena ? arena.RentTensor(shape.Length).Reset(storage, shape, arena) : new(storage, shape);
+
+    /// <summary><see cref="Make(Storage, int[])"/> for a shape computed on the stack: copied either way.</summary>
+    static Tensor MakeCopy(Storage storage, ReadOnlySpan<int> shape) =>
+        TensorArena.Current is { ReusesTensors: true } arena ? arena.RentTensor(shape.Length).Reset(storage, shape, arena) : new(storage, shape.ToArray());
+
+    Tensor Reset(Storage storage, ReadOnlySpan<int> shape, TensorArena arena)
+    {
+        if (storage.Length != ShapeUtil.Size(shape))
+            throw new ArgumentException($"Storage length {storage.Length} does not match shape {ShapeUtil.Format(shape)}.");
+        shape.CopyTo(_shape);
+        _storage = storage;
+        _arena = arena;
+        _generation = arena.Generation;
+        _requiresGrad = false;
+        _writing = false;
+        _gradSpare = null;
+        GradFn = null;
+        Grad = null;
+        return this;
+    }
+
     internal static Tensor Persistent(Device device, ReadOnlySpan<int> shape) =>
         new(device.Allocate(ShapeUtil.Size(shape)), shape.ToArray(), persistent: true);
 
@@ -45,7 +75,8 @@ public sealed partial class Tensor
     internal static Storage NewStorage(Device device, int size) =>
         TensorArena.Current is { } arena ? arena.Rent(device, size) : device.Allocate(size);
 
-    internal static Tensor Wrap(Storage storage, int[] shape) => new(storage, shape);
+    internal static Tensor Wrap(Storage storage, int[] shape) => Make(storage, shape);
+    internal static Tensor Wrap(Storage storage, ReadOnlySpan<int> shape) => MakeCopy(storage, shape);
 
     internal Storage Storage
     {
@@ -64,7 +95,7 @@ public sealed partial class Tensor
 
     // Creation (on Device.Current unless a device is given)
     public static Tensor Zeros(params ReadOnlySpan<int> shape) => Zeros(Device.Current, shape);
-    public static Tensor Zeros(Device device, params ReadOnlySpan<int> shape) => new(NewStorage(device, ShapeUtil.Size(shape)), shape.ToArray());
+    public static Tensor Zeros(Device device, params ReadOnlySpan<int> shape) => MakeCopy(NewStorage(device, ShapeUtil.Size(shape)), shape);
 
     public static Tensor Full(float value, params ReadOnlySpan<int> shape)
     {
@@ -178,7 +209,7 @@ public sealed partial class Tensor
     public void ZeroGrad() => Grad = null;
 
     /// <summary>A leaf sharing this tensor's values, not connected to any graph.</summary>
-    public Tensor Detach() => new(Storage, _shape);
+    public Tensor Detach() => Make(Storage, _shape);
 
     // Reading and writing (writes on leaves only)
     /// <summary>The values, row-major: on the CPU the tensor's own memory, elsewhere a host copy.</summary>
@@ -280,7 +311,7 @@ public sealed partial class Tensor
         var storage = Storage;
         var copy = NewStorage(storage.Device, Size);
         storage.Device.Copy(storage, copy);
-        return new Tensor(copy, _shape);
+        return Make(copy, _shape);
     }
 
     // Devices
@@ -341,23 +372,42 @@ public sealed partial class Tensor
         ResultKeeping(storage, shape, op, args, input, null);
 
     /// <summary>A one-input result whose backward rule reads <paramref name="saved"/> (max positions).</summary>
-    internal static Tensor ResultKeeping(Storage storage, int[] shape, OpKind op, in OpArgs args, Tensor input, Tensor? saved)
+    internal static Tensor ResultKeeping(Storage storage, int[] shape, OpKind op, in OpArgs args, Tensor input, Tensor? saved) =>
+        RecordedOne(Make(storage, shape), op, args, input, saved);
+
+    /// <summary><see cref="Result(Storage, int[], OpKind, in OpArgs, Tensor)"/> for a shape computed on the stack.</summary>
+    internal static Tensor ResultOf(Storage storage, ReadOnlySpan<int> shape, OpKind op, in OpArgs args, Tensor input) =>
+        RecordedOne(MakeCopy(storage, shape), op, args, input, null);
+
+    internal static Tensor ResultKeepingOf(Storage storage, ReadOnlySpan<int> shape, OpKind op, in OpArgs args, Tensor input, Tensor saved) =>
+        RecordedOne(MakeCopy(storage, shape), op, args, input, saved);
+
+    static Tensor RecordedOne(Tensor t, OpKind op, in OpArgs args, Tensor input, Tensor? saved)
     {
-        var t = new Tensor(storage, shape);
         if (Records(op) && input._requiresGrad) t.Record(op, args, [input], saved);
         return t;
     }
 
-    internal static Tensor Result(Storage storage, int[] shape, OpKind op, in OpArgs args, Tensor a, Tensor b)
+    internal static Tensor Result(Storage storage, int[] shape, OpKind op, in OpArgs args, Tensor a, Tensor b) =>
+        RecordedPair(Make(storage, shape), op, args, a, b);
+
+    internal static Tensor PairResultOf(Storage storage, ReadOnlySpan<int> shape, OpKind op, in OpArgs args, Tensor a, Tensor b) =>
+        RecordedPair(MakeCopy(storage, shape), op, args, a, b);
+
+    static Tensor RecordedPair(Tensor t, OpKind op, in OpArgs args, Tensor a, Tensor b)
     {
-        var t = new Tensor(storage, shape);
         if (Records(op) && (a._requiresGrad || b._requiresGrad)) t.Record(op, args, [a, b], null);
         return t;
     }
 
-    internal static Tensor Result(Storage storage, int[] shape, OpKind op, in OpArgs args, ReadOnlySpan<Tensor> inputs, Tensor? saved = null)
+    internal static Tensor Result(Storage storage, int[] shape, OpKind op, in OpArgs args, ReadOnlySpan<Tensor> inputs, Tensor? saved = null) =>
+        RecordedMany(Make(storage, shape), op, args, inputs, saved);
+
+    internal static Tensor ManyResultOf(Storage storage, ReadOnlySpan<int> shape, OpKind op, in OpArgs args, ReadOnlySpan<Tensor> inputs) =>
+        RecordedMany(MakeCopy(storage, shape), op, args, inputs, null);
+
+    static Tensor RecordedMany(Tensor t, OpKind op, in OpArgs args, ReadOnlySpan<Tensor> inputs, Tensor? saved)
     {
-        var t = new Tensor(storage, shape);
         if (!Records(op)) return t;
         foreach (var input in inputs)
             if (input._requiresGrad)

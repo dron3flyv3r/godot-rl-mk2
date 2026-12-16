@@ -316,13 +316,15 @@ func draw_table_version() -> int:
 
 
 ## Curriculum seam: after the environment reset and before _on_episode_begin(), asks the provider the
-## Academy registered in Engine meta (Contract.Meta.PARAM_PROVIDER) for this episode's draw.
+## Academy registered in Engine meta (Contract.Meta.PARAM_PROVIDER) for this episode's draw. The
+## provider gets the agent and its environment (null outside one), whose reset_index() tells which
+## arena reset the episode begins after.
 func _draw_params() -> void:
 	_param_draw = {}
 	if Engine.has_meta(Contract.Meta.PARAM_PROVIDER):
 		var provider: Callable = Engine.get_meta(Contract.Meta.PARAM_PROVIDER)
 		if provider.is_valid():
-			_param_draw = provider.call(_body)
+			_param_draw = provider.call(_body, _environment)
 
 
 func _ensure_setup() -> bool:

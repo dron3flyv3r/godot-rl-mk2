@@ -58,14 +58,20 @@ class Behavior:
 class Meta:
 	const AGENT_OF_BODY := &"_rl_agent"
 	const ROLE := &"godot_rl_role"
-	## A Callable the Academy registers while a curriculum runs: (agent: Node) -> Dictionary with the
-	## ParamDraw keys. The agent runtime calls it after the environment reset, before
-	## _on_episode_begin().
+	## A Callable the Academy registers while a curriculum runs: (agent: Node, environment:
+	## RLEnvironment or null) -> Dictionary with the ParamDraw keys. The agent runtime calls it after
+	## the environment reset, before _on_episode_begin().
 	const PARAM_PROVIDER := &"godot_rl_param_provider"
 	## The GDScript stepper node, created by the first GDScript agent.
 	const GD_STEPPER := &"godot_rl_gd_stepper"
 	## The run's seed (an int) while an Academy runs: RL.rng_for() derives node streams from it.
 	const SEED := &"godot_rl_seed"
+
+
+## Methods of an arena (RLEnvironment) C# calls.
+class Arena:
+	## How many times the arena has reset (agents beginning after one reset share it).
+	const RESET_INDEX := &"reset_index"
 
 
 ## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> value).

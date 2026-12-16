@@ -14,6 +14,9 @@ namespace GodotRL.Tensors;
 /// A tensor created inside a scope is valid only inside it: reading it afterwards throws.</para>
 /// <para>Reused storage is zeroed, so results are the same with and without an arena. One arena serves
 /// one thread at a time.</para>
+/// <para>With <see cref="ReusesTensors"/> the tensor objects are reused too, so a warmed-up scope allocates
+/// nothing at all (a decision tick). The price: a tensor kept past its scope is no longer caught, it silently
+/// reads a later scope's values. Only for code that drops every tensor of the scope before it ends.</para>
 /// </remarks>
 public sealed class TensorArena
 {
@@ -28,9 +31,14 @@ public sealed class TensorArena
     readonly List<float[]> _rentedHost = new();
     readonly Dictionary<int, Stack<int[]>> _freeIndices = new();
     readonly List<int[]> _rentedIndices = new();
+    readonly List<Stack<Tensor>> _freeTensors = new();
+    readonly List<Tensor> _rentedTensors = new();
     bool _active;
 
     public static TensorArena? Current => _current;
+
+    /// <summary>Reuse the tensor objects made in a scope as well as their storage (see the remarks). Set it before the first scope.</summary>
+    public bool ReusesTensors { get; init; }
 
     internal int Generation { get; private set; } = 1;
 
@@ -93,6 +101,15 @@ public sealed class TensorArena
         return array;
     }
 
+    /// <summary>A tensor object of <paramref name="rank"/> for a result (<see cref="ReusesTensors"/>), back to the pool when the scope ends.</summary>
+    internal Tensor RentTensor(int rank)
+    {
+        while (_freeTensors.Count <= rank) _freeTensors.Add(new Stack<Tensor>());
+        var tensor = _freeTensors[rank].Count > 0 ? _freeTensors[rank].Pop() : Tensor.ForReuse(rank);
+        _rentedTensors.Add(tensor);
+        return tensor;
+    }
+
     Dictionary<int, Stack<Storage>> PoolOf(Device device)
     {
         if (ReferenceEquals(device, _lastDevice)) return _lastPool!;
@@ -130,6 +147,8 @@ public sealed class TensorArena
             stack.Push(array);
         }
         _rentedIndices.Clear();
+        foreach (var tensor in _rentedTensors) _freeTensors[tensor.Rank].Push(tensor);
+        _rentedTensors.Clear();
         Generation++;
         _active = false;
         _current = previous;
@@ -154,5 +173,30 @@ public sealed class TensorArena
             if (_current != _arena) throw new InvalidOperationException("TensorArena scopes must end in the order they began, on the thread that began them.");
             _arena.End(_previous);
         }
+    }
+}
+
+/// <summary>
+/// One object per call, reused in later scopes of the same arena when it reuses tensors
+/// (<see cref="TensorArena.ReusesTensors"/>): a forward pass's output holder, valid as long as its tensors are.
+/// Elsewhere every call gets a new object.
+/// </summary>
+internal sealed class ScopedReuse<T>(Func<T> create) where T : class
+{
+    readonly List<(T Item, TensorArena Arena, int Generation)> _items = new();
+
+    public T Next()
+    {
+        if (TensorArena.Current is not { ReusesTensors: true } arena) return create();
+        for (int i = 0; i < _items.Count; i++)
+        {
+            var (item, owner, generation) = _items[i];
+            if (!ReferenceEquals(owner, arena) || generation == arena.Generation) continue;
+            _items[i] = (item, arena, arena.Generation);
+            return item;
+        }
+        var made = create();
+        _items.Add((made, arena, arena.Generation));
+        return made;
     }
 }

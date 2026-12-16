@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
@@ -65,7 +66,8 @@ public sealed class TrainingSession : IDisposable
     readonly TrainerContext _trainerContext;
     readonly ITrainerFactory _factory;
     readonly Action<StageRef> _onStageChanged;
-    readonly Func<ModelFile> _exportLayers;
+    readonly Func<ModelFile> _exportModel;
+    readonly Dictionary<string, string> _metadata = new(StringComparer.Ordinal);
     SessionRun? _run;
     StageRef _stage = StageRef.None;
     StageRef? _stageDuringUpdate;
@@ -85,7 +87,7 @@ public sealed class TrainingSession : IDisposable
         Callbacks = callbacks;
         Context = new TrainingContext(this);
         _onStageChanged = OnStageChanged;
-        _exportLayers = () => Trainer!.Export();
+        _exportModel = ExportModel;
 
         var problems = new DiagnosticList();
         callbacks.Check(problems);
@@ -206,7 +208,7 @@ public sealed class TrainingSession : IDisposable
 
         if (Options.Folder is { } folder && !run.IsPreflight)
         {
-            folder.WriteModel(RunFolder.Model, run.Trainer.Export(ModelLevel.Final));
+            folder.WriteModel(RunFolder.Model, ExportModel());
             folder.WriteRunJson(RunStatus.Running);
         }
 
@@ -305,7 +307,7 @@ public sealed class TrainingSession : IDisposable
         StopListening();
         if (wasRunning && reason.Status != RunStatus.Failed && Options.Folder is { } folder && _run is { } run)
         {
-            folder.WriteModel(RunFolder.Model, run.Trainer.Export(ModelLevel.Final));
+            folder.WriteModel(RunFolder.Model, ExportModel());
             WriteCheckpoint(run.Trainer.UpdateCount);
         }
         State = reason.Status == RunStatus.Failed ? SessionState.Failed : SessionState.Finished;
@@ -432,8 +434,16 @@ public sealed class TrainingSession : IDisposable
     {
         var run = Run;
         run.LastProgress = reading;
-        if (Options.KeepBest) run.Best.Offer(reading, _exportLayers);
+        if (Options.KeepBest) run.Best.Offer(reading, _exportModel);
         Callbacks.Progress(reading, Context);
+    }
+
+    /// <summary>The final-level model with the metadata every callback's <c>OnExport</c> adds; every model file the session writes comes from here.</summary>
+    ModelFile ExportModel()
+    {
+        _metadata.Clear();
+        Callbacks.Export(_metadata, Context);
+        return Run.Trainer.Export(ModelLevel.Final, _metadata);
     }
 
     void WriteCheckpoint(int update)
@@ -456,7 +466,7 @@ public sealed class TrainingSession : IDisposable
         var completed = _stage;
         _stage = stage;
         if (stage.Index > completed.Index && !completed.IsNone && Curriculum!.SaveAtCompletion && Options.Folder is { } folder)
-            folder.WriteModel(RunFolder.StageComplete(completed.Index), Run.Trainer.Export(ModelLevel.Final));
+            folder.WriteModel(RunFolder.StageComplete(completed.Index), ExportModel());
         Run.Progress.Clear();
         Callbacks.StageChanged(stage, Context);
     }

@@ -20,17 +20,20 @@ public sealed class GaussianHead : ActionHeadKind
     public override HeadParameterSource ParameterSource(ActionBranch branch) => new(branch.Size, branch.Size);
 
     public override IDistribution Build(Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
-        new Distribution(parameters, slot, inputs);
+        new Distribution().Filled(parameters, slot, inputs);
+
+    public override IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
+        (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
 
     public override IHeadKernel Kernel(in BranchSlot slot) => new NormalKernel(slot.Range, slot.ValueSize);
 
     sealed class Distribution : IDistribution
     {
-        readonly ContinuousRange _range;
-        readonly int _rows;
-        readonly int _size;
+        ContinuousRange _range;
+        int _rows;
+        int _size;
 
-        public Distribution(Tensor parameters, in BranchSlot slot, in HeadInputs inputs)
+        public Distribution Filled(Tensor parameters, in BranchSlot slot, in HeadInputs inputs)
         {
             _range = slot.Range;
             _rows = parameters.SizeOf(0);
@@ -39,12 +42,13 @@ public sealed class GaussianHead : ActionHeadKind
             var logStd = parameters.SliceLast(_size, _size).Clamp(ContinuousRange.MinLogStd, ContinuousRange.MaxLogStd);
             if (HeadTensors.TemperatureColumn(inputs, _rows) is { } temperature) logStd = logStd + temperature.Log();
             LogStd = logStd;
+            return this;
         }
 
         /// <summary>[rows, n], network units.</summary>
-        Tensor Mean { get; }
+        Tensor Mean { get; set; } = null!;
         /// <summary>[rows, n], clamped, temperature included.</summary>
-        Tensor LogStd { get; }
+        Tensor LogStd { get; set; } = null!;
 
         public Tensor Sample(Rng rng)
         {

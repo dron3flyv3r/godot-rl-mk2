@@ -38,8 +38,15 @@ internal static class ShapeUtil
     /// <summary>NumPy broadcasting: shapes are right-aligned; each pair of dims must match or one must be 1.</summary>
     public static int[] Broadcast(ReadOnlySpan<int> a, ReadOnlySpan<int> b)
     {
-        int rank = Math.Max(a.Length, b.Length);
-        var result = new int[rank];
+        var result = new int[Math.Max(a.Length, b.Length)];
+        Broadcast(a, b, result);
+        return result;
+    }
+
+    /// <summary><see cref="Broadcast(ReadOnlySpan{int}, ReadOnlySpan{int})"/> into <paramref name="result"/> (max rank long).</summary>
+    public static void Broadcast(ReadOnlySpan<int> a, ReadOnlySpan<int> b, Span<int> result)
+    {
+        int rank = result.Length;
         for (int i = 0; i < rank; i++)
         {
             int da = i < rank - a.Length ? 1 : a[i - (rank - a.Length)];
@@ -48,7 +55,6 @@ internal static class ShapeUtil
                 throw new ArgumentException($"Shapes {Format(a)} and {Format(b)} cannot be broadcast together.");
             result[i] = da == 1 ? db : da;
         }
-        return result;
     }
 
     /// <summary>True when <paramref name="small"/>, without leading 1s, equals the trailing dims of <paramref name="big"/>.</summary>
@@ -81,17 +87,17 @@ internal static class ShapeUtil
         return (outer, shape[axis], inner);
     }
 
-    public static int[] ReduceShape(ReadOnlySpan<int> shape, int axis, bool keepDim)
+    /// <summary>The shape after reducing <paramref name="axis"/>, written to <paramref name="into"/>; returns its rank.</summary>
+    public static int ReduceShape(ReadOnlySpan<int> shape, int axis, bool keepDim, Span<int> into)
     {
         if (keepDim)
         {
-            var kept = shape.ToArray();
-            kept[axis] = 1;
-            return kept;
+            shape.CopyTo(into);
+            into[axis] = 1;
+            return shape.Length;
         }
-        var result = new int[shape.Length - 1];
         for (int i = 0, j = 0; i < shape.Length; i++)
-            if (i != axis) result[j++] = shape[i];
-        return result;
+            if (i != axis) into[j++] = shape[i];
+        return shape.Length - 1;
     }
 }

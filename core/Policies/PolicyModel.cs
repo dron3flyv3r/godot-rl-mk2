@@ -55,12 +55,21 @@ public readonly record struct PolicyInput(Tensor Observations, Tensor? Actions =
                                           Tensor? State = null, Tensor? EpisodeStart = null,
                                           IReadOnlyList<Head>? Heads = null);
 
-/// <summary>A forward pass's outputs, by head: its own, so it stays valid while later passes run.</summary>
+/// <summary>
+/// A forward pass's outputs, by head: its own, so it stays valid while later passes run (in a scope of an arena that
+/// reuses tensors, until the scope ends).
+/// </summary>
 public sealed class PolicyOutput
 {
-    readonly GraphOutputs _outputs;
+    GraphOutputs _outputs;
 
     internal PolicyOutput(GraphOutputs outputs) => _outputs = outputs;
+
+    internal PolicyOutput Holding(GraphOutputs outputs)
+    {
+        _outputs = outputs;
+        return this;
+    }
 
     public Tensor this[Head head] => _outputs[head];
     public bool Has(Head head) => _outputs.TryGet(head, out _);
@@ -127,6 +136,7 @@ public sealed class GraphPolicy : PolicyModel
     readonly NetworkGraph _exported;
     readonly (int Offset, int Size, bool IsAction)[] _inputs;
     readonly Tensor[] _inputValues;
+    readonly ScopedReuse<PolicyOutput> _outputs;
 
     public GraphPolicy(NetworkGraph graph, PolicyContext context)
     {
@@ -141,6 +151,7 @@ public sealed class GraphPolicy : PolicyModel
         _exported = Exported(graph);
         _inputs = graph.Inputs.Select(input => InputSlice(input, context)).ToArray();
         _inputValues = new Tensor[_inputs.Length];
+        _outputs = new ScopedReuse<PolicyOutput>(() => new PolicyOutput(null!));
     }
 
     /// <summary>The graph built into modules; its tensors are the policy's weights by <c>node.param</c>.</summary>
@@ -176,7 +187,7 @@ public sealed class GraphPolicy : PolicyModel
         }
         var inputs = _inputValues.Length == 1 ? new LayerInputs(_inputValues[0]) : new LayerInputs(_inputValues);
         var outputs = _network.Forward(new NetworkInputs(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
-        return new PolicyOutput(outputs);
+        return _outputs.Next().Holding(outputs);
     }
 
     static (int, int, bool) InputSlice(GraphInput input, PolicyContext context)

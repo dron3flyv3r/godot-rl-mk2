@@ -23,10 +23,17 @@ public sealed partial class Tensor
         if (op.Family != OpFamily.Binary) throw new ArgumentException($"{op.Label} is not a binary op.", nameof(op));
         var device = SameDevice(a, b, op.Label);
         if (!device.Supports(op)) throw MissingOp(device, op);
-        var shape = a.Shape.SequenceEqual(b.Shape) ? a._shape : ShapeUtil.Broadcast(a._shape, b._shape);
+        if (a.Shape.SequenceEqual(b.Shape))
+        {
+            var same = NewStorage(device, a.Size);
+            if (same.Length > 0) device.Binary(op, a.Storage, a._shape, b.Storage, b._shape, same, a._shape);
+            return Result(same, a._shape, op, default, a, b);
+        }
+        Span<int> shape = stackalloc int[Math.Max(a.Rank, b.Rank)];
+        ShapeUtil.Broadcast(a._shape, b._shape, shape);
         var o = NewStorage(device, ShapeUtil.Size(shape));
         if (o.Length > 0) device.Binary(op, a.Storage, a._shape, b.Storage, b._shape, o, shape);
-        return Result(o, shape, op, default, a, b);
+        return PairResultOf(o, shape, op, default, a, b);
     }
 
     /// <summary>
@@ -45,10 +52,11 @@ public sealed partial class Tensor
             SameDevice(inputs[0], inputs[i], op.Label);
             storages[i] = inputs[i].Storage;
         }
-        var shape = outputShape.SequenceEqual(inputs[0]._shape) ? inputs[0]._shape : outputShape.ToArray();
-        var o = NewStorage(device, ShapeUtil.Size(shape));
+        var o = NewStorage(device, ShapeUtil.Size(outputShape));
         if (!device.TryRun(op, ((ReadOnlySpan<Storage>)storages)[..inputs.Length], o, args)) return null;
-        return Result(o, shape, op, args, inputs);
+        return outputShape.SequenceEqual(inputs[0]._shape)
+            ? Result(o, inputs[0]._shape, op, args, inputs)
+            : ManyResultOf(o, outputShape, op, args, inputs);
     }
 
     [System.Runtime.CompilerServices.InlineArray(Capacity)]
@@ -116,7 +124,9 @@ public sealed partial class Tensor
         var device = Device;
         var o = NewStorage(device, outer * inner);
         device.SumAxis(Storage, outer, n, inner, o);
-        return Result(o, ShapeUtil.ReduceShape(_shape, axis, keepDim), Ops.SumAxis, OpArgs.Axis(axis, keepDim), this);
+        Span<int> shape = stackalloc int[Rank];
+        int rank = ShapeUtil.ReduceShape(_shape, axis, keepDim, shape);
+        return ResultOf(o, shape[..rank], Ops.SumAxis, OpArgs.Axis(axis, keepDim), this);
     }
 
     public Tensor Mean() => Sum() * (1f / Size);
@@ -132,8 +142,11 @@ public sealed partial class Tensor
         var o = NewStorage(device, outer * inner);
         var arg = NewStorage(device, outer * inner);
         device.MaxAxis(Storage, outer, n, inner, o, arg);
-        var positions = Wrap(arg, [outer * inner]);
-        return ResultKeeping(o, ShapeUtil.ReduceShape(_shape, axis, keepDim), Ops.MaxAxis, OpArgs.Axis(axis, keepDim), this, positions);
+        Span<int> shape = stackalloc int[Rank];
+        shape[0] = outer * inner;
+        var positions = Wrap(arg, (ReadOnlySpan<int>)shape[..1]);
+        int rank = ShapeUtil.ReduceShape(_shape, axis, keepDim, shape);
+        return ResultKeepingOf(o, shape[..rank], Ops.MaxAxis, OpArgs.Axis(axis, keepDim), this, positions);
     }
 
     /// <summary>Over the last axis: <c>(x − max) − log Σ exp(x − max)</c>, the sum in double.</summary>
@@ -154,7 +167,8 @@ public sealed partial class Tensor
     /// <summary>The same values in a new shape (one axis may be -1); shares storage.</summary>
     public Tensor Reshape(params ReadOnlySpan<int> shape)
     {
-        var s = shape.ToArray();
+        Span<int> s = stackalloc int[shape.Length];
+        shape.CopyTo(s);
         int infer = -1, known = 1;
         for (int i = 0; i < s.Length; i++)
         {
@@ -174,7 +188,7 @@ public sealed partial class Tensor
         }
         if (ShapeUtil.Size(s) != Size)
             throw new ArgumentException($"Reshape: {ShapeUtil.Format(_shape)} ({Size} values) cannot become {ShapeUtil.Format(s)}.");
-        return Result(Storage, s, Ops.Reshape, default, this);
+        return ResultOf(Storage, s, Ops.Reshape, default, this);
     }
 
     public Tensor Transpose()
@@ -184,18 +198,19 @@ public sealed partial class Tensor
         var device = Device;
         var o = NewStorage(device, Size);
         device.Transpose(Storage, r, c, o);
-        return Result(o, [c, r], Ops.Transpose, default, this);
+        return ResultOf(o, stackalloc int[] { c, r }, Ops.Transpose, default, this);
     }
 
     public Tensor BroadcastTo(params ReadOnlySpan<int> shape)
     {
-        var target = shape.ToArray();
-        if (!ShapeUtil.Broadcast(_shape, target).AsSpan().SequenceEqual(target))
-            throw new ArgumentException($"BroadcastTo: {ShapeUtil.Format(_shape)} cannot be broadcast to {ShapeUtil.Format(target)}.");
+        Span<int> broadcast = stackalloc int[Math.Max(Rank, shape.Length)];
+        ShapeUtil.Broadcast(_shape, shape, broadcast);
+        if (!broadcast.SequenceEqual(shape))
+            throw new ArgumentException($"BroadcastTo: {ShapeUtil.Format(_shape)} cannot be broadcast to {ShapeUtil.Format(shape)}.");
         var device = Device;
-        var o = NewStorage(device, ShapeUtil.Size(target));
-        if (o.Length > 0) device.Broadcast(Storage, _shape, o, target);
-        return Result(o, target, Ops.BroadcastTo, default, this);
+        var o = NewStorage(device, ShapeUtil.Size(shape));
+        if (o.Length > 0) device.Broadcast(Storage, _shape, o, shape);
+        return ResultOf(o, shape, Ops.BroadcastTo, default, this);
     }
 
     /// <summary>Columns [start, start + count) of the last axis.</summary>
@@ -209,9 +224,10 @@ public sealed partial class Tensor
         var device = Device;
         var o = NewStorage(device, rows * count);
         if (count > 0) device.CopyBlock(Storage, o, rows, count, cols, start, count, 0, accumulate: false);
-        var outShape = (int[])_shape.Clone();
+        Span<int> outShape = stackalloc int[Rank];
+        _shape.CopyTo(outShape);
         outShape[^1] = count;
-        return Result(o, outShape, Ops.SliceLast, OpArgs.Slice(start, count), this);
+        return ResultOf(o, outShape, Ops.SliceLast, OpArgs.Slice(start, count), this);
     }
 
     /// <summary>Column ranges of the last axis, joined in order. Keeps <paramref name="ranges"/> for the backward pass: do not change it.</summary>
@@ -234,9 +250,10 @@ public sealed partial class Tensor
             if (count > 0) device.CopyBlock(Storage, o, rows, count, cols, offset, total, at, accumulate: false);
             at += count;
         }
-        var outShape = (int[])_shape.Clone();
+        Span<int> outShape = stackalloc int[Rank];
+        _shape.CopyTo(outShape);
         outShape[^1] = total;
-        return Result(o, outShape, Ops.GatherColumns, OpArgs.Columns(ranges), this);
+        return ResultOf(o, outShape, Ops.GatherColumns, OpArgs.Columns(ranges), this);
     }
 
     /// <summary>One column per row: <c>[rows, cols]</c> with one index per row → <c>[rows]</c>. Keeps <paramref name="indices"/>: do not change it.</summary>
@@ -250,7 +267,7 @@ public sealed partial class Tensor
         var device = Device;
         var o = NewStorage(device, rows);
         device.Gather(Storage, indices, cols, o);
-        return Result(o, [rows], Ops.Gather, OpArgs.Rows(indices), this);
+        return ResultOf(o, stackalloc int[] { rows }, Ops.Gather, OpArgs.Rows(indices), this);
     }
 
     /// <summary>
@@ -282,9 +299,10 @@ public sealed partial class Tensor
         var o = NewStorage(device, rows.Length * width);
         for (int i = 0; i < rows.Length && width > 0; i++)
             device.CopyBlock(Storage, o, 1, width, 0, rows[i] * width, 0, i * width, accumulate: false);
-        var outShape = (int[])_shape.Clone();
+        Span<int> outShape = stackalloc int[Rank];
+        _shape.CopyTo(outShape);
         outShape[0] = rows.Length;
-        return Result(o, outShape, Ops.TakeRows, OpArgs.Rows(rows), this);
+        return ResultOf(o, outShape, Ops.TakeRows, OpArgs.Rows(rows), this);
     }
 
     /// <summary>Concatenates along the last axis.</summary>
@@ -294,8 +312,9 @@ public sealed partial class Tensor
         var first = parts[0];
         if (first.Rank == 0) throw new ArgumentException("Concat needs tensors with at least one axis.");
         int rows = first.Size / Math.Max(first._shape[^1], 1), totalCols = 0;
-        foreach (var p in parts)
+        for (int i = 0; i < parts.Count; i++)
         {
+            var p = parts[i];
             if (p.Rank != first.Rank) throw new ArgumentException("Concat: every tensor must have the same rank.");
             for (int d = 0; d < first.Rank - 1; d++)
                 if (p._shape[d] != first._shape[d])
@@ -306,16 +325,18 @@ public sealed partial class Tensor
         var device = first.Device;
         var o = NewStorage(device, rows * totalCols);
         int offset = 0;
-        foreach (var p in parts)
+        for (int i = 0; i < parts.Count; i++)
         {
+            var p = parts[i];
             int c = p._shape[^1];
             if (c > 0) device.CopyBlock(p.Storage, o, rows, c, c, 0, totalCols, offset, accumulate: false);
             offset += c;
         }
-        var outShape = (int[])first._shape.Clone();
+        Span<int> outShape = stackalloc int[first.Rank];
+        first._shape.CopyTo(outShape);
         outShape[^1] = totalCols;
         var inputs = parts as Tensor[] ?? [.. parts];
-        return Result(o, outShape, Ops.Concat, default, inputs);
+        return ManyResultOf(o, outShape, Ops.Concat, default, inputs);
     }
 
     // Linear
@@ -330,7 +351,7 @@ public sealed partial class Tensor
         var device = SameDevice(this, other, "MatMul");
         var o = NewStorage(device, m * n);
         device.MatMul(Storage, other.Storage, o, m, k, n, transposeA: false, transposeB: false);
-        return Result(o, [m, n], Ops.MatMul, default, this, other);
+        return PairResultOf(o, stackalloc int[] { m, n }, Ops.MatMul, default, this, other);
     }
 
     void RequireRank(int rank, string op)

@@ -40,7 +40,7 @@ internal sealed class ParamProviders
     public void Install()
     {
         if (!Any) return;
-        _installed = Callable.From<Node, Godot.Collections.Dictionary>(Draw);
+        _installed = Callable.From<Node, Node?, Godot.Collections.Dictionary>(Draw);
         Engine.Singleton.SetMeta(RLContract.Meta.ParamProvider, _installed);
     }
 
@@ -52,12 +52,15 @@ internal sealed class ParamProviders
             Engine.Singleton.RemoveMeta(RLContract.Meta.ParamProvider);
     }
 
-    /// <summary>One episode's draw for the agent node <paramref name="agent"/>, under <c>RLContract.ParamDraw</c> keys.</summary>
-    public Godot.Collections.Dictionary Draw(Node agent)
+    /// <summary>
+    /// One episode's draw for the agent node <paramref name="agent"/> under <paramref name="environment"/> (null outside
+    /// an arena), under <c>RLContract.ParamDraw</c> keys.
+    /// </summary>
+    public Godot.Collections.Dictionary Draw(Node agent, Node? environment)
     {
         var values = new Godot.Collections.Dictionary();
         var draw = BehaviorOf(agent) is { } behavior && ProviderOf(behavior) is { } provider
-            ? provider(agent, values)
+            ? provider(agent, ResetOf(agent, environment), values)
             : ParamDraw.None;
         return new Godot.Collections.Dictionary
         {
@@ -91,6 +94,14 @@ internal sealed class ParamProviders
             }
         }
         return _byBehavior[behavior] = provider;
+    }
+
+    static ArenaReset ResetOf(Node agent, Node? environment)
+    {
+        if (environment is not null)
+            return new ArenaReset(environment.GetInstanceId(), environment.Call(RLContract.Arena.ResetIndex).AsInt64());
+        var core = agent.HasMethod(RLContract.Agent.Core) ? agent.Call(RLContract.Agent.Core).AsGodotObject() : null;
+        return new ArenaReset(agent.GetInstanceId(), core?.Call(RLContract.Core.EpisodeCount).AsInt64() ?? 0);
     }
 
     static Resource? BehaviorOf(Node agent)

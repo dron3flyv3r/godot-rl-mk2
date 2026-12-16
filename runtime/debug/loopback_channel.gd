@@ -30,6 +30,9 @@ func send(message: RLDebugMessage) -> bool:
 
 
 func close() -> void:
-	if _other != null:
-		_other._other = null
+	var other := _other
 	_other = null
+	if other != null:
+		other._other = null
+		other.closed.emit()
+	closed.emit()

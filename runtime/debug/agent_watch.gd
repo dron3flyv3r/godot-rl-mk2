@@ -1,12 +1,15 @@
 @tool
 extends RefCounted
 ## Follows the inspected agent for the Agent dock: after every physics tick it notes the reward each source gave in
-## the step that closed, and fills an AgentState on demand. Only the inspected agent's observation writer keeps
+## the step that closed and keeps each closed step's reward until the next report, and fills an AgentState on demand. Only the inspected agent's observation writer keeps
 ## its values as given (RLObservationWriter.inspect). Preloaded, no class_name.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
 const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
+
+## The most closed steps kept between two reports; past it the oldest are dropped.
+const RECENT_LIMIT := 1024
 
 var agent: Node
 var _core: RefCounted
@@ -15,6 +18,8 @@ var _before := {}
 var _step := {}
 var _episode_ticks := 0
 var _episode := -1
+var _recent_steps := PackedInt32Array()
+var _recent_rewards := PackedFloat32Array()
 
 
 func inspect(next: Node) -> void:
@@ -25,6 +30,8 @@ func inspect(next: Node) -> void:
 	_before = {}
 	_step = {}
 	_episode = -1
+	_recent_steps.clear()
+	_recent_rewards.clear()
 	if _core != null:
 		_core.observation_writer().inspect = true
 
@@ -48,6 +55,15 @@ func observe() -> void:
 	for source in totals:
 		_step[source] = totals[source] - _before.get(source, 0.0)
 	_before = {} if _core.ended_summary != null else totals.duplicate()
+	_keep_recent(_core.ended_summary.length if _core.ended_summary != null else _core.episode_steps(), _core.close_reward)
+
+
+func _keep_recent(step: int, reward: float) -> void:
+	if _recent_steps.size() >= RECENT_LIMIT:
+		_recent_steps.remove_at(0)
+		_recent_rewards.remove_at(0)
+	_recent_steps.append(step)
+	_recent_rewards.append(reward)
 
 
 ## True when the last step gave the inspected agent any reward.
@@ -70,6 +86,10 @@ func fill(state: AgentState, link: Node) -> bool:
 	state.episode_seconds = float(_episode_ticks) * Engine.time_scale / Engine.physics_ticks_per_second
 	state.step_reward = _core.close_reward
 	state.episode_reward = _core.episode_reward()
+	state.recent_steps = _recent_steps
+	state.recent_rewards = _recent_rewards
+	_recent_steps = PackedInt32Array()
+	_recent_rewards = PackedFloat32Array()
 	_fill_sources(state)
 	_fill_observation(state)
 	_fill_action(state)

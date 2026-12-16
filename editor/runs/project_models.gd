@@ -6,14 +6,14 @@ extends RefCounted
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const ModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
-
-const MODEL_EXTENSION := "rlmodel"
+const ProjectFiles := preload("res://addons/godot_rl/editor/common/project_files.gd")
+const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 
 
 ## The .rlmodel files under `root` that a training run of this name and behavior wrote.
 static func copies_of(run: RunFolder, root := "res://") -> PackedStringArray:
 	var found := PackedStringArray()
-	for path in _models_under(root):
+	for path in ProjectFiles.ending_with(root, [RunFolder.MODEL_EXTENSION]):
 		var model := RLModel.load_file(path)
 		if model == null:
 			continue
@@ -25,20 +25,13 @@ static func copies_of(run: RunFolder, root := "res://") -> PackedStringArray:
 
 ## The scenes and resources under `root` that use any copy of the run's models.
 static func users_of(run: RunFolder, root := "res://") -> PackedStringArray:
+	var copies := copies_of(run, root)
 	var users := PackedStringArray()
-	for copy in copies_of(run, root):
-		for user in ModelInfo.used_by(copy, root):
+	if copies.is_empty():
+		return users
+	var dependencies := ProjectDependencies.scan(root)
+	for copy in copies:
+		for user in dependencies.users_of(copy):
 			if not users.has(user):
 				users.append(user)
 	return users
-
-
-static func _models_under(folder: String) -> PackedStringArray:
-	var found := PackedStringArray()
-	for file in DirAccess.get_files_at(folder):
-		if file.get_extension() == MODEL_EXTENSION:
-			found.append(folder.path_join(file))
-	for sub in DirAccess.get_directories_at(folder):
-		if not sub.begins_with("."):
-			found.append_array(_models_under(folder.path_join(sub)))
-	return found

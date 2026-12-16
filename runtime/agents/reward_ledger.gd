@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Rewards of the open step and the episode, with totals per RLRewardSource. Preloaded, no class_name.
 

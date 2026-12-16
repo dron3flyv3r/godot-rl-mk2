@@ -2,8 +2,7 @@
 class_name RLAgentRewardSection
 extends RLInspectedAgentSection
 ## The reward: what each source gave in the last step and in the episode so far, the totals, and a graph of the
-## step reward over the episode (one point for each state report, so a step the game took between two reports does
-## not show).
+## step reward over the episode, a point for every step (each report brings the steps that closed since the last).
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
@@ -19,7 +18,7 @@ const CHART_LINES := 6.0
 const MAX_POINTS := 2000
 
 var chart: RLChart
-## The step reward of each report of this episode; made with the first state (keys are not made while the plugin loads).
+## The reward of each step of this episode; made with the first state (keys are not made while the plugin loads).
 var points: MetricSeries
 
 var _graph: ChartSeries
@@ -156,20 +155,25 @@ func _style() -> void:
 
 
 func _follow_graph(state: AgentState) -> void:
-	if state.episode != _episode or state.episode_step < _step:
+	if state.episode != _episode:
 		points.clear()
 	_episode = state.episode
-	if state.episode_step == _step and not points.is_empty():
+	if state.recent_steps.is_empty():
 		return
-	_step = state.episode_step
-	points.append(state.episode_step, state.episode_seconds, state.step_reward)
+	var seconds_per_step := state.episode_seconds / state.episode_step if state.episode_step > 0 else 0.0
+	for i in state.recent_steps.size():
+		var step := state.recent_steps[i]
+		if step <= _step:
+			points.clear()
+		_step = step
+		points.append(step, step * seconds_per_step, state.recent_rewards[i])
 	if points.size() > MAX_POINTS:
 		_drop_oldest_quarter()
 	chart.data_changed()
 
 
 func _drop_oldest_quarter() -> void:
-	var keep := points.size() - MAX_POINTS / 4
-	points.steps = points.steps.slice(keep)
-	points.times = points.times.slice(keep)
-	points.values = points.values.slice(keep)
+	var first := points.size() / 4
+	points.steps = points.steps.slice(first)
+	points.times = points.times.slice(first)
+	points.values = points.values.slice(first)

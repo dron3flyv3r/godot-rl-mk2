@@ -59,6 +59,7 @@ func poll() -> void:
 	if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		_peer = null
 		disconnected.emit()
+		closed.emit()
 		return
 	while _peer.get_available_bytes() >= 4:
 		var message: Variant = _peer.get_var()
@@ -67,10 +68,14 @@ func poll() -> void:
 
 
 func close() -> void:
+	var was_open := _peer != null
 	if _peer != null:
 		_peer.disconnect_from_host()
 	_peer = null
 	_server.stop()
+	port = 0
+	if was_open:
+		closed.emit()
 
 
 func _on_message(name: String, thread: int, data: Variant) -> void:

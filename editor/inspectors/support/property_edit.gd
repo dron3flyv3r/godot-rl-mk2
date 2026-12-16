@@ -3,12 +3,9 @@ extends RefCounted
 ## Changes a property of an object the Inspector edits, so the editor can undo it: through the editor's undo history when
 ## there is an editor, else directly (headless tests). Preloaded, no class_name.
 
-const UNDO := &"get_editor_undo_redo"
-
-
 ## Sets `property` of `object` to `value` as one undoable step called `action` (default: "Change <Property>").
 static func set_value(context: RLEditorContext, object: Object, property: StringName, value: Variant, action := "") -> void:
-	var undo := _undo_of(context)
+	var undo := context.undo_redo() if context != null else null
 	if undo == null:
 		object.set(property, value)
 		_announce(object)
@@ -20,12 +17,6 @@ static func set_value(context: RLEditorContext, object: Object, property: String
 		undo.add_do_method(object, &"emit_changed")
 		undo.add_undo_method(object, &"emit_changed")
 	undo.commit_action()
-
-
-static func _undo_of(context: RLEditorContext) -> Object:
-	if context == null or context.editor == null or not context.editor.has_method(UNDO):
-		return null
-	return context.editor.call(UNDO)
 
 
 static func _announce(object: Object) -> void:

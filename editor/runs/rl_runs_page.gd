@@ -66,6 +66,7 @@ func build(context: RLEditorContext) -> Control:
 	poll_timer.timeout.connect(poll)
 	split.add_child(poll_timer)
 	context.hub.message_received.connect(_on_message)
+	context.run_requested.connect(show_run)
 	return split
 
 
@@ -76,6 +77,17 @@ func shown() -> void:
 
 func hidden() -> void:
 	poll_timer.stop()
+
+
+## Chooses the run whose behavior folder is `run_path` and makes this page the screen's (the run list is read again
+## first, for a run that just started).
+func show_run(run_path: String) -> void:
+	refresh()
+	var entry := run_set.entry_of(run_path)
+	if entry == null:
+		return
+	run_set.select(entry)
+	_context.show_page(get_script())
 
 
 ## Reads the runs folder again.

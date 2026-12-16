@@ -3,7 +3,6 @@ class_name RLResumeLastRunEntry
 extends RLSceneLaunchEntry
 ## Resume last run: continues the newest run of the scene that kept a checkpoint, from that checkpoint.
 
-const LaunchRequests := preload("res://addons/godot_rl/editor/launcher/launch_requests.gd")
 const ResumableRuns := preload("res://addons/godot_rl/editor/launcher/resumable_runs.gd")
 
 
@@ -30,4 +29,4 @@ func is_enabled(context: RLEditorContext) -> bool:
 
 func activate(context: RLEditorContext) -> void:
 	var scene := context.scene_to_train()
-	launch(context, LaunchRequests.resume(context, scene, ResumableRuns.newest_of_scene(context.runs, scene).run_path()))
+	EditorLaunches.resume(context, scene, ResumableRuns.newest_of_scene(context.runs, scene).run_path())

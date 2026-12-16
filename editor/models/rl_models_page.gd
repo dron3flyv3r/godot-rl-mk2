@@ -10,6 +10,7 @@ const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details
 const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
 const ModelListing := preload("res://addons/godot_rl/editor/models/model_listing.gd")
 const ModelRow := preload("res://addons/godot_rl/editor/models/model_row.gd")
+const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const ModelUsers := preload("res://addons/godot_rl/editor/common/model_users.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
@@ -27,6 +28,7 @@ const PLAY_NEEDS_PROJECT_MODEL := "Add the model to the project first (Use for b
 const PLAY_NEEDS_SCENE := "Open a scene to play it."
 const PLAY_NEEDS_USE := "The current scene does not play this model. Use it for a behavior in the scene first."
 const PLAY_WHILE_BUSY := "A run is in progress."
+const PLAY_NEEDS_LAUNCHER := "Playing a scene from here needs the .NET editor."
 
 ## The folder the page scans for models and what uses them.
 static var project_root := DEFAULT_PROJECT_ROOT
@@ -262,7 +264,7 @@ func _update_buttons() -> void:
 	var has_model := details != null
 	use_button.disabled = not has_model
 	more_button.disabled = not has_model
-	more_button.get_popup().set_item_disabled(SHOW_IN_FILESYSTEM, not has_model or not selected.is_in_project() or _context.editor == null)
+	more_button.get_popup().set_item_disabled(SHOW_IN_FILESYSTEM, not has_model or not selected.is_in_project() or not _context.has_filesystem_dock())
 	var reason := _play_blocker()
 	play_button.disabled = not has_model or not reason.is_empty()
 	play_button.tooltip_text = reason
@@ -272,6 +274,8 @@ func _update_buttons() -> void:
 func _play_blocker() -> String:
 	if details == null:
 		return ""
+	if not EditorLaunches.is_available():
+		return PLAY_NEEDS_LAUNCHER
 	if not selected.is_in_project():
 		return PLAY_NEEDS_PROJECT_MODEL
 	var scene := _context.edited_scene_path()
@@ -294,9 +298,9 @@ func _use_for_behavior() -> void:
 
 
 func _play() -> void:
-	_context.hub.start(RLLaunchRequest.play(_context.edited_scene_path()))
+	EditorLaunches.preview(_context, _context.edited_scene_path())
 
 
 func _more(id: int) -> void:
 	if id == SHOW_IN_FILESYSTEM:
-		_context.editor.get_file_system_dock().navigate_to_path(selected.path)
+		_context.show_in_filesystem(selected.path)

@@ -3,8 +3,6 @@ class_name RLTrainEntry
 extends RLSceneLaunchEntry
 ## Train: trains the scene in a game process of its own with its window, to watch it.
 
-const LaunchRequests := preload("res://addons/godot_rl/editor/launcher/launch_requests.gd")
-
 
 func title() -> String:
 	return "Train"
@@ -19,4 +17,4 @@ func detail(context: RLEditorContext) -> String:
 
 
 func activate(context: RLEditorContext) -> void:
-	launch(context, LaunchRequests.train(context, context.scene_to_train()))
+	EditorLaunches.train(context, context.scene_to_train())

@@ -24,8 +24,8 @@ func is_available(_context: RLEditorContext) -> bool:
 
 func activate(context: RLEditorContext) -> void:
 	var written := generate()
-	if not written.is_empty() and context.editor != null:
-		context.editor.get_resource_filesystem().scan()
+	if not written.is_empty():
+		context.scan_files()
 
 
 ## Writes the stale files; returns their paths (relative to the project). Every problem the generator found is reported.

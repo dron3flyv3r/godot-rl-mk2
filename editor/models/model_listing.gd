@@ -8,6 +8,7 @@ const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd"
 const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
+const ProjectFiles := preload("res://addons/godot_rl/editor/common/project_files.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 const IN_USE := "in use"
@@ -41,10 +42,7 @@ func entry_at(path: String) -> ModelEntry:
 
 
 func _read_project(root: String, dependencies: ProjectDependencies) -> void:
-	var paths := PackedStringArray()
-	_collect(root, paths)
-	paths.sort()
-	for path in paths:
+	for path in ProjectFiles.ending_with(root, [RunFolder.MODEL_EXTENSION]):
 		var entry := ModelEntry.new()
 		entry.path = path
 		entry.title = path.get_file()
@@ -79,13 +77,3 @@ static func _run_detail(run: RunFolder, model: RunModel) -> String:
 	var reward: Variant = progress.best_reward if model.kind == RunModel.ModelKind.BEST else progress.reward
 	return String.num(float(reward), 2) if reward != null else ""
 
-
-static func _collect(folder: String, found: PackedStringArray) -> void:
-	if not DirAccess.dir_exists_absolute(folder):
-		return
-	for file in DirAccess.get_files_at(folder):
-		if file.ends_with(RunFolder.MODEL_EXTENSION):
-			found.append(folder.path_join(file))
-	for sub in DirAccess.get_directories_at(folder):
-		if not sub.begins_with("."):
-			_collect(folder.path_join(sub), found)

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## The agent core every GDScript agent node returns from _rl_core(). The GDScript stepper ticks it
 ## (driven by the C# stepper in a batch when training, on its own otherwise); C# reaches it only

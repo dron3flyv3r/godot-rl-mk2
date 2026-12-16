@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Head id -> kernel script: the built-ins listed in the generated RLCatalog.HEAD_KERNEL_SCRIPTS and
 ## every global class extending RLHeadKernel, found once in the project's global class list. No

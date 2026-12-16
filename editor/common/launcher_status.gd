@@ -2,7 +2,8 @@
 extends RefCounted
 ## What the launcher shows: whether it is idle, checking a scene, training or playing, finished, or stopped by a
 ## problem, built from what the game reports (hello, training status, scene check) and whether its process still
-## runs. Preloaded, no class_name.
+## runs. A game nobody launched (one the editor plays) is playing from its hello on, training from its first training
+## status, and idle again when it ends. Preloaded, no class_name.
 
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
@@ -35,6 +36,8 @@ func started(request_: RLLaunchRequest) -> void:
 
 func on_message(message: RLDebugMessage) -> void:
 	if message is RLHelloReport:
+		if request == null and not message.launched:
+			_played(message)
 		hello = message
 	elif message is RLTrainingStatusReport:
 		_on_status(message.status)
@@ -54,6 +57,12 @@ func process_ended() -> void:
 	_enter(LauncherState.PROBLEM)
 
 
+## A game nobody launched ended (the editor stopped playing it): idle again, unless it reported its end.
+func game_ended() -> void:
+	if request == null and is_busy():
+		_enter(LauncherState.IDLE)
+
+
 ## The busy state a launch in `mode` shows: what the mode does, not which mode it is.
 static func state_of(mode: RLLaunchMode) -> LauncherState:
 	if mode.is_check():
@@ -67,6 +76,8 @@ func is_busy() -> bool:
 
 func _on_status(next: AcademyStatus) -> void:
 	status = next
+	if request == null and state == LauncherState.PLAYING and not next.finished and not next.sessions.is_empty():
+		_enter(LauncherState.TRAINING)
 	if not next.finished or state == LauncherState.CHECKING:
 		return
 	for session in next.sessions:
@@ -83,6 +94,14 @@ func _on_check(report: RLSceneCheckReport) -> void:
 		return
 	problems.append_array(report.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
 	_enter(LauncherState.PROBLEM)
+
+
+func _played(hello_: RLHelloReport) -> void:
+	hello = hello_
+	status = null
+	check = null
+	problems.clear()
+	_enter(LauncherState.PLAYING)
 
 
 func _enter(next: LauncherState) -> void:

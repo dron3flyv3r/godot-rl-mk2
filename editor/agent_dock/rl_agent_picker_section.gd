@@ -3,15 +3,17 @@ class_name RLAgentPickerSection
 extends RLAgentDockSection
 ## The top of the Agent dock: a drop-down of the running game's agents, a refresh button and, while no agent shows,
 ## what to do next (play the project, pick an agent). Choosing an agent asks the game to inspect it (RLInspectAgentCommand).
-## Selecting a node in the editor's scene tree or in the remote tree that stands for a listed agent chooses it too.
+## Selecting a node in the editor's scene tree or in the remote tree that stands for a listed agent chooses it too, and
+## a game that lists its agents while such a node is selected starts on that agent.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const AgentRoster := preload("res://addons/godot_rl/editor/agent_dock/agent_roster.gd")
 
 ## The property under which the editor shows a remote node's path in the Inspector.
 const REMOTE_NODE_PATH := &"Node/path"
-const CHECK_SECONDS := 0.5
 const REFRESH_ICON := &"Reload"
+## How often the hint looks whether the shown agent went quiet.
+const CHECK_SECONDS := 0.5
 const FIRST_AGENT_ITEM := 1
 
 ## How long without a state report before the dock counts as showing no agent.
@@ -54,10 +56,10 @@ func build(context: RLEditorContext) -> Control:
 	var timer := Timer.new()
 	timer.wait_time = CHECK_SECONDS
 	timer.autostart = true
-	timer.timeout.connect(check_game)
+	timer.timeout.connect(_update_hint)
 	column.add_child(timer)
 	_fill_options()
-	_follow_editor(column)
+	context.inspected_object_changed.connect(follow)
 	if _game_is_running():
 		request_agents()
 	_update_hint()
@@ -70,6 +72,8 @@ func receive(message: RLDebugMessage) -> void:
 	elif message is RLAgentListReport:
 		roster.update(message)
 		_fill_options()
+		if _selected.is_empty():
+			follow(_context.inspected_object())
 	super.receive(message)
 	_update_hint()
 
@@ -131,31 +135,9 @@ func follow(object: Object) -> void:
 
 func _agent_path_of(object: Object) -> NodePath:
 	if object is Node:
-		return roster.path_of_edited_node(_context.editor.get_edited_scene_root(), object) if _context.editor != null else NodePath()
+		return roster.path_of_edited_node(_context.edited_scene_root(), object)
 	var remote: Variant = object.get(REMOTE_NODE_PATH)
 	return remote if remote is NodePath and roster.has_path(remote) else NodePath()
-
-
-func _follow_editor(control: Control) -> void:
-	if _context.editor != null:
-		control.tree_entered.connect(_connect_inspector)
-		control.tree_exiting.connect(_disconnect_inspector)
-
-
-func _connect_inspector() -> void:
-	var inspector: Object = _context.editor.get_inspector()
-	if not inspector.edited_object_changed.is_connected(_on_edited_object_changed):
-		inspector.edited_object_changed.connect(_on_edited_object_changed)
-
-
-func _disconnect_inspector() -> void:
-	var inspector: Object = _context.editor.get_inspector()
-	if is_instance_valid(inspector) and inspector.edited_object_changed.is_connected(_on_edited_object_changed):
-		inspector.edited_object_changed.disconnect(_on_edited_object_changed)
-
-
-func _on_edited_object_changed() -> void:
-	follow(_context.editor.get_inspector().get_edited_object())
 
 
 func _fill_options() -> void:
@@ -191,13 +173,6 @@ func _inspect(path: NodePath) -> void:
 	_context.hub.send(command)
 
 
-## The game may have ended: the dock then forgets its agents and says to play the project.
-func check_game() -> void:
-	if not _game_is_running() and (not roster.is_empty() or _has_state):
-		clear()
-	_update_hint()
-
-
 func _game_is_running() -> bool:
 	var channel := _context.hub.channel
 	return channel != null and channel.is_open()
@@ -207,6 +182,7 @@ func _is_showing_agent() -> bool:
 	return _has_state and Time.get_ticks_msec() - _last_state_msec <= stale_msec
 
 
+## Says what to do next: play the project, wait for agents, or pick one (also once the shown agent went quiet).
 func _update_hint() -> void:
 	var text := ""
 	if not _game_is_running():

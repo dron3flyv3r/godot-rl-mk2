@@ -67,9 +67,7 @@ func _copy_model(problems: Array[RLDiagnostic]) -> bool:
 
 ## Has the editor import the copied file (it makes the .import file and the imported resource).
 func _import(context: RLEditorContext) -> void:
-	var filesystem: Object = context.editor.get_resource_filesystem() if context.editor != null else null
-	if filesystem != null:
-		filesystem.reimport_files(PackedStringArray([target_path]))
+	context.import_files(PackedStringArray([target_path]))
 
 
 ## The model in the project as a resource: the imported one when the file has been imported, else read from the file.
@@ -98,7 +96,7 @@ func _use_for_behavior(context: RLEditorContext, model: RLModel, problems: Array
 
 ## Sets the behavior's model and mode: one undo step of the editor's history when there is an editor.
 func _assign(context: RLEditorContext, behavior: RLBehavior, model: RLModel) -> void:
-	var undo_redo: Object = context.editor.get_editor_undo_redo() if context.editor != null else null
+	var undo_redo := context.undo_redo()
 	if undo_redo == null:
 		behavior.model = model
 		behavior.mode = RLBehavior.BehaviorMode.INFERENCE

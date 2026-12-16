@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## One object per built-in value kind id (float, int, bool, enum, vector2, vector3), the twin of the
 ## C# ValueKind descriptors. Each encodes a script value to flat floats and back, observes it, reads it

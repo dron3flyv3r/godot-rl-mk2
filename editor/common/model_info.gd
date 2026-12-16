@@ -4,8 +4,7 @@ extends RefCounted
 ## OriginKeys; a model of an unnamed run in its run folder is known by the folder), which runtimes have checked it (C#: the run verified the file before writing it; GDScript: checked
 ## here by building the GDScript policy and running it once), what it expects (observation size and names, action
 ## branches), how it was trained to be played (its decision period), its network (layers and weight count) and all of
-## its metadata. used_by() finds the project's files
-## that use it. read() returns null with problems for a file that cannot be read. Preloaded, no class_name.
+## its metadata (what uses it: ProjectDependencies, ModelUsers). read() returns null with problems for a file that cannot be read. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const ModelLayer := preload("res://addons/godot_rl/editor/common/model_layer.gd")
@@ -97,24 +96,3 @@ func _runs_in_gdscript() -> bool:
 	var mask := PackedByteArray()
 	var acted := policy.act(row, mask, 1, true, 1.0, RandomNumberGenerator.new())
 	return not acted.is_empty() and gdscript_problems.is_empty()
-
-
-## The scenes and resources under `root` that depend on the model file at `model_path` (a behavior's model).
-static func used_by(model_path: String, root := "res://") -> PackedStringArray:
-	var users := PackedStringArray()
-	_collect_users(model_path, root, users)
-	return users
-
-
-static func _collect_users(model_path: String, folder: String, users: PackedStringArray) -> void:
-	for file in DirAccess.get_files_at(folder):
-		var file_path := folder.path_join(file)
-		if not (file.ends_with(".tscn") or file.ends_with(".tres") or file.ends_with(".scn") or file.ends_with(".res")):
-			continue
-		for dependency in ResourceLoader.get_dependencies(file_path):
-			if dependency.get_slice("::", dependency.get_slice_count("::") - 1) == model_path or dependency == model_path:
-				users.append(file_path)
-				break
-	for sub in DirAccess.get_directories_at(folder):
-		if not sub.begins_with("."):
-			_collect_users(model_path, folder.path_join(sub), users)

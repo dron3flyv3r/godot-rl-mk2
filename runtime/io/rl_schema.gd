@@ -1,3 +1,4 @@
+@tool
 class_name RLSchema
 extends RefCounted
 ## Twin of GodotRL.Fields.FieldSchema: a script's typed fields, read once per script. For an

@@ -1,3 +1,4 @@
+@tool
 class_name RLLog
 extends RefCounted
 ## GodotRL's log, formatted exactly like the C# RLLog ("GodotRL: " prefix). Every diagnostic reported (report(),

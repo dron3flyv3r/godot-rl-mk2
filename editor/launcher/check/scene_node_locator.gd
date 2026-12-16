@@ -11,10 +11,8 @@ const DiagnosticOrigin := preload("res://addons/godot_rl/editor/launcher/check/d
 ## The edited scene's node `diagnostic` names, or null.
 static func find(context: RLEditorContext, diagnostic: RLDiagnostic) -> Node:
 	var path := DiagnosticOrigin.node_path_of(diagnostic)
-	if context.editor == null or path.is_empty():
-		return null
-	var root: Node = context.editor.get_edited_scene_root()
-	if root == null:
+	var root := context.edited_scene_root()
+	if root == null or path.is_empty():
 		return null
 	var names := path.split("/", false)
 	var at := names.find(String(root.name))
@@ -26,5 +24,4 @@ static func find(context: RLEditorContext, diagnostic: RLDiagnostic) -> Node:
 
 ## Selects `node` in the editor and shows it in the Inspector.
 static func reveal(context: RLEditorContext, node: Node) -> void:
-	if context.editor != null:
-		context.editor.edit_node(node)
+	context.edit_node(node)

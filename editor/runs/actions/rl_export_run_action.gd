@@ -1,12 +1,10 @@
 @tool
 class_name RLExportRunAction
 extends RLRunAction
-## "Export...": opens the dialog that copies one of the run's models into the project and can save the whole run as an
-## archive.
+## "Export...": opens the Export dialog (RLExportModelDialog) on the run: one of its models goes into the project, a
+## behavior can play it, and the whole run can be saved as an archive.
 
-const RunExportDialog := preload("res://addons/godot_rl/editor/runs/export/run_export_dialog.gd")
-
-## The project whose behavior resources "use it for the behavior" can set.
+## The project whose behavior files the dialog offers.
 var project_root := "res://"
 
 
@@ -26,14 +24,12 @@ func tooltip(context: RLEditorContext, run: RunFolder) -> String:
 	return "Put one of the run's models in the project." if is_enabled(context, run) else "The run has saved no model yet."
 
 
-func activate(context: RLEditorContext, run: RunFolder, anchor: Node) -> void:
-	open_dialog(context, run, anchor, false)
+func activate(context: RLEditorContext, run: RunFolder, _anchor: Node) -> void:
+	open_dialog(context, run)
 
 
-## Makes and shows the export dialog, with "use it for the behavior" ticked or not.
-func open_dialog(context: RLEditorContext, run: RunFolder, anchor: Node, use_it: bool) -> RunExportDialog:
-	var dialog := RunExportDialog.new(context, run, use_it, project_root)
-	anchor.add_child(dialog)
-	dialog.fit_to_theme()
-	dialog.popup_centered(Vector2i(dialog.get_contents_minimum_size()))
+## Opens the Export dialog on `run`; the page reads the runs again when the dialog exported.
+func open_dialog(context: RLEditorContext, run: RunFolder) -> RLExportModelDialog:
+	var dialog := RLExportModelDialog.open_for_run(context, run, null, project_root)
+	dialog.exported.connect(func(_plan: RefCounted) -> void: runs_changed.emit())
 	return dialog

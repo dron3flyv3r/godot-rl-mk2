@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Op id -> layer kernel script: the built-ins listed in the generated RLCatalog.LAYER_KERNEL_SCRIPTS and
 ## every global class extending RLLayerKernel, found once in the project's global class list. No

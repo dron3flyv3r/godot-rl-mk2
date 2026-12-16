@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## The sensors below one agent, found by the sensor protocol (SensorContract.WRITE) and written in tree order into
 ## the agent's observation row. The agent runtime owns one. The tree below the agent is scanned when the first row is

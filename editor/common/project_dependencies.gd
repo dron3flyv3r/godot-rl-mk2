@@ -5,7 +5,9 @@ extends RefCounted
 ## reaches it through other files (a scene that instances a scene that holds a behavior that holds a model). A page
 ## scans when it is shown and asks as often as it likes. Preloaded, no class_name.
 
-const FILE_EXTENSIONS := [".tscn", ".tres", ".scn", ".res"]
+const ProjectFiles := preload("res://addons/godot_rl/editor/common/project_files.gd")
+
+const FILE_EXTENSIONS: PackedStringArray = [".tscn", ".tres", ".scn", ".res"]
 const DEPENDENCY_SEPARATOR := "::"
 const UID_PREFIX := "uid://"
 
@@ -43,23 +45,17 @@ func is_used(path: String) -> bool:
 	return _users.has(path)
 
 
-func _collect(folder: String) -> void:
-	if not DirAccess.dir_exists_absolute(folder):
-		return
-	for file in DirAccess.get_files_at(folder):
-		if FILE_EXTENSIONS.any(func(extension: String) -> bool: return file.ends_with(extension)):
-			var file_path := folder.path_join(file)
-			for dependency in ResourceLoader.get_dependencies(file_path):
-				var target := _path_of(dependency)
-				var users: PackedStringArray = _users.get(target, PackedStringArray())
-				users.append(file_path)
-				_users[target] = users
-	for sub in DirAccess.get_directories_at(folder):
-		if not sub.begins_with("."):
-			_collect(folder.path_join(sub))
+func _collect(root: String) -> void:
+	for file_path in ProjectFiles.ending_with(root, FILE_EXTENSIONS):
+		for dependency in ResourceLoader.get_dependencies(file_path):
+			var target := path_of(dependency)
+			var users: PackedStringArray = _users.get(target, PackedStringArray())
+			users.append(file_path)
+			_users[target] = users
 
 
-static func _path_of(dependency: String) -> String:
+## The file a dependency entry of ResourceLoader.get_dependencies() names (its uid resolved).
+static func path_of(dependency: String) -> String:
 	var path := dependency.get_slice(DEPENDENCY_SEPARATOR, dependency.get_slice_count(DEPENDENCY_SEPARATOR) - 1)
 	if path.begins_with(UID_PREFIX):
 		var id := ResourceUID.text_to_id(path)

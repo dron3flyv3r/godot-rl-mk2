@@ -89,6 +89,13 @@ static func open_for_project_model(context_: RLEditorContext, model_path: String
 	return dialog
 
 
+## Ticks "use it for a behavior" when the project has a behavior file to use it for.
+func use_for_behavior() -> void:
+	if not use_behavior.disabled:
+		use_behavior.button_pressed = true
+		_refresh()
+
+
 func _init(context_: RLEditorContext = null) -> void:
 	context = context_
 	exclusive = true
@@ -139,8 +146,7 @@ func chosen_run_model() -> RunModel:
 
 
 func _popup(initial: RunModel) -> void:
-	var parent: Node = context.editor.get_base_control() if context.editor != null else context.hub
-	parent.add_child(self)
+	context.dialog_parent().add_child(self)
 	_dependencies = ProjectDependencies.scan(project_root)
 	_models_folder = _folder_of_project_models()
 	if run != null:

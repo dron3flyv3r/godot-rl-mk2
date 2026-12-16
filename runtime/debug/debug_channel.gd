@@ -11,6 +11,8 @@ const UNKNOWN_MESSAGE := &"debug.unknown_message"
 const BAD_MESSAGE := &"debug.bad_message"
 
 signal received(message: RLDebugMessage)
+## The other end went away, or this end was closed: nothing more arrives.
+signal closed()
 
 
 ## Sends a message to the other end; false when the channel cannot carry it now.

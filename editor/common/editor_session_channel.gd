@@ -8,6 +8,7 @@ var session: EditorDebuggerSession
 
 func _init(session_: EditorDebuggerSession) -> void:
 	session = session_
+	session.stopped.connect(closed.emit)
 
 
 func is_open() -> bool:

@@ -21,6 +21,10 @@ var lesson: Variant = null
 var episode_seconds := 0.0
 var step_reward := 0.0
 var episode_reward := 0.0
+## Every step that closed since the previous report, oldest first: its step in its episode (a smaller number than the
+## one before starts a new episode) and its reward.
+var recent_steps := PackedInt32Array()
+var recent_rewards := PackedFloat32Array()
 var source_names := PackedStringArray()
 var source_step := PackedFloat32Array()
 var source_episode := PackedFloat32Array()

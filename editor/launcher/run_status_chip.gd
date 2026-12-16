@@ -3,8 +3,8 @@ extends Button
 ## The run bar's status chip: nothing while idle; while a run goes the behavior, lesson, share done and steps per second
 ## (or the scene check or the game being played); after it the best reward and whether a model was saved, or the
 ## problem that stopped it. It follows the hub's launcher and its training reports, restyles itself from the editor's
-## colours (the accent while a run goes, the warning colour for a problem) and opens the GodotRL screen when clicked.
-## Preloaded, no class_name.
+## colours (the accent while a run goes, the warning colour for a problem). Clicked, it shows the run on the GodotRL
+## screen (the screen as it is when the launch has no run). Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
@@ -22,7 +22,7 @@ func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLRunStatus"
 	flat = false
-	pressed.connect(context.show_screen)
+	pressed.connect(show_run)
 	context.hub.launch_changed.connect(refresh)
 	context.hub.message_received.connect(_on_message)
 	refresh()
@@ -40,6 +40,16 @@ func refresh() -> void:
 		tooltip_text = hint
 	_restyle()
 	_update_icon()
+
+
+## Shows the launch's run on the GodotRL screen: the first session's run folder, or the screen as it is without one.
+func show_run() -> void:
+	var status := context.hub.launcher.status
+	for session in status.sessions if status != null else []:
+		if not session.folder.is_empty():
+			context.show_run(ProjectSettings.globalize_path(session.folder).simplify_path())
+			return
+	context.show_screen()
 
 
 func _on_message(message: RLDebugMessage) -> void:

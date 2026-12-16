@@ -1,17 +1,14 @@
 @tool
 extends RefCounted
-## The scene the editor shows, as the Inspector sections read it: its root, and the nodes of a kind below it. Without an
-## editor (headless tests) there is no scene unless the context's editor object is a stand-in that answers
-## get_edited_scene_root(). Preloaded, no class_name.
+## The scene the editor shows, as the Inspector sections read it: its root, and the nodes of a kind below it.
+## Preloaded, no class_name.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 
 ## The root of the scene being edited, or null.
 static func root(context: RLEditorContext) -> Node:
-	if context == null or context.editor == null or not context.editor.has_method(&"get_edited_scene_root"):
-		return null
-	return context.editor.get_edited_scene_root()
+	return context.edited_scene_root() if context != null else null
 
 
 ## Every node under `from` (itself included) for which `matches` is true, in tree order.

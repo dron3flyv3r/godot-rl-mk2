@@ -6,29 +6,32 @@ extends RLInspectorSection
 ## stop a run before it starts, and how the last scene check went.
 
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 const SceneCensus := preload("res://addons/godot_rl/editor/inspectors/support/scene_census.gd")
 const ConfigChecks := preload("res://addons/godot_rl/editor/inspectors/support/config_checks.gd")
 const AgeText := preload("res://addons/godot_rl/editor/inspectors/support/age_text.gd")
+const PropertyEdit := preload("res://addons/godot_rl/editor/inspectors/support/property_edit.gd")
+const OptionalNumberRow := preload("res://addons/godot_rl/editor/ui/optional_number_row.gd")
 
+const STOP_AT_REWARD_ENABLED := &"stop_at_reward_enabled"
+const STOP_AT_REWARD := &"stop_at_reward"
+const STOP_AT_REWARD_CAPTION := "Stop At Reward"
 const MODULES_TITLE := "Modules"
 const SCENE_TITLE := "In this scene"
 const ADD_MODULE := "Add a module as a child node: Add Child Node › RLAcademyModule"
 const NO_MODULES := "No modules."
-const BEHAVIORS := &"Behaviors"
 const ALL_BEHAVIORS := "all behaviors"
 const NO_AGENTS := "No agents in this scene."
 const NOT_CHECKED := "Scene not checked yet: Train menu › Check scene."
 
 var _summaries: Array[RLModuleSummary] = []
-var _check_seen_at := {}
-var _listening := false
 
 
 func _init() -> void:
-	for script in GlobalClasses.extending(&"RLModuleSummary"):
+	for script in GlobalClasses.of_kind(RLModuleSummary):
 		_summaries.append(script.new())
 
 
@@ -44,21 +47,35 @@ func handles(object: Object) -> bool:
 	return object is RLAcademy
 
 
+## The switch and the value of "stop at reward" are one row, in the place of the switch's.
+func parse_property(object: Object, property: StringName, sink: InspectorSink) -> bool:
+	if property == STOP_AT_REWARD:
+		return true
+	if property != STOP_AT_REWARD_ENABLED:
+		return false
+	var row := OptionalNumberRow.new()
+	row.caption = STOP_AT_REWARD_CAPTION
+	row.apply = func(owner: Object, name: StringName, value: Variant) -> void: PropertyEdit.set_value(context, owner, name, value)
+	row.bind(object, STOP_AT_REWARD_ENABLED, STOP_AT_REWARD)
+	sink.add_property_editor(property, row)
+	return true
+
+
 func parse_end(object: Object, sink: InspectorSink) -> void:
-	_listen()
 	var academy := object as RLAcademy
 	var modules := InfoBox.new(MODULES_TITLE)
 	modules.set_lines(_module_lines(academy))
 	sink.add_control(modules)
 	var scene := InfoBox.new(SCENE_TITLE)
 	scene.set_lines(_scene_lines(academy))
+	_follow_checks(scene, academy)
 	sink.add_control(scene)
 
 
 func _module_lines(academy: RLAcademy) -> Array[InfoBox.Line]:
 	var lines: Array[InfoBox.Line] = []
 	for child in academy.get_children():
-		if not ScriptFamily.includes(child, &"RLAcademyModule"):
+		if not ScriptFamily.includes(child, Contract.CSharpClasses.ACADEMY_MODULE):
 			continue
 		lines.append(InfoBox.Line.of("%s · covers %s" % [_kind_of(child), _covered(child)]))
 		for summary in _summaries:
@@ -79,7 +96,7 @@ func _kind_of(module: Node) -> String:
 
 func _covered(module: Node) -> String:
 	var covered := PackedStringArray()
-	for behavior: RLBehavior in module.get(BEHAVIORS):
+	for behavior: RLBehavior in module.get(Contract.AcademyModule.BEHAVIORS):
 		if behavior != null:
 			covered.append(behavior.get_display_name())
 	return ", ".join(covered) if not covered.is_empty() else ALL_BEHAVIORS
@@ -119,25 +136,26 @@ func _behavior_text(use: SceneCensus.Use, academy: RLAcademy) -> String:
 
 
 func _check_line() -> InfoBox.Line:
-	var check := context.hub.launcher.check if context != null else null
-	if check == null or check.scene != context.edited_scene_path():
+	var entry := context.checks.latest_of(context.edited_scene_path()) if context != null else null
+	if entry == null:
 		return InfoBox.Line.of(NOT_CHECKED, InfoBox.Tone.DIM)
-	var age := _age_of(check)
+	var age := " · " + AgeText.of(entry.age_seconds())
+	var check := entry.report
 	if check.passed:
 		return InfoBox.Line.of("✓ Scene check passed%s" % age, InfoBox.Tone.SUCCESS)
 	return InfoBox.Line.of("✗ Scene check found %d errors, %d warnings%s" % [check.error_count(), check.warning_count(), age], InfoBox.Tone.ERROR)
 
 
-func _age_of(check: RLSceneCheckReport) -> String:
-	if not _check_seen_at.has(check):
-		return ""
-	return " · " + AgeText.of(int(Time.get_unix_time_from_system() - _check_seen_at[check]))
-
-
-func _listen() -> void:
-	if _listening or context == null:
+## The box shows a check the moment it comes in, for as long as the box lives.
+func _follow_checks(box: InfoBox, academy: RLAcademy) -> void:
+	if context == null:
 		return
-	_listening = true
-	context.hub.message_received.connect(func(message: RLDebugMessage) -> void:
-		if message is RLSceneCheckReport:
-			_check_seen_at[message] = Time.get_unix_time_from_system())
+	var box_id := box.get_instance_id()
+	var academy_id := academy.get_instance_id()
+	var show_again := func(_scene: String) -> void:
+		var live_box := instance_from_id(box_id) as InfoBox
+		var live_academy := instance_from_id(academy_id) as RLAcademy
+		if live_box != null and live_academy != null:
+			live_box.set_lines(_scene_lines(live_academy))
+	context.checks.changed.connect(show_again)
+	box.tree_exiting.connect(context.checks.changed.disconnect.bind(show_again))

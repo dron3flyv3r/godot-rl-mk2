@@ -26,6 +26,11 @@ static func extending(base: StringName) -> Array[Script]:
 	return found
 
 
+## The same for the class `base` is the script of (the family's base class named as a type: `of_kind(RLCheckAdvice)`).
+static func of_kind(base: Script) -> Array[Script]:
+	return extending(base.get_global_name())
+
+
 static func _reaches(name: StringName, base: StringName, base_of: Dictionary) -> bool:
 	var cursor: StringName = base_of[name]
 	while cursor != base and base_of.has(cursor):

@@ -14,7 +14,7 @@ var _rules: Array[RLInheritRule] = []
 
 
 func _init() -> void:
-	for script in GlobalClasses.extending(&"RLInheritRule"):
+	for script in GlobalClasses.of_kind(RLInheritRule):
 		_rules.append(script.new())
 
 

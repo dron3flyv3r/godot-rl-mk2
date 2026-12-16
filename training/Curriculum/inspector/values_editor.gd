@@ -25,7 +25,7 @@ var _kind_scripts: Array[Script] = []
 
 
 func _init() -> void:
-	for script in GlobalClasses.extending(&"RLParamValue"):
+	for script in GlobalClasses.of_kind(RLParamValue):
 		_kind_scripts.append(script)
 
 

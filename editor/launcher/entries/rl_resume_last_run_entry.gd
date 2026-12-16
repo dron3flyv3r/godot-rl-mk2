@@ -4,6 +4,7 @@ extends RLSceneLaunchEntry
 ## Resume last run: continues the newest run of the scene that kept a checkpoint, from that checkpoint.
 
 const ResumableRuns := preload("res://addons/godot_rl/editor/launcher/resumable_runs.gd")
+const NO_RUN := "No run of this scene kept a checkpoint."
 
 
 func title() -> String:
@@ -23,8 +24,11 @@ func detail(context: RLEditorContext) -> String:
 	return LaunchLabels.run_label(run) if run != null else "no earlier run to continue"
 
 
-func is_enabled(context: RLEditorContext) -> bool:
-	return super.is_enabled(context) and ResumableRuns.newest_of_scene(context.runs, context.scene_to_train()) != null
+func disabled_reason(context: RLEditorContext) -> String:
+	var reason := super.disabled_reason(context)
+	if reason.is_empty() and ResumableRuns.newest_of_scene(context.runs, context.scene_to_train()) == null:
+		return NO_RUN
+	return reason
 
 
 func activate(context: RLEditorContext) -> void:

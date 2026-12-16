@@ -8,6 +8,8 @@ const CheckpointRunDialog := preload("res://addons/godot_rl/editor/launcher/chec
 const ResumableRuns := preload("res://addons/godot_rl/editor/launcher/resumable_runs.gd")
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
+const NO_RUN := "No run of this scene kept a checkpoint."
+
 
 func title() -> String:
 	return "Resume from checkpoint…"
@@ -25,8 +27,11 @@ func detail(_context: RLEditorContext) -> String:
 	return "pick a run"
 
 
-func is_enabled(context: RLEditorContext) -> bool:
-	return super.is_enabled(context) and not ResumableRuns.of_scene(context.runs, context.scene_to_train()).is_empty()
+func disabled_reason(context: RLEditorContext) -> String:
+	var reason := super.disabled_reason(context)
+	if reason.is_empty() and ResumableRuns.of_scene(context.runs, context.scene_to_train()).is_empty():
+		return NO_RUN
+	return reason
 
 
 func activate(context: RLEditorContext) -> void:

@@ -4,8 +4,7 @@ extends Node
 ## (rl_launcher.tscn, the request on the command line) it quits when the run ends: 0 when it went well,
 ## 1 when a preflight found errors or the scene could not run. start() runs a request under any parent, in this process.
 
-const NO_SCENE := &"launch.no_scene"
-const NO_ACADEMY := &"launch.no_academy"
+const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
 
 ## The run ended; `check` is a preflight's scene check, else null.
 signal ended(check: RLSceneCheckReport)
@@ -41,18 +40,18 @@ func _ready() -> void:
 	link.run_ended.connect(_on_run_ended)
 	add_child(link)
 	if request == null:
-		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_SCENE, "", "The command line names no scene (--rl-scene=...)."))
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, LaunchCodes.NO_SCENE, "", "The command line names no scene (--rl-scene=...)."))
 		return
 	var packed: PackedScene = load(request.scene) if ResourceLoader.exists(request.scene) else null
 	if packed == null:
-		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_SCENE, request.scene, "The scene cannot be loaded."))
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, LaunchCodes.NO_SCENE, request.scene, "The scene cannot be loaded."))
 		return
 	scene_root = packed.instantiate()
 	var academies := _academies(scene_root)
 	if academies.is_empty() and request.mode.needs_academy():
 		scene_root.free()
 		scene_root = null
-		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, LaunchCodes.NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))
 		return
 	for academy in academies:
 		request.apply_to(academy)

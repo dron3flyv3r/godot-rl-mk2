@@ -4,6 +4,10 @@ extends RefCounted
 ## Declare once as a static var on the agent; pass to RLObservationWriter.add(), or for a tensor key
 ## (its own network input, e.g. an image for a conv encoder) to RLObservationWriter.add_tensor().
 
+const VECTOR2_KIND := &"vector2"
+const VECTOR3_KIND := &"vector3"
+const AXES := ["x", "y", "z"]
+
 var name: StringName
 var size := 1
 ## Empty for packed values; the tensor's shape (row-major, channels last) for a tensor key.
@@ -28,11 +32,11 @@ static func flag(name_: StringName) -> RLObservationKey:
 
 
 static func vector2(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey:
-	return _make(name_, &"vector2", 2, low_, high_)
+	return _make(name_, VECTOR2_KIND, 2, low_, high_)
 
 
 static func vector3(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey:
-	return _make(name_, &"vector3", 3, low_, high_)
+	return _make(name_, VECTOR3_KIND, 3, low_, high_)
 
 
 static func values(name_: StringName, size_: int, low_ := -1.0, high_ := 1.0) -> RLObservationKey:
@@ -51,6 +55,16 @@ static func tensor(name_: StringName, shape_: PackedInt32Array, low_ := -1.0, hi
 
 func is_tensor() -> bool:
 	return not shape.is_empty()
+
+
+## What a person reads for the key's `component`-th value: the name for a single value, "to_target.x" for a vector's
+## axes, "rays/3" for the third of several values.
+func component_label(component: int) -> String:
+	if size == 1:
+		return String(name)
+	if kind == VECTOR2_KIND or kind == VECTOR3_KIND:
+		return "%s.%s" % [name, AXES[component]]
+	return "%s/%d" % [name, component]
 
 
 static func _make(name_: StringName, kind_: StringName, size_: int, low_: float, high_: float) -> RLObservationKey:

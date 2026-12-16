@@ -95,6 +95,8 @@ internal static partial class RLContract
         public static readonly DiagnosticCode AgentUnknownMode = new("agent.unknown_mode");
         public static readonly DiagnosticCode ContractDecisionLength = new("contract.decision_length");
         public static readonly DiagnosticCode BehaviorDuplicateName = new("behavior.duplicate_name");
+        public static readonly DiagnosticCode BehaviorNoAlgorithm = new("behavior.no_algorithm");
+        public static readonly DiagnosticCode AgentShapeDiffers = new("agent.shape_differs");
     }
 }
 

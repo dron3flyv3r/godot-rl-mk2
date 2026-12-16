@@ -127,6 +127,7 @@ func _fill_observation(state: AgentState) -> void:
 	var writer: RLObservationWriter = _core.observation_writer()
 	var count := writer.raw_values.size()
 	state.observation_names = writer.names.slice(0, count)
+	state.observation_labels = writer.labels.slice(0, count)
 	state.observation_raw = writer.raw_values
 	state.observation_low = writer.raw_low
 	state.observation_high = writer.raw_high

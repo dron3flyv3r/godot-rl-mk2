@@ -13,6 +13,9 @@ signal remove_requested
 const GOAL_CAPTION := "Goal"
 const ADD_GOAL := "Add goal"
 const REMOVE_GOAL := "Remove goal"
+const MOVE_UP_ICON := &"MoveUp"
+const MOVE_DOWN_ICON := &"MoveDown"
+const REMOVE_ICON := &"Remove"
 
 var lesson: RLLesson
 var name_edit := LineEdit.new()
@@ -35,9 +38,9 @@ func _init() -> void:
 		if name_edit.text != lesson.name:
 			apply.call(lesson, &"name", name_edit.text))
 	header.add_child(name_edit)
-	_make_button(up, "▲", "Move the lesson earlier", func() -> void: move_requested.emit(-1), header)
-	_make_button(down, "▼", "Move the lesson later", func() -> void: move_requested.emit(1), header)
-	_make_button(remove, "✕", "Remove the lesson", func() -> void: remove_requested.emit(), header)
+	_make_button(up, "Move the lesson earlier", func() -> void: move_requested.emit(-1), header)
+	_make_button(down, "Move the lesson later", func() -> void: move_requested.emit(1), header)
+	_make_button(remove, "Remove the lesson", func() -> void: remove_requested.emit(), header)
 	var goal_row := HBoxContainer.new()
 	add_child(goal_row)
 	var goal_caption := Label.new()
@@ -77,8 +80,14 @@ func _toggle_goal() -> void:
 	_show_goal()
 
 
-func _make_button(button: Button, glyph: String, tip: String, pressed: Callable, parent: Control) -> void:
-	button.text = glyph
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_ENTER_TREE:
+		up.icon = RLTheme.icon(self, MOVE_UP_ICON)
+		down.icon = RLTheme.icon(self, MOVE_DOWN_ICON)
+		remove.icon = RLTheme.icon(self, REMOVE_ICON)
+
+
+func _make_button(button: Button, tip: String, pressed: Callable, parent: Control) -> void:
 	button.flat = true
 	button.tooltip_text = tip
 	button.pressed.connect(pressed)

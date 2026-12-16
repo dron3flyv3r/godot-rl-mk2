@@ -12,8 +12,9 @@ const ResourceFields := preload("res://addons/godot_rl/editor/ui/resource_fields
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
 const PropertyEdit := preload("res://addons/godot_rl/editor/inspectors/support/property_edit.gd")
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
-const OPTIMIZER := &"RLOptimizerConfig"
+const OPTIMIZER := Contract.CSharpClasses.OPTIMIZER_CONFIG
 const SLOTS_TITLE := "Optimizers"
 
 ## The slots of the object being listed.
@@ -29,7 +30,7 @@ func order() -> int:
 
 
 func handles(object: Object) -> bool:
-	return object is Resource and (ScriptFamily.includes(object, &"RLAlgorithmConfig") or ScriptFamily.includes(object, OPTIMIZER))
+	return object is Resource and (ScriptFamily.includes(object, Contract.CSharpClasses.ALGORITHM_CONFIG) or ScriptFamily.includes(object, OPTIMIZER))
 
 
 func parse_begin(object: Object, _sink: InspectorSink) -> void:
@@ -40,6 +41,7 @@ func parse_property(object: Object, property: StringName, sink: InspectorSink) -
 	if not _slots.has(property):
 		return false
 	var fields := ResourceFields.new()
+	fields.show_headings = false
 	fields.apply = func(owner: Object, name: StringName, value: Variant) -> void: PropertyEdit.set_value(context, owner, name, value)
 	fields.accepts = func(info: Dictionary) -> bool: return info["name"] == property
 	fields.bind(object as Resource)

@@ -70,6 +70,13 @@ static func state_of(mode: RLLaunchMode) -> LauncherState:
 	return LauncherState.TRAINING if mode.builds_sessions() else LauncherState.PLAYING
 
 
+## True when `report` is the report of a launch that could not run its scene (the launcher sends a scene check report
+## naming the problem, whatever the mode); a launch of a check mode reports the check itself, and so does a game nobody
+## launched.
+func is_launch_failure(report: RLSceneCheckReport) -> bool:
+	return request != null and not request.mode.is_check() and not report.diagnostics.is_empty()
+
+
 func is_busy() -> bool:
 	return state == LauncherState.CHECKING or state == LauncherState.TRAINING or state == LauncherState.PLAYING
 

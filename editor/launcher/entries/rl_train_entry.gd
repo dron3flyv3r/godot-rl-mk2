@@ -8,6 +8,10 @@ func title() -> String:
 	return "Train"
 
 
+func is_default() -> bool:
+	return true
+
+
 func icon_name() -> StringName:
 	return &"Play"
 

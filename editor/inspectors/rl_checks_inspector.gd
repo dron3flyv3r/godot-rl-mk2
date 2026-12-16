@@ -13,7 +13,7 @@ var _checks: Array[RLInspectionCheck] = []
 
 
 func _init() -> void:
-	for script in GlobalClasses.extending(&"RLInspectionCheck"):
+	for script in GlobalClasses.of_kind(RLInspectionCheck):
 		_checks.append(script.new())
 
 

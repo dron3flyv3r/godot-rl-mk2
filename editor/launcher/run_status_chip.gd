@@ -34,6 +34,8 @@ func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLRunStatus"
 	flat = false
+	clip_text = true
+	text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	figures.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	figures.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	figures.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
@@ -150,17 +152,23 @@ func _update_icon() -> void:
 			icon = RLTheme.icon(self, &"Play")
 
 
-## As wide as its line needs, up to max_width(), and never narrower than its icon and figures: the head's natural width
-## is measured unclipped, then the chip clips it.
+## As wide as its line needs, up to max_width(), and never narrower than its icon and figures. The chip always clips its
+## head, so its own minimum width leaves the text out: the head's width is measured once with the font and added.
 func _fit_width() -> void:
-	clip_text = false
-	text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	var natural := get_minimum_size().x
-	clip_text = true
-	text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var width := maxf(get_minimum_size().x, minf(natural, max_width()))
+	var chrome := get_minimum_size().x
+	var natural := chrome + _head_width()
+	var width := maxf(chrome, minf(natural, max_width()))
 	if custom_minimum_size.x != width:
 		custom_minimum_size.x = width
+
+
+## The width of the head in the chip's font, with the gap that separates it from the icon.
+func _head_width() -> float:
+	if text.is_empty():
+		return 0.0
+	var font := get_theme_font(&"font")
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size(&"font_size")).x \
+			+ get_theme_constant(&"h_separation")
 
 
 func _notification(what: int) -> void:

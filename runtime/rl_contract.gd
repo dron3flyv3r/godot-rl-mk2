@@ -92,6 +92,25 @@ class Group:
 	const AGENTS := &"_rl_agents"
 
 
+## Global classes of the C# side that GDScript checks objects against by name, because a script that names them as
+## identifiers does not load in an editor without .NET. tests/godot/editor/test_csharp_class_names.gd fails when one is not a
+## global class of the project.
+class CSharpClasses:
+	const ALGORITHM_CONFIG := &"RLAlgorithmConfig"
+	const OPTIMIZER_CONFIG := &"RLOptimizerConfig"
+	const ACADEMY_MODULE := &"RLAcademyModule"
+	const CURRICULUM_LEARNING := &"RLCurriculumLearning"
+
+
+## Properties of RLAcademyModule and RLCurriculumLearning, which are C#.
+class AcademyModule:
+	const BEHAVIORS := &"Behaviors"
+
+
+class CurriculumLearning:
+	const CURRICULUM := &"Curriculum"
+
+
 class Scripts:
 	const BEHAVIOR := "res://addons/godot_rl/runtime/rl_behavior.gd"
 	const ENVIRONMENT := "res://addons/godot_rl/runtime/env/rl_environment.gd"
@@ -101,6 +120,8 @@ class DiagnosticCodes:
 	const AGENT_UNKNOWN_MODE := &"agent.unknown_mode"
 	const CONTRACT_DECISION_LENGTH := &"contract.decision_length"
 	const BEHAVIOR_DUPLICATE_NAME := &"behavior.duplicate_name"
+	const BEHAVIOR_NO_ALGORITHM := &"behavior.no_algorithm"
+	const AGENT_SHAPE_DIFFERS := &"agent.shape_differs"
 
 
 ## GodotRL.Curriculum.StageRef.None.Index: no curriculum stage. Mirrors RLContract.StageRefWire.

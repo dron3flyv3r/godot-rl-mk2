@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Sensors are written with add_sensor(): their keys' names get the sensor's node name in front, as a key segment
 ## (RLKeyName.segment_of: "RayCastSensor" -> "ray_cast_sensor/distance"). An agent adds the sensors below it on its own.
-## A tensor's full name is a C# key name (RLKeyName); one that is not is refused.
+## A tensor's full name is a C# key name (RLKeyName); one that is not is refused in every row, the first one reports it.
 
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
@@ -41,6 +41,9 @@ var _prefix := ""
 var _prefixes := PackedStringArray()
 var _sensors_written := PackedInt64Array()
 var _bridged_tensors := {}
+var _tensor_writes := 0
+## Write positions (in the row's tensor writes) of the tensors refused for their name while names were recorded.
+var _refused_tensor_writes := PackedInt32Array()
 
 
 func clear() -> void:
@@ -50,9 +53,11 @@ func clear() -> void:
 	_prefix = ""
 	_prefixes.resize(0)
 	_sensors_written.resize(0)
+	_tensor_writes = 0
 	if record_names:
 		names.resize(0)
 		tensor_names.resize(0)
+		_refused_tensor_writes.resize(0)
 	if inspect:
 		raw_values.resize(0)
 		raw_low.resize(0)
@@ -117,10 +122,12 @@ func add_value(value: float) -> void:
 
 ## A tensor input of its own (row-major, channels last), scaled like every value.
 func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
+	if not _tensor_name_ok(String(key.name)):
+		return
 	if data.size() != key.size:
 		_refuse(key, "%d values for a tensor of %d." % [data.size(), key.size])
 		return
-	if not _range_ok(key) or not _tensor_name_ok(String(key.name)):
+	if not _range_ok(key):
 		return
 	tensor_keys.append(key)
 	if record_names:
@@ -153,14 +160,14 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), 
 ## the values as the sensor was given them.
 func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array,
 		raw := PackedFloat32Array()) -> void:
+	if not _tensor_name_ok(tensor_name):
+		return
 	var key: RLObservationKey = _bridged_tensors.get(tensor_name)
 	if key == null or key.shape != shape:
 		key = RLObservationKey.tensor(StringName(tensor_name), shape)
 		_bridged_tensors[tensor_name] = key
 	if scaled.size() != key.size:
 		RLLog.error_once(BAD_VALUE, "%d values for a tensor of %d." % [scaled.size(), key.size], _prefix + tensor_name)
-		return
-	if not _tensor_name_ok(tensor_name):
 		return
 	tensor_keys.append(key)
 	if record_names:
@@ -220,10 +227,16 @@ func _range_ok(key: RLObservationKey) -> bool:
 	return false
 
 
-## While names are recorded: the tensor's full name must be a valid C# key name, since it becomes a network input's key.
+## The tensor's full name must be a valid C# key name, since it becomes a network input's key. It is checked while
+## names are recorded; later rows refuse the tensors written at the same positions, so the row keeps its size.
 func _tensor_name_ok(tensor_name: String) -> bool:
-	if not record_names or RLKeyName.is_valid_path(StringName(_prefix + tensor_name)):
+	var write := _tensor_writes
+	_tensor_writes += 1
+	if not record_names:
+		return not _refused_tensor_writes.has(write)
+	if RLKeyName.is_valid_path(StringName(_prefix + tensor_name)):
 		return true
+	_refused_tensor_writes.append(write)
 	RLLog.error_once(BAD_TENSOR_NAME, "The tensor name '%s' is not lowercase snake_case segments split by '/'." % (_prefix + tensor_name),
 			_prefix + tensor_name)
 	return false

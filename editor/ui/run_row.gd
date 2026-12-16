@@ -22,6 +22,7 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.minimum_size_changed.connect(_fit_content)
 	add_child(row)
 	swatch.toggled.connect(func(shown: bool) -> void: shown_changed.emit(shown))
 	row.add_child(swatch)
@@ -55,8 +56,10 @@ func set_shown(shown: bool) -> void:
 	swatch.shown = shown
 
 
-func _get_minimum_size() -> Vector2:
-	return get_child(0).get_combined_minimum_size() if get_child_count() > 0 else Vector2.ZERO
+## A Button's own minimum size ignores a script's _get_minimum_size, so the row is as large as its content through
+## custom_minimum_size.
+func _fit_content() -> void:
+	custom_minimum_size = get_child(0).get_combined_minimum_size()
 
 
 func _notification(what: int) -> void:

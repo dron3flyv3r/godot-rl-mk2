@@ -1,3 +1,4 @@
+@tool
 class_name RLMetric
 extends RefCounted
 ## Twin of GodotRL.Keys.Metric: a typed metric key, declared once as a static var. Game metrics live under

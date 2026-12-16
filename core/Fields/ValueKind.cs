@@ -19,6 +19,11 @@ public abstract class ValueKind : Descriptor
 {
     /// <summary>The value type the kind encodes; a field of another CLR type it accepts is converted to it.</summary>
     public abstract Type ValueType { get; }
+    /// <summary>
+    /// Every component of a Box value is a whole number (int, a grid cell): ranges draw whole values with both ends
+    /// included, ramps round, and fractional values do not fit.
+    /// </summary>
+    public abstract bool IsWhole { get; }
     public abstract bool Accepts(Type clrType);
     public abstract FieldSlot Bind(FieldDeclaration declaration, DiagnosticList diagnostics);
 
@@ -34,7 +39,12 @@ public abstract class ValueKind : Descriptor
 /// <summary>The authoring base of a value kind for one unmanaged <typeparamref name="T"/>.</summary>
 public abstract class ValueKind<T> : ValueKind where T : unmanaged
 {
+    static readonly bool IntegralValueType = Type.GetTypeCode(typeof(T)) is TypeCode.Byte or TypeCode.SByte or TypeCode.Int16
+        or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64;
+
     public sealed override Type ValueType => typeof(T);
+    /// <summary>Default: <typeparamref name="T"/> is an integral number. A kind of a struct of whole components overrides it.</summary>
+    public override bool IsWhole => IntegralValueType;
     public override bool Accepts(Type clrType) => clrType == typeof(T);
 
     /// <summary>The space of one field: reads Range/Choices from the declaration, reports misuse.</summary>

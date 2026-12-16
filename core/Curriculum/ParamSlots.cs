@@ -9,15 +9,13 @@ namespace GodotRL.Curriculum;
 public static class ParamSlots
 {
     /// <summary>
-    /// A discrete field (its flat value is a choice index) or a whole-number Box (an integral value type): draws
-    /// land on whole numbers, ranges include both ends and ramps round.
+    /// A discrete field (its flat value is a choice index) or a Box of a whole-number kind (<see cref="ValueKind.IsWhole"/>):
+    /// draws land on whole numbers, ranges include both ends and ramps round.
     /// </summary>
     public static bool IsWhole(FieldSlot slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
-        if (slot.Space.IsDiscrete) return true;
-        return Type.GetTypeCode(slot.Kind.ValueType) is TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16
-            or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64;
+        return slot.Space.IsDiscrete || slot.Kind.IsWhole;
     }
 
     /// <summary>

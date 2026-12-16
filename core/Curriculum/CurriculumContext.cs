@@ -26,7 +26,7 @@ public sealed class CurriculumContext
     public MetricFrame Metrics => _metrics;
     /// <summary>The largest total over behaviors (one behavior: its total).</summary>
     public long Steps { get; private set; }
-    /// <summary>Total steps per behavior, accumulated by the driver from each session's <c>AfterUpdate</c>.</summary>
+    /// <summary>Total steps per behavior, kept by the driver from each session's <c>Join</c> and <c>AfterUpdate</c>.</summary>
     public IReadOnlyDictionary<string, long> StepsByBehavior => _steps;
 
     public void Add(string behavior, in EpisodeSummary episode)

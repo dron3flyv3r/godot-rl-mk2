@@ -22,7 +22,8 @@ namespace GodotRL.Training;
 /// <para>Ranking: <see cref="SessionOptions.Ranking"/>, else the one callback implementing
 /// <see cref="IProgressRanking"/> (two is <see cref="CallbackList.ExclusiveConflict"/>), else
 /// <c>DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.</para>
-/// <para>Curriculum (when <see cref="SessionOptions.Curriculum"/> is set): ended episodes go to
+/// <para>Curriculum (when <see cref="SessionOptions.Curriculum"/> is set): <see cref="Begin"/> joins the behavior
+/// (<c>CurriculumDriver.Join(behavior, totalSteps)</c>), ended episodes go to
 /// <c>CurriculumDriver.OnEpisodeEnded</c>, game metrics to <c>OnMetric</c>, and step 2 of
 /// <see cref="EndUpdate"/> calls <c>AfterUpdate(behavior, totalSteps)</c>. On a stage change the session
 /// writes <c>stage_&lt;n&gt;_complete.rlmodel</c> when the source asks for it, clears the progress window,
@@ -128,6 +129,7 @@ public sealed class TrainingSession : IDisposable
         _stage = Curriculum?.Stage ?? StageRef.None;
         if (Curriculum is not null)
         {
+            Curriculum.Join(Behavior, Run.Trainer.TotalSteps);
             Curriculum.StageChanged += _onStageChanged;
             _listening = true;
         }

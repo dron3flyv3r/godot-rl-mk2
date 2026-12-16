@@ -12,7 +12,8 @@ namespace GodotRL.Curriculum;
 /// lesson's start. <b>Ramps</b> move only in the lesson that sets them; the goal counts episodes (and metric values)
 /// only from the table published once they reached their end, so it measures the lesson's final values. Revisit
 /// draws carry their earlier lesson and never count. An episode goal keeps one window per behavior and is met only
-/// when every behavior's window passes; a metric goal keeps one window. Windows start empty in every lesson and must
+/// when every behavior's window passes (every behavior in <see cref="CurriculumContext.StepsByBehavior"/>, which holds
+/// each joined behavior before its first update); a metric goal keeps one window. Windows start empty in every lesson and must
 /// be full.</para>
 /// <para>Resume: the lesson, its steps, the goal windows and the change log. If the lessons changed since the save, the
 /// lesson is clamped and restarts; if the lesson's goal measures something else now, its window starts empty

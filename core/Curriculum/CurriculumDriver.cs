@@ -103,6 +103,13 @@ public sealed class CurriculumDriver : IStateful
     }
 
     /// <summary>
+    /// A behavior whose session trains under this curriculum, with its total steps so far (the session calls it when
+    /// its run begins). From here an episode goal waits for the behavior's window and its steps in a lesson count
+    /// from this total, even before its first update.
+    /// </summary>
+    public void Join(string behavior, long totalSteps) => _context.SetSteps(behavior, totalSteps);
+
+    /// <summary>
     /// After one behavior's update: records its total steps (the driver accumulates across sessions), feeds the
     /// controller and returns the new stage when it changed, else null.
     /// </summary>

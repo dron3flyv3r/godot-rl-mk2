@@ -1,31 +1,45 @@
 @tool
 extends Button
-## The run bar's status chip: nothing while idle; while a run goes the behavior, lesson, share done and steps per second
-## (or the scene check or the game being played); after it the best reward and whether a model was saved, or the
-## problem that stopped it. It follows the hub's launcher and its training reports, restyles itself from the editor's
-## colours (the accent while a run goes, the warning colour for a problem). Clicked, it shows the run on the GodotRL
-## screen (the screen as it is when the launch has no run). The chip is never wider than MAX_LINES text lines, so it
-## leaves room for the editor's main-screen tabs; a longer line ends in an ellipsis and the tooltip holds all of it.
+## The run bar's status chip: nothing while idle; while a run goes the behavior, then its lesson, steps per second and
+## share done in the editor's monospace font (or the scene check or the game being played); after it the best reward
+## and whether a model was saved, or the problem that stopped it. It follows the hub's launcher and its training
+## reports, restyles itself from the editor's colours (the accent while a run goes, the warning colour for a problem).
+## Clicked, it shows the run on the GodotRL screen (the screen as it is when the launch has no run). The chip is never
+## wider than MAX_LINES text lines, so it leaves room for the editor's main-screen tabs: a longer head ends in an
+## ellipsis, the figures are never cut (the button's right margin holds them), and the tooltip holds all of it.
 ## Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 const RunStatusText := preload("res://addons/godot_rl/editor/launcher/run_status_text.gd")
+const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 
 ## How far the chip's fill moves from the editor's panel colour towards the state's colour.
 const TINT := 0.3
 const STYLED_STATES: Array[StringName] = [&"normal", &"hover", &"pressed"]
 ## The widest the chip gets, in lines of the editor's text.
 const MAX_LINES := 12.0
+## How far the figures' colour moves from the editor's text colour towards the accent.
+const FIGURES_TINT := 0.4
 
 var context: RLEditorContext
+## A training run's figures, drawn in the room the chip's right margin keeps for them.
+var figures := MonoLabel.new(HORIZONTAL_ALIGNMENT_RIGHT)
 var _applied_fill := Color.TRANSPARENT
+var _applied_room := 0.0
+var _restyling := false
 
 
 func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLRunStatus"
 	flat = false
+	figures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	figures.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	figures.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	figures.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_child(figures)
+	figures.minimum_size_changed.connect(_on_figures_resized)
 	pressed.connect(show_run)
 	context.hub.launch_changed.connect(refresh)
 	context.hub.message_received.connect(_on_message)
@@ -35,10 +49,12 @@ func _init(context_: RLEditorContext) -> void:
 ## Shows the launcher's state now.
 func refresh() -> void:
 	var launcher := context.hub.launcher
-	var line := RunStatusText.text(launcher)
+	var head := RunStatusText.head(launcher)
 	visible = launcher.state != LauncherStatus.LauncherState.IDLE
-	if text != line:
-		text = line
+	if text != head:
+		text = head
+	figures.show_text(RunStatusText.figures(launcher))
+	figures.visible = not figures.text.is_empty()
 	var hint := RunStatusText.tooltip(launcher)
 	if tooltip_text != hint:
 		tooltip_text = hint
@@ -52,6 +68,19 @@ func max_width() -> float:
 	return RLTheme.line_height(self, MAX_LINES)
 
 
+## The whole line the chip shows: its head, then its figures.
+func line() -> String:
+	return RunStatusText.text(context.hub.launcher)
+
+
+## The width the figures take in the chip's right margin (the label's own minimum width), with the gap before them; 0
+## with no figures.
+func figures_room() -> float:
+	if figures.text.is_empty() or not is_inside_tree():
+		return 0.0
+	return ceilf(figures.get_combined_minimum_size().x) + get_theme_constant(&"h_separation")
+
+
 ## Shows the launch's run on the GodotRL screen: the first session's run folder, or the screen as it is without one.
 func show_run() -> void:
 	var status := context.hub.launcher.status
@@ -60,6 +89,11 @@ func show_run() -> void:
 			context.show_run(ProjectSettings.globalize_path(session.folder).simplify_path())
 			return
 	context.show_screen()
+
+
+func _on_figures_resized() -> void:
+	_restyle()
+	_fit_width()
 
 
 func _on_message(message: RLDebugMessage) -> void:
@@ -77,16 +111,33 @@ func _fill_of(state: LauncherStatus.LauncherState) -> Color:
 	return panel.lightened(TINT * 0.3)
 
 
-func _restyle() -> void:
+## The chip's boxes in the state's fill, their right margin widened by the figures' room, the figures placed in it.
+## `again` rebuilds them for a new editor theme; otherwise only a new fill or room does.
+func _restyle(again := false) -> void:
+	if not is_inside_tree():
+		return
 	var fill := _fill_of(context.hub.launcher.state)
-	if fill == _applied_fill:
+	var room := figures_room()
+	if not again and fill == _applied_fill and room == _applied_room:
 		return
 	_applied_fill = fill
+	_applied_room = room
+	_restyling = true
+	begin_bulk_theme_override()
+	var margin := 0.0
 	for state in STYLED_STATES:
+		remove_theme_stylebox_override(state)
 		var base := get_theme_stylebox(state, &"Button")
 		var style: StyleBoxFlat = base.duplicate() if base is StyleBoxFlat else StyleBoxFlat.new()
+		margin = base.get_margin(SIDE_RIGHT)
 		style.bg_color = fill
+		style.content_margin_right = margin + room
 		add_theme_stylebox_override(state, style)
+	end_bulk_theme_override()
+	_restyling = false
+	figures.offset_right = -margin
+	figures.offset_left = -margin - maxf(room - get_theme_constant(&"h_separation"), 0.0)
+	figures.set_tone(RLTheme.text(self).lerp(RLTheme.accent(self), FIGURES_TINT))
 
 
 func _update_icon() -> void:
@@ -99,20 +150,21 @@ func _update_icon() -> void:
 			icon = RLTheme.icon(self, &"Play")
 
 
-## As wide as its line needs, up to max_width(): the line's natural width is measured unclipped, then the chip clips.
+## As wide as its line needs, up to max_width(), and never narrower than its icon and figures: the head's natural width
+## is measured unclipped, then the chip clips it.
 func _fit_width() -> void:
 	clip_text = false
 	text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	var natural := get_minimum_size().x
 	clip_text = true
 	text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var width := minf(natural, max_width())
+	var width := maxf(get_minimum_size().x, minf(natural, max_width()))
 	if custom_minimum_size.x != width:
 		custom_minimum_size.x = width
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED and context != null:
-		_restyle()
+	if what == NOTIFICATION_THEME_CHANGED and context != null and not _restyling:
+		_restyle(true)
 		_update_icon()
 		_fit_width()

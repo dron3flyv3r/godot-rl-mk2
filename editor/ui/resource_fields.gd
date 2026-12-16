@@ -7,18 +7,17 @@ extends VBoxContainer
 ## through `apply` (object, property, value) so the owner decides how it is undone. When the resource announces a change
 ## (`changed`, as an undo does) every widget shows the value again and a setting that now holds another resource shows
 ## that one's rows. An export group's heading shows only above a row of it that is shown. A number with no step of its
-## own is not rounded (a 1e-5 stays 1e-5). Preloaded, no class_name.
+## own, and a vector's axis, is a NumberField: not rounded, and shown in its shortest form (1e-5 reads "0.00001", 1.1 reads
+## "1.1"). Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
+const NumberField := preload("res://addons/godot_rl/editor/ui/number_field.gd")
 
 ## A setting changed through its widget.
 signal changed(property: StringName)
 
 const NONE_LABEL := "(none)"
-## The arrows of a float with no step move it by a tenth of its size's power of ten; this for 0.
-const ZERO_ARROW_STEP := 0.001
-const SINGLE_DIGITS := 7
 const NESTED_INDENT := 2
 
 ## (object, property, value): how a change is applied; empty: set directly.
@@ -185,20 +184,33 @@ func _number_widget(info: Dictionary, value: Variant) -> Control:
 	var property: StringName = info["name"]
 	if info["hint"] == PROPERTY_HINT_ENUM:
 		return _enum_picker(info, int(value))
-	var box := SpinBox.new()
 	var whole: bool = info["type"] == TYPE_INT
 	var parts := String(info["hint_string"]).split(",") if info["hint"] == PROPERTY_HINT_RANGE else PackedStringArray()
+	var stepped := parts.size() > 2 and parts[2].is_valid_float() and float(parts[2]) > 0.0
+	if not whole and not stepped:
+		var field := _free_number(float(value), func(number: float) -> void: _change(property, number))
+		field.min_value = float(parts[0]) if parts.size() > 0 else -INF
+		field.max_value = float(parts[1]) if parts.size() > 1 else INF
+		field.allow_greater = parts.has("or_greater")
+		field.allow_lesser = parts.has("or_less")
+		return field
+	var box := SpinBox.new()
 	box.min_value = float(parts[0]) if parts.size() > 0 else -1e12
 	box.max_value = float(parts[1]) if parts.size() > 1 else 1e12
-	box.step = float(parts[2]) if parts.size() > 2 and parts[2].is_valid_float() else (1.0 if whole else 0.0)
-	if box.step == 0.0:
-		box.custom_arrow_step = arrow_step(float(value))
+	box.step = float(parts[2]) if stepped else 1.0
 	box.allow_greater = parts.has("or_greater")
 	box.allow_lesser = parts.has("or_less")
 	box.exp_edit = parts.has("exp")
-	box.set_value_no_signal(float(value) if whole else shown_number(float(value)))
+	box.set_value_no_signal(float(value) if whole else NumberField.shown_number(float(value)))
 	box.value_changed.connect(func(number: float) -> void: _change(property, int(round(number)) if whole else number))
 	return box
+
+
+## A field for a float with no step: shown in its shortest form, never rounded.
+func _free_number(value: float, on_change: Callable) -> NumberField:
+	var field := NumberField.new(value)
+	field.value_changed.connect(on_change)
+	return field
 
 
 func _list_widget(info: Dictionary, value: Variant) -> Control:
@@ -243,35 +255,13 @@ func _vector_widget(info: Dictionary, value: Variant) -> Control:
 	var axes := HBoxContainer.new()
 	var count := 2 if info["type"] == TYPE_VECTOR2 else 3
 	for axis in count:
-		var box := SpinBox.new()
-		box.min_value = -1e12
-		box.max_value = 1e12
-		box.step = 0.0
-		box.custom_arrow_step = arrow_step(value[axis])
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.set_value_no_signal(shown_number(value[axis]))
-		box.value_changed.connect(func(number: float) -> void:
+		var field := _free_number(value[axis], func(number: float) -> void:
 			var next: Variant = resource.get(property)
 			next[axis] = number
 			_change(property, next))
-		axes.add_child(box)
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		axes.add_child(field)
 	return axes
-
-
-## How far one arrow click moves a float with no step: a tenth of its power of ten (0.0003 by 0.0001; 1e-5 by 1e-6).
-## `value` to the digits a single-precision setting holds (a C# float's 1e-5 arrives as 0.0000099999997), so it reads
-## as written.
-static func shown_number(value: float) -> float:
-	if value == 0.0 or not is_finite(value):
-		return value
-	var decimals := SINGLE_DIGITS - 1 - int(floorf(log(absf(value)) / log(10.0)))
-	return String.num(value, maxi(decimals, 0)).to_float()
-
-
-static func arrow_step(value: float) -> float:
-	if value == 0.0 or not is_finite(value):
-		return ZERO_ARROW_STEP
-	return pow(10.0, floorf(log(absf(value)) / log(10.0)) - 1.0)
 
 
 ## Shows `value` in a widget ResourceFields made for `info`, without a change signal.
@@ -284,11 +274,13 @@ func _show_value(info: Dictionary, widget: Control, value: Variant) -> void:
 		TYPE_INT, TYPE_FLOAT:
 			if widget is OptionButton:
 				widget.select(widget.get_item_index(int(value)))
+			elif widget is NumberField:
+				(widget as NumberField).set_value_no_signal(float(value))
 			else:
-				(widget as SpinBox).set_value_no_signal(float(value) if info["type"] == TYPE_INT else shown_number(float(value)))
+				(widget as SpinBox).set_value_no_signal(float(value) if info["type"] == TYPE_INT else NumberField.shown_number(float(value)))
 		TYPE_VECTOR2, TYPE_VECTOR3:
 			for axis in widget.get_child_count():
-				(widget.get_child(axis) as SpinBox).set_value_no_signal(shown_number(value[axis]))
+				(widget.get_child(axis) as NumberField).set_value_no_signal(value[axis])
 		TYPE_STRING, TYPE_STRING_NAME:
 			_show_text(widget as LineEdit, String(value))
 		TYPE_OBJECT:

@@ -1,8 +1,9 @@
 @tool
 extends RefCounted
 ## What the run bar's status chip says for the launcher's state: idle says nothing, a scene check or a training run says
-## what runs and how far it got (behavior, lesson, share done, steps per second), a finished run its best reward and
-## whether a model was saved, a problem why it stopped. tooltip() holds the whole story. Preloaded, no class_name.
+## what runs and how far it got, a finished run its best reward and whether a model was saved, a problem why it stopped.
+## A line is a head (what runs: "Training · reach_discrete") and its figures (how far: "lesson 2/4 · 4.2k sps · 41 %"),
+## so the chip can shorten the head and keep every figure. tooltip() holds the whole story. Preloaded, no class_name.
 
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
@@ -14,12 +15,18 @@ const SEPARATOR := " · "
 const PROBLEM_CHARS := 48
 
 
+## The whole line: the head, then the figures.
 static func text(launcher: LauncherStatus) -> String:
+	return _joined(head(launcher), figures(launcher))
+
+
+## What runs, or how it ended.
+static func head(launcher: LauncherStatus) -> String:
 	match launcher.state:
 		LauncherStatus.LauncherState.CHECKING:
 			return _joined("Checking scene", _scene_of(launcher))
 		LauncherStatus.LauncherState.TRAINING:
-			return _training(launcher)
+			return _training_head(launcher)
 		LauncherStatus.LauncherState.PLAYING:
 			return _joined("Playing", _scene_of(launcher))
 		LauncherStatus.LauncherState.FINISHED:
@@ -27,6 +34,22 @@ static func text(launcher: LauncherStatus) -> String:
 		LauncherStatus.LauncherState.PROBLEM:
 			return _problem(launcher)
 	return ""
+
+
+## How far a training run got (lesson, steps per second, share done); empty in the other states.
+static func figures(launcher: LauncherStatus) -> String:
+	if launcher.state != LauncherStatus.LauncherState.TRAINING or _sessions(launcher).is_empty():
+		return ""
+	var progress: RLRunProgress = (_sessions(launcher)[0] as SessionStatus).section(RLRunProgress)
+	var parts := PackedStringArray()
+	if progress.lessons > 1 and progress.lesson != null:
+		parts.append("lesson %d/%d" % [int(progress.lesson) + 1, progress.lessons])
+	if progress.steps_per_second != null:
+		parts.append("%s sps" % ChartMath.steps_label(float(progress.steps_per_second)))
+	var done: Variant = progress.fraction_done()
+	if done != null:
+		parts.append("%d %%" % roundi(float(done) * 100.0))
+	return SEPARATOR.join(parts)
 
 
 static func tooltip(launcher: LauncherStatus) -> String:
@@ -57,22 +80,17 @@ static func _joined(head: String, detail: String) -> String:
 	return head if detail.is_empty() else head + SEPARATOR + detail
 
 
-static func _training(launcher: LauncherStatus) -> String:
-	var sessions: Array = launcher.status.sessions if launcher.status != null else []
+static func _sessions(launcher: LauncherStatus) -> Array:
+	return launcher.status.sessions if launcher.status != null else []
+
+
+static func _training_head(launcher: LauncherStatus) -> String:
+	var sessions := _sessions(launcher)
 	if sessions.is_empty():
 		return "Training" + SEPARATOR + "starting"
 	var first: SessionStatus = sessions[0]
 	var behavior := first.behavior if sessions.size() == 1 else "%s +%d" % [first.behavior, sessions.size() - 1]
-	var parts := PackedStringArray(["Training", behavior])
-	var progress: RLRunProgress = first.section(RLRunProgress)
-	if progress.lessons > 1 and progress.lesson != null:
-		parts.append("lesson %d/%d" % [int(progress.lesson) + 1, progress.lessons])
-	var done: Variant = progress.fraction_done()
-	if done != null:
-		parts.append("%d %%" % roundi(float(done) * 100.0))
-	if progress.steps_per_second != null:
-		parts.append("%s sps" % ChartMath.steps_label(float(progress.steps_per_second)))
-	return SEPARATOR.join(parts)
+	return "Training" + SEPARATOR + behavior
 
 
 static func _finished(launcher: LauncherStatus) -> String:

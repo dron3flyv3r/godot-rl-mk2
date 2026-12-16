@@ -28,6 +28,7 @@ public sealed class Metric : Key
     public MetricGroup Group { get; }
     public MetricFormat Format { get; }
     public Reduce Reduce { get; }
+    internal override bool IsGameFacing => Name.StartsWith(GamePrefix, System.StringComparison.Ordinal);
 
     /// <summary>A game metric, written under <c>game/</c>.</summary>
     public static Metric Game(string name, Reduce reduce = Reduce.Mean, MetricFormat format = MetricFormat.Number,

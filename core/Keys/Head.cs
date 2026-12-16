@@ -44,4 +44,5 @@ public sealed class Head : Key
     /// <summary>Network inputs the head reads besides the observation (a Q head reads the action).</summary>
     public IReadOnlyList<ObservationKey> ExtraInputs { get; }
     public StepColumn<float> Column { get; }
+    internal override Key[] DerivedKeys => [Column];
 }

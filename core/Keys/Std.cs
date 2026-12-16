@@ -48,7 +48,7 @@ public static class Std
 
     public static class Knobs
     {
-        public static readonly Knob<float> LearningRate = new("learning_rate", min: 1e-8f, max: 1f);
+        public static readonly Knob<float> LearningRate = new("learning_rate", min: 0f, max: 1f);
         public static readonly Knob<float> EntropyCoef = new("entropy_coef", min: 0f, max: 1000f, label: "Entropy coefficient");
     }
 

@@ -22,6 +22,7 @@ public abstract class Setting : Key
 
     /// <summary>Where the value used for a step is stored when the trainer keeps it.</summary>
     public StepColumn<float> Column { get; }
+    internal override Key[] DerivedKeys => [Column];
 
     public bool Allows(float value) => !float.IsNaN(value) && value >= Min && value <= Max;
 }

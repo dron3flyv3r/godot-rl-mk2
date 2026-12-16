@@ -24,6 +24,15 @@ public abstract class Key : IEquatable<Key>
     public string Name { get; }
     public string Label { get; }
 
+    /// <summary>
+    /// Game code declares keys of this kind under plain names (rewards, game metrics, observation keys); every
+    /// other kind declared outside the plugin carries a dotted owner (<c>lab.rnd/bonus</c>).
+    /// </summary>
+    internal virtual bool IsGameFacing => false;
+
+    /// <summary>Keys built from this one (<c>knob/&lt;name&gt;</c>, <c>head/&lt;name&gt;</c>), indexed beside it.</summary>
+    internal virtual Key[] DerivedKeys => [];
+
     public bool Equals(Key? other) =>
         ReferenceEquals(this, other) || (other is not null && other.GetType() == GetType() && other.Name == Name);
 
@@ -75,6 +84,53 @@ internal static class KeyName
         if (last.Length == 0) return name;
         var b = new StringBuilder(last);
         b[0] = char.ToUpperInvariant(b[0]);
+        return b.ToString();
+    }
+
+    /// <summary>The first path segment names an owner (<c>lab.rnd/bonus</c>, <c>lab.q</c>).</summary>
+    public static bool HasOwner(string name)
+    {
+        int slash = name.IndexOf('/');
+        return (slash < 0 ? name : name[..slash]).Contains('.');
+    }
+
+    /// <summary>Words of a member name, each capitalized: <c>jump_height</c> and <c>JumpHeight</c> give "Jump Height".</summary>
+    public static string WordsOf(string memberName)
+    {
+        var b = new StringBuilder(memberName.Length + 4);
+        bool startWord = true;
+        for (int i = 0; i < memberName.Length; i++)
+        {
+            char c = memberName[i];
+            if (c == '_')
+            {
+                startWord = true;
+                continue;
+            }
+            bool upperAfterLower = char.IsUpper(c) && i > 0 && (char.IsLower(memberName[i - 1]) || char.IsDigit(memberName[i - 1]));
+            if ((startWord || upperAfterLower) && b.Length > 0) b.Append(' ');
+            b.Append(startWord || upperAfterLower ? char.ToUpperInvariant(c) : c);
+            startWord = false;
+        }
+        return b.ToString();
+    }
+
+    /// <summary><c>JumpHeight</c> → <c>jump_height</c>; an acronym stays one word (<c>MaxKL</c> → <c>max_kl</c>).</summary>
+    public static string SnakeOf(string memberName)
+    {
+        var b = new StringBuilder(memberName.Length + 4);
+        for (int i = 0; i < memberName.Length; i++)
+        {
+            char c = memberName[i];
+            if (char.IsUpper(c))
+            {
+                bool afterLower = i > 0 && (char.IsLower(memberName[i - 1]) || char.IsDigit(memberName[i - 1]));
+                bool acronymEnd = i > 0 && char.IsUpper(memberName[i - 1]) && i + 1 < memberName.Length && char.IsLower(memberName[i + 1]);
+                if ((afterLower || acronymEnd) && b.Length > 0 && b[^1] != '_') b.Append('_');
+                b.Append(char.ToLowerInvariant(c));
+            }
+            else b.Append(c);
+        }
         return b.ToString();
     }
 

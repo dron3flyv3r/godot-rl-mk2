@@ -7,4 +7,6 @@ public sealed class RewardSource : Key
         Metric = Metric.Derived("reward/" + name, MetricGroup.Reward, MetricFormat.Number, Reduce.Mean, Label);
 
     public Metric Metric { get; }
+    internal override bool IsGameFacing => true;
+    internal override Key[] DerivedKeys => [Metric];
 }

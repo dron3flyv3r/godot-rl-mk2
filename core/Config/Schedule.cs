@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 
 namespace GodotRL.Config;
 
@@ -14,19 +15,56 @@ public abstract record Schedule
 {
     public abstract double At(in TrainingClock clock);
 
+    /// <summary>The lowest and highest value over the run, checked against the <c>[Hyper]</c> limits before training.</summary>
+    public virtual (double Low, double High) Bounds
+    {
+        get
+        {
+            double start = At(new TrainingClock(0, 1, 0)), end = At(new TrainingClock(1, 1, 0));
+            return (Math.Min(start, end), Math.Max(start, end));
+        }
+    }
+
     public static Schedule Constant(double value) => new ConstantSchedule(value);
     /// <summary>From <paramref name="start"/> at progress 0 to <paramref name="end"/> at progress 1.</summary>
     public static Schedule Linear(double start, double end) => new LinearSchedule(start, end);
 
     public static implicit operator Schedule(double value) => Constant(value);
+
+    /// <summary>A constant is a plain number; another schedule is its record (<c>{"type": "linear", "start": …, "end": …}</c>).</summary>
+    public abstract void WriteJson(Utf8JsonWriter w);
+
+    /// <summary>The built-in schedules from their JSON form; null when the JSON is not one.</summary>
+    public static Schedule? ReadJson(JsonElement json)
+    {
+        if (json.ValueKind == JsonValueKind.Number) return Constant(json.GetDouble());
+        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("type", out var type)) return null;
+        return type.ValueKind == JsonValueKind.String && type.GetString() == LinearSchedule.TypeName
+               && json.TryGetProperty("start", out var start) && start.ValueKind == JsonValueKind.Number
+               && json.TryGetProperty("end", out var end) && end.ValueKind == JsonValueKind.Number
+            ? Linear(start.GetDouble(), end.GetDouble())
+            : null;
+    }
 }
 
 public sealed record ConstantSchedule(double Value) : Schedule
 {
     public override double At(in TrainingClock clock) => Value;
+    public override void WriteJson(Utf8JsonWriter w) => w.WriteNumberValue(Value);
 }
 
 public sealed record LinearSchedule(double Start, double End) : Schedule
 {
+    internal const string TypeName = "linear";
+
     public override double At(in TrainingClock clock) => Start + (End - Start) * Math.Clamp(clock.Progress, 0.0, 1.0);
+
+    public override void WriteJson(Utf8JsonWriter w)
+    {
+        w.WriteStartObject();
+        w.WriteString("type", TypeName);
+        w.WriteNumber("start", Start);
+        w.WriteNumber("end", End);
+        w.WriteEndObject();
+    }
 }

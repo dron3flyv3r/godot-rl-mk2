@@ -8,7 +8,7 @@ extends RefCounted
 enum GdSupport { NONE, LOWERED, KERNEL }
 
 const HEADS := [&"categorical", &"gaussian"]
-const KERNELS := [&"linear", &"map", &"binary", &"constant", &"concat"]
+const KERNELS := [&"binary", &"concat", &"constant", &"linear", &"map"]
 ## The built-in GDScript kernels: id -> [script path, inner class name or &"" for the script itself].
 ## The only list of built-ins; head_kernels.gd and layer_kernels.gd read it, outside kernels are found
 ## through the global class list.
@@ -17,16 +17,16 @@ const HEAD_KERNEL_SCRIPTS := {
 	&"gaussian": ["res://addons/godot_rl/runtime/inference/heads/gaussian_head.gd", &""],
 }
 const LAYER_KERNEL_SCRIPTS := {
+	&"binary": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"BinaryKernel"],
+	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConcatKernel"],
+	&"constant": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConstantKernel"],
 	&"linear": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"LinearKernel"],
 	&"map": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"MapKernel"],
-	&"binary": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"BinaryKernel"],
-	&"constant": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConstantKernel"],
-	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConcatKernel"],
 }
-const ACTIVATIONS := [&"identity", &"relu", &"tanh", &"sigmoid", &"gelu", &"silu"]
+const ACTIVATIONS := [&"gelu", &"identity", &"relu", &"sigmoid", &"silu", &"tanh"]
 ## The map and binary functions the GDScript runtime runs (C# ops with GdSupport.Kernel). The kernels'
 ## function tables in math_kernels.gd hold exactly these.
 const MAP_FUNCTIONS := [&"abs", &"affine", &"clamp", &"exp", &"gelu", &"identity", &"log", &"pow", &"relu", &"sigmoid", &"silu", &"sqrt", &"square", &"tanh"]
 const BINARY_FUNCTIONS := [&"add", &"div", &"maximum", &"minimum", &"mul", &"sub"]
-const VALUE_KINDS := [&"float", &"int", &"bool", &"enum", &"vector2", &"vector3"]
+const VALUE_KINDS := [&"bool", &"enum", &"float", &"int", &"vector2", &"vector3"]
 const MODEL_FORMAT := 5

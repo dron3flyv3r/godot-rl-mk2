@@ -1,13 +1,25 @@
 class_name RLStd
 extends RefCounted
-## Twin of GodotRL.Keys.Std: the keys GDScript reads or writes. Same names as C#; a test compares them.
+## Twin of GodotRL.Keys.Std: the standard keys by name, for GDScript that reads metrics, settings and reward
+## sources. Same names as C#; tests/godot/keys/test_keys.gd compares them with a golden the C# tests write.
 
 class Metrics:
 	const EPISODE_REWARD := &"episode/reward"
 	const SUCCESS_RATE := &"episode/success_rate"
 	const EPISODE_LENGTH := &"episode/length"
 	const FAILURE_RATE := &"episode/failure_rate"
+	const EVAL_REWARD := &"eval/reward"
+	const EVAL_LENGTH := &"eval/length"
 	const LESSON := &"curriculum/lesson"
+	const POLICY_LOSS := &"train/policy_loss"
+	const VALUE_LOSS := &"train/value_loss"
+	const ENTROPY := &"train/entropy"
+	const EXPLAINED_VARIANCE := &"train/explained_variance"
+	const GRAD_NORM := &"train/grad_norm"
+	const ACTION_STD := &"train/action_std"
+	const BUFFER_SIZE := &"train/buffer_size"
+	const STEPS_PER_SECOND := &"perf/steps_per_second"
+	const UPDATE_SECONDS := &"perf/update_seconds"
 
 
 class Settings:

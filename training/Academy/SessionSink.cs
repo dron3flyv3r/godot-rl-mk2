@@ -6,6 +6,7 @@ using GodotRL.Curriculum;
 using GodotRL.Data;
 using GodotRL.Keys;
 using GodotRL.Observations;
+using GodotRL.Policies;
 using GodotRL.Training;
 
 namespace GodotRL.Academy;
@@ -15,7 +16,7 @@ namespace GodotRL.Academy;
 /// trainer at the end of the close phase (<see cref="ITrainer.EndSteps"/>), so it trains even when its agent waits
 /// for its arena mates or leaves before it decides again; a continued step waits for the agent's next decision row,
 /// whose observation is its next observation. Ended episodes and game metrics go to the session as they come, and
-/// the trainer's actions (agent units) go back to the agents.
+/// the trainer's actions (agent units) go back to the agents. Rows are shaped by the trainer's own action layout.
 /// </summary>
 internal sealed class SessionSink : IAgentSink
 {
@@ -27,14 +28,18 @@ internal sealed class SessionSink : IAgentSink
     DecisionBatch _batch;
     int _capacity;
 
-    public SessionSink(TrainingSession session, ObservationSpec observation, ActionLayout layout)
+    /// <summary>For a session that built its trainer (<see cref="TrainingSession.Trainer"/>).</summary>
+    public SessionSink(TrainingSession session, ObservationSpec observation)
     {
         _session = session;
         _observation = observation;
-        _layout = layout;
+        _layout = (session.Trainer?.Get<PolicyModel>() ?? throw new ArgumentException("The session has no trainer.", nameof(session))).Actions;
+        Shape = AgentShape.Of(observation, _layout);
         _batch = NewBatch(_capacity = 8);
         _ended = NewBatch(8);
     }
+
+    public AgentShape Shape { get; }
 
     /// <summary>The decision spec: what a decider reads and writes for one agent's decision.</summary>
     public StepSpec DecisionSpec() => DecisionBatch.SpecFor(_observation, _layout);

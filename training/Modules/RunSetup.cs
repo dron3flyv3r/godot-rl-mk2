@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using GodotRL.Curriculum;
@@ -9,20 +8,6 @@ using GodotRL.State;
 using GodotRL.Training;
 
 namespace GodotRL;
-
-/// <summary>
-/// Fills <paramref name="values"/> (field name → value) with one episode's parameters for <paramref name="agent"/>
-/// and returns the rest of the draw. The Academy packs both under <c>RLContract.ParamDraw</c> keys for GDScript.
-/// <paramref name="reset"/> tells which arena reset the episode begins after: agents with the same one are
-/// siblings of one reset (a provider that draws per arena gives them one draw).
-/// </summary>
-public delegate ParamDraw ParamProvider(Node agent, ArenaReset reset, Godot.Collections.Dictionary values);
-
-/// <summary>
-/// The reset an episode begins after: the arena (an <c>RLEnvironment</c>'s instance id) and how many times it has
-/// reset. An agent outside any arena is its own arena; its index is its episode count.
-/// </summary>
-public readonly record struct ArenaReset(ulong Arena, long Index);
 
 /// <summary>
 /// What one <see cref="RLAcademyModule.ConfigureRun"/> call gets: the run's seeds, route and diagnostics, the

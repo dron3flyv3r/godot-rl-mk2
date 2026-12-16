@@ -1,0 +1,12 @@
+using GodotRL.Seeding;
+
+namespace GodotRL.Academy;
+
+/// <summary>
+/// What every session of a run shares. <paramref name="RunFolder"/> (null: nothing written) holds one folder per
+/// behavior and <paramref name="State"/>, written at every checkpoint; <paramref name="Resumes"/>: each behavior's
+/// folder resumes from its newest checkpoint. <paramref name="StopAtReward"/> (null: none) ends a session once its
+/// recent <paramref name="ProgressEpisodes"/> episodes average it.
+/// </summary>
+internal sealed record RunSettings(SeedSequence Seeds, long? TotalSteps, string? RunFolder, bool Resumes, RunState State,
+    float? StopAtReward = null, int ProgressEpisodes = 100, bool PrintProgress = false);

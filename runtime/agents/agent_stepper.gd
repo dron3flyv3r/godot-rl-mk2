@@ -4,21 +4,24 @@ extends Node
 ## Without .NET it ticks itself; when training, the C# stepper takes over and calls the batch methods
 ## once per phase per tick. Packed results are reused between ticks. Preloaded, no class_name.
 ##
-## An agent's stepper index is its slot in agents(); a released slot stays null and is never reused, so
-## an index names one agent for the stepper's life.
+## An agent's stepper index is its slot in agents(). A released slot is null until the next claim takes
+## it, so an index names one agent for as long as version() stays the same.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const PRIORITY := 1_000_000_000
 const SCRIPT_PATH := "res://addons/godot_rl/runtime/agents/agent_stepper.gd"
 
+## Ticks run (close_all calls). Arenas compare it to reset once per tick (RLEnvironment._may_begin).
+var ticks := 0
+
 var _agents: Array[Node] = []
 var _cores: Array[RefCounted] = []
+## Agent node -> its slot.
+var _index_of := {}
+## Released slots, taken again by the next claims.
+var _free := PackedInt32Array()
 var _driven_externally := false
 var _version := 0
-## Ticks run (close_all calls).
-var ticks := 0
-## Batch calls by method name (Contract.Stepper): how often each phase ran.
-var batch_calls := {}
 
 var _closed_agents := PackedInt32Array()
 var _closed_rewards := PackedFloat32Array()
@@ -30,15 +33,18 @@ var _closed := []
 var _decision_agents := PackedInt32Array()
 var _decision_observations := PackedFloat32Array()
 var _decision_masks := PackedByteArray()
-var _decision_stages := PackedInt32Array()
-var _decision_table_versions := PackedInt32Array()
+## Each deciding agent's action size, read at begin_all(), so apply_actions() keeps its rows aligned when
+## an agent leaves in between.
+var _decision_sizes := PackedInt32Array()
 var _decisions := []
 
 ## Two record sets: one fills while the other is handed out by take_records().
 var _records := [_new_records(), _new_records()]
 var _filling := 0
-## Metric name -> reduce * FORMATS + format, as last declared to C# (sent again only when it changes).
+## Metric name -> [reduce * FORMATS + format, id], as last declared to C# (declared again only when it changes).
 var _declared := {}
+## The id the next declared metric gets: its place in declaration order since the last take-over.
+var _next_metric_id := 0
 const FORMATS := 16
 
 
@@ -54,8 +60,6 @@ func _init() -> void:
 	_decisions[Contract.DecisionSlot.AGENTS] = _decision_agents
 	_decisions[Contract.DecisionSlot.OBSERVATIONS] = _decision_observations
 	_decisions[Contract.DecisionSlot.MASKS] = _decision_masks
-	_decisions[Contract.DecisionSlot.STAGES] = _decision_stages
-	_decisions[Contract.DecisionSlot.TABLE_VERSIONS] = _decision_table_versions
 
 
 ## The stepper of this process. The first call creates it; it joins the tree root on the next physics
@@ -89,26 +93,36 @@ func _notification(what: int) -> void:
 		Engine.remove_meta(Contract.Meta.GD_STEPPER)
 
 
+## The agent's slot: a released one when there is one, else a new one at the end.
 func claim(agent: Node) -> int:
-	var index := _agents.find(agent)
-	if index >= 0:
-		return index
-	_agents.append(agent)
-	_cores.append(agent.call(Contract.Agent.CORE))
+	if _index_of.has(agent):
+		return _index_of[agent]
+	var index := _agents.size()
+	if _free.is_empty():
+		_agents.append(agent)
+		_cores.append(agent.call(Contract.Agent.CORE))
+	else:
+		index = _free[_free.size() - 1]
+		_free.resize(_free.size() - 1)
+		_agents[index] = agent
+		_cores[index] = agent.call(Contract.Agent.CORE)
+	_index_of[agent] = index
 	_version += 1
-	return _agents.size() - 1
+	return index
 
 
 func release(agent: Node) -> void:
-	var index := _agents.find(agent)
-	if index < 0:
+	if not _index_of.has(agent):
 		return
+	var index: int = _index_of[agent]
+	_index_of.erase(agent)
 	_agents[index] = null
 	_cores[index] = null
+	_free.append(index)
 	_version += 1
 
 
-## Every agent by stepper index; null where an agent was released.
+## Every agent by stepper index; null in a released slot no agent took again.
 func agents() -> Array[Node]:
 	return _agents
 
@@ -119,12 +133,13 @@ func version() -> int:
 
 
 ## The C# stepper drives this one from now on (true) or no longer (false). A change starts the records afresh:
-## metrics are declared again with their next record.
+## metrics are declared again (with new ids) with their next record.
 func set_driven_externally(value: bool) -> void:
 	if value == _driven_externally:
 		return
 	_driven_externally = value
 	_declared.clear()
+	_next_metric_id = 0
 	_clear_records(_records[0])
 	_clear_records(_records[1])
 
@@ -135,7 +150,6 @@ func is_driven_externally() -> bool:
 
 ## Phase 1 for every agent. Columns: Contract.CloseSlot, for the external agents' closed steps.
 func close_all() -> Array:
-	_count(Contract.Stepper.CLOSE_ALL)
 	ticks += 1
 	_closed_agents.resize(0)
 	_closed_rewards.resize(0)
@@ -162,12 +176,10 @@ func close_all() -> Array:
 ## Phase 2a: begins and observes every agent; locally decided agents act. Columns: Contract.DecisionSlot,
 ## for the externally decided agents only.
 func begin_all() -> Array:
-	_count(Contract.Stepper.BEGIN_ALL)
 	_decision_agents.resize(0)
 	_decision_observations.resize(0)
 	_decision_masks.resize(0)
-	_decision_stages.resize(0)
-	_decision_table_versions.resize(0)
+	_decision_sizes.resize(0)
 	for i in _cores.size():
 		var core := _cores[i]
 		if core == null:
@@ -178,32 +190,32 @@ func begin_all() -> Array:
 		_decision_agents.append(i)
 		_decision_observations.append_array(core.observation())
 		_decision_masks.append_array(core.mask())
-		_decision_stages.append(core.draw_stage())
-		_decision_table_versions.append(core.draw_table_version())
+		_decision_sizes.append(core.action_size())
 	return _decisions
 
 
-## Phase 2b: actions in agent units, concatenated in DecisionSlot.AGENTS order.
-func apply_actions(values: PackedFloat32Array) -> void:
-	_count(Contract.Stepper.APPLY_ACTIONS)
+## Phase 2b: the first `count` values are actions in agent units, concatenated in DecisionSlot.AGENTS order
+## (the caller reuses a longer array). An agent that left since begin_all() still takes its row.
+func apply_actions(values: PackedFloat32Array, count: int) -> void:
 	var offset := 0
-	for i in _decision_agents:
-		var core := _cores[i]
-		if core == null:
-			continue
-		var size: int = core.action_size()
-		if offset + size > values.size():
+	for row in _decision_agents.size():
+		var size := _decision_sizes[row]
+		if offset + size > count:
 			break
-		core.receive_actions(values, offset)
+		var core := _cores[_decision_agents[row]]
+		if core != null and core.awaits_actions():
+			core.receive_actions(values, offset)
 		offset += size
-	if offset != values.size():
+	var expected := 0
+	for size in _decision_sizes:
+		expected += size
+	if count != expected:
 		RLLog.error_once(Contract.DiagnosticCodes.CONTRACT_DECISION_LENGTH,
-				"Got %d action values for agents that take %d." % [values.size(), offset])
+				"Got %d action values for agents that take %d." % [count, expected])
 
 
 ## Phase 2c: _on_actions() and step counts.
 func end_all() -> void:
-	_count(Contract.Stepper.END_ALL)
 	for core in _cores:
 		if core != null:
 			core.tick_end()
@@ -211,7 +223,6 @@ func end_all() -> void:
 
 ## Game metrics since the last call. Columns: Contract.RecordSlot. Valid until the next call.
 func take_records() -> Array:
-	_count(Contract.Stepper.TAKE_RECORDS)
 	var handed: Array = _records[_filling]
 	_filling = 1 - _filling
 	_clear_records(_records[_filling])
@@ -219,21 +230,25 @@ func take_records() -> Array:
 
 
 ## A game metric of agent `index`; kept only while the C# stepper drives (it reads them per tick). The metric's
-## reduce, format and label go with the first record of its name (RLMetric.Reduce and RLMetric.MetricFormat values).
+## reduce, format and label go with the first record of its name (RLMetric.Reduce and RLMetric.MetricFormat
+## values), which also gives the name its id; RecordSlot.METRICS carries ids.
 func queue_record(index: int, metric: StringName, reduce: int, format: int, label: String, value: float,
 		table_version: int) -> void:
 	if not _driven_externally:
 		return
 	var records: Array = _records[_filling]
 	var metadata := reduce * FORMATS + format
-	if _declared.get(metric, -1) != metadata:
-		_declared[metric] = metadata
+	var declared: Array = _declared.get(metric, [])
+	if declared.is_empty() or declared[0] != metadata:
+		declared = [metadata, _next_metric_id]
+		_next_metric_id += 1
+		_declared[metric] = declared
 		records[Contract.RecordSlot.DECLARED_METRICS].append(metric)
 		records[Contract.RecordSlot.DECLARED_REDUCES].append(reduce)
 		records[Contract.RecordSlot.DECLARED_FORMATS].append(format)
 		records[Contract.RecordSlot.DECLARED_LABELS].append(label)
 	records[Contract.RecordSlot.AGENTS].append(index)
-	records[Contract.RecordSlot.METRICS].append(metric)
+	records[Contract.RecordSlot.METRICS].append(declared[1])
 	records[Contract.RecordSlot.VALUES].append(value)
 	records[Contract.RecordSlot.TABLE_VERSIONS].append(table_version)
 
@@ -250,15 +265,11 @@ func _physics_process(_delta: float) -> void:
 		tick()
 
 
-func _count(method: StringName) -> void:
-	batch_calls[method] = batch_calls.get(method, 0) + 1
-
-
 static func _new_records() -> Array:
 	var records := []
 	records.resize(Contract.RecordSlot.COUNT)
 	records[Contract.RecordSlot.AGENTS] = PackedInt32Array()
-	records[Contract.RecordSlot.METRICS] = PackedStringArray()
+	records[Contract.RecordSlot.METRICS] = PackedInt32Array()
 	records[Contract.RecordSlot.VALUES] = PackedFloat32Array()
 	records[Contract.RecordSlot.TABLE_VERSIONS] = PackedInt32Array()
 	records[Contract.RecordSlot.DECLARED_METRICS] = PackedStringArray()

@@ -127,13 +127,39 @@ public class FieldSchema
     /// <c>Catalog&lt;ValueKind&gt;.Get(id).Bind(...)</c>). Offsets are reassigned in order; duplicate names are
     /// <see cref="FieldCodes.DuplicateName"/>.
     /// </summary>
-    public static FieldSchema From(IReadOnlyList<FieldSlot> slots, DiagnosticList diagnostics) => throw new NotImplementedException();
+    public static FieldSchema From(IReadOnlyList<FieldSlot> slots, DiagnosticList diagnostics)
+    {
+        var placed = new List<FieldSlot>(slots.Count);
+        int offset = 0;
+        foreach (var slot in slots)
+        {
+            if (placed.Exists(p => p.Name == slot.Name))
+                diagnostics.Error(FieldCodes.DuplicateName, slot.Name, $"'{slot.Name}' is declared twice.");
+            placed.Add(slot.At(offset));
+            offset += slot.Size;
+        }
+        return new FieldSchema(placed, diagnostics);
+    }
 
     public IReadOnlyList<FieldSlot> Slots { get; }
     public DiagnosticList Diagnostics { get; }
     /// <summary>Floats of one flat row.</summary>
-    public int Size => throw new NotImplementedException();
-    public FieldSlot? Find(string name) => throw new NotImplementedException();
+    public int Size
+    {
+        get
+        {
+            int size = 0;
+            foreach (var slot in Slots) size += slot.Size;
+            return size;
+        }
+    }
+
+    public FieldSlot? Find(string name)
+    {
+        foreach (var slot in Slots)
+            if (slot.Name == name) return slot;
+        return null;
+    }
 }
 
 /// <summary>

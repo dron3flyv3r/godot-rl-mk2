@@ -21,9 +21,14 @@ public readonly record struct StorageStatus(int NewSteps, long Stored, int Updat
 /// </summary>
 public sealed class DecisionBatch
 {
-    public DecisionBatch(StepSpec spec, int agents) => throw new NotImplementedException();
-    public StepTable Rows => throw new NotImplementedException();
-    public int Agents => throw new NotImplementedException();
+    public DecisionBatch(StepSpec spec, int agents)
+    {
+        Rows = new StepTable(spec, agents);
+        Agents = agents;
+    }
+
+    public StepTable Rows { get; }
+    public int Agents { get; }
 }
 
 /// <summary>

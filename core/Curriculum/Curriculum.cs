@@ -85,8 +85,15 @@ public abstract class ParamDistribution
 /// </summary>
 public sealed class ParamTable
 {
+    /// <summary>A saved table's fields are not the fields it is read with.</summary>
+    public static readonly DiagnosticCode FieldsDiffer = new("curriculum.table_fields");
+
     public ParamTable(StageRef stage, string label, TableVersion version, FieldSchema fields, IReadOnlyList<ParamDistribution> values)
     {
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Count != fields.Slots.Count)
+            throw new ArgumentException($"The table has {values.Count} distributions for {fields.Slots.Count} fields.", nameof(values));
         Stage = stage;
         Label = label;
         Version = version;
@@ -102,11 +109,76 @@ public sealed class ParamTable
     public bool IsRevisit { get; init; }
 
     /// <summary>One episode's values, in field order, into <paramref name="values"/> (<c>Fields.Size</c> floats).</summary>
-    public ParamDraw Draw(Rng rng, Span<float> values) => throw new NotImplementedException();
-    public ParamTable WithVersion(TableVersion version) => throw new NotImplementedException();
-    public void Write(StateWriter w) => throw new NotImplementedException();
+    public ParamDraw Draw(Rng rng, Span<float> values)
+    {
+        var slots = Fields.Slots;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            if (slot.Offset + slot.Size > values.Length)
+                throw new ArgumentException($"A draw writes {Fields.Size} values; the span holds {values.Length}.", nameof(values));
+            Values[i].Draw(rng, values.Slice(slot.Offset, slot.Size));
+        }
+        return new ParamDraw(Stage, Version, Label, IsRevisit);
+    }
+
+    public ParamTable WithVersion(TableVersion version) => new(Stage, Label, version, Fields, Values) { IsRevisit = IsRevisit };
+
+    public void Write(StateWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        w.Ints("table", [Stage.Index, Version.ToWire(), IsRevisit ? 1 : 0]);
+        w.Text("label", Label);
+        w.Text("fields", string.Join('\n', FieldNames(Fields)));
+        for (int i = 0; i < Values.Count; i++)
+        {
+            var value = w.Child(ValueName(i));
+            value.Text("kind", Values[i].Kind.Id);
+            Values[i].Write(value);
+        }
+    }
+
     /// <summary>Kinds resolve through <c>Catalog&lt;ParamDistributionKind&gt;</c> (a file boundary).</summary>
-    public static ParamTable Read(StateReader r, FieldSchema fields, DiagnosticList diagnostics) => throw new NotImplementedException();
+    public static ParamTable Read(StateReader r, FieldSchema fields, DiagnosticList diagnostics) =>
+        Read(r, fields, diagnostics, static id => Catalog<ParamDistributionKind>.TryGet(id, out var kind) ? kind : null);
+
+    /// <summary>Throws a <see cref="DiagnosticException"/> (also written to <paramref name="diagnostics"/>) when the table cannot be read.</summary>
+    internal static ParamTable Read(StateReader r, FieldSchema fields, DiagnosticList diagnostics, Func<string, ParamDistributionKind?> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        var head = r.Ints("table");
+        if (head.Length != 3) diagnostics.Error(StateReader.SizeMismatch, "table", "The table header is missing or damaged.");
+        string label = r.Text("label");
+        string saved = string.Join('\n', FieldNames(fields));
+        if (r.Text("fields") != saved)
+            diagnostics.Error(FieldsDiffer, "fields", $"Saved for fields [{r.Text("fields").Replace('\n', ',')}]; read with [{saved.Replace('\n', ',')}].");
+        if (diagnostics.HasErrors) throw new DiagnosticException(diagnostics);
+
+        var values = new ParamDistribution[fields.Slots.Count];
+        for (int i = 0; i < values.Length; i++)
+        {
+            var slot = fields.Slots[i];
+            var value = r.Child(ValueName(i));
+            string id = value.Text("kind");
+            if (kinds(id) is not { } kind)
+                diagnostics.Error(CatalogCodes.UnknownId, slot.Name, $"No parameter distribution kind '{id}'.");
+            else if (!kind.Accepts(slot))
+                diagnostics.Error(FieldsDiffer, slot.Name, $"A '{id}' distribution cannot draw the {slot.Kind.Id} field '{slot.Name}'.");
+            else values[i] = kind.Read(value, slot, diagnostics);
+        }
+        if (diagnostics.HasErrors) throw new DiagnosticException(diagnostics);
+        if (r.Diagnostics.HasErrors) throw new DiagnosticException(r.Diagnostics);
+        return new ParamTable(new StageRef(head[0]), label, TableVersion.FromWire(head[1]), fields, values) { IsRevisit = head[2] != 0 };
+    }
+
+    static IEnumerable<string> FieldNames(FieldSchema fields)
+    {
+        foreach (var slot in fields.Slots) yield return slot.Name;
+    }
+
+    static string ValueName(int index) => "value_" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>
@@ -116,19 +188,57 @@ public sealed class ParamTable
 /// </summary>
 public sealed record CurriculumSetup(FieldSchema Fields, SeedSequence Seeds, DiagnosticList Diagnostics);
 
-/// <summary>What a controller sees at an update: episodes and metrics since the last one (current table only), steps.</summary>
+/// <summary>
+/// What a controller sees at an update: episodes and metrics since the last one (current table only), steps.
+/// An episode's <see cref="EpisodeSummary.Sources"/> stay valid until the context is cleared after the update.
+/// </summary>
 public sealed class CurriculumContext
 {
+    readonly List<EpisodeSummary> _episodes = new();
+    readonly MetricFrame _metrics = new();
+    readonly Dictionary<string, long> _steps = new(StringComparer.Ordinal);
+    SourceTotal[] _sources = new SourceTotal[64];
+    int _sourceCount;
+
     public CurriculumContext() { }
-    public IReadOnlyList<EpisodeSummary> Episodes => throw new NotImplementedException();
-    public MetricFrame Metrics => throw new NotImplementedException();
-    public long Steps => throw new NotImplementedException();
+    public IReadOnlyList<EpisodeSummary> Episodes => _episodes;
+    public MetricFrame Metrics => _metrics;
+    /// <summary>The largest total over behaviors (one behavior: its total).</summary>
+    public long Steps { get; private set; }
     /// <summary>Total steps per behavior, accumulated by the driver from each session's <c>AfterUpdate</c>.</summary>
-    public IReadOnlyDictionary<string, long> StepsByBehavior => throw new NotImplementedException();
-    public void Add(in EpisodeSummary episode) => throw new NotImplementedException();
-    public void Add(Metric metric, float value) => throw new NotImplementedException();
-    public void SetSteps(string behavior, long totalSteps) => throw new NotImplementedException();
-    public void Clear() => throw new NotImplementedException();
+    public IReadOnlyDictionary<string, long> StepsByBehavior => _steps;
+
+    public void Add(in EpisodeSummary episode)
+    {
+        var sources = episode.Sources.Span;
+        if (_sourceCount + sources.Length > _sources.Length)
+        {
+            _sources = new SourceTotal[Math.Max(_sources.Length * 2, sources.Length)];
+            _sourceCount = 0;
+        }
+        var kept = _sources.AsMemory(_sourceCount, sources.Length);
+        sources.CopyTo(kept.Span);
+        _sourceCount += sources.Length;
+        _episodes.Add(episode with { Sources = kept });
+    }
+
+    public void Add(Metric metric, float value) => _metrics.Record(metric, value);
+
+    public void SetSteps(string behavior, long totalSteps)
+    {
+        ArgumentNullException.ThrowIfNull(behavior);
+        _steps[behavior] = totalSteps;
+        long largest = 0;
+        foreach (var steps in _steps.Values) largest = Math.Max(largest, steps);
+        Steps = largest;
+    }
+
+    public void Clear()
+    {
+        _episodes.Clear();
+        _metrics.Clear();
+        _sourceCount = 0;
+    }
 }
 
 /// <summary>The researcher hook: owns the current table and decides when it changes.</summary>
@@ -162,47 +272,154 @@ public interface IParameterSource
 /// It owns its draw stream (<c>setup.Seeds.Spawn("draws")</c>) and saves it with the controller, so a resumed
 /// run draws the same episodes as an uninterrupted one. Saved once per run: by the session in a single-session
 /// run (<c>SessionOptions.SaveCurriculum</c>), else in the Academy's run state.
+/// <para>Only episodes and metrics of the controller's current table count: a pinned, stale or revisit
+/// draw never reaches the controller.</para>
 /// </summary>
 public sealed class CurriculumDriver : IStateful
 {
     public static readonly DiagnosticCode PinRefused = new("curriculum.pin_refused");
 
+    readonly CurriculumContext _context = new();
+    IParameterSource? _source;
+    CurriculumSetup _setup = null!;
+    IParamController? _controller;
+    Func<ParamTable?>? _followed;
+    ParamTable? _played;
+    ParamTable? _pinned;
+    int _pins;
+    Rng _draws = null!;
+
     CurriculumDriver() { }
 
-    public static CurriculumDriver Own(IParameterSource source, CurriculumSetup setup) => throw new NotImplementedException();
-    /// <summary>A worker: draws from the learner's latest table with its own stream from <paramref name="setup"/>.</summary>
-    public static CurriculumDriver Follow(Func<ParamTable?> table, CurriculumSetup setup) => throw new NotImplementedException();
-    public static CurriculumDriver Play(IParameterSource source, CurriculumSetup setup, StageRef stage) => throw new NotImplementedException();
+    public static CurriculumDriver Own(IParameterSource source, CurriculumSetup setup)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var driver = Create(setup);
+        driver._source = source;
+        driver._controller = source.CreateController(setup);
+        return driver;
+    }
 
-    public StageRef Stage => throw new NotImplementedException();
+    /// <summary>A worker: draws from the learner's latest table with its own stream from <paramref name="setup"/>.</summary>
+    public static CurriculumDriver Follow(Func<ParamTable?> table, CurriculumSetup setup)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var driver = Create(setup);
+        driver._followed = table;
+        return driver;
+    }
+
+    /// <summary>Draws one stage's table, pinned (its episodes never count); a source without that table is <see cref="PinRefused"/>.</summary>
+    public static CurriculumDriver Play(IParameterSource source, CurriculumSetup setup, StageRef stage)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var driver = Create(setup);
+        driver._source = source;
+        driver._played = source.TableForStage(setup, stage)?.WithVersion(TableVersion.Pinned(1));
+        if (driver._played is null)
+            setup.Diagnostics.Error(PinRefused, "curriculum", $"The parameter source has no table for stage {stage.Index}.");
+        return driver;
+    }
+
+    static CurriculumDriver Create(CurriculumSetup setup)
+    {
+        ArgumentNullException.ThrowIfNull(setup);
+        return new CurriculumDriver { _setup = setup, _draws = setup.Seeds.Spawn("draws").Rng() };
+    }
+
+    public StageRef Stage => _controller?.Current.Stage ?? Table?.Stage ?? StageRef.None;
     /// <summary>What draws use now.</summary>
-    public ParamTable? Table => throw new NotImplementedException();
-    public FieldSchema Fields => throw new NotImplementedException();
+    public ParamTable? Table => _pinned ?? _played ?? _controller?.Current ?? _followed?.Invoke();
+    public FieldSchema Fields => _setup.Fields;
+
     /// <summary>
     /// One episode's draw from <see cref="Table"/> with the driver's own stream: values into
-    /// <paramref name="values"/> (<c>Fields.Size</c> floats), the rest returned.
+    /// <paramref name="values"/> (<c>Fields.Size</c> floats), the rest returned. Without a table: <see cref="ParamDraw.None"/>.
     /// </summary>
-    public ParamDraw Draw(Span<float> values) => throw new NotImplementedException();
-    public int StageCount => throw new NotImplementedException();
-    public bool IsFinalStage(StageRef stage) => throw new NotImplementedException();
-    public bool IsCurrent(StageRef stage) => throw new NotImplementedException();
-    public void OnEpisodeEnded(in EpisodeSummary episode) => throw new NotImplementedException();
+    public ParamDraw Draw(Span<float> values) => Table is { } table ? table.Draw(_draws, values) : ParamDraw.None;
+
+    public int StageCount => _source?.StageCount ?? 0;
+    public bool IsFinalStage(StageRef stage) => StageCount == 0 || stage.Index >= StageCount - 1;
+    public bool IsCurrent(StageRef stage) => stage == Stage;
+    internal bool SaveAtCompletion => _source?.SaveAtCompletion ?? false;
+
+    public void OnEpisodeEnded(in EpisodeSummary episode)
+    {
+        if (_controller is not null && CountsNow(episode.Stage, episode.TableVersion)) _context.Add(episode);
+    }
+
     /// <summary>Filtered by <see cref="IParameterSource.ControllerMetrics"/>; stale and pinned versions dropped.</summary>
-    public void OnMetric(Metric metric, float value, TableVersion version) => throw new NotImplementedException();
+    public void OnMetric(Metric metric, float value, TableVersion version)
+    {
+        if (_controller is null || !CountsNow(_controller.Current.Stage, version)) return;
+        if (_source?.ControllerMetrics is { } wanted && !Contains(wanted, metric)) return;
+        _context.Add(metric, value);
+    }
+
     /// <summary>
     /// After one behavior's update: records its total steps (the driver accumulates across sessions), feeds the
     /// controller and returns the new stage when it changed, else null.
     /// </summary>
-    public StageRef? AfterUpdate(string behavior, long totalSteps) => throw new NotImplementedException();
-    public Diagnostic? Pin(StageRef stage) => throw new NotImplementedException();
+    public StageRef? AfterUpdate(string behavior, long totalSteps)
+    {
+        _context.SetSteps(behavior, totalSteps);
+        if (_controller is null) return null;
+        var before = _controller.Current.Stage;
+        bool changed = _controller.OnUpdate(_context);
+        _context.Clear();
+        var after = _controller.Current.Stage;
+        if (!changed || after == before) return null;
+        RaiseStageChanged(after);
+        return after;
+    }
+
+    /// <summary>
+    /// Draws from <paramref name="stage"/>'s table under a new pinned version (a learner preview; its episodes never
+    /// count) until <see cref="StageRef.None"/> unpins. A refusal is returned, not thrown.
+    /// </summary>
+    public Diagnostic? Pin(StageRef stage)
+    {
+        if (stage.IsNone)
+        {
+            _pinned = null;
+            return null;
+        }
+        if (_source?.TableForStage(_setup, stage) is not { } table)
+            return new Diagnostic(Severity.Warning, PinRefused, "curriculum", $"There is no table to pin for stage {stage.Index}.");
+        _pinned = table.WithVersion(TableVersion.Pinned(++_pins));
+        return null;
+    }
+
     /// <summary>Raised after a stage change (the session calls <c>OnStageChanged</c> on callbacks).</summary>
     public event Action<StageRef>? StageChanged;
 
-    /// <summary>The controller, the current table and the draw stream.</summary>
-    public void Save(StateWriter w) => throw new NotImplementedException();
-    public void Load(StateReader r) => throw new NotImplementedException();
+    /// <summary>The controller (which holds the current table) and the draw stream.</summary>
+    public void Save(StateWriter w)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        _controller?.Save(w.Child("controller"));
+        _draws.Save(w.Child("draws"));
+    }
+
+    public void Load(StateReader r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        _controller?.Load(r.Child("controller"));
+        _draws.Load(r.Child("draws"));
+        _context.Clear();
+    }
 
     internal void RaiseStageChanged(StageRef stage) => StageChanged?.Invoke(stage);
+
+    bool CountsNow(StageRef stage, TableVersion version) =>
+        version.CountsForGoals && version == _controller!.Current.Version && stage == _controller.Current.Stage;
+
+    static bool Contains(IReadOnlyList<Metric> metrics, Metric metric)
+    {
+        for (int i = 0; i < metrics.Count; i++)
+            if (metrics[i].Equals(metric)) return true;
+        return false;
+    }
 }
 
 /// <summary>How a curriculum ranks models for <c>best.rlmodel</c>: furthest stage first, or reward only.</summary>

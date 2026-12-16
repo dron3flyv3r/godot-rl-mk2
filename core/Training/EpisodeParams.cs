@@ -12,12 +12,24 @@ namespace GodotRL.Training;
 /// </summary>
 public sealed class EpisodeParams
 {
-    public EpisodeParams(CurriculumDriver driver, int envs) => throw new NotImplementedException();
+    readonly CurriculumDriver _driver;
+    readonly ParamDraw[] _current;
+
+    public EpisodeParams(CurriculumDriver driver, int envs)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        ArgumentOutOfRangeException.ThrowIfNegative(envs);
+        _driver = driver;
+        _current = new ParamDraw[envs];
+        Array.Fill(_current, ParamDraw.None);
+    }
 
     /// <summary>The parameter fields; <c>Fields.Size</c> floats per draw.</summary>
-    public FieldSchema Fields => throw new NotImplementedException();
+    public FieldSchema Fields => _driver.Fields;
+
     /// <summary>The next episode of <paramref name="env"/>: values in field order into <paramref name="values"/>.</summary>
-    public ParamDraw Draw(int env, Span<float> values) => throw new NotImplementedException();
+    public ParamDraw Draw(int env, Span<float> values) => _current[env] = _driver.Draw(values);
+
     /// <summary>The draw <paramref name="env"/>'s running episode plays; <see cref="ParamDraw.None"/> before its first draw.</summary>
-    public ParamDraw Current(int env) => throw new NotImplementedException();
+    public ParamDraw Current(int env) => _current[env];
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using GodotRL.Diagnostics;
 
 namespace GodotRL.Keys;
@@ -23,8 +24,12 @@ public static class KeyIndex
     /// <paramref name="groupIfUndeclared"/> (a <c>metrics.bin</c> reader passes the header's group).
     /// Metrics built at run time (<c>param/&lt;field&gt;</c> of a curriculum, <c>game/…</c>) resolve here too.
     /// </summary>
-    public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared = MetricGroup.Game) => throw new NotImplementedException();
+    public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared = MetricGroup.Game) =>
+        Metrics.GetOrAdd(name, n => Metric.Derived(n, groupIfUndeclared, MetricFormat.Number, Reduce.Mean, null));
 
     /// <summary>The declared reward source, or an undeclared one cached by name (episode summaries off the wire, GDScript sources).</summary>
-    public static RewardSource ResolveRewardSource(string name) => throw new NotImplementedException();
+    public static RewardSource ResolveRewardSource(string name) => RewardSources.GetOrAdd(name, n => new RewardSource(n));
+
+    static readonly ConcurrentDictionary<string, Metric> Metrics = new(StringComparer.Ordinal);
+    static readonly ConcurrentDictionary<string, RewardSource> RewardSources = new(StringComparer.Ordinal);
 }

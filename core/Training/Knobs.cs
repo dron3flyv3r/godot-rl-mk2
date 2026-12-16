@@ -15,13 +15,24 @@ public abstract class KnobControl
 
 public sealed class KnobControl<T> : KnobControl where T : unmanaged, IComparable<T>
 {
-    internal KnobControl(Knob<T> knob, Func<TrainingClock, T> baseValue) => throw new NotImplementedException();
-    public override Knob Knob => throw new NotImplementedException();
-    public override bool Overridden => throw new NotImplementedException();
+    readonly Knob<T> _knob;
+    readonly Func<TrainingClock, T> _baseValue;
+    T? _override;
+
+    internal KnobControl(Knob<T> knob, Func<TrainingClock, T> baseValue)
+    {
+        _knob = knob;
+        _baseValue = baseValue;
+    }
+
+    internal TrainingClock Clock { get; set; }
+    public override Knob Knob => _knob;
+    public override bool Overridden => _override.HasValue;
     /// <summary>Override, else the base value at the last clock the set saw.</summary>
-    public T Value => throw new NotImplementedException();
+    public T Value => _override ?? _baseValue(Clock);
     /// <summary>Overrides for the rest of the run (range-checked).</summary>
-    public void Set(T value) => throw new NotImplementedException();
+    public void Set(T value) =>
+        _override = _knob.Allows(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), $"{_knob.Name} allows {_knob.Min}..{_knob.Max}.");
     /// <summary>Overrides for <paramref name="forSteps"/> steps, then the base value again.</summary>
     public void Override(T value, long forSteps) => throw new NotImplementedException();
 }

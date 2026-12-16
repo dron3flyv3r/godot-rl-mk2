@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 using GodotRL.Curriculum;
 using GodotRL.Keys;
@@ -12,8 +13,9 @@ namespace GodotRL.Bridge;
 /// <c>RLContract.Meta.GdStepper</c>) driven from C#, one <c>Call</c> per phase per tick for every GDScript agent,
 /// never one per agent. Each call returns a packed Array the GDScript side reuses; this proxy reads each column
 /// once into the stepper's typed buffers (columns by <see cref="CloseSlot"/>, <see cref="DecisionSlot"/>,
-/// <see cref="RecordSlot"/>; metric and reward source names resolved once per name through <see cref="WireKeys"/>,
-/// a metric's reduce, format and label declared with its first record).
+/// <see cref="RecordSlot"/>). A game metric's records carry the id its declaration got (its place among the
+/// declarations since <see cref="TakeOver"/>); reward source names resolve once per name through
+/// <see cref="WireKeys"/>.
 /// </summary>
 internal sealed class GdStepperProxy : IAgentGroup
 {
@@ -23,7 +25,9 @@ internal sealed class GdStepperProxy : IAgentGroup
     readonly List<GdAgentProxy?> _byIndex = new();
     readonly List<IAgent> _live = new();
     readonly List<SourceTotal> _sources = new();
-    float[] _actions = [];
+    /// <summary>The declared metrics in declaration order since the last take-over: a record's metric id indexes it.</summary>
+    readonly List<Metric?> _metricsById = new();
+    float[] _actions = new float[64];
     int _version = -1;
 
     GdStepperProxy(Node stepper) => _stepper = stepper;
@@ -31,15 +35,29 @@ internal sealed class GdStepperProxy : IAgentGroup
     /// <summary>Null when no GDScript agent has registered.</summary>
     public static GdStepperProxy? Find()
     {
+        if (s_current is not null && GodotObject.IsInstanceValid(s_current._stepper)) return s_current;
         if (!Engine.Singleton.HasMeta(RLContract.Meta.GdStepper)) return null;
         if (Engine.Singleton.GetMeta(RLContract.Meta.GdStepper).AsGodotObject() is not Node stepper || !GodotObject.IsInstanceValid(stepper))
             return null;
-        if (s_current is null || s_current._stepper != stepper) s_current = new GdStepperProxy(stepper);
-        return s_current;
+        return s_current = new GdStepperProxy(stepper);
+    }
+
+    /// <summary>The GDScript stepper's agent version (one <c>Call</c>); the agent list is re-read when it changed.</summary>
+    public int Version
+    {
+        get
+        {
+            Refresh();
+            return _version;
+        }
     }
 
     /// <summary>The C# stepper drives it from now on; the GDScript stepper stops ticking itself.</summary>
-    public void TakeOver() => _stepper.Call(RLContract.Stepper.SetDrivenExternally, true);
+    public void TakeOver()
+    {
+        _metricsById.Clear();
+        _stepper.Call(RLContract.Stepper.SetDrivenExternally, true);
+    }
 
     /// <summary>The GDScript stepper ticks itself again.</summary>
     public void GiveBack()
@@ -86,33 +104,34 @@ internal sealed class GdStepperProxy : IAgentGroup
         into.Agents.AddRange(columns[(int)DecisionSlot.Agents].AsInt32Array());
         into.Observations.AddRange(columns[(int)DecisionSlot.Observations].AsFloat32Array());
         into.Masks.AddRange(columns[(int)DecisionSlot.Masks].AsByteArray());
-        into.Stages.AddRange(columns[(int)DecisionSlot.Stages].AsInt32Array());
-        into.TableVersions.AddRange(columns[(int)DecisionSlot.TableVersions].AsInt32Array());
     }
 
-    /// <summary>Phase 2b: <c>apply_actions()</c>, actions concatenated in <c>DecisionSlot.Agents</c> order.</summary>
+    /// <summary>
+    /// Phase 2b: <c>apply_actions(values, count)</c>, actions concatenated in <c>DecisionSlot.Agents</c> order. The
+    /// array is reused and only grows; <c>count</c> says how much of it is this tick's.
+    /// </summary>
     public void ApplyActions(ReadOnlySpan<float> actions)
     {
-        if (_actions.Length != actions.Length) _actions = new float[actions.Length];
+        if (_actions.Length < actions.Length) _actions = new float[Math.Max(actions.Length, _actions.Length * 2)];
         actions.CopyTo(_actions);
-        _stepper.Call(RLContract.Stepper.ApplyActions, _actions);
+        _stepper.Call(RLContract.Stepper.ApplyActions, _actions, actions.Length);
     }
 
     /// <summary>Phase 2c: <c>end_all()</c>.</summary>
     public void EndAll() => _stepper.Call(RLContract.Stepper.EndAll);
 
-    /// <summary><c>take_records()</c>.</summary>
+    /// <summary><c>take_records()</c>: declarations first (they give the ids), then the records by metric id.</summary>
     public void TakeRecords(RecordedMetrics into)
     {
         var columns = _stepper.Call(RLContract.Stepper.TakeRecords).AsGodotArray();
         DeclareMetrics(columns);
         int[] agents = columns[(int)RecordSlot.Agents].AsInt32Array();
-        string[] names = columns[(int)RecordSlot.Metrics].AsStringArray();
+        int[] ids = columns[(int)RecordSlot.Metrics].AsInt32Array();
         float[] values = columns[(int)RecordSlot.Values].AsFloat32Array();
         int[] versions = columns[(int)RecordSlot.TableVersions].AsInt32Array();
         for (int i = 0; i < agents.Length; i++)
         {
-            if (WireKeys.Metric(names[i]) is not { } metric) continue;
+            if ((uint)ids[i] >= (uint)_metricsById.Count || _metricsById[ids[i]] is not { } metric) continue;
             into.Agents.Add(agents[i]);
             into.Metrics.Add(metric);
             into.Values.Add(values[i]);
@@ -120,15 +139,15 @@ internal sealed class GdStepperProxy : IAgentGroup
         }
     }
 
-    /// <summary>Metadata of metric names recorded for the first time (rare: once per name per take-over).</summary>
-    static void DeclareMetrics(Godot.Collections.Array columns)
+    /// <summary>Metrics declared since the last call (rare: once per name per take-over), each taking the next id.</summary>
+    void DeclareMetrics(Godot.Collections.Array columns)
     {
         if (columns[(int)RecordSlot.DeclaredMetrics].AsStringArray() is not { Length: > 0 } names) return;
         int[] reduces = columns[(int)RecordSlot.DeclaredReduces].AsInt32Array();
         int[] formats = columns[(int)RecordSlot.DeclaredFormats].AsInt32Array();
         string[] labels = columns[(int)RecordSlot.DeclaredLabels].AsStringArray();
         for (int i = 0; i < names.Length; i++)
-            WireKeys.DeclareMetric(names[i], (Reduce)reduces[i], (MetricFormat)formats[i], labels[i]);
+            _metricsById.Add(WireKeys.DeclareMetric(names[i], (Reduce)reduces[i], (MetricFormat)formats[i], labels[i]));
     }
 
     void AddEpisode(Godot.Collections.Array slots, ClosedSteps into)
@@ -143,10 +162,13 @@ internal sealed class GdStepperProxy : IAgentGroup
             (EpisodeResult)slots[(int)EpisodeSlot.Result].AsInt32(),
             new StageRef(slots[(int)EpisodeSlot.Stage].AsInt32()),
             TableVersion.FromWire(slots[(int)EpisodeSlot.TableVersion].AsInt32()),
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sources));
+            CollectionsMarshal.AsSpan(_sources));
     }
 
-    /// <summary>Re-reads the agent list when the GDScript stepper's version changed; keeps each agent's proxy.</summary>
+    /// <summary>
+    /// Re-reads the agent list when the GDScript stepper's version changed; keeps the proxy of every slot whose node
+    /// stayed and makes a new one for a slot another node took.
+    /// </summary>
     void Refresh()
     {
         int version = _stepper.Call(RLContract.Stepper.Version).AsInt32();

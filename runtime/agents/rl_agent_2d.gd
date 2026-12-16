@@ -7,7 +7,13 @@ extends Node2D
 
 const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
 
-@export var behavior: RLBehavior
+var _runtime := AgentRuntime.new(self)
+
+## The behavior this agent plays; a change reaches the runtime at once.
+@export var behavior: RLBehavior:
+	set(value):
+		behavior = value
+		_runtime.set_behavior(value)
 ## Truncate the episode after this many steps; 0 = no limit.
 @export_range(0, 100000, 1) var max_steps := 0
 ## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
@@ -20,8 +26,6 @@ const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtim
 
 ## After _on_episode_ended(), with the same summary.
 signal episode_ended(summary: RLEpisodeSummary)
-
-var _runtime := AgentRuntime.new(self)
 
 
 ## Registration with the stepper. A notification, not _ready(), so a subclass's _ready() without
@@ -37,7 +41,6 @@ func _notification(what: int) -> void:
 
 ## The one protocol member steppers and the RL facade call.
 func _rl_core() -> RefCounted:
-	_runtime.set_behavior(behavior)
 	return _runtime
 
 

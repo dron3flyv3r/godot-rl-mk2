@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Godot;
+using GodotRL.Bridge;
+using GodotRL.Diagnostics;
+using GodotRL.Seeding;
+using GodotRL.Training;
+using GodotRL.Training.Session;
+
+namespace GodotRL.Academy;
+
+/// <summary>
+/// The C# engine of the GDScript Academy (<c>RLAcademy</c>, its parent): trains the behaviors of the agents under the
+/// Academy's parent, one <c>TrainingSession</c> per behavior. Delegates to <see cref="EngineSpeed"/>,
+/// <see cref="AgentRegistry"/>, <see cref="SessionSet"/> and <see cref="RunState"/>; runs before game code (priority
+/// -1). Reads its settings from the Academy (<see cref="AcademyContract"/> property names) and treats the Academy's
+/// <see cref="RLAcademyModule"/> children as its modules. On entering the tree (before any node's <c>_ready</c>) it
+/// asks each module <see cref="RLAcademyModule.CreateRoute"/>, then calls each module's
+/// <see cref="RLAcademyModule.ConfigureRun"/> with its own <see cref="RunSetup"/>; again with fresh setups after
+/// preflight.
+/// </summary>
+public partial class AcademyRunner : Node
+{
+    /// <summary>The <c>RLBehavior</c> resource whose session finished update <paramref name="update"/>; <paramref name="reward"/> is its recent episodes' mean.</summary>
+    [Signal] public delegate void UpdateFinishedEventHandler(Resource behavior, int update, float reward);
+    [Signal] public delegate void TrainingFinishedEventHandler(Resource behavior, string runFolder);
+    [Signal] public delegate void LessonChangedEventHandler(Resource behavior, int lesson);
+
+    readonly EngineSpeed _speed = new();
+    readonly AgentRegistry _registry = new();
+    readonly RunState _runState = new();
+    readonly DiagnosticList _diagnostics = new();
+    readonly List<ModuleRun> _modules = new();
+    readonly HashSet<IAgentGroup> _driven = new();
+    readonly List<IAgentGroup> _gone = new();
+    AcademySettings _settings = AcademySettings.Default;
+    int _reported;
+    IDisposable? _speedScope;
+    SessionSet? _sessions;
+    ParamProviders? _providers;
+
+    public AcademyRunner() => ProcessPhysicsPriority = -1;
+
+    /// <summary>
+    /// The run folder (<c>&lt;runs&gt;/&lt;timestamp&gt;</c>) to resume: the modules' run state and every session's
+    /// newest checkpoint (<c>&lt;run&gt;/&lt;behavior&gt;</c>). Set before entering the tree.
+    /// </summary>
+    internal string? ResumeFrom { get; set; }
+    /// <summary>Write no run folder (tests, quick headless runs).</summary>
+    internal bool WritesNothing { get; set; }
+    internal IReadOnlyList<ModuleRun> Modules => _modules;
+    internal DiagnosticList Diagnostics => _diagnostics;
+    internal SessionSet? Sessions => _sessions;
+    internal AgentStepper? Stepper { get; private set; }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationEnterTree && !Engine.IsEditorHint()) ConfigureRun();
+    }
+
+    public override void _Ready()
+    {
+        if (Engine.IsEditorHint()) return;
+        _speedScope = _speed.Apply(_settings.TimeScale);
+        Stepper = new AgentStepper { Name = nameof(AgentStepper) };
+        Stepper.Ticked += OnTicked;
+        AddChild(Stepper);
+    }
+
+    /// <summary>Takes over every new agent group and builds sessions for new agents, only when an agent or group came or went.</summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (Stepper is null || _sessions is null || !_registry.Scan(Root)) return;
+        foreach (var group in _registry.Groups)
+            if (_driven.Add(group))
+            {
+                Stepper.Drive(group);
+                group.TakeOver();
+            }
+        StopDrivingGone();
+        foreach (var agent in _registry.Departed) Stepper.Release(agent);
+        if (_registry.Arrived.Count > 0) _sessions.Build(SessionSet.Plan(_registry.Arrived, _diagnostics), Stepper, _diagnostics);
+        Report();
+    }
+
+    /// <summary>Ends every running session (<see cref="FinishKind.StoppedByUser"/>: model, checkpoint, run.json) and restores the engine.</summary>
+    public override void _ExitTree()
+    {
+        if (Engine.IsEditorHint()) return;
+        _sessions?.Finish(new FinishReason(FinishKind.StoppedByUser, "the Academy left the tree", Name, nameof(AcademyRunner)));
+        _sessions?.Dispose();
+        _sessions = null;
+        _speedScope?.Dispose();
+        _speedScope = null;
+        _providers?.Remove();
+        foreach (var group in _driven) group.GiveBack();
+        _driven.Clear();
+        Engine.Singleton.RemoveMeta(RLContract.Meta.Seed);
+        Engine.Singleton.RemoveMeta(RLContract.Meta.Role);
+        _modules.Clear();
+    }
+
+    public void StopTraining() => _sessions?.Finish(new FinishReason(FinishKind.StoppedByUser, "stopped from the Academy", Name, nameof(AcademyRunner)));
+
+    public void RequestCheckpoint()
+    {
+        if (_sessions is null) return;
+        foreach (var session in _sessions.Sessions)
+            if (session.IsActive) session.Context.RequestCheckpoint();
+    }
+
+    public void SetTimeScale(float scale)
+    {
+        _settings = _settings with { TimeScale = scale };
+        if (_speedScope is null) return;
+        _speedScope.Dispose();
+        _speedScope = _speed.Apply(scale);
+    }
+
+    /// <summary>True once every session has ended (none were built: false).</summary>
+    public bool IsFinished() => _sessions is { Sessions.Count: > 0 } sessions && !sessions.AnyActive;
+
+    /// <summary>The Academy (the parent): its parent's subtree holds the agents it trains.</summary>
+    Node Academy => GetParent() ?? this;
+    Node Root => Academy.GetParent() ?? Academy;
+
+    /// <summary>The route first (every module asked), then each module's <c>ConfigureRun</c>, then resumed state.</summary>
+    void ConfigureRun()
+    {
+        if (_sessions is not null) return;
+        _settings = AcademySettings.Read(Academy);
+        var seeds = SeedSequence.Root(_settings.Seed);
+        Engine.Singleton.SetMeta(RLContract.Meta.Seed, _settings.Seed);
+        var modules = ModuleChildren();
+        var route = SessionSet.ResolveRoute(modules, _diagnostics);
+        Engine.Singleton.SetMeta(RLContract.Meta.Role, (int)route.Role);
+        foreach (var module in modules)
+        {
+            var setup = new RunSetup(seeds, route, isPreflight: false, _diagnostics.Under(module.Name),
+                [.. module.Behaviors], _runState.ForModule(module));
+            _modules.Add(new ModuleRun(module, setup));
+            module.ConfigureRun(setup);
+        }
+        if (ResumeFrom is { } folder) _runState.TryLoad(Path.Combine(folder, RunFolder.RunState), _diagnostics);
+        _providers = new ParamProviders(_modules, _diagnostics);
+        _providers.Install();
+        _sessions = new SessionSet(route, _modules, RunSettingsFor(seeds),
+            (behavior, runFolder) => new AcademySignals(this, behavior, runFolder));
+        Report();
+    }
+
+    RunSettings RunSettingsFor(SeedSequence seeds)
+    {
+        string? run = WritesNothing ? null
+            : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+        return new RunSettings(seeds, _settings.TotalSteps, run, ResumeFrom is not null, _runState, _settings.StopAtReward,
+            _settings.ProgressEpisodes, _settings.PrintProgress);
+    }
+
+    List<RLAcademyModule> ModuleChildren()
+    {
+        var modules = new List<RLAcademyModule>();
+        foreach (var child in Academy.GetChildren())
+            if (child is RLAcademyModule module) modules.Add(module);
+        return modules;
+    }
+
+    /// <summary>Stops ticking the groups that are no longer live (a GDScript stepper that was freed).</summary>
+    void StopDrivingGone()
+    {
+        _gone.Clear();
+        foreach (var group in _driven)
+            if (!Contains(_registry.Groups, group)) _gone.Add(group);
+        foreach (var group in _gone)
+        {
+            _driven.Remove(group);
+            Stepper!.StopDriving(group);
+        }
+    }
+
+    static bool Contains(IReadOnlyList<IAgentGroup> groups, IAgentGroup group)
+    {
+        foreach (var live in groups)
+            if (live == group) return true;
+        return false;
+    }
+
+    void OnTicked() => _sessions?.Poll();
+
+    void Report()
+    {
+        for (; _reported < _diagnostics.All.Count; _reported++) RLLog.Report(_diagnostics.All[_reported]);
+    }
+}

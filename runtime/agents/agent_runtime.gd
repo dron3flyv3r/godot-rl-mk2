@@ -17,6 +17,7 @@ const HeuristicSource := preload("res://addons/godot_rl/runtime/agents/heuristic
 const RandomSource := preload("res://addons/godot_rl/runtime/agents/random_source.gd")
 const InferenceSource := preload("res://addons/godot_rl/runtime/agents/inference_source.gd")
 const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_source.gd")
+const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 
 const NO_OBSERVATIONS := &"agent.no_observations"
 const OBSERVATION_CHANGED := &"agent.observation_changed"
@@ -286,19 +287,23 @@ func episode_reward() -> float:
 	return _ledger.episode_total
 
 
-## {"branches": [{"name", "kind", "size", "low", "high", "labels", "head"}]} from the agent's
-## RLActionSet; "head" (a head id) only when a field chose one through _rl_head_for().
+## The agent's RLActionSet as branches (SpecKeys.ActionBranch); a branch names a head only when its
+## field chose one through _rl_head_for().
 func action_spec() -> Dictionary:
-	return {"branches": action_set().schema().branches() if action_set() != null else []}
+	return {SpecKeys.ActionBranch.BRANCHES: action_set().schema().branches() if action_set() != null else []}
 
 
-## {"size", "names", "tensors": [{"name", "shape"}]} from the first collected row: the packed vector's
-## size and value names, then each tensor key in write order. Collects a row when none was yet.
+## SpecKeys.ObservationSpec, from the first collected row: the packed vector's size and value names, then
+## each tensor key in write order. Collects a row when none was yet.
 func observation_spec() -> Dictionary:
 	if _observation_size < 0:
 		_collect_observation()
 	var names := _writer.names if not _writer.names.has("") else PackedStringArray()
-	return {"size": maxi(_observation_size, 0), "names": names, "tensors": _tensor_layout}
+	return {
+		SpecKeys.ObservationSpec.SIZE: maxi(_observation_size, 0),
+		SpecKeys.ObservationSpec.NAMES: names,
+		SpecKeys.ObservationSpec.TENSORS: _tensor_layout,
+	}
 
 
 ## The current episode's draw (Contract.ParamDraw keys); empty without a curriculum.
@@ -400,7 +405,10 @@ func _lock_layout(size: int) -> void:
 	_observation_size = size
 	_writer.record_names = false
 	for key in _writer.tensor_keys:
-		_tensor_layout.append({"name": String(key.name), "shape": key.shape})
+		_tensor_layout.append({
+			SpecKeys.ObservationSpec.TENSOR_NAME: String(key.name),
+			SpecKeys.ObservationSpec.TENSOR_SHAPE: key.shape,
+		})
 
 
 ## The final observation of an ended step; zeros of the locked size when it cannot be collected.

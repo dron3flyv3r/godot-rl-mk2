@@ -1,0 +1,32 @@
+using Godot;
+using GodotRL.Discovery;
+
+namespace GodotRL.Bridge;
+
+/// <summary>
+/// Every name the GDScript Academy (<c>RLAcademy</c>, rl_academy.gd) and its C# engine (<c>AcademyRunner</c>) use to
+/// reach each other, and the agent core members the engine calls when a session ends.
+/// </summary>
+[GdMirror("res://addons/godot_rl/runtime/training/academy_contract.gd", Member = "")]
+internal static class AcademyContract
+{
+    /// <summary>The engine the Academy makes its first child.</summary>
+    public const string EngineScript = "res://addons/godot_rl/training/Academy/AcademyRunner.cs";
+
+    /// <summary>Engine methods.</summary>
+    public static readonly StringName StopTraining = "StopTraining", RequestCheckpoint = "RequestCheckpoint",
+        SetTimeScale = "SetTimeScale", IsFinished = "IsFinished";
+
+    /// <summary>Engine signals, each carrying the behavior resource first.</summary>
+    public static readonly StringName UpdateFinished = "UpdateFinished", TrainingFinished = "TrainingFinished",
+        LessonChanged = "LessonChanged";
+
+    /// <summary>Academy properties the engine reads when the run starts.</summary>
+    public static readonly StringName TotalSteps = "total_steps", TimeScale = "time_scale", Seed = "seed",
+        RunsFolder = "runs_folder", StopAtRewardEnabled = "stop_at_reward_enabled", StopAtReward = "stop_at_reward",
+        ProgressEpisodes = "progress_episodes", PrintProgress = "print_progress";
+
+    /// <summary>The model a session wrote, loaded for its agents: <c>RLModel.load_file(path)</c>.</summary>
+    public const string ModelScript = "res://addons/godot_rl/runtime/inference/rl_model.gd";
+    public static readonly StringName ModelLoadFile = "load_file", SetModelOverride = "set_model_override";
+}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
+using GodotRL.Actions;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
 using GodotRL.Training;
@@ -17,7 +18,9 @@ namespace GodotRL.Bridge;
 /// group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
 /// <see cref="IAgentSink.Decide"/>, each group's action rows back through <c>ApplyActions</c>; every group's
 /// <c>EndAll</c>; every group's <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>.
-/// Each group's entries are read from the span it appended (counts before and after its call).
+/// Each group's entries are read from the span it appended (counts before and after its call). A row of an agent
+/// nobody claimed is skipped by that agent's own widths (and its action row is zeros), so the rows after it stay
+/// aligned.
 /// </summary>
 internal sealed partial class AgentStepper : Node
 {
@@ -38,6 +41,8 @@ internal sealed partial class AgentStepper : Node
     readonly List<RequestSpan> _requestSpans = new();
     readonly List<(int First, int End)> _recordSpans = new();
     readonly List<RequestRow> _requestRows = new();
+    /// <summary>The row widths of unclaimed agents whose rows arrived anyway, by their own specs.</summary>
+    readonly Dictionary<IAgent, AgentShape> _strayShapes = new();
     float[] _actions = new float[64];
 
     public AgentStepper() => ProcessPhysicsPriority = Priority;
@@ -47,7 +52,7 @@ internal sealed partial class AgentStepper : Node
 
     /// <summary>The claimed agents, in claim order.</summary>
     public IReadOnlyList<IAgent> Agents => _agents;
-    /// <summary>The groups this stepper ticks, in the order they were added (driven, or of a claimed agent).</summary>
+    /// <summary>The groups this stepper ticks, in the order they were added (<see cref="Drive"/>).</summary>
     public IReadOnlyList<IAgentGroup> Groups => _groups;
 
     /// <summary>Ticks <paramref name="group"/> from now on, also its agents nobody claimed (they act locally).</summary>
@@ -56,34 +61,44 @@ internal sealed partial class AgentStepper : Node
         if (!_groups.Contains(group)) _groups.Add(group);
     }
 
+    /// <summary>Stops ticking <paramref name="group"/> (it left); its claimed agents are released.</summary>
+    public void StopDriving(IAgentGroup group)
+    {
+        if (!_groups.Remove(group)) return;
+        for (int i = _agents.Count - 1; i >= 0; i--)
+            if (_agents[i].Group == group) Release(_agents[i]);
+    }
+
     /// <summary>
     /// <paramref name="agent"/> is decided by <paramref name="sink"/> from now on: it becomes external and gets the
-    /// sink's lowest free agent id. Every agent of one sink must have the same shape.
+    /// sink's lowest free agent id. Its group must be driven (<see cref="Drive"/>) for its rows to arrive. Its rows have
+    /// the sink's <see cref="IAgentSink.Shape"/>; an agent whose observation is another size is refused (reported once).
     /// </summary>
     public void Claim(IAgent agent, IAgentSink sink)
     {
         if (_claims.ContainsKey(agent)) return;
-        var shape = AgentShape.Of(agent.Observation, agent.Actions);
+        var shape = sink.Shape;
+        if (agent.Observation.TotalSize != shape.ObservationWidth)
+        {
+            RLLog.ErrorOnce(ShapeDiffers,
+                $"It observes {agent.Observation.TotalSize} values; its behavior's rows have {shape.ObservationWidth}.", agent.Body.GetPath());
+            return;
+        }
         if (!_sinks.TryGetValue(sink, out var state))
         {
             state = new SinkState(sink, new DecisionRows(shape));
             _sinks[sink] = state;
             _sinkOrder.Add(state);
         }
-        else if (state.Rows.Shape != shape)
-        {
-            RLLog.ErrorOnce(ShapeDiffers, $"Its rows are {shape}; the other agents of its behavior have {state.Rows.Shape}.",
-                agent.Body.GetPath());
-            return;
-        }
+        _strayShapes.Remove(agent);
         _claims[agent] = new Membership(state, state.Join(agent), shape);
         _agents.Add(agent);
-        Drive(agent.Group);
         agent.IsExternal = true;
     }
 
     public void Release(IAgent agent)
     {
+        _strayShapes.Remove(agent);
         if (!_claims.Remove(agent, out var claim)) return;
         claim.State.Leave(claim.Id);
         claim.State.Sink.Departed(claim.Id);
@@ -93,6 +108,13 @@ internal sealed partial class AgentStepper : Node
 
     /// <summary>The sink's id of a claimed agent; -1 when unclaimed.</summary>
     public int IdOf(IAgent agent) => _claims.TryGetValue(agent, out var claim) ? claim.Id : -1;
+
+    /// <summary>Adds the agents <paramref name="sink"/> decides to <paramref name="into"/>, in claim order.</summary>
+    public void AgentsOf(IAgentSink sink, List<IAgent> into)
+    {
+        foreach (var agent in _agents)
+            if (_claims[agent].State.Sink == sink) into.Add(agent);
+    }
 
     public override void _PhysicsProcess(double delta) => Tick();
 
@@ -129,9 +151,10 @@ internal sealed partial class AgentStepper : Node
         for (int i = span.First; i < span.End; i++)
         {
             var outcome = _closed.Outcomes[i];
-            if (ClaimOf(group, _closed.Agents[i]) is not { } claim) return;
-            int width = outcome == StepOutcome.Continued ? 0 : claim.Shape.ObservationWidth;
-            claim.State.Sink.StepClosed(claim.Id, _closed.Rewards[i], outcome, finals.Slice(final, width));
+            var claim = ClaimOf(group, _closed.Agents[i]);
+            if ((claim?.Shape ?? StrayShape(group, _closed.Agents[i])) is not { } shape) break;
+            int width = outcome == StepOutcome.Continued ? 0 : shape.ObservationWidth;
+            claim?.State.Sink.StepClosed(claim.Id, _closed.Rewards[i], outcome, finals.Slice(final, width));
             final += width;
         }
         for (int e = span.FirstEpisode; e < span.EndEpisode; e++)
@@ -165,14 +188,23 @@ internal sealed partial class AgentStepper : Node
             int observation = span.FirstObservation, mask = span.FirstMask;
             for (int i = span.First; i < span.End; i++)
             {
-                if (ClaimOf(_groups[g], _requests.Agents[i]) is not { } claim)
+                AgentShape shape;
+                if (ClaimOf(_groups[g], _requests.Agents[i]) is { } claim)
+                {
+                    shape = claim.Shape;
+                    _requestRows.Add(new RequestRow(claim.State, claim.State.Rows.Count, shape.ActionWidth));
+                    claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth));
+                }
+                else if (StrayShape(_groups[g], _requests.Agents[i]) is { } stray)
+                {
+                    shape = stray;
+                    _requestRows.Add(new RequestRow(null, 0, shape.ActionWidth));
+                }
+                else
                 {
                     for (; i < span.End; i++) _requestRows.Add(default);
                     break;
                 }
-                var shape = claim.Shape;
-                _requestRows.Add(new RequestRow(claim.State, claim.State.Rows.Count));
-                claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth));
                 observation += shape.ObservationWidth;
                 mask += shape.MaskWidth;
             }
@@ -189,11 +221,12 @@ internal sealed partial class AgentStepper : Node
             int length = 0;
             for (int i = span.First; i < span.End; i++)
             {
-                if (_requestRows[i].State is not { } state) continue;
-                var row = state.Rows.Action(_requestRows[i].Row);
-                if (length + row.Length > _actions.Length) Array.Resize(ref _actions, Math.Max(_actions.Length * 2, length + row.Length));
-                row.CopyTo(_actions.AsSpan(length));
-                length += row.Length;
+                var request = _requestRows[i];
+                if (length + request.Width > _actions.Length) Array.Resize(ref _actions, Math.Max(_actions.Length * 2, length + request.Width));
+                var row = _actions.AsSpan(length, request.Width);
+                if (request.State is { } state) state.Rows.Action(request.Row).CopyTo(row);
+                else row.Clear();
+                length += request.Width;
             }
             _groups[g].ApplyActions(_actions.AsSpan(0, length));
         }
@@ -215,6 +248,7 @@ internal sealed partial class AgentStepper : Node
                     claim.State.Sink.Record(_records.Metrics[i], _records.Values[i], TableVersion.FromWire(_records.TableVersions[i]));
     }
 
+    /// <summary>The claim of the agent at <paramref name="groupIndex"/>; null (reported once) when nobody claimed it.</summary>
     Membership? ClaimOf(IAgentGroup group, int groupIndex)
     {
         if (group.AgentAt(groupIndex) is { } agent && _claims.TryGetValue(agent, out var claim)) return claim;
@@ -223,13 +257,26 @@ internal sealed partial class AgentStepper : Node
         return null;
     }
 
+    /// <summary>
+    /// The row widths of an unclaimed agent, by its own specs (default heads); null when the group has no agent at
+    /// <paramref name="groupIndex"/>, so its widths, and those of every row after it, are unknown.
+    /// </summary>
+    AgentShape? StrayShape(IAgentGroup group, int groupIndex)
+    {
+        if (group.AgentAt(groupIndex) is not { } agent) return null;
+        if (_strayShapes.TryGetValue(agent, out var shape)) return shape;
+        var layout = agent.Actions.ResolveHeads(HeadCaps.None, new DiagnosticList()).Layout;
+        return _strayShapes[agent] = AgentShape.Of(agent.Observation, layout);
+    }
+
     /// <summary>A group's closed steps [First, End) with their first final observation value, and its episodes.</summary>
     readonly record struct CloseSpan(int First, int End, int FirstFinal, int FirstEpisode, int EndEpisode);
 
     /// <summary>A group's decision requests [First, End) with their first observation value and mask byte.</summary>
     readonly record struct RequestSpan(int First, int End, int FirstObservation, int FirstMask);
 
-    readonly record struct RequestRow(SinkState? State, int Row);
+    /// <summary>A decision request's action row: row <paramref name="Row"/> of a sink's rows, or zeros without a sink.</summary>
+    readonly record struct RequestRow(SinkState? State, int Row, int Width);
 
     sealed record Membership(SinkState State, int Id, AgentShape Shape);
 

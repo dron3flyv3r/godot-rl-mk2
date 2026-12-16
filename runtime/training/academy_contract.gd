@@ -1,0 +1,35 @@
+extends RefCounted
+## Every name the GDScript Academy (rl_academy.gd) and its C# engine use to reach each other, and the agent
+## core members the engine calls when a session ends. runtime_cs/Bridge/AcademyContract.cs holds the same
+## names. Preloaded, no class_name.
+
+## The engine the Academy makes its first child (.NET builds only).
+const ENGINE_SCRIPT := "res://addons/godot_rl/training/Academy/AcademyRunner.cs"
+
+## Engine methods.
+const STOP_TRAINING := &"StopTraining"
+const REQUEST_CHECKPOINT := &"RequestCheckpoint"
+const SET_TIME_SCALE := &"SetTimeScale"
+## True once every session of the run has ended.
+const IS_FINISHED := &"IsFinished"
+
+## Engine signals, each carrying the behavior resource first.
+const UPDATE_FINISHED := &"UpdateFinished"
+const TRAINING_FINISHED := &"TrainingFinished"
+const LESSON_CHANGED := &"LessonChanged"
+
+## Academy properties the engine reads when the run starts.
+const TOTAL_STEPS := &"total_steps"
+const TIME_SCALE := &"time_scale"
+const SEED := &"seed"
+const RUNS_FOLDER := &"runs_folder"
+const STOP_AT_REWARD_ENABLED := &"stop_at_reward_enabled"
+const STOP_AT_REWARD := &"stop_at_reward"
+const PROGRESS_EPISODES := &"progress_episodes"
+const PRINT_PROGRESS := &"print_progress"
+
+## When a session ends, its agents play the model it wrote: RLModel.load_file(path), then the agent
+## core's set_model_override(model).
+const MODEL_SCRIPT := "res://addons/godot_rl/runtime/inference/rl_model.gd"
+const MODEL_LOAD_FILE := &"load_file"
+const SET_MODEL_OVERRIDE := &"set_model_override"

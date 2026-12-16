@@ -3,6 +3,8 @@ extends RefCounted
 ## Twin of GodotRL.Fields.FieldSlot: one typed script field of an action set or parameter set. A
 ## field without a finite range has low = -INF or high = INF.
 
+const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
+
 var name: StringName
 var label: String
 ## An object from value_kinds.gd; kind.id is the catalog id.
@@ -40,19 +42,19 @@ func index_of_choice(value: int) -> int:
 	return choice_values.find(value)
 
 
-## The action-spec branch: {"name", "kind", "size", "low", "high", "labels", "head"}; "head" only when
-## the field chose one.
+## The action-spec branch (SpecKeys.ActionBranch keys): name, kind, size, then labels (discrete) or
+## low and high (continuous); the head only when the field chose one.
 func to_branch() -> Dictionary:
-	var branch := {"name": String(name)}
+	var branch := {SpecKeys.ActionBranch.NAME: String(name)}
 	if space_discrete:
-		branch["kind"] = "discrete"
-		branch["size"] = choices
-		branch["labels"] = labels
+		branch[SpecKeys.ActionBranch.KIND] = SpecKeys.ActionBranch.DISCRETE
+		branch[SpecKeys.ActionBranch.SIZE] = choices
+		branch[SpecKeys.ActionBranch.LABELS] = labels
 	else:
-		branch["kind"] = "continuous"
-		branch["size"] = size
-		branch["low"] = low
-		branch["high"] = high
+		branch[SpecKeys.ActionBranch.KIND] = SpecKeys.ActionBranch.CONTINUOUS
+		branch[SpecKeys.ActionBranch.SIZE] = size
+		branch[SpecKeys.ActionBranch.LOW] = low
+		branch[SpecKeys.ActionBranch.HIGH] = high
 	if not head.is_empty():
-		branch["head"] = String(head)
+		branch[SpecKeys.ActionBranch.HEAD] = String(head)
 	return branch

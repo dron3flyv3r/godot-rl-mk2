@@ -1,8 +1,8 @@
 using System;
-using GodotRL.Actions;
 using GodotRL.Config;
 using GodotRL.Data;
 using GodotRL.Keys;
+using GodotRL.Optim;
 using GodotRL.Tensors;
 using GodotRL.Training;
 
@@ -47,17 +47,96 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
     public static readonly Metric ClipFraction = new("train/clip_fraction", MetricGroup.Learning, MetricFormat.Percent);
     public static readonly Metric EarlyStopEpoch = new("train/early_stop_epoch", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
 
-    public Ppo(PpoConfig config, AlgorithmSetup setup) : base(config) => throw new NotImplementedException();
+    /// <summary>Early stop when an epoch's mean approximate KL passes this many times <c>TargetKl</c>.</summary>
+    public const float KlStopFactor = 1.5f;
 
-    protected override Rollout CreateStore(StoreSpec spec) => throw new NotImplementedException();
-    protected override void OnTruncated(in TruncatedSteps steps) => throw new NotImplementedException();
-    protected override void Prepare(StepLog log) => throw new NotImplementedException();
-    protected override void Update(Rollout data, UpdateContext ctx) => throw new NotImplementedException();
+    readonly GaeAdvantages _gae;
+    readonly Optimizer _optimizer;
+    readonly LossGroup _policyLoss;
+    readonly LossGroup _valueLoss;
+    readonly ISampler<ExperienceStore> _minibatches;
+
+    public Ppo(PpoConfig config, AlgorithmSetup setup) : base(config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(setup);
+        _gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
+        setup.Knob(ClipRange, config.ClipRange);
+        setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
+        _optimizer = setup.Optimizer("adam", config.Optimizer, setup.Policy.Parameters());
+        _policyLoss = setup.LossGroup(LossGroupKey.Policy, new PpoPolicyLoss(), new EntropyBonus());
+        _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
+        _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
+    }
+
+    protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);
+    protected override void OnTruncated(in TruncatedSteps steps) => _gae.OnTruncated(steps);
+    protected override void Prepare(StepLog log) => _gae.Prepare(log);
+
+    /// <summary>
+    /// Epochs of minibatches, one joint step each; a one-row minibatch is skipped when the rollout has more rows
+    /// (its advantage cannot be standardized). Approximate KL <c>mean((r − 1) − log r)</c> and the clip fraction
+    /// come from the ratios each step was taken with, accumulated in double.
+    /// </summary>
+    protected override void Update(Rollout data, UpdateContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(ctx);
+        float clip = ctx.Value(ClipRange);
+        int epochs = 0;
+        while (epochs < Config.Epochs)
+        {
+            double epochKl = 0;
+            int epochBatches = 0;
+            foreach (var batch in ctx.Batches(data, _minibatches))
+            {
+                if (batch.Rows < 2 && data.Count >= 2) continue;
+                ctx.Step(_policyLoss.Sum(batch, ctx) + _valueLoss.Sum(batch, ctx), _optimizer);
+                var (kl, clipped) = RatioStatistics(batch, clip);
+                ctx.Record(ApproxKl, kl);
+                ctx.Record(ClipFraction, clipped);
+                epochKl += kl;
+                epochBatches++;
+            }
+            epochs++;
+            if (Config.TargetKl is { } target && epochBatches > 0 && epochKl / epochBatches > KlStopFactor * target)
+            {
+                ctx.Stop("approx_kl");
+                break;
+            }
+        }
+        ctx.Record(EarlyStopEpoch, epochs);
+        ctx.Record(Std.Metrics.ExplainedVariance, _gae.ExplainedVariance(data.Steps));
+    }
+
+    internal static (float Kl, float ClipFraction) RatioStatistics(LossBatch batch, float clip)
+    {
+        var ratio = batch.Get(LossValues.Ratio).Read();
+        var logRatio = batch.Get(LossValues.LogRatio).Read();
+        double kl = 0, clipped = 0;
+        for (int i = 0; i < batch.Rows; i++)
+        {
+            kl += (ratio[i] - 1f) - logRatio[i];
+            if (Math.Abs(ratio[i] - 1f) > clip) clipped++;
+        }
+        return ((float)(kl / batch.Rows), (float)(clipped / batch.Rows));
+    }
 }
 
-/// <summary><c>-mean(min(r·A, clip(r, 1-ε, 1+ε)·A))</c> with standardized advantages; records KL and clip fraction.</summary>
+/// <summary>
+/// <c>-mean(min(r·A, clip(r, 1-ε, 1+ε)·A))</c> with standardized advantages, ε the live <see cref="Ppo.ClipRange"/>.
+/// PPO records the approximate KL and the clip fraction of the same ratios.
+/// </summary>
 public sealed class PpoPolicyLoss : LossTerm
 {
     public override Metric Metric => Std.Metrics.PolicyLoss;
-    public override Tensor Compute(LossBatch b) => throw new NotImplementedException();
+
+    public override Tensor Compute(LossBatch b)
+    {
+        ArgumentNullException.ThrowIfNull(b);
+        float clip = b.Value(Ppo.ClipRange);
+        var ratio = b.Get(LossValues.Ratio);
+        var advantages = b.Get(LossValues.StandardizedAdvantage);
+        return -(ratio * advantages).Minimum(ratio.Clamp(1f - clip, 1f + clip) * advantages).Mean();
+    }
 }

@@ -1,0 +1,20 @@
+@tool
+class_name RLCurriculumRule
+extends RLSceneCheckRule
+## One passed line per behavior that trains under a curriculum: how many lessons it has.
+
+const SUMMARY := &"scene_check.curriculum"
+
+
+func order() -> int:
+	return 40
+
+
+func finish(status: RefCounted, check: SceneCheck) -> void:
+	if status == null:
+		return
+	for session in status.sessions:
+		var lessons: int = (session.section(RLRunProgress) as RLRunProgress).lessons
+		if lessons > 0:
+			check.add(RLDiagnostic.make(RLDiagnostic.Severity.INFO, SUMMARY, session.behavior,
+					"%s: curriculum with %d lesson%s" % [session.behavior, lessons, "" if lessons == 1 else "s"]))

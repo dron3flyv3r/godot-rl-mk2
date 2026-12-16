@@ -1,9 +1,11 @@
 using System;
-using System.Collections.Generic;
+using GodotRL.Config;
 using GodotRL.Curriculum;
+using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Keys;
-using GodotRL.Seeding;
+using GodotRL.Models;
+using GodotRL.State;
 using GodotRL.Training.Session;
 
 namespace GodotRL.Training;
@@ -42,6 +44,10 @@ public sealed record SessionOptions
 /// <summary>
 /// One behavior's run: a state machine with one after-update sequence (<see cref="EndUpdate"/>) and one finish
 /// sequence (<see cref="Finish"/>). Every driver (TrainingLoop, the Academy) goes through it.
+/// <para>States: <c>Created</c> → <see cref="BeginPreflight"/> → <c>Preflight</c> (a throwaway run: its own trainer
+/// from <c>Seeds.Spawn("preflight")</c>, no folder, callback errors collected) → <see cref="Begin"/> → <c>Running</c>
+/// (a fresh run); <see cref="Finish"/> ends in <c>Finished</c> or <c>Failed</c> by the reason's status, once. A factory
+/// that throws, or two callbacks answering one exclusive contract, leave the session <c>Failed</c> from the start.</para>
 /// <para>Ranking: <see cref="SessionOptions.Ranking"/>, else the one callback implementing
 /// <see cref="IProgressRanking"/> (two is <see cref="CallbackList.ExclusiveConflict"/>), else
 /// <c>DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.</para>
@@ -54,69 +60,411 @@ public sealed record SessionOptions
 /// </summary>
 public sealed class TrainingSession : IDisposable
 {
-    public TrainingSession(TrainerContext context, ITrainerFactory factory, SessionOptions options, CallbackList callbacks) =>
-        throw new NotImplementedException();
+    static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
-    public SessionState State => throw new NotImplementedException();
+    readonly TrainerContext _trainerContext;
+    readonly ITrainerFactory _factory;
+    readonly Action<StageRef> _onStageChanged;
+    readonly Func<ModelFile> _exportLayers;
+    SessionRun? _run;
+    StageRef _stage = StageRef.None;
+    StageRef? _stageDuringUpdate;
+    bool _updating;
+    bool _listening;
+    bool _finishing;
+
+    public TrainingSession(TrainerContext context, ITrainerFactory factory, SessionOptions options, CallbackList callbacks)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(callbacks);
+        _trainerContext = context;
+        _factory = factory;
+        Options = options;
+        Callbacks = callbacks;
+        Context = new TrainingContext(this);
+        _onStageChanged = OnStageChanged;
+        _exportLayers = () => Trainer!.Export();
+
+        var problems = new DiagnosticList();
+        callbacks.Check(problems);
+        Ranking = options.Ranking ?? callbacks.First<IProgressRanking>() ?? new DefaultRanking(byStage: options.Curriculum?.StageCount > 0);
+        if (problems.HasErrors)
+        {
+            FailAtStart(new FinishReason(FinishKind.Failed, problems.ToString()));
+            return;
+        }
+        _run = TryBuildRun(context.Seeds, preflight: false);
+    }
+
+    public SessionState State { get; private set; }
     public bool IsActive => State is SessionState.Preflight or SessionState.Running;
-    public SessionOptions Options => throw new NotImplementedException();
-    public FinishReason? Finished => throw new NotImplementedException();
+    public SessionOptions Options { get; }
+    public FinishReason? Finished { get; private set; }
     /// <summary>Null only when the factory failed (<see cref="SessionState.Failed"/>).</summary>
-    public ITrainer? Trainer => throw new NotImplementedException();
-    public TrainedPolicy Policy => throw new NotImplementedException();
-    public TrainingContext Context => throw new NotImplementedException();
-    public IProgressRanking Ranking => throw new NotImplementedException();
+    public ITrainer? Trainer => _run?.Trainer;
+    public TrainedPolicy Policy => _run?.Policy ?? throw new InvalidOperationException("The session has no trainer: " + Finished?.Describe());
+    public TrainingContext Context { get; }
+    public IProgressRanking Ranking { get; }
 
-    public void BeginPreflight() => throw new NotImplementedException();
-    public void Begin() => throw new NotImplementedException();
+    internal CallbackList Callbacks { get; }
+    internal string Behavior => _trainerContext.Behavior;
+    internal TrainerContext TrainerContext => _trainerContext;
+    internal bool IsPreflight => _run?.IsPreflight ?? false;
+    internal TimeSpan Elapsed => _run?.Elapsed ?? TimeSpan.Zero;
+    internal TrainingClock Clock => new(Trainer?.TotalSteps ?? 0, Options.TotalSteps, Trainer?.UpdateCount ?? 0);
+    internal EpisodeWindow ProgressWindow => Run.Progress;
+    internal ProgressReading? LastProgress => _run?.LastProgress;
+    internal ProgressReading? BestProgress => _run?.Best.Best;
+    /// <summary>The run's saved parts: <c>trainer</c>, <c>session</c>, <c>curriculum</c> (when saved here), <c>callbacks/…</c>.</summary>
+    internal StateTree StateTree => Run.State;
+    /// <summary>The last update's frame (empty before the first update).</summary>
+    internal MetricFrame LastFrame => Run.Frame;
+
+    SessionRun Run => _run ?? throw new InvalidOperationException("The session has no trainer: " + Finished?.Describe());
+    CurriculumDriver? Curriculum => Options.Curriculum;
+
+    public void BeginPreflight()
+    {
+        if (State != SessionState.Created) throw new InvalidOperationException($"Preflight starts from Created, not {State}.");
+        _run!.Dispose();
+        _run = TryBuildRun(_trainerContext.Seeds.Spawn("preflight"), preflight: true);
+        if (_run is null) return;
+        State = SessionState.Preflight;
+        _run.StartClocks();
+        Callbacks.TrainingStarted(Context);
+    }
+
+    public void Begin()
+    {
+        if (State == SessionState.Preflight)
+        {
+            _run!.Dispose();
+            _run = TryBuildRun(_trainerContext.Seeds, preflight: false);
+            if (_run is null) return;
+        }
+        else if (State != SessionState.Created) throw new InvalidOperationException($"A run begins from Created or Preflight, not {State}.");
+
+        State = SessionState.Running;
+        if (Options.Folder is { IsResumed: true } && !Resume()) return;
+        _stage = Curriculum?.Stage ?? StageRef.None;
+        if (Curriculum is not null)
+        {
+            Curriculum.StageChanged += _onStageChanged;
+            _listening = true;
+        }
+        Options.Folder?.WriteRunJson(RunStatus.Running);
+        _run!.StartClocks();
+        Callbacks.TrainingStarted(Context);
+    }
+
     /// <summary>BeforeUpdate callbacks; false if the run ended.</summary>
-    public bool TryBeginUpdate() => throw new NotImplementedException();
+    public bool TryBeginUpdate()
+    {
+        if (!IsActive) return false;
+        Callbacks.BeforeUpdate(Context);
+        if (!IsActive) return false;
+        Run.Speed.Pause();
+        _updating = true;
+        return true;
+    }
+
     /// <summary>
     /// 1 progress candidate, 2 curriculum <c>AfterUpdate</c> (and its stage-change effects), 3 speed + metric
     /// frame (non-finite → Diverged), 4 <c>OnMetrics</c>, 5 run folder, 6 <c>AfterUpdate</c>, 7 progress,
-    /// 8 budget, 9 evaluation, 10 checkpoint.
+    /// 8 budget, 9 evaluation, 10 checkpoint. Returns after any step that ended the run.
     /// </summary>
-    public void EndUpdate(in UpdateInfo info) => throw new NotImplementedException();
+    public void EndUpdate(in UpdateInfo info)
+    {
+        _updating = false;
+        if (!IsActive) return;
+        var run = Run;
+        if (_stageDuringUpdate is { } changedMeanwhile)
+        {
+            _stageDuringUpdate = null;
+            ApplyStageChange(changedMeanwhile);
+        }
+
+        ProgressReading? candidate = Options.EvaluateEvery is null && run.Progress.Full
+            ? new ProgressReading(run.Progress.MeanReward, _stage, FromEvaluation: false)
+            : null;
+
+        if (Curriculum is not null && !run.IsPreflight) Curriculum.AfterUpdate(Behavior, info.TotalSteps);
+        if (!IsActive) return;
+
+        var frame = FillFrame(run, info);
+        if (FirstNonFinite(frame) is { } diverged)
+        {
+            Finish(new FinishReason(FinishKind.Diverged, $"{diverged.Metric.Name} is {diverged.Value}"));
+            return;
+        }
+
+        run.Metrics?.OnMetrics(frame, Context);
+        Callbacks.Metrics(frame, Context);
+        if (!IsActive) return;
+
+        if (Options.Folder is { } folder && !run.IsPreflight)
+        {
+            folder.WriteModel(RunFolder.Model, run.Trainer.Export(ModelLevel.Final));
+            folder.WriteRunJson(RunStatus.Running);
+        }
+
+        Callbacks.AfterUpdate(info, Context);
+        if (!IsActive) return;
+
+        if (candidate is { } reading) Progress(reading);
+        if (!IsActive) return;
+
+        if (Options.TotalSteps is { } budget && info.TotalSteps >= budget)
+            RequestFinish(new FinishReason(FinishKind.Completed, $"reached {budget:N0} steps"));
+        if (!IsActive) return;
+
+        if (Options is { EvaluateEvery: { } every, Evaluation: { } evaluation } && every > 0 && info.Update % every == 0 && !run.IsPreflight)
+            evaluation.Start(run.Trainer.Snapshot(), Options.EvaluationEpisodes);
+
+        if (run.CheckpointRequested) WriteCheckpoint(info.Update);
+        run.Speed.Resume();
+    }
+
     /// <summary><see cref="TryBeginUpdate"/>, <c>Trainer.Update</c>, <see cref="EndUpdate"/>.</summary>
-    public void UpdateNow() => throw new NotImplementedException();
+    public void UpdateNow()
+    {
+        if (!TryBeginUpdate()) return;
+        UpdateInfo info;
+        try
+        {
+            info = Run.Trainer.Update();
+        }
+        catch (Exception e)
+        {
+            _updating = false;
+            Finish(new FinishReason(FinishKind.Failed, $"the update threw {e.GetType().Name}: {e.Message}", ByType: Run.Trainer.GetType().Name));
+            return;
+        }
+        EndUpdate(info);
+    }
+
     /// <summary><see cref="UpdateNow"/> when the trainer is ready.</summary>
-    public void UpdateIfReady() => throw new NotImplementedException();
-    public void OnEpisodeEnded(in EpisodeSummary episode) => throw new NotImplementedException();
+    public void UpdateIfReady()
+    {
+        if (IsActive && Run.Trainer.ReadyToUpdate) UpdateNow();
+    }
+
+    public void OnEpisodeEnded(in EpisodeSummary episode)
+    {
+        if (!IsActive) return;
+        var run = Run;
+        run.AddEpisode(episode, CountsForProgress(episode));
+        if (Curriculum is not null && !run.IsPreflight) Curriculum.OnEpisodeEnded(episode);
+        run.Metrics?.OnEpisodeEnded(episode, Context);
+        Callbacks.EpisodeEnded(episode, Context);
+    }
+
     /// <summary>A game metric from an agent whose draw had <paramref name="version"/>.</summary>
-    public void Record(Metric metric, float value, TableVersion version) => throw new NotImplementedException();
-    public void OnEvaluated(in EvaluationResult result) => throw new NotImplementedException();
-    public void Poll() => throw new NotImplementedException();
+    public void Record(Metric metric, float value, TableVersion version)
+    {
+        if (!IsActive) return;
+        Run.Game.Record(metric, value, version);
+        if (Curriculum is not null && !Run.IsPreflight) Curriculum.OnMetric(metric, value, version);
+    }
+
+    /// <summary>An evaluation's result is a progress reading; an empty one is a refusal, logged once.</summary>
+    public void OnEvaluated(in EvaluationResult result)
+    {
+        if (!IsActive) return;
+        if (result.Episodes == 0)
+        {
+            RLLog.WarnOnce(EvaluationRefused, "The evaluation runner played no episodes; progress comes from the next evaluation.", Behavior);
+            return;
+        }
+        Progress(new ProgressReading(result.MeanReward, _stage, FromEvaluation: true));
+    }
+
+    public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused");
+
+    /// <summary>Module messages every call; <c>OnPoll</c> about once a second of wall time, never during an update.</summary>
+    public void Poll()
+    {
+        if (!IsActive) return;
+        Context.Messages.Poll();
+        var run = Run;
+        if (_updating || run.LastPoll is { } last && run.Elapsed - last < PollInterval) return;
+        run.LastPoll = run.Elapsed;
+        Callbacks.Poll(Context);
+    }
+
     /// <summary>The one transition to an end state. No-op once ended.</summary>
-    public void Finish(FinishReason reason) => throw new NotImplementedException();
+    public void Finish(FinishReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        if (State is SessionState.Finished or SessionState.Failed || _finishing) return;
+        _finishing = true;
+        bool wasRunning = State == SessionState.Running;
+        Options.Evaluation?.Cancel();
+        StopListening();
+        if (wasRunning && reason.Status != RunStatus.Failed && Options.Folder is { } folder && _run is { } run)
+        {
+            folder.WriteModel(RunFolder.Model, run.Trainer.Export(ModelLevel.Final));
+            WriteCheckpoint(run.Trainer.UpdateCount);
+        }
+        State = reason.Status == RunStatus.Failed ? SessionState.Failed : SessionState.Finished;
+        Finished = reason;
+        if (!IsPreflight) Options.Folder?.WriteRunJson(reason.Status, reason);
+        _run?.Metrics?.Dispose();
+        if (_run is not null) Callbacks.Finished(reason, Context);
+        RaiseEnded();
+    }
+
     public event Action<TrainingSession>? Ended;
 
     void RaiseEnded() => Ended?.Invoke(this);
 
-    public void Dispose() => throw new NotImplementedException();
-}
+    public void Dispose()
+    {
+        StopListening();
+        _run?.Dispose();
+    }
 
-/// <summary>
-/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). With
-/// <c>SessionOptions.Curriculum</c> set, the loop makes an <see cref="EpisodeParams"/> over the driver, hands it to
-/// <see cref="IVectorEnv.UseParams"/> before the first reset, tags each ended episode with its draw, and routes
-/// game metrics and the after-update hook through the session as the Academy does; curriculum controllers are
-/// testable in pure C# against a fake env.
-/// </summary>
-public sealed class TrainingLoop
-{
-    public TrainingLoop(IVectorEnv env, TrainingSession session) => throw new NotImplementedException();
-    public TrainingLoop(IVectorEnv env, IDecider decider, SeedSequence seeds) => throw new NotImplementedException();
+    // ---- Requests from callbacks ---------------------------------------------------------------------------------
 
-    public long Steps => throw new NotImplementedException();
-    public EpisodeWindow Episodes => throw new NotImplementedException();
-    /// <summary>False once the session ended.</summary>
-    public bool Step() => throw new NotImplementedException();
+    /// <summary>
+    /// <c>ctx.Finish</c>: a note in preflight; with <see cref="SessionOptions.KeepTrainingAfterGoal"/> a reached goal
+    /// (<c>Completed</c>, <c>StopCondition</c>) is logged once per kind and callback and training goes on.
+    /// </summary>
+    internal void RequestFinish(FinishReason reason)
+    {
+        if (!IsActive) return;
+        if (IsPreflight)
+        {
+            Callbacks.Collected.Info(FinishNote, reason.By ?? Behavior, "would have finished: " + reason.Describe());
+            return;
+        }
+        if (Options.KeepTrainingAfterGoal && reason.Kind is FinishKind.Completed or FinishKind.StopCondition)
+        {
+            if (Run.NotedGoals.Add((reason.Kind, reason.By)))
+                RLLog.Info($"\"{Behavior}\" reached a goal and keeps training: {reason.Describe()}");
+            return;
+        }
+        Finish(reason);
+    }
 
-    /// <summary><paramref name="totalSteps"/>: null = until a callback finishes the run.</summary>
-    public static TrainResult Run(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
-        IEnumerable<TrainingCallback>? callbacks = null, SessionOptions? options = null, long seed = 0) =>
-        throw new NotImplementedException();
+    public static readonly DiagnosticCode FinishNote = new("training.would_finish");
 
-    public static EvaluationResult Evaluate(IVectorEnv env, IDecider decider, int episodes, SeedSequence seeds) =>
-        throw new NotImplementedException();
+    internal void RequestCheckpoint()
+    {
+        if (IsActive) Run.CheckpointRequested = true;
+    }
+
+    // ---- The steps ---------------------------------------------------------------------------------------------
+
+    SessionRun? TryBuildRun(Seeding.SeedSequence seeds, bool preflight)
+    {
+        try
+        {
+            var trainer = _factory.Create(_trainerContext with { Seeds = seeds });
+            return new SessionRun(trainer, Options, Callbacks, Ranking, preflight);
+        }
+        catch (Exception e)
+        {
+            FailAtStart(new FinishReason(FinishKind.Failed, $"the trainer could not be built: {e.Message}", ByType: _factory.GetType().Name));
+            return null;
+        }
+    }
+
+    void FailAtStart(FinishReason reason)
+    {
+        _run = null;
+        State = SessionState.Failed;
+        Finished = reason;
+        Options.Folder?.WriteRunJson(reason.Status, reason);
+        RaiseEnded();
+    }
+
+    bool Resume()
+    {
+        var problems = new DiagnosticList();
+        if (Run.Checkpoints!.TryResume(Run.Trainer.Signature, problems)) return true;
+        Finish(new FinishReason(FinishKind.Failed, "cannot resume: " + problems));
+        return false;
+    }
+
+    bool CountsForProgress(in EpisodeSummary episode) =>
+        Curriculum is null || (!episode.TableVersion.IsPinned && Curriculum.IsCurrent(episode.Stage));
+
+    MetricFrame FillFrame(SessionRun run, in UpdateInfo info)
+    {
+        var frame = run.Frame;
+        frame.Clear();
+        frame.Step = info.TotalSteps;
+        var update = info.Metrics;
+        for (int i = 0; i < update.Count; i++)
+        {
+            var (metric, value) = update[i];
+            frame.Record(metric, value);
+        }
+        frame.Record(Std.Metrics.StepsPerSecond, run.Speed.Sample(info.TotalSteps));
+        if (run.EpisodesSinceUpdate > 0)
+        {
+            frame.Record(Std.Metrics.EpisodeReward, (float)(run.EpisodeRewardSum / run.EpisodesSinceUpdate));
+            frame.Record(Std.Metrics.EpisodeLength, (float)run.EpisodeLengthSum / run.EpisodesSinceUpdate);
+        }
+        if (run.Recent.Count > 0)
+        {
+            frame.Record(Std.Metrics.SuccessRate, run.Recent.Rate(EpisodeResult.Success));
+            frame.Record(Std.Metrics.FailureRate, run.Recent.Rate(EpisodeResult.Failure));
+        }
+        if (Curriculum is not null && !_stage.IsNone) frame.Record(Std.Metrics.Lesson, _stage.Index);
+        run.Game.ReduceInto(frame);
+        run.Game.Clear();
+        run.ClearEpisodesSinceUpdate();
+        return frame;
+    }
+
+    static (Metric Metric, float Value)? FirstNonFinite(MetricFrame frame)
+    {
+        for (int i = 0; i < frame.Count; i++)
+            if (!float.IsFinite(frame[i].Value)) return frame[i];
+        return null;
+    }
+
+    void Progress(in ProgressReading reading)
+    {
+        var run = Run;
+        run.LastProgress = reading;
+        if (Options.KeepBest) run.Best.Offer(reading, _exportLayers);
+        Callbacks.Progress(reading, Context);
+    }
+
+    void WriteCheckpoint(int update)
+    {
+        Run.CheckpointRequested = false;
+        if (Run.Checkpoints is not { } checkpoints) return;
+        string path = checkpoints.Write(update, Run.Trainer.Signature);
+        Callbacks.Checkpoint(update, path, Context);
+    }
+
+    void OnStageChanged(StageRef stage)
+    {
+        if (!IsActive || IsPreflight) return;
+        if (_updating) _stageDuringUpdate = stage;
+        else ApplyStageChange(stage);
+    }
+
+    void ApplyStageChange(StageRef stage)
+    {
+        var completed = _stage;
+        _stage = stage;
+        if (stage.Index > completed.Index && !completed.IsNone && Curriculum!.SaveAtCompletion && Options.Folder is { } folder)
+            folder.WriteModel(RunFolder.StageComplete(completed.Index), Run.Trainer.Export(ModelLevel.Final));
+        Run.Progress.Clear();
+        Callbacks.StageChanged(stage, Context);
+    }
+
+    void StopListening()
+    {
+        if (!_listening) return;
+        Curriculum!.StageChanged -= _onStageChanged;
+        _listening = false;
+    }
 }

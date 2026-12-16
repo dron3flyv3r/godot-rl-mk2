@@ -139,7 +139,11 @@ public sealed class AlgorithmSetup
 /// <summary>An optimizer made by <see cref="AlgorithmSetup.Optimizer"/>: its settings and, for the first, its learning-rate knob.</summary>
 internal sealed record OptimizerEntry(Optimizer Optimizer, OptimizerSettings Settings, KnobControl<float>? LearningRate)
 {
-    public float LearningRateAt(in TrainingClock clock) => LearningRate?.Value ?? (float)Settings.LearningRate.At(clock);
+    /// <summary>The optimizer never steps below this rate: a schedule decaying to 0 still moves the weights.</summary>
+    public const float MinLearningRate = 1e-8f;
+
+    public float LearningRateAt(in TrainingClock clock) =>
+        MathF.Max(MinLearningRate, LearningRate?.Value ?? (float)Settings.LearningRate.At(clock));
 }
 
 /// <summary>What an algorithm runs against: the trainer's policy, columns, state and the parts the setup declared.</summary>

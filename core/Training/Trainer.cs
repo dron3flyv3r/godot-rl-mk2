@@ -110,27 +110,118 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
     };
 
     /// <summary>"stopped by StopAtReward: reached reward 0.95 (target 0.9)".</summary>
-    public string Describe() => throw new NotImplementedException();
+    public string Describe()
+    {
+        string what = Kind switch
+        {
+            FinishKind.Completed => "completed",
+            FinishKind.StopCondition => "stopped",
+            FinishKind.StoppedByUser => "stopped by the user",
+            FinishKind.Failed => "failed",
+            FinishKind.Diverged => "diverged",
+            _ => "preflight failed",
+        };
+        if (By is not null && Kind != FinishKind.StoppedByUser) what += " by " + By;
+        return Detail.Length > 0 ? what + ": " + Detail : what;
+    }
 }
 
 /// <summary>The policy of a session, live or detached: snapshot, export, signature.</summary>
 public sealed class TrainedPolicy
 {
-    internal TrainedPolicy(ITrainer trainer) => throw new NotImplementedException();
+    ITrainer? _trainer;
+    ModelFile? _model;
+    PolicySnapshot? _snapshot;
+    PolicySignature _signature;
 
-    public PolicySignature Signature => throw new NotImplementedException();
-    public bool IsDetached => throw new NotImplementedException();
-    public PolicySnapshot Snapshot() => throw new NotImplementedException();
-    public ModelFile Export(ModelLevel level = ModelLevel.Final) => throw new NotImplementedException();
+    internal TrainedPolicy(ITrainer trainer)
+    {
+        _trainer = trainer;
+        _signature = trainer.Signature;
+    }
+
+    public PolicySignature Signature => _trainer?.Signature ?? _signature;
+    public bool IsDetached => _trainer is null;
+    public PolicySnapshot Snapshot() => _trainer?.Snapshot() ?? _snapshot!;
+
+    /// <summary>A detached policy holds its final model only.</summary>
+    public ModelFile Export(ModelLevel level = ModelLevel.Final) =>
+        _trainer?.Export(level)
+        ?? (level == ModelLevel.Final ? _model! : throw new InvalidOperationException("A detached policy keeps its final model only."));
+
     /// <summary>Exports and writes the model file.</summary>
-    public void Export(string path) => throw new NotImplementedException();
+    public void Export(string path) => Export().Write(path);
+
     /// <summary>Exports, runs <see cref="ModelExport.Verify"/>, keeps model and snapshot; the trainer may then be disposed.</summary>
-    public void Detach() => throw new NotImplementedException();
+    public void Detach()
+    {
+        if (_trainer is not { } trainer) return;
+        var model = trainer.Export(ModelLevel.Final);
+        if (trainer.Get<Policies.PolicyModel>() is { } policy)
+        {
+            var report = ModelExport.Verify(model, policy, new VerifyCases());
+            if (!report.Passed) throw new DiagnosticException(report.Diagnostics);
+        }
+        _model = model;
+        _snapshot = trainer.Snapshot();
+        _signature = trainer.Signature;
+        _trainer = null;
+    }
 }
 
-/// <summary>Plays a loaded model through the inference runtime (one <see cref="Inference.PolicyAgent"/> per row id).</summary>
+/// <summary>
+/// Plays a loaded model through the inference runtime (one <see cref="Inference.PolicyAgent"/> per row id). Writes
+/// action rows in network units, as a trainer does: the host maps them to agent units with
+/// <see cref="ActionLayout.ToAgent"/>.
+/// </summary>
 public sealed class PolicyDecider : IDecider
 {
-    public PolicyDecider(Inference.Policy policy, ActMode mode = default) => throw new NotImplementedException();
-    public void Decide(DecisionBatch batch) => throw new NotImplementedException();
+    readonly Inference.Policy _policy;
+    readonly ActMode _mode;
+    readonly Dictionary<int, Inference.PolicyAgent> _agents = new();
+
+    public PolicyDecider(Inference.Policy policy, ActMode mode = default)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        _policy = policy;
+        _mode = mode == default ? ActMode.Deterministic : mode;
+    }
+
+    public void Decide(DecisionBatch batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        var rows = batch.Rows;
+        var spec = rows.Spec;
+        bool masked = spec.Has(Std.Columns.Mask) && spec.WidthOf(Std.Columns.Mask) > 0;
+        bool starts = spec.Has(Std.Columns.Start);
+        for (int r = 0; r < rows.Count; r++)
+        {
+            var agent = AgentFor(rows.At(Std.Columns.Agent, r));
+            if (starts && rows.At(Std.Columns.Start, r) != 0) agent.ResetMemory();
+            var action = agent.Act(rows.Row(Std.Columns.Observation, r), masked ? rows.Row(Std.Columns.Mask, r) : default);
+            ToNetworkUnits(action, rows.Row(Std.Columns.Action, r));
+        }
+    }
+
+    Inference.PolicyAgent AgentFor(int id)
+    {
+        if (!_agents.TryGetValue(id, out var agent))
+        {
+            agent = new Inference.PolicyAgent(_policy, new Rng((ulong)id + 1)) { Mode = _mode };
+            _agents[id] = agent;
+        }
+        return agent;
+    }
+
+    /// <summary>The inverse of <see cref="ActionHeadKind.ToAgent"/>'s range mapping: choices stay, continuous values go back to [-1, 1].</summary>
+    void ToNetworkUnits(ReadOnlySpan<float> agent, Span<float> stored)
+    {
+        foreach (ref readonly var slot in _policy.Layout.Slots)
+        {
+            var from = agent.Slice(slot.Value, slot.ValueSize);
+            var to = stored.Slice(slot.Value, slot.ValueSize);
+            if ((slot.Head.Caps & HeadCaps.Discrete) != 0) from.CopyTo(to);
+            else for (int i = 0; i < from.Length; i++) to[i] = slot.Range.ToUnit(from[i]);
+        }
+    }
 }

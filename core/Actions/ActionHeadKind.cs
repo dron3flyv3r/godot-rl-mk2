@@ -79,7 +79,7 @@ public abstract class ActionHeadKind : Descriptor
     /// <summary>Stored values to agent units; default copies discrete and maps continuous with <c>FromUnit(clamp(-1, 1))</c>.</summary>
     public virtual void ToAgent(in BranchSlot slot, ReadOnlySpan<float> stored, Span<float> agent)
     {
-        if (Caps.HasFlag(HeadCaps.Discrete))
+        if ((Caps & HeadCaps.Discrete) != 0)
         {
             stored.CopyTo(agent);
             return;

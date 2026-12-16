@@ -3,6 +3,7 @@ using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Seeding;
 using GodotRL.Tensors;
+using GodotRL.Testing;
 
 namespace GodotRL.Actions;
 
@@ -95,6 +96,13 @@ public abstract class ActionHeadKind : Descriptor
         }
         for (int i = 0; i < stored.Length; i++) agent[i] = slot.Range.FromUnit(Math.Clamp(stored[i], -1f, 1f));
     }
+
+    /// <summary>
+    /// Whether the greedy values <paramref name="a"/> and <paramref name="b"/> of action value <paramref name="value"/>
+    /// both are right for <paramref name="parameters"/> (this branch's slice): their scores agree within
+    /// <paramref name="tolerance"/>, so rounding may pick either. Export verify accepts either then. Default: never.
+    /// </summary>
+    public virtual bool GreedyTie(ReadOnlySpan<float> parameters, in BranchSlot slot, int value, float a, float b, Tolerance tolerance) => false;
 
     public virtual HeadPreview Preview => Caps.HasFlag(HeadCaps.Discrete) ? HeadPreview.Probabilities : HeadPreview.MeanAndStd;
     public virtual void Check(ActionBranch branch, DiagnosticList diagnostics) { }

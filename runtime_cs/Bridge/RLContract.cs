@@ -68,7 +68,10 @@ internal static partial class RLContract
         public static readonly StringName ResetIndex = "reset_index";
     }
 
-    /// <summary>Keys of the Dictionary a param provider returns for one episode (a <c>ParamDraw</c> plus values).</summary>
+    /// <summary>
+    /// Keys of the Dictionary a param provider returns for one episode: a <c>ParamDraw</c> plus values (field name → the
+    /// field's flat values, which its GDScript value kind decodes).
+    /// </summary>
     public static class ParamDraw
     {
         public static readonly StringName Stage = "stage", TableVersion = "table_version", Label = "label",

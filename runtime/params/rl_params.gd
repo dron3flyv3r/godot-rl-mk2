@@ -17,6 +17,7 @@ extends RefCounted
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const CACHE := &"_rl_params"
 const ENVIRONMENT_DRAW := &"_rl_params_draw"
+const BAD_DRAW := &"params.bad_draw"
 
 
 ## `param_set` filled with the values `node`'s current episode was drawn with; the same instance until the
@@ -42,15 +43,18 @@ static func lesson_of(node: Node) -> int:
 	return _draw_of(node).get(Contract.ParamDraw.STAGE, Contract.StageRef.NONE)
 
 
+## Each field from its flat values in the draw (decoded by the field's value kind); a field the draw lacks,
+## or whose flat values do not fit it, keeps its declared value (the misfit is reported once).
 static func _fill(instance: Object, param_set: Script, values: Dictionary) -> void:
-	var problems: Array[RLDiagnostic] = []
 	for field in RLSchema.of_params(param_set).fields:
-		if values.has(field.name):
-			instance.set(field.name, field.kind.from_data(values[field.name], field, problems))
-		else:
-			instance.set(field.name, field.default_value)
-	for problem in problems:
-		RLLog.report(problem)
+		var flat: Variant = values.get(field.name)
+		if flat is PackedFloat32Array and flat.size() == field.size:
+			instance.set(field.name, field.kind.decode(flat, 0, field))
+			continue
+		instance.set(field.name, field.default_value)
+		if flat != null:
+			RLLog.error_once(BAD_DRAW, "%s: the draw holds %s, not its %d flat values; it keeps its declared value." \
+					% [field.label, flat, field.size], String(field.name))
 
 
 ## The agent's draw; for an arena (or a node under one, outside any agent) the draw of its current reset.

@@ -8,8 +8,8 @@ namespace GodotRL.Academy;
 
 /// <summary>
 /// The parameter provider of a curriculum run: one draw per arena reset (agents beginning after the same reset share
-/// it; an agent outside an arena draws per episode), handed to GDScript as field name → value in the field's own
-/// terms (a float, an int or enum value, a bool, a vector's components).
+/// it; an agent outside an arena draws per episode), handed to GDScript as field name → the field's flat values, which
+/// the field's GDScript value kind decodes.
 /// </summary>
 internal sealed class CurriculumHost
 {
@@ -32,21 +32,7 @@ internal sealed class CurriculumHost
             _byArena[reset.Arena] = last;
         }
         foreach (var slot in _fields.Slots)
-            values[slot.Name] = VariantOf(slot.Kind.ToData(last.Values.AsSpan(slot.Offset, slot.Size), slot));
+            values[slot.Name] = last.Values.AsSpan(slot.Offset, slot.Size).ToArray();
         return last.Draw;
     }
-
-    static Variant VariantOf(object data) => data switch
-    {
-        bool b => b,
-        long l => l,
-        int i => i,
-        double d => d,
-        float f => f,
-        double[] list => list,
-        float[] list => list,
-        Vector2 v => v,
-        Vector3 v => v,
-        _ => data.ToString() ?? "",
-    };
 }

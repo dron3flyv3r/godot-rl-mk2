@@ -73,7 +73,8 @@ class Arena:
 	const RESET_INDEX := &"reset_index"
 
 
-## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> value).
+## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> the
+## field's flat values, a PackedFloat32Array its value kind decodes).
 class ParamDraw:
 	const STAGE := &"stage"
 	const TABLE_VERSION := &"table_version"

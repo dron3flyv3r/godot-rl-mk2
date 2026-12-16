@@ -226,8 +226,8 @@ public static class ModelExport
     /// <summary>
     /// Runs <paramref name="cases"/> through the file on the C# runtime and through the training forward pass (the
     /// file's observation fragment nodes as training layers, then <paramref name="policy"/>), comparing the policy
-    /// parameter rows and the deterministic actions with the masks applied (two choices whose training logits are equal
-    /// within the tolerance are a tie: either is right); memory starts fresh. A difference is <c>export.mismatch</c>.
+    /// parameter rows and the deterministic actions with the masks applied (two choices the head calls a greedy tie on the
+    /// training parameters, <see cref="ActionHeadKind.GreedyTie"/>, are both right); memory starts fresh. A difference is <c>export.mismatch</c>.
     /// </summary>
     public static VerifyReport Verify(ModelFile model, PolicyModel policy, VerifyCases cases)
     {
@@ -267,7 +267,8 @@ public static class ModelExport
                 {
                     int i = r * layout.ValueSize + slot.Value + k;
                     string output = $"actions.{layout.Spec.Branches[slot.Index].Name ?? slot.Index.ToString(CultureInfo.InvariantCulture)}[{k}]";
-                    if (slot.Head.Caps.HasFlag(HeadCaps.Discrete) && NearTie(expected, r * layout.ParameterSize + slot.Params, actions[i], expectedActions[i]))
+                    var trainingParameters = expected.AsSpan(r * layout.ParameterSize + slot.Params, slot.ParamSize);
+                    if (slot.Head.GreedyTie(trainingParameters, slot, k, actions[i], expectedActions[i], TieTolerance))
                         continue;
                     if (slot.Head.Caps.HasFlag(HeadCaps.Discrete) ? actions[i] != expectedActions[i] : !Close(actions[i], expectedActions[i]))
                         diagnostics.Error(Mismatch, output, $"Row {r}: the file acts {actions[i]}, training {expectedActions[i]}.");
@@ -280,9 +281,7 @@ public static class ModelExport
 
     static bool Close(float actual, float expected) => MathF.Abs(actual - expected) <= Tolerance * (1f + MathF.Abs(expected));
 
-    /// <summary>Two different choices whose training logits are equal within the tolerance: either is the greedy choice.</summary>
-    static bool NearTie(float[] parameters, int logits, float choice, float other) =>
-        choice != other && Close(parameters[logits + (int)choice], parameters[logits + (int)other]);
+    static readonly Testing.Tolerance TieTolerance = new(Tolerance, Tolerance);
 
     /// <summary>The largest relative error seen.</summary>
     sealed class Worst

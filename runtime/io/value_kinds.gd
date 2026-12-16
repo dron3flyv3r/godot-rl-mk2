@@ -25,6 +25,18 @@ class Kind:
 		push_error("value kind %s: decode not implemented" % id)
 		return null
 
+	## The value a curriculum entry means: `number` in the field's own units for a one-value kind,
+	## `vector`'s components for a wider one.
+	func from_number(number: float, vector: Vector3, field: RLField) -> Variant:
+		var flat := PackedFloat32Array()
+		flat.resize(size())
+		if size() == 1:
+			flat[0] = number
+		else:
+			for i in mini(size(), 3):
+				flat[i] = vector[i]
+		return decode(flat, 0, field)
+
 	## Floats the observation form writes: a discrete field is one-hot.
 	func observed_size(field: RLField) -> int:
 		return field.choices if field.space_discrete else field.size
@@ -179,6 +191,9 @@ class IntKind:
 	func encode(value: Variant, field: RLField, into: PackedFloat32Array, offset: int) -> void:
 		into[offset] = float(field.index_of_choice(int(value))) if field.space_discrete else float(value)
 
+	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
+		return roundi(number)
+
 	func decode(values: PackedFloat32Array, offset: int, field: RLField) -> Variant:
 		if not field.space_discrete:
 			return roundi(values[offset])
@@ -196,6 +211,9 @@ class BoolKind:
 
 	func encode(value: Variant, _field: RLField, into: PackedFloat32Array, offset: int) -> void:
 		into[offset] = 1.0 if value else 0.0
+
+	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
+		return number >= 0.5
 
 	func decode(values: PackedFloat32Array, offset: int, _field: RLField) -> Variant:
 		return values[offset] >= 0.5
@@ -219,6 +237,9 @@ class EnumKind:
 	func encode(value: Variant, field: RLField, into: PackedFloat32Array, offset: int) -> void:
 		var index := field.choice_values.find(int(value)) if not field.choice_values.is_empty() else int(value)
 		into[offset] = float(maxi(index, 0))
+
+	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
+		return roundi(number)
 
 	func decode(values: PackedFloat32Array, offset: int, field: RLField) -> Variant:
 		var index := clampi(roundi(values[offset]), 0, maxi(field.choices - 1, 0))

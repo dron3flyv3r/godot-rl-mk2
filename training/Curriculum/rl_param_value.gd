@@ -23,18 +23,10 @@ const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
 @abstract func describe() -> String
 
 
-## `number` (or `vector`, for a vector field) as the field's flat values.
+## `number` (or `vector`, for a vector field) as the field's flat values; the field's value kind says what
+## the entry means (Kind.from_number). Problems go to `problems`.
 static func flat_of(number: float, vector: Vector3, field: RLField, problems: Array[RLDiagnostic]) -> PackedFloat32Array:
-	var data: Variant = number
-	if field.size == 2:
-		data = Vector2(vector.x, vector.y)
-	elif field.size == 3:
-		data = vector
-	elif field.kind.id == &"int" or field.kind.id == &"enum":
-		data = int(round(number))
-	elif field.kind.id == &"bool":
-		data = number >= 0.5
 	var flat := PackedFloat32Array()
 	flat.resize(field.size)
-	field.kind.encode(field.kind.from_data(data, field, problems), field, flat, 0)
+	field.kind.encode(field.kind.from_data(field.kind.from_number(number, vector, field), field, problems), field, flat, 0)
 	return flat

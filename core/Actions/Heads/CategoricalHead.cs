@@ -1,6 +1,7 @@
 using System;
 using GodotRL.Seeding;
 using GodotRL.Tensors;
+using GodotRL.Testing;
 
 namespace GodotRL.Actions;
 
@@ -26,6 +27,12 @@ public sealed class CategoricalHead : ActionHeadKind
         (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
 
     public override IHeadKernel Kernel(in BranchSlot slot) => new ChoiceKernel();
+
+    /// <summary>Two different choices whose logits are equal within the tolerance.</summary>
+    public override bool GreedyTie(ReadOnlySpan<float> parameters, in BranchSlot slot, int value, float a, float b, Tolerance tolerance) =>
+        a != b && IsChoice(parameters, a) && IsChoice(parameters, b) && tolerance.Close(parameters[(int)a], parameters[(int)b]);
+
+    static bool IsChoice(ReadOnlySpan<float> logits, float choice) => choice >= 0f && choice < logits.Length && choice == MathF.Floor(choice);
 
     sealed class Distribution : IDistribution
     {

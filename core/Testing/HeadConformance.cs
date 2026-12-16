@@ -7,8 +7,8 @@ namespace GodotRL.Testing;
 
 /// <summary>
 /// Conformance kit for heads: sizes, the kernel's greedy action against the distribution's mode, kernel samples
-/// against distribution samples, log-probabilities against the entropy, masks, bounds, the reparameterized
-/// gradient, and allocations: after warm-up the kernel allocates nothing, and the distribution's sample, mode,
+/// against distribution samples, log-probabilities against the entropy, masks, bounds, a discrete head's greedy
+/// ties (<see cref="ActionHeadKind.GreedyTie"/>), the reparameterized gradient, and allocations: after warm-up the kernel allocates nothing, and the distribution's sample, mode,
 /// log-prob and entropy allocate no more for many rows than for few (storage comes from the
 /// <see cref="TensorArena"/>). Throws <see cref="ConformanceFailure"/> naming the check.
 /// </summary>
@@ -35,6 +35,7 @@ public static class HeadConformance
         CheckSampling(subject);
         if (head.Caps.HasFlag(HeadCaps.Reparameterized)) CheckReparameterizedGradient(subject);
         CheckAllocations(subject);
+        if (head.Caps.HasFlag(HeadCaps.Discrete)) CheckGreedyTies(subject, tolerance);
     }
 
     /// <summary>One head on a single-branch layout, with the parameter rows and masks every check uses.</summary>
@@ -128,6 +129,53 @@ public static class HeadConformance
             }
         }
     }
+
+    /// <summary>
+    /// Nudging one parameter by a fraction of <paramref name="tolerance"/> may flip a greedy value only between values
+    /// the head calls a tie, on both the first and the nudged parameters; the greedy value of the spread rows ties with
+    /// no other value any row picks. Rows: every spread row and a row of equal parameters (where most heads tie).
+    /// </summary>
+    static void CheckGreedyTies(Subject s, Tolerance tolerance)
+    {
+        int width = s.Slot.ParamSize, size = s.Slot.ValueSize;
+        var rows = new float[(GreedyRows + 1) * width];
+        s.Parameters.CopyTo(rows, 0);
+        var greedy = new float[(GreedyRows + 1) * size];
+        for (int row = 0; row <= GreedyRows; row++) ActGreedy(s, rows.AsSpan(row * width, width), greedy.AsSpan(row * size, size));
+
+        var nudged = new float[width];
+        var flipped = new float[size];
+        for (int row = 0; row <= GreedyRows; row++)
+        {
+            var parameters = rows.AsSpan(row * width, width);
+            var picked = greedy.AsSpan(row * size, size);
+            for (int i = 0; i < width; i++)
+                foreach (float direction in (ReadOnlySpan<float>)[1f, -1f])
+                {
+                    parameters.CopyTo(nudged);
+                    nudged[i] += direction * 0.25f * (tolerance.Absolute + tolerance.Relative * MathF.Abs(nudged[i]));
+                    ActGreedy(s, nudged, flipped);
+                    for (int k = 0; k < size; k++)
+                        if (flipped[k] != picked[k])
+                            Expect(s.Head.GreedyTie(parameters, s.Slot, k, flipped[k], picked[k], tolerance)
+                                && s.Head.GreedyTie(nudged, s.Slot, k, picked[k], flipped[k], tolerance), s,
+                                $"row {row} value {k}: nudging parameter {i} within the tolerance flips the greedy value " +
+                                $"{picked[k]} to {flipped[k]}, but GreedyTie does not call them a tie");
+                }
+        }
+
+        for (int row = 0; row < GreedyRows; row++)
+            for (int k = 0; k < size; k++)
+                for (int other = 0; other <= GreedyRows; other++)
+                {
+                    float mine = greedy[row * size + k], theirs = greedy[other * size + k];
+                    Expect(mine == theirs || !s.Head.GreedyTie(rows.AsSpan(row * width, width), s.Slot, k, mine, theirs, tolerance), s,
+                        $"row {row} value {k}: GreedyTie calls {mine} and {theirs} a tie though the parameters are spread apart");
+                }
+    }
+
+    static void ActGreedy(Subject s, ReadOnlySpan<float> parameters, Span<float> action) =>
+        s.Slot.Kernel.Act(parameters, default, ActMode.Deterministic, new Rng(9), action);
 
     static void CheckSampling(Subject s)
     {

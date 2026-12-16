@@ -1,10 +1,8 @@
 @tool
 extends RefCounted
-## Every name one language uses to reach the other. runtime_cs/Bridge/RLContract.cs holds the same
-## names; tests/godot/test_contract_parity.gd fails when the two differ. Sections in LOCAL are
-## GDScript-only.
-
-const LOCAL := [&"Msg", &"StageRef", &"TableVersion"]
+## Every name one language uses to reach the other. Each section and enum here repeats a C# type marked
+## [GdMirror] (RLContract's nested sections, the slot enums, StepOutcome, EndRequest);
+## tests/godot/test_contract_parity.gd fails when the two differ.
 
 
 class Agent:
@@ -98,13 +96,13 @@ class DiagnosticCodes:
 	const BEHAVIOR_DUPLICATE_NAME := &"behavior.duplicate_name"
 
 
-## GodotRL.Curriculum.StageRef.None.Index: no curriculum stage.
+## GodotRL.Curriculum.StageRef.None.Index: no curriculum stage. Mirrors RLContract.StageRefWire.
 class StageRef:
 	const NONE := -1
 
 
-## GodotRL.Curriculum.TableVersion.None.ToWire(): no curriculum table. GDScript carries the wire int as
-## it came from the draw and never interprets it.
+## GodotRL.Curriculum.TableVersion.None.ToWire(): no curriculum table. Mirrors RLContract.TableVersionWire.
+## GDScript carries the wire int as it came from the draw and never interprets it.
 class TableVersion:
 	const NONE := 0
 
@@ -134,8 +132,3 @@ enum StepOutcome { CONTINUED, TERMINATED, TRUNCATED }
 ## What the game asked for the open step. Mirrors GodotRL.Agents.EndRequest. Internal to the runtime:
 ## game code calls end_episode() or interrupt().
 enum EndRequest { NONE, END, INTERRUPT }
-
-
-## GDScript-only: debugger messages between the game and the editor.
-class Msg:
-	const PREFIX := "godot_rl"

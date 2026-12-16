@@ -1,6 +1,7 @@
 class_name RLSetting
 extends RefCounted
-## Twin of GodotRL.Keys.Setting: a policy setting a model exposes at inference (temperature).
+## Twin of GodotRL.Keys.Setting: a policy setting a model exposes at inference (temperature). Settings are
+## declared by the plugin (RLStd.Settings); game code only reads them.
 
 ## Element kind of a setting. Mirrors GodotRL.Keys.ScalarKind.
 enum ScalarKind { FLOAT, INT, BOOL }

@@ -36,6 +36,26 @@ public static class Catalog
         }
     }
 
+    /// <summary>
+    /// <c>Catalog&lt;T&gt;.All</c> for a descriptor base known only as a type (catalog codegen; reflection, never per
+    /// tick).
+    /// </summary>
+    public static IReadOnlyList<Descriptor> ItemsOf(Type kind) =>
+        ((System.Collections.IEnumerable)CatalogOf(kind).GetProperty(nameof(Catalog<Descriptor>.All))!.GetValue(null)!).Cast<Descriptor>().ToArray();
+
+    /// <summary>A private catalog of <paramref name="kind"/> built from explicit types (tests).</summary>
+    internal static IReadOnlyList<Descriptor> ItemsOf(Type kind, IEnumerable<Type> types)
+    {
+        var build = CatalogOf(kind).GetMethod(nameof(Catalog<Descriptor>.BuildFrom), BindingFlags.NonPublic | BindingFlags.Static)!;
+        var built = (System.Runtime.CompilerServices.ITuple)build.Invoke(null, [types])!;
+        return ((System.Collections.IEnumerable)built[0]!).Cast<Descriptor>().ToArray();
+    }
+
+    static Type CatalogOf(Type kind) =>
+        typeof(Descriptor).IsAssignableFrom(kind)
+            ? typeof(Catalog<>).MakeGenericType(kind)
+            : throw new ArgumentException($"{kind.Name} is not a Descriptor.", nameof(kind));
+
     static IEnumerable<Assembly> ExtensionAssemblies() =>
         AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic && a.IsDefined(typeof(GodotRLExtensionAttribute)))

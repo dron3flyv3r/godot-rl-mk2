@@ -4,5 +4,6 @@ namespace GodotRL.Discovery;
 public static class FormatVersion
 {
     /// <summary>The newest .rlmodel version this build reads and writes.</summary>
+    [GdCatalogConstant("MODEL_FORMAT")]
     public const int NewestReadable = 5;
 }

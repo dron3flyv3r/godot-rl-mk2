@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 
 namespace GodotRL.Codegen;
@@ -12,11 +13,23 @@ namespace GodotRL.Codegen;
 /// built-in ids (kernel families: the built-ins that have a kernel, then their kernel scripts), the lists and the
 /// constants. Nothing here names a family: a new one appears by its attribute.
 /// </summary>
-internal static class GdCatalogEmitter
+public sealed class GdCatalogEmitter : CodegenEmitter
 {
-    public const string Path = "addons/godot_rl/runtime/generated/rl_catalog.gd";
+    internal const string Path = "addons/godot_rl/runtime/generated/rl_catalog.gd";
 
-    public static GeneratedFile Emit(CatalogManifest manifest)
+    public override string Id => "rl_catalog";
+
+    /// <summary>The Plugin target's <c>rl_catalog.gd</c>, measured against the GDScript kernels under <paramref name="projectRoot"/>.</summary>
+    public override IEnumerable<GeneratedFile> Emit(GenerateTarget target, string projectRoot, DiagnosticList diagnostics)
+    {
+        if (target != GenerateTarget.Plugin) yield break;
+        var kernels = GdKernelScan.Find(projectRoot, diagnostics);
+        var manifest = CatalogManifest.Build(kernels);
+        Codegen.CheckKernels(manifest, kernels, diagnostics);
+        yield return Emit(manifest);
+    }
+
+    internal static GeneratedFile Emit(CatalogManifest manifest)
     {
         var b = new StringBuilder();
         b.Append(GeneratedFile.GdHeader).Append('\n');
@@ -35,7 +48,7 @@ internal static class GdCatalogEmitter
         return new GeneratedFile(Path, b.ToString());
     }
 
-    public static string ListLine(CatalogList list) => $"const {list.ConstName} := {GdText.Names(list.Ids)}\n";
+    internal static string ListLine(CatalogList list) => $"const {list.ConstName} := {GdText.Names(list.Ids)}\n";
 
     static void AppendEnum(StringBuilder b, Type type)
     {
@@ -55,7 +68,7 @@ internal static class GdCatalogEmitter
             b.Append(ListLine(new CatalogList(family.ConstName, family.Entries.Where(e => e.IsBuiltin).Select(e => e.Id).ToArray())));
             return;
         }
-        var kernels = family.Kernels.Where(k => IsBuiltin(family.Entries, k.Id)).ToArray();
+        var kernels = family.Kernels.Where(k => IsBuiltinIn(family.Entries, k.Id)).ToArray();
         b.Append(ListLine(new CatalogList(family.ConstName, kernels.Select(k => k.Id).ToArray())));
         if (family.KernelScripts is null) return;
         b.Append("## id -> [script path, inner class name or &\"\" for the script itself].\n");
@@ -65,5 +78,5 @@ internal static class GdCatalogEmitter
         b.Append("}\n");
     }
 
-    static bool IsBuiltin(IReadOnlyList<CatalogEntry> entries, string id) => entries.Any(e => e.Id == id && e.IsBuiltin);
+    static bool IsBuiltinIn(IReadOnlyList<CatalogEntry> entries, string id) => entries.Any(e => e.Id == id && e.IsBuiltin);
 }

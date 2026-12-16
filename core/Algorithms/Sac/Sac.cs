@@ -21,7 +21,7 @@ namespace GodotRL.Algorithms.Sac;
 /// <para>Each update runs <c>GradientSteps</c> batches drawn uniformly from the replay (the update stream draws the
 /// rows, the algorithm's own stream the actions). Per batch, in this order: one reparameterized sample <c>(ã, log π(ã|s))</c> from the actor; α is pinned; the α step (while tuning); the critic
 /// step against <see cref="SoftTdTarget"/>; the actor step with the critics just stepped; the targets follow. Three
-/// optimizers (actor, critics, α; the first follows <c>Std.Knobs.LearningRate</c>), three loss groups a config
+/// optimizers (actor, critics, α; each has its own config and gradient-norm metric, the actor's follows <c>Std.Knobs.LearningRate</c>), three loss groups a config
 /// <c>LossTerm</c> may join: <c>Policy</c> (<see cref="SacActorLoss"/>), <see cref="Critic"/>
 /// (<see cref="SacCriticLoss"/>), <see cref="Alpha"/> (<see cref="SacAlphaLoss"/>). α is the
 /// <c>Std.Knobs.EntropyCoef</c> knob: setting it fixes α and stops the tuning.</para>
@@ -40,6 +40,14 @@ public class Sac : Algorithm<SacConfig, Replay>
     public static readonly Metric ActorLoss = new("train/actor_loss", MetricGroup.Learning);
     public static readonly Metric CriticLoss = new("train/critic_loss", MetricGroup.Learning);
     public static readonly Metric AlphaLoss = new("train/alpha_loss", MetricGroup.Learning);
+    public static readonly Metric ActorGradNorm = new("train/actor_grad_norm", MetricGroup.Learning, label: "Actor gradient norm");
+    public static readonly Metric CriticGradNorm = new("train/critic_grad_norm", MetricGroup.Learning, label: "Critic gradient norm");
+    public static readonly Metric TemperatureGradNorm = new("train/temperature_grad_norm", MetricGroup.Learning, label: "Temperature gradient norm");
+
+    /// <summary>The actor's optimizer; its learning rate is the <c>Std.Knobs.LearningRate</c> knob.</summary>
+    public static readonly OptimizerSlot ActorOptimizerSlot = new("actor_optimizer", ActorGradNorm, Std.Knobs.LearningRate);
+    public static readonly OptimizerSlot CriticOptimizerSlot = new("critic_optimizer", CriticGradNorm);
+    public static readonly OptimizerSlot TemperatureOptimizerSlot = new("temperature_optimizer", TemperatureGradNorm);
 
     /// <summary>[rows, action values]: the batch's reparameterized action <c>ã ~ π(·|s)</c>, with gradient to the actor.</summary>
     public static readonly LossValue SampledAction = new("sac/sampled_action");
@@ -77,9 +85,9 @@ public class Sac : Algorithm<SacConfig, Replay>
         _critics = new CriticSet(setup, "critics", [Std.Heads.Q, Q2], new TargetUpdate.Polyak(config.Tau));
         _temperature = setup.State.Add("temperature", new SacTemperature(config.InitialAlpha, config.TargetEntropy ?? -_layout.ValueSize));
         _alpha = setup.Knob(Std.Knobs.EntropyCoef, _ => _temperature.Value);
-        _actorOptimizer = setup.Optimizer(config.Optimizer, ActorParameters(_policy, _critics));
-        _criticOptimizer = setup.Optimizer(config.Optimizer, _critics.Parameters);
-        _alphaOptimizer = setup.Optimizer(config.Optimizer, _temperature.Parameters());
+        _actorOptimizer = setup.Optimizer(ActorOptimizerSlot, config.ActorOptimizer, ActorParameters(_policy, _critics));
+        _criticOptimizer = setup.Optimizer(CriticOptimizerSlot, config.CriticOptimizer, _critics.Parameters);
+        _alphaOptimizer = setup.Optimizer(TemperatureOptimizerSlot, config.TemperatureOptimizer, _temperature.Parameters());
         setup.Provide(SampledAction, Sample);
         setup.Provide(SampledLogProb, b =>
         {

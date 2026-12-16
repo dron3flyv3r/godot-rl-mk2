@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 using GodotRL.Keys;
 
 namespace GodotRL.Config;
@@ -44,19 +45,34 @@ public sealed record HyperEntry(string Name, PropertyInfo Property, Type ValueTy
     /// <summary>A nullable property: null means the feature is off.</summary>
     public bool IsOptional => Nullable.GetUnderlyingType(Property.PropertyType) is not null;
     public string Label => Attribute.Label ?? KeyName.WordsOf(Property.Name);
+    /// <summary>The entry belongs to the kind a slot holds by default; another kind in that slot has other entries.</summary>
+    public bool InSlot => Parts.Any(ConfigSchema.IsSlot);
 
-    /// <summary>The value in <paramref name="config"/> (reflection: run start, files and the editor, never per tick).</summary>
+    /// <summary>
+    /// The value in <paramref name="config"/> (reflection: run start, files and the editor, never per tick); null when a part
+    /// is missing or a slot holds a kind without this setting.
+    /// </summary>
     public object? Get(object config)
     {
         object? owner = config;
         foreach (var part in Parts) owner = owner is null ? null : part.GetValue(owner);
-        return owner is null ? null : Property.GetValue(owner);
+        return owner is null || !Property.DeclaringType!.IsInstanceOfType(owner) ? null : Property.GetValue(owner);
     }
 }
 
 /// <summary>
+/// A slot: a <c>[Hyper]</c> property typed as an abstract <see cref="PartConfig"/> record, holding one kind of it. The
+/// <see cref="Default"/> is the kind a fresh config holds; <see cref="Parts"/> are the parts above the slot.
+/// </summary>
+public sealed record SlotEntry(string Name, PropertyInfo Property, Type SlotType, object Default, HyperAttribute Attribute,
+                               string Path, IReadOnlyList<PropertyInfo> Parts, string? Group)
+{
+    public string Label => Attribute.Label ?? KeyName.WordsOf(Property.Name);
+}
+
+/// <summary>
 /// The schema of a config record, read once by reflection: entries in declaration order (base first, a config
-/// part's entries where the part is declared). Drives JSON read/write, validation, the generated Inspector resource,
+/// part's entries where the part is declared; a slot's, those of the kind it holds by default). Drives JSON read/write, validation, the generated Inspector resource,
 /// and run-config diffs.
 /// </summary>
 public sealed class ConfigSchema
@@ -64,6 +80,9 @@ public sealed class ConfigSchema
     static readonly ConcurrentDictionary<Type, ConfigSchema> Cache = new();
     static readonly MethodInfo MemberwiseCloneMethod =
         typeof(object).GetMethod(nameof(MemberwiseClone), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    /// <summary>The JSON key that names the kind a slot holds.</summary>
+    public const string KindKey = "kind";
 
     readonly Level _root;
 
@@ -73,12 +92,18 @@ public sealed class ConfigSchema
         _root = root;
         Problems = problems;
         var entries = new List<HyperEntry>();
-        Collect(root, entries);
+        var slots = new List<SlotEntry>();
+        Collect(root, entries, slots);
         Entries = entries;
+        Slots = slots;
     }
 
     public Type Type { get; }
     public IReadOnlyList<HyperEntry> Entries { get; }
+    public IReadOnlyList<SlotEntry> Slots { get; }
+
+    /// <summary>A part property whose type is abstract holds one of several kinds.</summary>
+    public static bool IsSlot(PropertyInfo part) => part.PropertyType.IsAbstract;
     /// <summary>What reading the declarations found wrong (undeclared properties, <c>[Hyper]</c> on unsupported types).</summary>
     public DiagnosticList Problems { get; }
 
@@ -101,31 +126,46 @@ public sealed class ConfigSchema
     {
         RequireType(config);
         diagnostics.AddRange(Problems);
-        foreach (var entry in Entries)
+        CheckLevel(_root, config, diagnostics);
+    }
+
+    void CheckLevel(Level level, object owner, DiagnosticList diagnostics)
+    {
+        foreach (var member in level.Members)
         {
-            object? value = entry.Get(config);
-            if (value is null)
-            {
-                if (!entry.IsOptional) diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} needs a value.");
-                continue;
-            }
-            switch (entry.Kind)
-            {
-                case HyperKind.Bool:
-                    break;
-                case HyperKind.Enum:
-                    if (!Enum.IsDefined(entry.ValueType, value))
-                        diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} is {value}, which is not a {entry.ValueType.Name}.");
-                    break;
-                case HyperKind.Schedule:
-                    var (low, high) = ((Schedule)value).Bounds;
-                    CheckNumber(entry, low, diagnostics);
-                    if (high != low) CheckNumber(entry, high, diagnostics);
-                    break;
-                default:
-                    CheckNumber(entry, Convert.ToDouble(value, CultureInfo.InvariantCulture), diagnostics);
-                    break;
-            }
+            object? value = member.Property.GetValue(owner);
+            if (member.Entry is { } entry)
+                CheckEntry(entry, value, diagnostics);
+            else if (value is null)
+                diagnostics.Error(ConfigCodes.BadValue, member.Part!.Prefix.TrimEnd('.'), $"{KeyName.WordsOf(member.Property.Name)} needs a value.");
+            else
+                CheckLevel(member.PartFor(value, diagnostics), value, diagnostics);
+        }
+    }
+
+    static void CheckEntry(HyperEntry entry, object? value, DiagnosticList diagnostics)
+    {
+        if (value is null)
+        {
+            if (!entry.IsOptional) diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} needs a value.");
+            return;
+        }
+        switch (entry.Kind)
+        {
+            case HyperKind.Bool:
+                break;
+            case HyperKind.Enum:
+                if (!Enum.IsDefined(entry.ValueType, value))
+                    diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} is {value}, which is not a {entry.ValueType.Name}.");
+                break;
+            case HyperKind.Schedule:
+                var (low, high) = ((Schedule)value).Bounds;
+                CheckNumber(entry, low, diagnostics);
+                if (high != low) CheckNumber(entry, high, diagnostics);
+                break;
+            default:
+                CheckNumber(entry, Convert.ToDouble(value, CultureInfo.InvariantCulture), diagnostics);
+                break;
         }
     }
 
@@ -168,10 +208,26 @@ public sealed class ConfigSchema
     // ---- reading the declarations -------------------------------------------------------------------------------
 
     /// <summary>One record of the config tree: its value entries and its parts, in declaration order.</summary>
-    sealed record Level(Type Type, IReadOnlyList<Member> Members);
+    sealed record Level(Type Type, IReadOnlyList<Member> Members, IReadOnlyList<PropertyInfo> Parts, string? Group, string Prefix)
+    {
+        /// <summary>This level for another kind of the same slot: its own declarations, under the same parts and path.</summary>
+        public Level Rebuilt(Type kind, DiagnosticList problems) => ReadLevel(kind, Parts, DefaultsOf(kind), Group, Prefix, problems);
+    }
 
-    /// <summary>A value entry, or a part (a nested config record) with its own level.</summary>
-    sealed record Member(PropertyInfo Property, string Name, HyperEntry? Entry, Level? Part);
+    /// <summary>
+    /// A value entry, or a part (a nested config record) with its own level; for a slot, the level of the kind a fresh
+    /// config holds.
+    /// </summary>
+    sealed record Member(PropertyInfo Property, string Name, HyperEntry? Entry, Level? Part, object? Default = null)
+    {
+        public bool IsSlot => Part is not null && IsSlotProperty(Property);
+
+        /// <summary>The level to read <paramref name="value"/> with: the part's own, or for a slot the level of the kind it holds.</summary>
+        public Level PartFor(object value, DiagnosticList problems) =>
+            IsSlot && value.GetType() != Part!.Type ? Part.Rebuilt(value.GetType(), problems) : Part!;
+    }
+
+    static bool IsSlotProperty(PropertyInfo part) => IsSlot(part);
 
     static ConfigSchema Read(Type type)
     {
@@ -217,14 +273,28 @@ public sealed class ConfigSchema
             }
             else if (valueType.IsClass && valueType != typeof(string) && property.SetMethod is not null)
             {
-                var part = ReadLevel(valueType, [.. parts, property], value, hyper.Group ?? group, path + ".", problems);
-                members.Add(new Member(property, KeyName.SnakeOf(property.Name), null, part));
+                var partType = valueType;
+                if (IsSlot(property))
+                {
+                    if (!typeof(PartConfig).IsAssignableFrom(valueType) || value is null)
+                    {
+                        problems.Error(ConfigCodes.BadHyperType, path,
+                            $"A slot is an abstract {nameof(PartConfig)} record with a default kind; {valueType.Name} has " +
+                            (typeof(PartConfig).IsAssignableFrom(valueType) ? "no initial value." : $"no {nameof(PartConfig)} base."));
+                        continue;
+                    }
+                    partType = value.GetType();
+                }
+                var part = ReadLevel(partType, [.. parts, property], value, hyper.Group ?? group, path + ".", problems);
+                if (IsSlot(property) && part.Members.Any(m => m.Name == KindKey))
+                    problems.Error(ConfigCodes.BadHyperType, path, $"A kind in a slot cannot have a setting named '{KindKey}': the file uses that key for the kind's id.");
+                members.Add(new Member(property, KeyName.SnakeOf(property.Name), null, part, value));
             }
             else
                 problems.Error(ConfigCodes.BadHyperType, path,
                     $"[Hyper] does not take a {valueType.Name}; use a number, bool, enum, Schedule or a config part.");
         }
-        return new Level(type, members);
+        return new Level(type, members, parts, group, prefix);
     }
 
     static HyperKind? KindOf(Type t) =>
@@ -248,23 +318,37 @@ public sealed class ConfigSchema
                 if (seen.Add(p.Name)) yield return p;
     }
 
-    static void Collect(Level level, List<HyperEntry> into)
+    static void Collect(Level level, List<HyperEntry> entries, List<SlotEntry> slots)
     {
         foreach (var m in level.Members)
-            if (m.Entry is not null) into.Add(m.Entry);
-            else Collect(m.Part!, into);
+        {
+            if (m.Entry is not null)
+            {
+                entries.Add(m.Entry);
+                continue;
+            }
+            if (m.IsSlot)
+            {
+                var hyper = m.Property.GetCustomAttribute<HyperAttribute>(inherit: true)!;
+                slots.Add(new SlotEntry(m.Name, m.Property, m.Property.PropertyType, m.Default!, hyper, m.Part!.Prefix.TrimEnd('.'),
+                                        level.Parts, hyper.Group ?? level.Group));
+            }
+            Collect(m.Part!, entries, slots);
+        }
     }
 
     // ---- JSON -----------------------------------------------------------------------------------------------------
 
-    static void Write(Utf8JsonWriter w, Level level, object owner)
+    static void Write(Utf8JsonWriter w, Level level, object owner, string? kindId = null)
     {
         w.WriteStartObject();
+        if (kindId is not null) w.WriteString(KindKey, kindId);
         foreach (var m in level.Members)
         {
             w.WritePropertyName(m.Name);
             object? value = m.Property.GetValue(owner);
             if (value is null) w.WriteNullValue();
+            else if (m.IsSlot) Write(w, m.PartFor(value, new DiagnosticList()), value, PartKind.Of((PartConfig)value).Id);
             else if (m.Part is not null) Write(w, m.Part, value);
             else WriteValue(w, m.Entry!.Kind, value);
         }
@@ -285,7 +369,7 @@ public sealed class ConfigSchema
         }
     }
 
-    static object Read(JsonElement json, Level level, object defaults, string prefix, DiagnosticList diagnostics)
+    static object Read(JsonElement json, Level level, object defaults, string prefix, DiagnosticList diagnostics, bool namesKind = false)
     {
         object result = MemberwiseCloneMethod.Invoke(defaults, null)!;
         if (json.ValueKind != JsonValueKind.Object)
@@ -295,6 +379,7 @@ public sealed class ConfigSchema
         }
         foreach (var property in json.EnumerateObject())
         {
+            if (namesKind && property.Name == KindKey) continue;
             var member = level.Members.FirstOrDefault(m => m.Name == property.Name);
             string path = prefix + (member?.Property.Name ?? property.Name);
             if (member is null)
@@ -306,6 +391,7 @@ public sealed class ConfigSchema
             {
                 var current = member.Property.GetValue(result);
                 if (current is null) diagnostics.Error(ConfigCodes.BadValue, path, "This part has no value to start from.");
+                else if (member.IsSlot) member.Property.SetValue(result, ReadSlot(property.Value, member, current, path, diagnostics));
                 else member.Property.SetValue(result, Read(property.Value, member.Part, current, path + ".", diagnostics));
                 continue;
             }
@@ -315,6 +401,29 @@ public sealed class ConfigSchema
         }
         return result;
     }
+
+    /// <summary>
+    /// A slot's object: its <c>kind</c> picks the record (the slot's current kind when absent; another kind starts from its own
+    /// defaults), the other keys set that record's settings.
+    /// </summary>
+    static object ReadSlot(JsonElement json, Member slot, object current, string path, DiagnosticList diagnostics)
+    {
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty(KindKey, out var named))
+        {
+            var kind = named.ValueKind == JsonValueKind.String ? KindNamed(named.GetString()!, slot.Property.PropertyType) : null;
+            if (kind is null)
+            {
+                diagnostics.Error(PartCodes.UnknownKind, path + "." + KindKey,
+                    $"{named.GetRawText()} is not a kind of {KeyName.WordsOf(slot.Property.Name)}; the default is kept.");
+                return current;
+            }
+            if (kind.ConfigType != current.GetType()) current = DefaultsOf(kind.ConfigType)!;
+        }
+        return Read(json, slot.PartFor(current, diagnostics), current, path + ".", diagnostics, namesKind: true);
+    }
+
+    static PartKind? KindNamed(string id, Type slotType) =>
+        Catalog<PartKind>.TryGet(id, out var kind) && slotType.IsAssignableFrom(kind.ConfigType) ? kind : null;
 
     static bool TryReadValue(JsonElement json, HyperEntry entry, out object? value)
     {

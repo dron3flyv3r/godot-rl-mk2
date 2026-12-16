@@ -1,4 +1,5 @@
 using GodotRL.Config;
+using GodotRL.Optim;
 using GodotRL.Training;
 
 namespace GodotRL.Algorithms.A2c;
@@ -18,7 +19,7 @@ public sealed record A2cConfig : AlgorithmConfig
     [Hyper(Help = "Standardize the rollout's advantages before the policy loss.")] public bool NormalizeAdvantages { get; init; }
     [Hyper(Min = 1, SoftMax = 256, Group = "Memory", Help = "Networks with memory train on chunks of this many consecutive steps of one agent.")]
     public int SequenceLength { get; init; } = 16;
-    [Hyper(Group = "Optimizer")] public OptimizerSettings Optimizer { get; init; } = new() { LearningRate = 7e-4 };
+    [Hyper(Group = "Optimizer", Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = 7e-4, Epsilon = 1e-5f };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 }

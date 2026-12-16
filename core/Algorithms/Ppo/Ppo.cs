@@ -22,7 +22,7 @@ public sealed record PpoConfig : AlgorithmConfig
     /// <summary>Stop the update's epochs once the KL passes 1.5 × this; null = never.</summary>
     [Hyper(Min = 0, Help = "Stop the update's epochs at 1.5 × this KL.")] public float? TargetKl { get; init; }
     [Hyper(Min = 1, SoftMax = 256, Group = "Memory", Help = "Networks with memory train on chunks of this many consecutive steps of one agent.")] public int SequenceLength { get; init; } = 16;
-    [Hyper(Group = "Optimizer")] public OptimizerSettings Optimizer { get; init; } = new() { LearningRate = Schedule.Linear(3e-4, 0) };
+    [Hyper(Group = "Optimizer", Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = Schedule.Linear(3e-4, 0), Epsilon = 1e-5f };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 }
@@ -64,7 +64,7 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
         _gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
         setup.Knob(ClipRange, config.ClipRange);
         setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
-        _optimizer = setup.Optimizer(config.Optimizer, setup.Policy.Parameters());
+        _optimizer = setup.Optimizer(OptimizerSlot.Main, config.Optimizer, setup.Policy.Parameters());
         _policyLoss = setup.LossGroup(LossGroupKey.Policy, new PpoPolicyLoss(), new EntropyBonus());
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);

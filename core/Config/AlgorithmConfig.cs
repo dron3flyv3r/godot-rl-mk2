@@ -8,17 +8,6 @@ using GodotRL.Training;
 
 namespace GodotRL.Config;
 
-/// <summary>Optimizer settings shared by configs.</summary>
-public sealed record OptimizerSettings
-{
-    [Hyper(Min = 0, Max = 1, Log = true, Live = true, Help = "Step size. Lower is slower but steadier; a schedule may decay it to 0.")]
-    public Schedule LearningRate { get; init; } = 3e-4;
-    /// <summary>Clip the global gradient norm to this; null = no clipping.</summary>
-    [Hyper(Min = 0, SoftMax = 10, Label = "Max grad norm", Help = "Gradient clipping (global norm).")]
-    public float? MaxGradNorm { get; init; } = 0.5f;
-    [Hyper(Min = 0, Log = true, Help = "Adam epsilon.")] public float Epsilon { get; init; } = 1e-5f;
-}
-
 /// <summary>
 /// The single declaration of an algorithm's settings: a record whose <c>[Hyper]</c> properties are its
 /// hyperparameters, and the trainer factory, so a session needs only a config. Everything a generic trainer

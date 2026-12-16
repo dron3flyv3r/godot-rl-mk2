@@ -10,7 +10,7 @@ namespace GodotRL;
 /// leaf overrides <c>CreateCore</c> to add what the Inspector cannot say (a policy from code).
 /// </summary>
 [GlobalClass]
-public abstract partial class RLAlgorithmConfig : Resource
+public abstract partial class RLAlgorithmConfig : Resource, IConfigLeaf<AlgorithmConfig>
 {
     /// <summary>The core config with the Inspector's values, checked; problems go to <paramref name="diagnostics"/>.</summary>
     public AlgorithmConfig ToCore(DiagnosticList diagnostics)
@@ -22,7 +22,4 @@ public abstract partial class RLAlgorithmConfig : Resource
 
     /// <summary>Generated per leaf: the record with every exported value.</summary>
     protected abstract AlgorithmConfig CreateCore(DiagnosticList diagnostics);
-
-    /// <summary>A schedule export: the start value, shaped by the optional schedule resource (empty = constant).</summary>
-    protected static Schedule ScheduleOf(double start, RLSchedule? shape) => shape?.ToCore(start) ?? Schedule.Constant(start);
 }

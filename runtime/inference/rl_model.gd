@@ -16,6 +16,8 @@ const TOO_OLD := &"model.too_old"
 const TRUNCATED := &"model.truncated"
 const BAD_HEADER := &"model.bad_header"
 const UNREADABLE := &"model.unreadable"
+## A warning (not read-time): the agent decides at another period than the model was trained at.
+const DECISION_PERIOD_DIFFERS := &"model.decision_period_differs"
 
 @export var header: RLModelHeader
 @export var weights := PackedFloat32Array()

@@ -25,7 +25,7 @@ internal static class AcademyContract
     /// <summary>Academy properties the engine reads when the run starts.</summary>
     public static readonly StringName TotalSteps = "total_steps", TimeScale = "time_scale", Seed = "seed",
         RunsFolder = "runs_folder", StopAtRewardEnabled = "stop_at_reward_enabled", StopAtReward = "stop_at_reward",
-        ProgressEpisodes = "progress_episodes", PrintProgress = "print_progress";
+        ProgressEpisodes = "progress_episodes", PrintProgress = "print_progress", DefaultAlgorithm = "default_algorithm";
 
     /// <summary>The model a session wrote, loaded for its agents: <c>RLModel.load_file(path)</c>.</summary>
     public const string ModelScript = "res://addons/godot_rl/runtime/inference/rl_model.gd";

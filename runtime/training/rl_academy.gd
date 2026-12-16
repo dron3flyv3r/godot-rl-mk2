@@ -28,6 +28,9 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 @export_range(1, 100, 1) var time_scale := 1.0
 ## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it.
 @export var seed := 0
+## The algorithm config (an RLAlgorithmConfig resource, C#) of every TRAIN behavior that does not override it with its
+## own (RLBehavior.override_algorithm).
+@export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var default_algorithm: Resource
 @export_dir var runs_folder := "user://runs"
 ## Stop a behavior's training once its recent episodes average stop_at_reward.
 @export var stop_at_reward_enabled := false

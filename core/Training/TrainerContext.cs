@@ -3,6 +3,7 @@ using GodotRL.Actions;
 using GodotRL.Data;
 using GodotRL.Devices;
 using GodotRL.Distributed;
+using GodotRL.Models;
 using GodotRL.NN.Graphs;
 using GodotRL.Observations;
 using GodotRL.Seeding;
@@ -20,4 +21,6 @@ public sealed record TrainerContext(ObservationSpec Observation, ActionSpec Acti
     public NetworkGraph? Network { get; init; }
     /// <summary>Run length (null = no budget); the source of <see cref="Config.TrainingClock"/>.</summary>
     public long? TotalSteps { get; init; }
+    /// <summary>What the environment runs at (decision period); written into every model the trainer exports. Null: unknown.</summary>
+    public TrainingConditions? Conditions { get; init; }
 }

@@ -18,6 +18,8 @@ extends Resource
 @export var settings: Array[Dictionary] = []
 @export var signature := {}
 @export var weight_count := 0
+## What the model was trained under; null when the file does not say.
+@export var training: RLTrainingConditions
 @export var metadata := {}
 
 
@@ -34,6 +36,8 @@ static func from_json(data: Dictionary, diagnostics: Array[RLDiagnostic] = []) -
 	header._read_actions(reader.list(data, "actions", "actions"), reader)
 	header._read_settings(reader.list(data, "settings", "settings", false), reader)
 	header._read_graph(reader.dictionary(data, "graph", "graph"), reader)
+	if data.has("training"):
+		header.training = RLTrainingConditions.read(reader.dictionary(data, "training", "training"), reader)
 	if reader.failed:
 		return null
 	return header

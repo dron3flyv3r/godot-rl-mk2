@@ -10,6 +10,7 @@ extends Node3D
 ## @onready var body := get_parent() as CharacterBody3D.
 
 const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
+const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
 
 var _runtime := AgentRuntime.new(self)
 
@@ -19,22 +20,38 @@ var _runtime := AgentRuntime.new(self)
 		behavior = value
 		_runtime.set_behavior(value)
 ## Truncate the episode after this many steps; 0 = no limit.
-@export_range(0, 100000, 1) var max_steps := 0:
+@export_range(0, 100000, 1) var max_steps := AgentSettings.DEFAULT_MAX_STEPS:
 	set(value):
 		max_steps = value
 		_runtime.settings.max_steps = value
 ## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
-@export_range(0.0, 1.0, 0.0001) var step_penalty := 0.0:
+@export_range(0.0, 1.0, 0.0001) var step_penalty := AgentSettings.DEFAULT_STEP_PENALTY:
 	set(value):
 		step_penalty = value
 		_runtime.settings.step_penalty = value
-## Decide every n physics ticks.
-@export_range(1, 100, 1) var decision_period := 1:
+## Decide at this agent's own decision period instead of its behavior's.
+@export var override_decision_period := AgentSettings.DEFAULT_OVERRIDE:
+	set(value):
+		override_decision_period = value
+		_runtime.settings.override_decision_period = value
+		RLInherit.changed(self)
+## Decide every n physics ticks. Shows the behavior's period until overridden.
+@export_range(1, 100, 1) var decision_period := AgentSettings.DEFAULT_DECISION_PERIOD:
+	get:
+		return _runtime.decision_period()
 	set(value):
 		decision_period = value
 		_runtime.settings.decision_period = value
-## Repeat the last actions between decisions.
-@export var repeat_actions := true:
+## Repeat the last actions between decisions as this agent says instead of as its behavior says.
+@export var override_repeat_actions := AgentSettings.DEFAULT_OVERRIDE:
+	set(value):
+		override_repeat_actions = value
+		_runtime.settings.override_repeat_actions = value
+		RLInherit.changed(self)
+## Repeat the last actions between decisions. Shows the behavior's choice until overridden.
+@export var repeat_actions := AgentSettings.DEFAULT_REPEAT_ACTIONS:
+	get:
+		return _runtime.repeat_actions()
 	set(value):
 		repeat_actions = value
 		_runtime.settings.repeat_actions = value
@@ -45,6 +62,11 @@ var _runtime := AgentRuntime.new(self)
 
 ## After _on_episode_ended(), with the same summary.
 signal episode_ended(summary: RLEpisodeSummary)
+
+
+## A value whose override flag is off is read-only in the Inspector (RLInherit).
+func _validate_property(property: Dictionary) -> void:
+	RLInherit.validate_property(self, property)
 
 
 ## Registration with the stepper. A notification, not _ready(), so a subclass's _ready() without

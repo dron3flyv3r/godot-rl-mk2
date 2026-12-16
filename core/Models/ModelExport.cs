@@ -35,6 +35,8 @@ public sealed class ExportContext
     public IReadOnlyList<GraphFragment> ObservationFragments { get; init; } = [];
     /// <summary>The per-agent settings the model exposes.</summary>
     public IReadOnlyList<Setting> Settings { get; init; } = [Std.Settings.Temperature];
+    /// <summary>What the policy was trained under, written to the header; null when the trainer does not know.</summary>
+    public TrainingConditions? Training { get; init; }
     public Dictionary<string, string> Metadata { get; } = new();
 }
 
@@ -136,7 +138,7 @@ public static class ModelExport
             }
         var header = new ModelHeader(ModelFile.Version, policy.Observations, policy.Actions.Spec, graph,
             PolicySignature.Of(policy, context.Settings), context.Settings.Select(ModelSetting.Of).ToArray(), weights.Count,
-            context.Level, new Dictionary<string, string>(context.Metadata), blocks);
+            context.Level, new Dictionary<string, string>(context.Metadata), blocks, context.Training);
         ReportGdScriptGaps(graph, diagnostics, Severity.Warning);
         return new ModelFile(header, weights.ToArray());
     }

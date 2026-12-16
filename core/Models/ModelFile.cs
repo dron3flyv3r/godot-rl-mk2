@@ -26,7 +26,7 @@ public enum ModelLevel : byte { Final = 0, Intermediate = 1 }
 
 /// <summary>
 /// The <c>.rlmodel</c> JSON header: observations, actions (with heads), graph (nodes with weight blocks),
-/// signature, settings, weight count, metadata. The graph is the only computation: the observation
+/// signature, settings, weight count, what it was trained under (when known), metadata. The graph is the only computation: the observation
 /// normalizer is a graph fragment, a Gaussian's log std a trained <c>constant</c> node. <see cref="Blocks"/> maps
 /// each weight path (<c>node.param</c>) to its values in the file.
 /// </summary>
@@ -40,7 +40,8 @@ public sealed record ModelHeader(
     int WeightCount,
     ModelLevel Level,
     IReadOnlyDictionary<string, string> Metadata,
-    IReadOnlyDictionary<string, (int Offset, int Count)> Blocks);
+    IReadOnlyDictionary<string, (int Offset, int Count)> Blocks,
+    TrainingConditions? Training = null);
 
 /// <summary>
 /// The file: <c>"GDRL"</c>, u16 LE version, u32 LE header length, UTF-8 JSON header, then float32 LE weights.
@@ -134,6 +135,12 @@ public sealed class ModelFile
             w.WritePropertyName("signature");
             Header.Signature.WriteJson(w);
             w.WriteNumber("weight_count", Header.WeightCount);
+            if (Header.Training is { } training)
+            {
+                w.WriteStartObject("training");
+                training.WriteJson(w);
+                w.WriteEndObject();
+            }
             w.WriteStartObject("metadata");
             foreach (var (key, value) in Header.Metadata) w.WriteString(key, value);
             w.WriteEndObject();
@@ -227,7 +234,8 @@ public sealed class ModelFile
         if (data.Has("metadata"))
             foreach (var (key, value) in data.Child("metadata").Properties()) metadata[key] = HeaderJson.TextOf(value, "metadata." + key);
         return new ModelHeader(version, observations, actions, graph, signature, settings, data.Whole("weight_count"),
-            level == "intermediate" ? ModelLevel.Intermediate : ModelLevel.Final, metadata, blocks);
+            level == "intermediate" ? ModelLevel.Intermediate : ModelLevel.Final, metadata, blocks,
+            data.Has("training") ? TrainingConditions.Read(data.Child("training")) : null);
     }
 
     /// <summary>Every weight inside the file, owned by exactly one block of a node that exists.</summary>

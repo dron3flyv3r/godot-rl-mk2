@@ -31,6 +31,8 @@ class Core:
 	const ACTION_SPEC := &"action_spec"
 	const OBSERVATION_SPEC := &"observation_spec"
 	const PARAM_DRAW := &"param_draw"
+	## The decision period in force for this agent (its own when it overrides, else its behavior's).
+	const DECISION_PERIOD := &"decision_period"
 
 
 ## The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents.
@@ -52,6 +54,8 @@ class Behavior:
 	const NAME := &"behavior_name"
 	const DISPLAY_NAME := &"get_display_name"
 	const ALGORITHM := &"algorithm"
+	const ALGORITHM_OR := &"algorithm_or"
+	const ALGORITHM_IGNORED := &"algorithm_ignored"
 
 
 class Meta:

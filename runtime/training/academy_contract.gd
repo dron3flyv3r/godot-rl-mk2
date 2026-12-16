@@ -27,6 +27,7 @@ const STOP_AT_REWARD_ENABLED := &"stop_at_reward_enabled"
 const STOP_AT_REWARD := &"stop_at_reward"
 const PROGRESS_EPISODES := &"progress_episodes"
 const PRINT_PROGRESS := &"print_progress"
+const DEFAULT_ALGORITHM := &"default_algorithm"
 
 ## When a session ends, its agents play the model it wrote: RLModel.load_file(path), then the agent
 ## core's set_model_override(model) (rl_contract.gd Core).

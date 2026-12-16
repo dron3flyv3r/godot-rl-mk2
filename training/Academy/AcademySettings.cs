@@ -5,7 +5,7 @@ namespace GodotRL.Academy;
 
 /// <summary>The Academy's settings for one run, read from the GDScript Academy by <see cref="AcademyContract"/> names.</summary>
 internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Seed, string RunsFolder, float? StopAtReward,
-    int ProgressEpisodes, bool PrintProgress)
+    int ProgressEpisodes, bool PrintProgress, Resource? DefaultAlgorithm = null)
 {
     public static readonly AcademySettings Default = new(1_000_000, 1f, 0, "user://runs", null, 100, true);
 
@@ -22,6 +22,7 @@ internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Se
             Has(AcademyContract.StopAtRewardEnabled) && Get(AcademyContract.StopAtRewardEnabled).AsBool()
                 ? Get(AcademyContract.StopAtReward).AsSingle() : null,
             Has(AcademyContract.ProgressEpisodes) ? Get(AcademyContract.ProgressEpisodes).AsInt32() : Default.ProgressEpisodes,
-            Has(AcademyContract.PrintProgress) ? Get(AcademyContract.PrintProgress).AsBool() : Default.PrintProgress);
+            Has(AcademyContract.PrintProgress) ? Get(AcademyContract.PrintProgress).AsBool() : Default.PrintProgress,
+            Get(AcademyContract.DefaultAlgorithm).AsGodotObject() as Resource);
     }
 }

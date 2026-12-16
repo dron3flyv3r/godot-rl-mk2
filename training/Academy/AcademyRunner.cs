@@ -179,7 +179,8 @@ public partial class AcademyRunner : Node
         _runFolder = WritesNothing || _launch.IsPreflight ? null
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState, _settings.StopAtReward,
-            _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsPreflight, _settings.Seed, _launch.RunName ?? "", SceneOf());
+            _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsPreflight, _settings.Seed, _launch.RunName ?? "", SceneOf(),
+            _settings.DefaultAlgorithm);
     }
 
     /// <summary>The launched scene, else the scene the Academy was saved in (its own or its owner's file).</summary>

@@ -3,7 +3,7 @@ class_name RLArenaCopies
 extends Node2D
 ## Fills a training scene with copies of a play scene, all learning as one behavior. The copies are named Arena0,
 ## Arena1, ... and laid out on a grid, `spacing` apart. Every agent in them that plays `play_behavior` (the same
-## resource, or one with its name) gets one shared training copy of it: mode TRAIN, `algorithm`, the same name.
+## resource, or one with its name) gets one shared training copy of it: mode TRAIN, the algorithm, the same name.
 ## The play scene stays the single place that names the behavior. RLArenaCopies (a grid in the plane) and
 ## RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
 ## runtime/env/arena_copies_leaf.gd.template.
@@ -19,17 +19,27 @@ const AGENT_BEHAVIOR := &"behavior"
 @export var spacing := 1000.0
 ## The behavior the play scene's agents use; its training copy replaces it in every copy.
 @export var play_behavior: RLBehavior
-## The algorithm config (an RLAlgorithmConfig resource, C#) the training copy trains with.
+## Train the copies with `algorithm` below instead of the Academy's default algorithm.
+@export var override_algorithm := false:
+	set(value):
+		override_algorithm = value
+		RLInherit.changed(self)
+## The algorithm config (an RLAlgorithmConfig resource, C#) the training copy trains with while override_algorithm is on.
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var algorithm: Resource
 
 ## The behavior every copy's agents learn as; made in _ready().
 var training_behavior: RLBehavior
 
 
+## A value whose override flag is off is read-only in the Inspector (RLInherit).
+func _validate_property(property: Dictionary) -> void:
+	RLInherit.validate_property(self, property)
+
+
 func _ready() -> void:
 	if Engine.is_editor_hint() or scene == null:
 		return
-	training_behavior = training_copy_of(play_behavior, algorithm)
+	training_behavior = training_copy_of(play_behavior, override_algorithm, algorithm)
 	var columns := ceili(sqrt(copies))
 	for i in copies:
 		var copy := scene.instantiate()
@@ -44,12 +54,13 @@ func _ready() -> void:
 		add_child(copy)
 
 
-## A copy of `play` that trains with `algorithm` under the same name.
-static func training_copy_of(play: RLBehavior, algorithm_: Resource) -> RLBehavior:
+## A copy of `play` that trains under the same name, with `algorithm_` when `override_algorithm_` (else with the Academy's).
+static func training_copy_of(play: RLBehavior, override_algorithm_: bool, algorithm_: Resource) -> RLBehavior:
 	var training: RLBehavior = play.duplicate() if play != null else RLBehavior.new()
 	if play != null:
 		training.behavior_name = StringName(play.get_display_name())
 	training.mode = RLBehavior.BehaviorMode.TRAIN
+	training.override_algorithm = override_algorithm_
 	training.algorithm = algorithm_
 	return training
 

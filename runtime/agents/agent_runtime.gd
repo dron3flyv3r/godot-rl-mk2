@@ -95,6 +95,16 @@ func set_behavior(value: RLBehavior) -> void:
 	_behavior = value
 
 
+## The decision period in force: the agent's own when it overrides, else its behavior's.
+func decision_period() -> int:
+	return settings.effective_decision_period(_behavior)
+
+
+## Whether the last actions repeat between decisions: the agent's own when it overrides, else its behavior's.
+func repeat_actions() -> bool:
+	return settings.effective_repeat_actions(_behavior)
+
+
 func model_override() -> RLModel:
 	return _model_override
 
@@ -158,7 +168,7 @@ func _release_body() -> void:
 func tick_close() -> void:
 	closed_step = false
 	ended_summary = null
-	if not _ensure_setup() or not _episode.tick(settings.decision_period):
+	if not _ensure_setup() or not _episode.tick(decision_period()):
 		return
 	if settings.max_steps > 0 and _episode.steps >= settings.max_steps:
 		_episode.request(Contract.EndRequest.INTERRUPT)
@@ -209,7 +219,7 @@ func tick_begin() -> void:
 func tick_end() -> void:
 	_episode.acted(_decided)
 	_has_acted = _has_acted or _decided
-	if _has_acted and _episode.is_acting() and (_decided or settings.repeat_actions):
+	if _has_acted and _episode.is_acting() and (_decided or repeat_actions()):
 		_body._on_actions()
 	_decided = false
 
@@ -506,4 +516,17 @@ func _bound_inference(model: RLModel) -> RefCounted:
 			RLLog.report(diagnostic)
 		return null
 	_inference = source
+	_warn_if_trained_at_another_period(model)
 	return _inference
+
+
+## One warning per model when this agent decides at another period than the model was trained at.
+func _warn_if_trained_at_another_period(model: RLModel) -> void:
+	if model.header.training == null:
+		return
+	var label := model.resource_path
+	if label.is_empty():
+		label = _behavior.get_display_name() if _behavior != null else "model"
+	var diagnostic := model.header.training.mismatch_with(decision_period(), label)
+	if diagnostic != null and RLLog.is_new(diagnostic.code, diagnostic.path):
+		RLLog.report(diagnostic)

@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.Json;
+using GodotRL.Config;
+using GodotRL.Discovery;
+using GodotRL.State;
+
+namespace GodotRL.Training.Session;
+
+/// <summary>
+/// What a run is, written as run.json's <c>run</c> section: its name, behavior, scene, seed, when it started, and the
+/// algorithm it trains with (the catalog id and every setting, through the config's schema, so a new algorithm or
+/// optimizer setting appears with no edit here). Saved in checkpoints, so a resumed run keeps its name and start. It
+/// writes the run, behavior and scene into every model's header (<see cref="ModelOrigin"/>).
+/// </summary>
+public sealed class RunDescription(string behavior) : TrainingCallback, IStateful, IRunJsonSection
+{
+    public const string Section = "run";
+
+    /// <summary>The keys of the <c>run</c> section; a key whose value is unknown is left out.</summary>
+    [GdMirror("res://addons/godot_rl/editor/common/run_folder.gd", Member = "RunKeys")]
+    public static class Keys
+    {
+        public const string Section = RunDescription.Section, Name = "name", Behavior = "behavior", Scene = "scene",
+            Seed = "seed", Started = "started", Algorithm = "algorithm", AlgorithmLabel = "algorithm_label",
+            AlgorithmSettings = "algorithm_settings";
+    }
+
+    public string Name => Section;
+    public string Behavior { get; } = behavior;
+    /// <summary>The run's name, a launcher's label; empty: the run is known by its folder (the name is then left out).</summary>
+    public string RunName { get; set; } = "";
+    /// <summary>The scene that was trained (<c>res://…</c>); empty when there is none (a headless environment).</summary>
+    public string Scene { get; init; } = "";
+    public long? Seed { get; init; }
+    /// <summary>The config the session trains with; null for a trainer factory that is not an algorithm config.</summary>
+    public AlgorithmConfig? Algorithm { get; init; }
+    /// <summary>When the run was made (UTC); a resumed run keeps its first start.</summary>
+    public DateTime Started { get; private set; } = DateTime.UtcNow;
+
+    public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
+    {
+        metadata[ModelOrigin.Behavior] = Behavior;
+        if (RunName.Length > 0) metadata[ModelOrigin.Run] = RunName;
+        if (Scene.Length > 0) metadata[ModelOrigin.Scene] = Scene;
+    }
+
+    public void Write(Utf8JsonWriter json)
+    {
+        if (RunName.Length > 0) json.WriteString(Keys.Name, RunName);
+        json.WriteString(Keys.Behavior, Behavior);
+        if (Scene.Length > 0) json.WriteString(Keys.Scene, Scene);
+        if (Seed is { } seed) json.WriteNumber(Keys.Seed, seed);
+        json.WriteString(Keys.Started, Started.ToString("o", CultureInfo.InvariantCulture));
+        if (Algorithm is not { } config) return;
+        var kind = AlgorithmKind.For(config);
+        json.WriteString(Keys.Algorithm, kind.Id);
+        json.WriteString(Keys.AlgorithmLabel, kind.Label);
+        json.WritePropertyName(Keys.AlgorithmSettings);
+        ConfigSchema.Of(config.GetType()).WriteJson(json, config);
+    }
+
+    public void Save(StateWriter w)
+    {
+        w.Text("name", RunName);
+        w.Long("started_ticks", Started.Ticks);
+    }
+
+    public void Load(StateReader r)
+    {
+        RunName = r.Text("name");
+        Started = new DateTime(r.Long("started_ticks"), DateTimeKind.Utc);
+    }
+}

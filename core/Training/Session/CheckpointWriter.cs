@@ -14,8 +14,8 @@ namespace GodotRL.Training.Session;
 public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep)
 {
     public static readonly Diagnostics.DiagnosticCode NothingToResume = new("checkpoint.none");
-    const string Prefix = "update_";
-    const string Extension = ".rlckpt";
+    const string Prefix = RunFolder.CheckpointPrefix;
+    const string Extension = RunFolder.CheckpointExtension;
 
     public RunFolder Folder { get; } = folder;
     public StateTree State { get; } = state;

@@ -10,12 +10,16 @@ public enum StepOutcome : byte { Continued = 0, Terminated = 1, Truncated = 2 }
 [GdMirror("res://addons/godot_rl/runtime/rl.gd")]
 public enum EpisodeResult : byte { None = 0, Success = 1, Failure = 2 }
 
-/// <summary>Why a run ended. Written to run.json as its snake_case id; no GDScript mirror.</summary>
+/// <summary>Why a run ended. Written to run.json as its snake_case id; mirrored in the session status the editor reads.</summary>
+[GdMirror("res://addons/godot_rl/runtime/training/session_status.gd")]
 public enum FinishKind : byte { Completed = 0, StopCondition = 1, StoppedByUser = 2, Failed = 3, Diverged = 4, PreflightFailed = 5 }
 
-/// <summary>A run's status, written to run.json as its snake_case id (the editor's reader adds <c>interrupted</c>).</summary>
+/// <summary>A run's status, written to run.json as its snake_case id; mirrored by the editor's run folder reader.</summary>
+[GdMirror("res://addons/godot_rl/editor/common/run_folder.gd")]
 public enum RunStatus : byte { Running = 0, Finished = 1, Stopped = 2, Failed = 3 }
 
+/// <summary>Where a session is in its life; mirrored in the session status the editor reads.</summary>
+[GdMirror("res://addons/godot_rl/runtime/training/session_status.gd")]
 public enum SessionState : byte { Created, Preflight, Running, Finished, Failed }
 
 /// <summary>What a callback list does with a callback's exception.</summary>

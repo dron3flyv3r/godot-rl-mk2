@@ -1,0 +1,41 @@
+@tool
+extends RefCounted
+## One agent as the Agent dock shows it, filled by agent_watch.gd. The observation arrays line up value by value
+## (the vector part of the row); the source arrays line up source by source; mask_names name each mask entry
+## ("field/choice"). Preloaded, no class_name.
+
+var path := NodePath()
+var behavior := ""
+## Episodes this agent began, its steps in this one and their game time in seconds.
+var episode := 0
+var episode_step := 0
+var episode_seconds := 0.0
+var step_reward := 0.0
+var episode_reward := 0.0
+var source_names := PackedStringArray()
+var source_step := PackedFloat32Array()
+var source_episode := PackedFloat32Array()
+var observation_names := PackedStringArray()
+## Each value as the agent gave it, its key's range, and the value the policy got (scaled to -1..1, clamped).
+var observation_raw := PackedFloat32Array()
+var observation_low := PackedFloat32Array()
+var observation_high := PackedFloat32Array()
+var observation_scaled := PackedFloat32Array()
+var action_names := PackedStringArray()
+var action_values := PackedFloat32Array()
+var mask_names := PackedStringArray()
+## 1 where a choice is allowed.
+var mask := PackedByteArray()
+var paused := false
+var pause_on_reward := false
+
+
+## Source i's reward in the last step, by name; null when the source gave none this episode.
+func step_reward_of(source_name: String) -> Variant:
+	var i := source_names.find(source_name)
+	return source_step[i] if i >= 0 else null
+
+
+func value_of(observation_name: String) -> Variant:
+	var i := observation_names.find(observation_name)
+	return observation_raw[i] if i >= 0 else null

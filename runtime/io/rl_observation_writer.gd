@@ -26,6 +26,11 @@ var tensor_values := PackedFloat32Array()
 var record_names := true
 ## The agent being observed for; sensors get it with their call.
 var agent: Node
+## While true, every vector value is also kept as given (before scaling) beside its key, for tools that show or
+## check what an agent observes.
+var inspect := false
+var raw_values := PackedFloat32Array()
+var raw_keys: Array[RLObservationKey] = []
 
 var _prefix := ""
 var _prefixes := PackedStringArray()
@@ -43,6 +48,9 @@ func clear() -> void:
 	if record_names:
 		names.resize(0)
 		tensor_names.resize(0)
+	if inspect:
+		raw_values.resize(0)
+		raw_keys.clear()
 
 
 ## Writes a sensor (any node with the sensor protocol, either language) under its own name. A sensor already written
@@ -157,6 +165,9 @@ func write_row(into: PackedFloat32Array, offset: int) -> void:
 
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 	values.append(_scaled(key, value) if _range_ok(key) else 0.0)
+	if inspect:
+		raw_values.append(value)
+		raw_keys.append(key)
 	if record_names:
 		names.append(_prefix + (String(key.name) if key.size == 1 else "%s/%d" % [key.name, component]))
 

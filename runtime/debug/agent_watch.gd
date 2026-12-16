@@ -1,0 +1,121 @@
+@tool
+extends RefCounted
+## Follows the inspected agent for the Agent dock: after every physics tick it notes the reward each source gave in
+## the step that closed, and fills an AgentState on demand. Only the inspected agent's observation writer keeps
+## its values as given (RLObservationWriter.inspect). Preloaded, no class_name.
+
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+
+var agent: Node
+var _core: RefCounted
+## RLRewardSource (null: unlabeled) -> episode total at the end of the previous step, and the last step's share.
+var _before := {}
+var _step := {}
+var _episode_ticks := 0
+var _episode := -1
+
+
+func inspect(next: Node) -> void:
+	if _core != null and is_instance_valid(agent):
+		_core.observation_writer().inspect = false
+	agent = next
+	_core = next.call(Contract.Agent.CORE) if next != null else null
+	_before = {}
+	_step = {}
+	_episode = -1
+	if _core != null:
+		_core.observation_writer().inspect = true
+
+
+func is_watching() -> bool:
+	return _core != null and is_instance_valid(agent)
+
+
+## After the stepper's tick: the closing step's reward by source, and the episode clock.
+func observe() -> void:
+	if not is_watching():
+		return
+	if _core.episode_count() != _episode:
+		_episode = _core.episode_count()
+		_episode_ticks = 0
+	_episode_ticks += 1
+	if not _core.closed_step:
+		return
+	var totals: Dictionary = _core.ended_summary.sources if _core.ended_summary != null else _core.episode_reward_by_source()
+	_step = {}
+	for source in totals:
+		_step[source] = totals[source] - _before.get(source, 0.0)
+	_before = {} if _core.ended_summary != null else totals.duplicate()
+
+
+## True when the last step gave the inspected agent any reward.
+func rewarded_this_tick() -> bool:
+	return is_watching() and _core.closed_step and _core.close_reward != 0.0
+
+
+func fill(state: AgentState, link: Node) -> bool:
+	if not is_watching():
+		return false
+	state.path = agent.get_path()
+	var behavior: RLBehavior = _core.behavior()
+	state.behavior = behavior.get_display_name() if behavior != null else ""
+	state.episode = _core.episode_count()
+	state.episode_step = _core.episode_steps()
+	state.episode_seconds = float(_episode_ticks) / Engine.physics_ticks_per_second
+	state.step_reward = _core.close_reward
+	state.episode_reward = _core.episode_reward()
+	_fill_sources(state)
+	_fill_observation(state)
+	_fill_action(state)
+	state.paused = link.get_tree().paused
+	state.pause_on_reward = link.pause_on_reward
+	return true
+
+
+func _fill_sources(state: AgentState) -> void:
+	var episode: Dictionary = _core.episode_reward_by_source()
+	var sources := episode.keys()
+	for source in _step:
+		if not sources.has(source):
+			sources.append(source)
+	state.source_names.resize(sources.size())
+	state.source_step.resize(sources.size())
+	state.source_episode.resize(sources.size())
+	for i in sources.size():
+		var source: RLRewardSource = sources[i]
+		state.source_names[i] = String(source.name) if source != null else String(RLStd.Rewards.UNLABELED)
+		state.source_step[i] = _step.get(source, 0.0)
+		state.source_episode[i] = episode.get(source, 0.0)
+
+
+func _fill_observation(state: AgentState) -> void:
+	var writer: RLObservationWriter = _core.observation_writer()
+	var count := writer.raw_values.size()
+	state.observation_names = writer.names.slice(0, count)
+	state.observation_raw = writer.raw_values
+	state.observation_low.resize(count)
+	state.observation_high.resize(count)
+	for i in count:
+		state.observation_low[i] = writer.raw_keys[i].low
+		state.observation_high[i] = writer.raw_keys[i].high
+	state.observation_scaled = _core.observation().slice(0, count)
+
+
+func _fill_action(state: AgentState) -> void:
+	state.action_names.clear()
+	state.mask_names.clear()
+	var actions: RLActionSet = _core.action_set()
+	if actions == null:
+		state.action_values = PackedFloat32Array()
+		state.mask = PackedByteArray()
+		return
+	for field in actions.schema().fields:
+		for i in field.size:
+			state.action_names.append(String(field.name) if field.size == 1 else "%s/%d" % [field.name, i])
+		if field.space_discrete:
+			for choice in field.mask_size():
+				var label := field.labels[choice] if choice < field.labels.size() else str(choice)
+				state.mask_names.append("%s/%s" % [field.name, label])
+	state.action_values = actions.get_values()
+	state.mask = _core.mask()

@@ -1,0 +1,101 @@
+class_name RLLauncher
+extends Node
+## Runs a scene as a launch request asks (RLLaunchRequest). As the main scene of a process (rl_launcher.tscn, the
+## request on the command line) it quits when the run ends: 0 when it went well, 1 when a preflight found errors or
+## the scene could not run. start() runs a request under any parent, in this process.
+
+const SCENE := "res://addons/godot_rl/training/Launch/rl_launcher.tscn"
+const NO_SCENE := &"launch.no_scene"
+const NO_ACADEMY := &"launch.no_academy"
+
+## The run ended; `check` is a preflight's scene check, else null.
+signal ended(check: RLSceneCheckReport)
+
+var request: RLLaunchRequest
+var link: RLGameLink
+## The running scene, once started.
+var scene_root: Node
+## Problems that kept the scene from running.
+var problems: Array[RLDiagnostic] = []
+var _quits := false
+
+
+## Runs `request_` under `parent` with a link to the editor over `channel` (null: the debugger's, when connected).
+static func start(request_: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher:
+	var launcher := RLLauncher.new()
+	launcher.name = &"RLLauncher"
+	launcher.request = request_
+	launcher.link = RLGameLink.new()
+	launcher.link.channel = channel
+	launcher.link.launch = request_
+	parent.add_child(launcher)
+	return launcher
+
+
+func _ready() -> void:
+	if request == null:
+		request = RLLaunchRequest.from_command_line()
+		_quits = true
+	if link == null:
+		link = RLGameLink.new()
+		link.launch = request
+	link.run_ended.connect(_on_run_ended)
+	add_child(link)
+	if request == null:
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_SCENE, "", "The command line names no scene (--rl-scene=...)."))
+		return
+	var packed: PackedScene = load(request.scene) if ResourceLoader.exists(request.scene) else null
+	if packed == null:
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_SCENE, request.scene, "The scene cannot be loaded."))
+		return
+	scene_root = packed.instantiate()
+	var academies := _academies(scene_root)
+	if request.mode == RLLaunchRequest.LaunchMode.PLAY:
+		for academy in academies:
+			academy.get_parent().remove_child(academy)
+			academy.free()
+	elif academies.is_empty():
+		scene_root.free()
+		scene_root = null
+		_fail(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))
+		return
+	else:
+		for academy in academies:
+			request.apply_to(academy)
+			academy.quit_when_done = RLAcademy.QuitWhen.NEVER
+	add_child(scene_root)
+
+
+## The scene cannot run: the editor gets a failed scene check naming the problem, whatever the mode.
+func _fail(problem: RLDiagnostic) -> void:
+	problems.append(problem)
+	RLLog.report(problem)
+	var check := RLSceneCheckReport.new()
+	check.scene = request.scene if request != null else ""
+	check.diagnostics.append(problem)
+	link.send(check)
+	_finish(check)
+
+
+func _on_run_ended(check: RLSceneCheckReport) -> void:
+	_finish(check)
+
+
+func _finish(check: RLSceneCheckReport) -> void:
+	ended.emit(check)
+	if not _quits:
+		return
+	var failed := not problems.is_empty() or (check != null and not check.passed)
+	# The debugger sends what is queued on its next poll: give it two frames.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().quit(1 if failed else 0)
+
+
+static func _academies(node: Node) -> Array[RLAcademy]:
+	var found: Array[RLAcademy] = []
+	if node is RLAcademy:
+		found.append(node)
+	for child in node.get_children():
+		found.append_array(_academies(child))
+	return found

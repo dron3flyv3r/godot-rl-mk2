@@ -1,0 +1,91 @@
+@tool
+extends RefCounted
+## What the launcher shows: whether it is idle, checking a scene, training or playing, finished, or stopped by a
+## problem, built from what the game reports (hello, training status, scene check) and whether its process still
+## runs. Preloaded, no class_name.
+
+const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+
+enum LauncherState { IDLE, CHECKING, TRAINING, PLAYING, FINISHED, PROBLEM }
+
+const ENDED_EARLY := &"launch.ended_early"
+
+signal changed(state: LauncherState)
+
+var state: LauncherState = LauncherState.IDLE
+var request: RLLaunchRequest
+var hello: RLHelloReport
+## The newest training status, or null.
+var status: AcademyStatus
+## The scene check of the last preflight (or of a launch that could not run), or null.
+var check: RLSceneCheckReport
+## Why the state is PROBLEM.
+var problems: Array[RLDiagnostic] = []
+
+
+func started(request_: RLLaunchRequest) -> void:
+	request = request_
+	hello = null
+	status = null
+	check = null
+	problems.clear()
+	match request.mode:
+		RLLaunchRequest.LaunchMode.PREFLIGHT:
+			_enter(LauncherState.CHECKING)
+		RLLaunchRequest.LaunchMode.PLAY:
+			_enter(LauncherState.PLAYING)
+		_:
+			_enter(LauncherState.TRAINING)
+
+
+func on_message(message: RLDebugMessage) -> void:
+	if message is RLHelloReport:
+		hello = message
+	elif message is RLTrainingStatusReport:
+		_on_status(message.status)
+	elif message is RLSceneCheckReport:
+		_on_check(message)
+
+
+## The process ended. Before it reported its end, that is a problem.
+func process_ended() -> void:
+	if state == LauncherState.IDLE or state == LauncherState.FINISHED or state == LauncherState.PROBLEM:
+		return
+	if state == LauncherState.PLAYING:
+		_enter(LauncherState.IDLE)
+		return
+	problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, ENDED_EARLY, request.scene if request != null else "",
+			"The process ended before the run reported its end; see its output."))
+	_enter(LauncherState.PROBLEM)
+
+
+func is_busy() -> bool:
+	return state == LauncherState.CHECKING or state == LauncherState.TRAINING or state == LauncherState.PLAYING
+
+
+func _on_status(next: AcademyStatus) -> void:
+	status = next
+	if not next.finished or state == LauncherState.CHECKING:
+		return
+	for session in next.sessions:
+		if session.state == SessionStatus.SessionState.FAILED or session.finish in [SessionStatus.FinishKind.FAILED, SessionStatus.FinishKind.DIVERGED]:
+			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, &"session.failed", session.behavior, session.finish_detail))
+	problems.append_array(next.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
+	_enter(LauncherState.PROBLEM if not problems.is_empty() else LauncherState.FINISHED)
+
+
+func _on_check(report: RLSceneCheckReport) -> void:
+	check = report
+	if report.passed:
+		_enter(LauncherState.FINISHED)
+		return
+	problems.append_array(report.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
+	_enter(LauncherState.PROBLEM)
+
+
+func _enter(next: LauncherState) -> void:
+	if next == state:
+		return
+	state = next
+	changed.emit(state)

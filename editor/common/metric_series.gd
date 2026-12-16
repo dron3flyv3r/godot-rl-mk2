@@ -1,0 +1,46 @@
+@tool
+extends RefCounted
+## One metric's points from a metrics file, in the order they were written: the step, the wall time (seconds since
+## the run began, across resumes) and the value. Preloaded, no class_name.
+
+## The x of a point: the training step or the wall time.
+enum Axis { STEPS, TIME }
+
+var metric: RLMetric
+var steps := PackedInt64Array()
+var times := PackedFloat64Array()
+var values := PackedFloat32Array()
+
+
+func _init(metric_: RLMetric) -> void:
+	metric = metric_
+
+
+func size() -> int:
+	return values.size()
+
+
+func is_empty() -> bool:
+	return values.is_empty()
+
+
+## The x of point i on an axis.
+func x_at(i: int, axis: Axis) -> float:
+	return float(steps[i]) if axis == Axis.STEPS else times[i]
+
+
+## The newest value, or null before the first point.
+func last() -> Variant:
+	return values[values.size() - 1] if not values.is_empty() else null
+
+
+func append(step: int, time: float, value: float) -> void:
+	steps.append(step)
+	times.append(time)
+	values.append(value)
+
+
+func clear() -> void:
+	steps.clear()
+	times.clear()
+	values.clear()

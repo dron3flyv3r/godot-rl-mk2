@@ -1,0 +1,148 @@
+@tool
+class_name RLLaunchRequest
+extends RefCounted
+## What to do with a scene in a process of its own: train it, check it (a preflight: a few physics ticks of random
+## actions, nothing written, a scene check report at the end) or play it. A request travels to the new process as
+## command-line arguments (to_args(), from_args()) and reaches the Academy as a meta entry (META, Keys).
+## Overrides (time scale, total steps, runs folder) replace the Academy's own only when set.
+
+## Where the launcher leaves the request on the Academy.
+const META := &"_rl_launch"
+
+enum LaunchMode { TRAIN, PREFLIGHT, PLAY }
+
+
+class Keys:
+	const MODE := &"mode"
+	const SCENE := &"scene"
+	const RESUME_FROM := &"resume_from"
+	const RUN_NAME := &"run_name"
+	const PREFLIGHT_TICKS := &"preflight_ticks"
+	const TIME_SCALE := &"time_scale"
+	const TOTAL_STEPS := &"total_steps"
+	const RUNS_FOLDER := &"runs_folder"
+
+
+class Args:
+	## Every key travels as --rl-<key with dashes>=<value>.
+	const PREFIX := "--rl-"
+
+
+var mode: LaunchMode = LaunchMode.TRAIN
+## The scene to run (res:// path).
+var scene := ""
+## A run folder to continue from its newest checkpoint; empty: a new run.
+var resume_from := ""
+## The run's name in run.json; empty: the run folder's name.
+var run_name := ""
+var preflight_ticks := 200
+## Replaces the Academy's time scale when not null.
+var time_scale: Variant = null
+## Replaces the Academy's total steps when not null.
+var total_steps: Variant = null
+## Replaces the Academy's runs folder when not empty.
+var runs_folder := ""
+
+
+static func train(scene_: String) -> RLLaunchRequest:
+	var request := RLLaunchRequest.new()
+	request.scene = scene_
+	return request
+
+
+static func preflight(scene_: String, ticks := 200) -> RLLaunchRequest:
+	var request := train(scene_)
+	request.mode = LaunchMode.PREFLIGHT
+	request.preflight_ticks = ticks
+	return request
+
+
+static func play(scene_: String) -> RLLaunchRequest:
+	var request := train(scene_)
+	request.mode = LaunchMode.PLAY
+	return request
+
+
+## Continues a run (a timestamped folder under the runs folder) from its newest checkpoint.
+static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
+	var request := train(scene_)
+	request.resume_from = run_folder
+	return request
+
+
+func is_preflight() -> bool:
+	return mode == LaunchMode.PREFLIGHT
+
+
+func is_training() -> bool:
+	return mode == LaunchMode.TRAIN
+
+
+## The request as the Academy reads it (Keys); overrides only when set.
+func to_dict() -> Dictionary:
+	var data := {
+		Keys.MODE: int(mode),
+		Keys.SCENE: scene,
+		Keys.RESUME_FROM: resume_from,
+		Keys.RUN_NAME: run_name,
+		Keys.PREFLIGHT_TICKS: preflight_ticks,
+	}
+	if time_scale != null:
+		data[Keys.TIME_SCALE] = float(time_scale)
+	if total_steps != null:
+		data[Keys.TOTAL_STEPS] = int(total_steps)
+	if not runs_folder.is_empty():
+		data[Keys.RUNS_FOLDER] = runs_folder
+	return data
+
+
+static func from_dict(data: Dictionary) -> RLLaunchRequest:
+	var request := RLLaunchRequest.new()
+	request.mode = clampi(int(data.get(Keys.MODE, LaunchMode.TRAIN)), 0, LaunchMode.size() - 1) as LaunchMode
+	request.scene = String(data.get(Keys.SCENE, ""))
+	request.resume_from = String(data.get(Keys.RESUME_FROM, ""))
+	request.run_name = String(data.get(Keys.RUN_NAME, ""))
+	request.preflight_ticks = int(data.get(Keys.PREFLIGHT_TICKS, request.preflight_ticks))
+	if data.has(Keys.TIME_SCALE):
+		request.time_scale = float(data[Keys.TIME_SCALE])
+	if data.has(Keys.TOTAL_STEPS):
+		request.total_steps = int(data[Keys.TOTAL_STEPS])
+	request.runs_folder = String(data.get(Keys.RUNS_FOLDER, ""))
+	return request
+
+
+## Command-line arguments for the user part of a Godot command line (after "--").
+func to_args() -> PackedStringArray:
+	var args := PackedStringArray()
+	var data := to_dict()
+	for key in data:
+		args.append("%s%s=%s" % [Args.PREFIX, String(key).replace("_", "-"), var_to_str(data[key])])
+	return args
+
+
+## The request in `args`; null when they hold none (no scene).
+static func from_args(args: PackedStringArray) -> RLLaunchRequest:
+	var data := {}
+	var keys := {}
+	var key_names: Script = Keys
+	for key in key_names.get_script_constant_map().values():
+		keys[String(key).replace("_", "-")] = key
+	for arg in args:
+		if not arg.begins_with(Args.PREFIX) or not arg.contains("="):
+			continue
+		var name := arg.substr(Args.PREFIX.length(), arg.find("=") - Args.PREFIX.length())
+		if keys.has(name):
+			data[keys[name]] = str_to_var(arg.substr(arg.find("=") + 1))
+	if String(data.get(Keys.SCENE, "")).is_empty():
+		return null
+	return from_dict(data)
+
+
+## The request this process was started with, or null.
+static func from_command_line() -> RLLaunchRequest:
+	return from_args(OS.get_cmdline_user_args())
+
+
+## Leaves the request where the Academy reads it; before the Academy enters the tree.
+func apply_to(academy: Node) -> void:
+	academy.set_meta(META, to_dict())

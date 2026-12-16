@@ -186,7 +186,11 @@ public partial class AcademyRunner : Node
         return false;
     }
 
-    void OnTicked() => _sessions?.Poll();
+    void OnTicked()
+    {
+        _sessions?.Poll();
+        Report();
+    }
 
     void Report()
     {

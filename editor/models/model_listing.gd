@@ -46,6 +46,7 @@ func _read_project(root: String, dependencies: ProjectDependencies) -> void:
 		var entry := ModelEntry.new()
 		entry.path = path
 		entry.title = path.get_file()
+		entry.list_title = entry.title
 		entry.detail = IN_USE if dependencies.is_used(path) else NOT_USED
 		project.append(entry)
 
@@ -63,6 +64,7 @@ func _read_runs(runs: RunLibrary) -> void:
 			entry.source = ModelEntry.Source.RUN
 			entry.path = model.path
 			entry.title = "%s · %s" % [run.run_name, KIND_NAMES[model.kind]]
+			entry.list_title = run.run_name
 			entry.detail = _run_detail(run, model)
 			entry.run = run
 			entry.run_index = i
@@ -70,10 +72,12 @@ func _read_runs(runs: RunLibrary) -> void:
 			from_runs.append(entry)
 
 
+## The model's kind and its reward ("best · 1.43", "latest · training").
 static func _run_detail(run: RunFolder, model: RunModel) -> String:
+	var kind: String = KIND_NAMES[model.kind]
 	if model.kind == RunModel.ModelKind.LATEST and run.is_running():
-		return TRAINING
+		return "%s · %s" % [kind, TRAINING]
 	var progress: RLRunProgress = run.section(RLRunProgress)
 	var reward: Variant = progress.best_reward if model.kind == RunModel.ModelKind.BEST else progress.reward
-	return String.num(float(reward), 2) if reward != null else ""
+	return "%s · %s" % [kind, String.num(float(reward), 2)] if reward != null else kind
 

@@ -17,11 +17,11 @@ const PROBLEM_CHARS := 48
 static func text(launcher: LauncherStatus) -> String:
 	match launcher.state:
 		LauncherStatus.LauncherState.CHECKING:
-			return "Checking scene" + SEPARATOR + _scene_of(launcher)
+			return _joined("Checking scene", _scene_of(launcher))
 		LauncherStatus.LauncherState.TRAINING:
 			return _training(launcher)
 		LauncherStatus.LauncherState.PLAYING:
-			return "Playing" + SEPARATOR + _scene_of(launcher)
+			return _joined("Playing", _scene_of(launcher))
 		LauncherStatus.LauncherState.FINISHED:
 			return _finished(launcher)
 		LauncherStatus.LauncherState.PROBLEM:
@@ -33,6 +33,10 @@ static func tooltip(launcher: LauncherStatus) -> String:
 	var lines := PackedStringArray()
 	if launcher.request != null:
 		lines.append("%s: %s" % [launcher.request.mode.label(), launcher.request.scene])
+	elif launcher.hello != null and not launcher.hello.scene.is_empty():
+		lines.append("Played from the editor: %s" % launcher.hello.scene)
+	for session in launcher.status.sessions if launcher.status != null else []:
+		lines.append("Behavior: %s" % session.behavior)
 	for problem in launcher.problems:
 		lines.append(problem.format())
 	if launcher.state == LauncherStatus.LauncherState.FINISHED or launcher.state == LauncherStatus.LauncherState.PROBLEM:
@@ -42,8 +46,15 @@ static func tooltip(launcher: LauncherStatus) -> String:
 	return "\n".join(lines)
 
 
+## The launched scene, or for a game the editor plays the main scene its hello names; empty when neither is known.
 static func _scene_of(launcher: LauncherStatus) -> String:
-	return LaunchLabels.scene_name(launcher.request.scene) if launcher.request != null else ""
+	if launcher.request != null:
+		return LaunchLabels.scene_name(launcher.request.scene)
+	return LaunchLabels.scene_name(launcher.hello.scene) if launcher.hello != null else ""
+
+
+static func _joined(head: String, detail: String) -> String:
+	return head if detail.is_empty() else head + SEPARATOR + detail
 
 
 static func _training(launcher: LauncherStatus) -> String:

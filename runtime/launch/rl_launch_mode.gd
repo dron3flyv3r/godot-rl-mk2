@@ -31,6 +31,12 @@ func is_check() -> bool:
 	return false
 
 
+## Diagnostic codes this mode causes on purpose, so a scene check run in it leaves them out (a check acts randomly by
+## design, so "acting randomly" is no finding there).
+func expected_codes() -> Array[StringName]:
+	return []
+
+
 ## The scene must hold an RLAcademy to run in this mode.
 func needs_academy() -> bool:
 	return true

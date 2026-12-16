@@ -28,7 +28,8 @@ var channel: RefCounted
 ## The launch request that started this game (runtime/launch/launch_request.gd), or null.
 var launch: RefCounted
 var watch := AgentWatch.new()
-var pause_on_reward := false
+## The reward sources (names) whose reward in a step pauses the game; empty: none (RLPauseOnRewardCommand).
+var pause_sources := PackedStringArray()
 var check: SceneCheck
 
 var _academy: RLAcademy
@@ -73,7 +74,7 @@ func _ready() -> void:
 		_reports.append(script.new())
 	_due.resize(_reports.size())
 	if launch != null and launch.mode.is_check():
-		check = SceneCheck.new()
+		check = SceneCheck.new(launch.mode)
 		check.start()
 	_say_hello.call_deferred()
 
@@ -203,7 +204,7 @@ func _physics_process(_delta: float) -> void:
 		_pause_after -= 1
 		if _pause_after == 0:
 			get_tree().paused = true
-	if pause_on_reward and watch.rewarded_this_tick():
+	if not pause_sources.is_empty() and watch.rewarded_by(pause_sources):
 		get_tree().paused = true
 
 

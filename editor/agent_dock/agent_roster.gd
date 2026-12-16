@@ -6,16 +6,22 @@ extends RefCounted
 const AgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
 
 const ROOT_PREFIX := "/root/"
+## A name keeps at least this many of its path's last nodes (the agent and its parent: "Arena/Player").
+const MIN_NAME_NODES := 2
 
 var entries: Array[AgentEntry] = []
+## How many leading nodes every listed path shares (the tree's root, a launcher's wrapper, the scene root ...).
+var _shared_nodes := 0
 
 
 func update(report: RLAgentListReport) -> void:
 	entries = report.agents.duplicate()
+	_shared_nodes = _shared_prefix()
 
 
 func clear() -> void:
 	entries.clear()
+	_shared_nodes = 0
 
 
 func is_empty() -> bool:
@@ -40,9 +46,32 @@ func has_path(path: NodePath) -> bool:
 	return entry_of(path) != null
 
 
-## How the dock names an agent: its path without the tree's root.
-static func display_name(path: NodePath) -> String:
-	return String(path).trim_prefix(ROOT_PREFIX)
+## How the dock names an agent: its path from below what every listed agent's path shares, so the part that tells the
+## agents apart comes first ("Arena0/Agent", not "RLLauncher/Training/Arenas/Arena0/Agent"); never fewer than
+## MIN_NAME_NODES nodes.
+func display_name(path: NodePath) -> String:
+	var nodes := _nodes_of(path)
+	var start := clampi(_shared_nodes, 0, maxi(nodes.size() - MIN_NAME_NODES, 0))
+	return "/".join(nodes.slice(start))
+
+
+func _shared_prefix() -> int:
+	if entries.is_empty():
+		return 0
+	var first := _nodes_of(entries[0].path)
+	var shared := first.size()
+	for entry in entries:
+		var nodes := _nodes_of(entry.path)
+		shared = mini(shared, nodes.size())
+		for i in shared:
+			if nodes[i] != first[i]:
+				shared = i
+				break
+	return shared
+
+
+static func _nodes_of(path: NodePath) -> PackedStringArray:
+	return String(path).trim_prefix("/").split("/", false)
 
 
 ## The listed agent a node of the edited scene stands for in the running game (the scene's root runs under /root with

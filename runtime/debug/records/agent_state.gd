@@ -41,7 +41,8 @@ var mask_names := PackedStringArray()
 ## 1 where a choice is allowed.
 var mask := PackedByteArray()
 var paused := false
-var pause_on_reward := false
+## The reward sources whose reward pauses the game (RLGameLink.pause_sources).
+var pause_sources := PackedStringArray()
 
 
 ## Source i's reward in the last step, by name; null when the source gave none this episode.

@@ -96,8 +96,9 @@ func card_for(metric_name: StringName) -> ChartCard:
 
 func _build_bar() -> Control:
 	var bar := HBoxContainer.new()
-	bar.add_child(behavior_label)
-	bar.add_child(count_label)
+	for label in [behavior_label, count_label]:
+		_let_shrink(label)
+		bar.add_child(label)
 	axis_choice.add_option("Steps")
 	axis_choice.add_option("Time")
 	axis_choice.selected_changed.connect(_on_axis_chosen)
@@ -116,11 +117,20 @@ func _build_bar() -> Control:
 	bar.add_child(smoothing_label)
 	var hint := Label.new()
 	hint.text = ZOOM_HINT
+	hint.tooltip_text = ZOOM_HINT
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_let_shrink(hint)
 	bar.add_child(hint)
 	_dim_labels = [count_label, hint]
 	return bar
+
+
+## A label of the bar gives up its width before the page does: it ends in an ellipsis and its tooltip holds the text.
+static func _let_shrink(label: Label) -> void:
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _notification(what: int) -> void:
@@ -210,6 +220,7 @@ func _lesson_markers(shown: Array[RunEntry]) -> Array[ChartMarker]:
 
 func _update_bar(shown: Array[RunEntry]) -> void:
 	behavior_label.text = _set.focus_behavior if not _set.focus_behavior.is_empty() else "No runs yet"
+	behavior_label.tooltip_text = behavior_label.text
 	count_label.text = "%d run%s shown" % [shown.size(), "" if shown.size() == 1 else "s"]
 
 

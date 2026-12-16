@@ -29,6 +29,9 @@ var panels: Array[LessonPanel] = []
 var parameters_label := Label.new()
 var _schema: RLSchema
 var _built_signature := ""
+## The base and the lessons whose `changed` this editor follows (an undo of a lesson's goal or values announces it
+## there).
+var _followed: Array[RLLesson] = []
 
 
 func bind(curriculum_: RLCurriculum, context_: RLEditorContext) -> void:
@@ -44,6 +47,7 @@ func _rebuild() -> void:
 		remove_child(child)
 		child.queue_free()
 	panels.clear()
+	_follow_lessons()
 	_schema = RLSchema.of_params(curriculum.param_set) if curriculum.param_set != null else null
 	_built_signature = _signature()
 	if _schema == null:
@@ -145,10 +149,27 @@ func _lessons_copy() -> Array[RLLesson]:
 	return copy
 
 
-## An undo or a change from elsewhere: the editor is made again only when the lessons or the parameters it shows differ.
+## An undo or a change from elsewhere: the editor is made again only when the lessons, their goals and value kinds or
+## the parameters it shows differ; otherwise the panels show the lessons' names again.
 func _on_changed() -> void:
 	if _signature() != _built_signature:
 		_rebuild()
+		return
+	for panel in panels:
+		panel.sync()
+
+
+func _follow_lessons() -> void:
+	for lesson in _followed:
+		if is_instance_valid(lesson) and lesson.changed.is_connected(_on_changed):
+			lesson.changed.disconnect(_on_changed)
+	_followed.clear()
+	var shown: Array[RLLesson] = [curriculum.base]
+	shown.append_array(curriculum.lessons)
+	for lesson in shown:
+		if lesson != null and not lesson.changed.is_connected(_on_changed):
+			lesson.changed.connect(_on_changed)
+			_followed.append(lesson)
 
 
 func _signature() -> String:

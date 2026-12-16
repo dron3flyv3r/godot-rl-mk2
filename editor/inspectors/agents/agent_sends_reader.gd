@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
-## Reads what an agent sends from its script, without running the game: the keys it declares come from the script's text
-## (key_declaration.gd, constant_expression.gd), the actions from a copy of the agent the way the runtime reads them
+## Reads what an agent sends from its script, without running the game: the keys it declares come from the script's text,
+## each declaration's call evaluated and the key it makes read (key_declaration.gd, constant_expression.gd), the actions from a copy of the agent the way the runtime reads them
 ## (the agent's RLActionSet member and its schema), the mask from whether the script writes one. Per script, once: the
 ## Inspector asks again whenever it is shown. Preloaded, no class_name.
 
@@ -13,7 +13,7 @@ const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/ed
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
 const MASK_METHOD := &"_write_action_mask"
-const GAME_METRIC := "game"
+const UNREAD := "%s is not read: its declaration needs the running game."
 const GENERATED_FOLDER := "res://addons/godot_rl/"
 
 ## script path + source hash -> AgentSends
@@ -45,60 +45,26 @@ static func _read(script: Script) -> AgentSends:
 
 
 static func _add_declaration(sends: AgentSends, declaration: KeyDeclaration, expression: ConstantExpression) -> void:
-	var name := _name_of(declaration)
-	match declaration.family:
-		KeyDeclaration.Family.OBSERVATION:
-			sends.observations.append(_observation_of(name, declaration, expression))
-		KeyDeclaration.Family.REWARD_SOURCE:
-			sends.reward_sources.append(name)
-		KeyDeclaration.Family.METRIC:
-			sends.metrics.append(RLMetric.GAME_PREFIX + name if declaration.factory == GAME_METRIC else name)
+	var key: Variant = expression.evaluate(declaration.call_text)
+	if key is RLObservationKey:
+		sends.observations.append(_observation_of(key))
+	elif key is RLRewardSource:
+		sends.reward_sources.append(String(key.name))
+	elif key is RLMetric:
+		sends.metrics.append(String(key.name))
+	elif key == null and expression.calls_a_script(declaration.call_text):
+		sends.problems.append(UNREAD % declaration.variable)
 
 
-static func _name_of(declaration: KeyDeclaration) -> String:
-	var written := RegEx.create_from_string(r'^&?"(.*)"$').search(declaration.arguments[0] if not declaration.arguments.is_empty() else "")
-	return written.get_string(1) if written != null else declaration.variable.to_lower()
-
-
-static func _observation_of(name: String, declaration: KeyDeclaration, expression: ConstantExpression) -> SentObservation:
+static func _observation_of(key: RLObservationKey) -> SentObservation:
 	var observation := SentObservation.new()
-	observation.name = name
-	var arguments := declaration.arguments
-	var range_at := 1
-	match declaration.factory:
-		"vector2":
-			observation.size = 2
-		"vector3":
-			observation.size = 3
-		"values":
-			observation.size = int(expression.evaluate(arguments[1]) if arguments.size() > 1 else 1)
-			range_at = 2
-		"tensor":
-			var shape: Variant = expression.evaluate(arguments[1]) if arguments.size() > 1 else null
-			observation.shape = shape if shape is PackedInt32Array else PackedInt32Array()
-			observation.size = 1
-			for dimension in observation.shape:
-				observation.size *= dimension
-			range_at = 2
-		"flag":
-			observation.has_range = true
-			observation.low = 0.0
-			observation.high = 1.0
-			return observation
-	_read_range(observation, arguments, range_at, expression)
+	observation.name = String(key.name)
+	observation.size = key.size
+	observation.shape = key.shape
+	observation.has_range = true
+	observation.low = key.low
+	observation.high = key.high
 	return observation
-
-
-static func _read_range(observation: SentObservation, arguments: PackedStringArray, at: int, expression: ConstantExpression) -> void:
-	if arguments.size() <= at:
-		observation.has_range = true
-		return
-	var low: Variant = expression.evaluate(arguments[at])
-	var high: Variant = expression.evaluate(arguments[at + 1]) if arguments.size() > at + 1 else 1.0
-	if (low is float or low is int) and (high is float or high is int):
-		observation.has_range = true
-		observation.low = float(low)
-		observation.high = float(high)
 
 
 static func _read_actions(sends: AgentSends, script: Script) -> void:

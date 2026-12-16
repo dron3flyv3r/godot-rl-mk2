@@ -15,7 +15,7 @@ public sealed record AdamConfig : OptimizerConfig
     [Hyper(Min = 0, Max = 0.99999, Help = "Decay of the squared gradient's running mean; below 1.")]
     public float Beta2 { get; init; } = 0.999f;
 
-    [Hyper(Min = 0, Log = true, Help = "Added to the square root of the second moment; keeps steps finite.")]
+    [Hyper(Min = 0, Log = true, Summary = true, Help = "Added to the square root of the second moment; keeps steps finite.")]
     public float Epsilon { get; init; } = 1e-8f;
 
     public override Optimizer Create(IReadOnlyList<Tensor> parameters, float learningRate) =>

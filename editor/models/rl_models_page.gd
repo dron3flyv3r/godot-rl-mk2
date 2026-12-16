@@ -131,7 +131,7 @@ func hidden() -> void:
 ## Scans the project and the runs again (the page reads the runs folder itself, so it never changes the library
 ## other pages hold) and keeps the selection when its model is still there.
 func refresh() -> void:
-	var runs := RunLibrary.new(_context.runs.root)
+	var runs: RunLibrary = _context.runs.copy()
 	runs.refresh()
 	_dependencies = ProjectDependencies.scan(project_root)
 	listing = ModelListing.read(project_root, runs, _dependencies)
@@ -223,7 +223,7 @@ func _fill(list: VBoxContainer, entries: Array[ModelEntry]) -> void:
 		var row := ModelRow.new()
 		row.button_group = _group
 		list.add_child(row)
-		row.set_model(entry.title, entry.detail)
+		row.set_model(entry.list_title, entry.detail)
 		row.tooltip_text = entry.path
 		row.set_meta(&"path", entry.path)
 		if not entry.is_in_project():

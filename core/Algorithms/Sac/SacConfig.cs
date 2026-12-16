@@ -18,8 +18,8 @@ public sealed record SacConfig : AlgorithmConfig
     public SacConfig() => NormalizeObservations = false;
 
     [Hyper(Min = 1, SoftMax = 1024, Help = "Steps in each gradient step's batch.")] public int BatchSize { get; init; } = 256;
-    [Hyper(Min = 1, SoftMax = 4096, Help = "New steps (all agents) between updates.")] public int StepsPerUpdate { get; init; } = 64;
-    [Hyper(Min = 1, SoftMax = 1024, Help = "Gradient steps in each update.")] public int GradientSteps { get; init; } = 64;
+    [Hyper(Min = 1, SoftMax = 4096, Summary = true, Help = "New steps (all agents) between updates.")] public int StepsPerUpdate { get; init; } = 64;
+    [Hyper(Min = 1, SoftMax = 1024, Summary = true, Help = "Gradient steps in each update.")] public int GradientSteps { get; init; } = 64;
     [Hyper(Min = 0, Max = 1, Help = "Discount.")] public float Gamma { get; init; } = 0.99f;
     [Hyper(Min = 0, Max = 1, Help = "How fast the target critics follow the critics (Polyak averaging, per gradient step).")]
     public float Tau { get; init; } = 0.005f;
@@ -33,9 +33,9 @@ public sealed record SacConfig : AlgorithmConfig
     public int WarmupSteps { get; init; } = 1000;
     [Hyper(Group = "Replay", Help = "Save the replay buffer in checkpoints, so a resumed run continues exactly (large files). Off: a resumed run refills it, without a second warm-up.")]
     public bool SaveReplay { get; init; }
-    [Hyper(Group = "Actor optimizer", Help = "Trains the policy. Its learning rate is the live learning-rate knob.")] public OptimizerConfig ActorOptimizer { get; init; } = DefaultOptimizer;
-    [Hyper(Group = "Critic optimizer", Help = "Trains the twin Q critics.")] public OptimizerConfig CriticOptimizer { get; init; } = DefaultOptimizer;
-    [Hyper(Group = "Temperature optimizer", Help = "Tunes the entropy temperature α.")] public OptimizerConfig TemperatureOptimizer { get; init; } = DefaultOptimizer;
+    [Hyper(Group = "Actor optimizer", Summary = true, Help = "Trains the policy. Its learning rate is the live learning-rate knob.")] public OptimizerConfig ActorOptimizer { get; init; } = DefaultOptimizer;
+    [Hyper(Group = "Critic optimizer", Summary = true, Help = "Trains the twin Q critics.")] public OptimizerConfig CriticOptimizer { get; init; } = DefaultOptimizer;
+    [Hyper(Group = "Temperature optimizer", Summary = true, Help = "Tunes the entropy temperature α.")] public OptimizerConfig TemperatureOptimizer { get; init; } = DefaultOptimizer;
 
     static AdamConfig DefaultOptimizer => new() { LearningRate = 3e-4, MaxGradNorm = null, Epsilon = 1e-8f };
 

@@ -1,13 +1,12 @@
 @tool
 extends RefCounted
 ## How the Runs page words a run's numbers: steps with thousands separators ("152,000"), a duration ("1 m 35 s"), a
-## local date and time, a byte size, a learning-rate schedule ("0.0003 → 0"). Preloaded, no class_name.
+## local date and time, a byte size. Preloaded, no class_name.
 
 const SECONDS_PER_MINUTE := 60
 const SECONDS_PER_HOUR := 3600
 const KILOBYTE := 1024
 const MEGABYTE := 1024 * 1024
-const NUMBER_DECIMALS := 8
 const DATE_TIME_LENGTH := 16
 const ISO_SECONDS_LENGTH := 19
 
@@ -48,21 +47,6 @@ static func size(bytes: int) -> String:
 		return "%.1f MB" % (float(bytes) / MEGABYTE)
 	return "%d KB" % maxi(1, int(roundf(float(bytes) / KILOBYTE)))
 
-
-## A setting that is a number or a schedule record ({type, start, end}): "0.0003" or "0.0003 → 0".
-static func schedule(value: Variant) -> String:
-	if value is Dictionary:
-		if value.has("start") and value.has("end"):
-			return "%s → %s" % [number(value["start"]), number(value["end"])]
-		return String(value.get("type", ""))
-	if value is float or value is int:
-		return number(value)
-	return ""
-
-
-## A setting's number with the digits it has ("0.0003", "1e-05" as "0.00001"), not rounded as an axis label is.
-static func number(value: Variant) -> String:
-	return "0" if is_zero_approx(float(value)) else String.num(float(value), NUMBER_DECIMALS)
 
 
 ## A metric group's name ("Episode", "Learning") from its enum value.

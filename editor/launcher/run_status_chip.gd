@@ -4,7 +4,9 @@ extends Button
 ## (or the scene check or the game being played); after it the best reward and whether a model was saved, or the
 ## problem that stopped it. It follows the hub's launcher and its training reports, restyles itself from the editor's
 ## colours (the accent while a run goes, the warning colour for a problem). Clicked, it shows the run on the GodotRL
-## screen (the screen as it is when the launch has no run). Preloaded, no class_name.
+## screen (the screen as it is when the launch has no run). The chip is never wider than MAX_LINES text lines, so it
+## leaves room for the editor's main-screen tabs; a longer line ends in an ellipsis and the tooltip holds all of it.
+## Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
@@ -13,6 +15,8 @@ const RunStatusText := preload("res://addons/godot_rl/editor/launcher/run_status
 ## How far the chip's fill moves from the editor's panel colour towards the state's colour.
 const TINT := 0.3
 const STYLED_STATES: Array[StringName] = [&"normal", &"hover", &"pressed"]
+## The widest the chip gets, in lines of the editor's text.
+const MAX_LINES := 12.0
 
 var context: RLEditorContext
 var _applied_fill := Color.TRANSPARENT
@@ -40,6 +44,12 @@ func refresh() -> void:
 		tooltip_text = hint
 	_restyle()
 	_update_icon()
+	_fit_width()
+
+
+## The widest the chip may be.
+func max_width() -> float:
+	return RLTheme.line_height(self, MAX_LINES)
 
 
 ## Shows the launch's run on the GodotRL screen: the first session's run folder, or the screen as it is without one.
@@ -89,7 +99,20 @@ func _update_icon() -> void:
 			icon = RLTheme.icon(self, &"Play")
 
 
+## As wide as its line needs, up to max_width(): the line's natural width is measured unclipped, then the chip clips.
+func _fit_width() -> void:
+	clip_text = false
+	text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	var natural := get_minimum_size().x
+	clip_text = true
+	text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var width := minf(natural, max_width())
+	if custom_minimum_size.x != width:
+		custom_minimum_size.x = width
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and context != null:
 		_restyle()
 		_update_icon()
+		_fit_width()

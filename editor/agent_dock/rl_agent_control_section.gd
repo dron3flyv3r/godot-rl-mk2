@@ -1,12 +1,18 @@
 @tool
 class_name RLAgentControlSection
 extends RLInspectedAgentSection
-## Buttons that steer the running game from the editor: pause after any step that rewards the agent, run one step of a
-## paused game, end the agent's episode.
+## Buttons that steer the running game from the editor: continue a paused game (a pause on reward, a step once), run
+## one step of a paused game, end the agent's episode. "Paused" shows while the game is paused. Which rewards pause the
+## game is armed per source in the Reward section.
 
-var pause_on_reward_button: Button
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+
+const PAUSED := "Paused"
+
+var continue_button: Button
 var step_once_button: Button
 var end_episode_button: Button
+var paused_label: Label
 
 var _context: RLEditorContext
 
@@ -21,32 +27,41 @@ func heading() -> String:
 
 func build_body(context: RLEditorContext) -> Control:
 	_context = context
-	pause_on_reward_button = Button.new()
+	continue_button = Button.new()
 	step_once_button = Button.new()
 	end_episode_button = Button.new()
-	pause_on_reward_button.text = "Pause on reward"
-	pause_on_reward_button.tooltip_text = "Pause the game after any step that gives this agent a reward"
-	pause_on_reward_button.toggle_mode = true
-	pause_on_reward_button.toggled.connect(_on_pause_on_reward_toggled)
+	paused_label = Label.new()
+	continue_button.text = "Continue"
+	continue_button.tooltip_text = "Run the paused game on"
+	continue_button.disabled = true
+	continue_button.pressed.connect(_on_continue_pressed)
 	step_once_button.text = "Step once"
 	step_once_button.tooltip_text = "Run one physics tick, then pause"
 	step_once_button.pressed.connect(func() -> void: _context.hub.send(RLStepOnceCommand.new()))
 	end_episode_button.text = "End episode"
 	end_episode_button.tooltip_text = "End this agent's episode at its next step"
 	end_episode_button.pressed.connect(_on_end_episode_pressed)
+	paused_label.text = PAUSED
+	paused_label.visible = false
 	var flow := HFlowContainer.new()
-	for button in [pause_on_reward_button, step_once_button, end_episode_button]:
-		flow.add_child(button)
+	for control in [continue_button, step_once_button, end_episode_button, paused_label]:
+		flow.add_child(control)
 	return flow
 
 
 func update(state: AgentState) -> void:
-	pause_on_reward_button.set_pressed_no_signal(state.pause_on_reward)
+	if continue_button.disabled == state.paused:
+		continue_button.disabled = not state.paused
+	if paused_label.visible != state.paused:
+		paused_label.visible = state.paused
+	var warning := RLTheme.warning(paused_label)
+	if paused_label.get_theme_color(&"font_color") != warning:
+		paused_label.add_theme_color_override(&"font_color", warning)
 
 
-func _on_pause_on_reward_toggled(enabled: bool) -> void:
-	var command := RLPauseOnRewardCommand.new()
-	command.enabled = enabled
+func _on_continue_pressed() -> void:
+	var command := RLPauseCommand.new()
+	command.paused = false
 	_context.hub.send(command)
 
 

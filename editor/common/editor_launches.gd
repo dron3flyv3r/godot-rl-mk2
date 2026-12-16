@@ -1,9 +1,9 @@
 @tool
 extends RefCounted
 ## The launches the editor starts, for every view that starts one (the Train menu, the Runs page's Resume, the Models
-## page's Play): each request is made by the RLLaunchRequest factories, given the runs folder the Runs page reads (so a
-## run that is started shows up there) and started through the hub, in a game window or without one. Preloaded, no
-## class_name.
+## page's Play): each request is made by the RLLaunchRequest factories and started through the hub, in a game window or
+## without one. A run is written where the scene's Academy says (its Runs Folder); the editor's run library follows it
+## there from the run's status. Preloaded, no class_name.
 
 const TrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 
@@ -33,7 +33,6 @@ static func check(context: RLEditorContext, scene: String) -> bool:
 	return start(context, RLLaunchRequest.preflight(scene), true)
 
 
-## Starts `request` with the runs folder of the editor's run library; false when it could not start.
+## Starts `request`; false when it could not start.
 static func start(context: RLEditorContext, request: RLLaunchRequest, headless: bool) -> bool:
-	request.runs_folder = ProjectSettings.globalize_path(context.runs.root)
 	return context.hub.start(request, headless)

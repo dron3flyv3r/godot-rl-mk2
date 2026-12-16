@@ -11,9 +11,9 @@ namespace GodotRL.Algorithms.Ppo;
 /// <summary>PPO settings. The generated Inspector resource is <c>RLPpoConfig</c>.</summary>
 public sealed record PpoConfig : AlgorithmConfig
 {
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 65536, Help = "Environment steps collected per update (all agents).")] public int StepsPerUpdate { get; init; } = 2048;
+    [Hyper(Group = "Rollout", Min = 1, SoftMax = 65536, Summary = true, Help = "Environment steps collected per update (all agents).")] public int StepsPerUpdate { get; init; } = 2048;
     [Hyper(Group = "Rollout", Min = 1, SoftMax = 8192, Help = "Rows per minibatch.")] public int BatchSize { get; init; } = 64;
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 50, Help = "Passes over the rollout per update.")] public int Epochs { get; init; } = 10;
+    [Hyper(Group = "Rollout", Min = 1, SoftMax = 50, Summary = true, Help = "Passes over the rollout per update.")] public int Epochs { get; init; } = 10;
     [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "Discount.")] public float Gamma { get; init; } = 0.99f;
     [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "GAE lambda.")] public float Lambda { get; init; } = 0.95f;
     [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "Ratio clip.")] public Schedule ClipRange { get; init; } = 0.2;
@@ -22,7 +22,7 @@ public sealed record PpoConfig : AlgorithmConfig
     /// <summary>Stop the update's epochs once the KL passes 1.5 × this; null = never.</summary>
     [Hyper(Group = "Optional", Min = 0, Help = "Stop the update's epochs at 1.5 × this KL.")] public float? TargetKl { get; init; }
     [Hyper(Min = 1, SoftMax = 256, Group = "Memory", Help = "Networks with memory train on chunks of this many consecutive steps of one agent.")] public int SequenceLength { get; init; } = 16;
-    [Hyper(Group = "Optimizer", Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = Schedule.Linear(3e-4, 0), Epsilon = 1e-5f };
+    [Hyper(Group = "Optimizer", Summary = true, Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = Schedule.Linear(3e-4, 0), Epsilon = 1e-5f };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 }

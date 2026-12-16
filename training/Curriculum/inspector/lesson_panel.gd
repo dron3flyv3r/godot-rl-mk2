@@ -61,6 +61,12 @@ func bind(lesson_: RLLesson, index: int, schema: RLSchema, apply_: Callable, met
 	values_editor.bind(lesson, schema)
 
 
+## Shows the lesson's name again (after an undo).
+func sync() -> void:
+	if name_edit.text != lesson.name:
+		name_edit.text = lesson.name
+
+
 func _show_goal() -> void:
 	goal_button.text = ADD_GOAL if lesson.goal == null else REMOVE_GOAL
 	goal_editor.bind(lesson.goal)

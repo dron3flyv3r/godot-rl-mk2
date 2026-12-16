@@ -1,7 +1,9 @@
 @tool
 extends Control
 ## A line chart of several series (one per run): each drawn raw (faint) and smoothed (exponential moving average),
-## against training steps or wall time, with vertical markers (lesson changes). Drag across it to zoom into that
+## against training steps or wall time, with vertical markers (lesson changes) whose labels step down a line when they
+## would overlap. The smoothing is set per share of the view, not per point, so a run with thousands of episodes is
+## as smooth as one with a few; the lines are thinned to the plot's pixel columns before they are drawn. Drag across it to zoom into that
 ## stretch, double-click to see everything again; hovering shows each series' value at that x. Everything it draws is
 ## computed when the data, the view or the size changes (data_changed(), set_view(), ...), not per frame; colours and
 ## fonts come from the editor theme. Preloaded, no class_name.
@@ -24,6 +26,11 @@ const Y_TICKS := 4
 const X_TICKS := 4
 const RAW_ALPHA := 0.25
 const ZOOM_FILL_ALPHA := 0.12
+## The view is this many smoothing stretches wide: at smoothing s, each 1/SMOOTHING_SPAN of the points in view keeps s
+## of the average.
+const SMOOTHING_SPAN := 100.0
+## The gap, in pixels, between a marker's line and its label.
+const MARKER_LABEL_GAP := 4.0
 
 var axis := MetricSeries.Axis.STEPS:
 	set(value):
@@ -51,6 +58,8 @@ var _xs: Array[PackedFloat64Array] = []
 var _smoothed: Array[PackedFloat32Array] = []
 var _raw_points: Array[PackedVector2Array] = []
 var _smooth_points: Array[PackedVector2Array] = []
+## Where each marker's label is drawn (in marker order); an empty rect when it is out of view or has no room.
+var _marker_labels: Array[Rect2] = []
 var _x_range := Vector2.ZERO
 var _y_range := Vector2.ZERO
 var _plot := Rect2()
@@ -94,6 +103,30 @@ func shown_count() -> int:
 
 func marker_count() -> int:
 	return _markers.size()
+
+
+## Where each marker's label is drawn, in marker order (an empty rect when it is not drawn).
+func marker_label_rects() -> Array[Rect2]:
+	_layout()
+	return _marker_labels
+
+
+## The faint raw line of series `index` as drawn, in control coordinates.
+func raw_line(index: int) -> PackedVector2Array:
+	_layout()
+	return _raw_points[index]
+
+
+## The smoothed line of series `index` as drawn, in control coordinates.
+func smoothed_line(index: int) -> PackedVector2Array:
+	_layout()
+	return _smooth_points[index]
+
+
+## The plot area inside the axis labels.
+func plot_rect() -> Rect2:
+	_layout()
+	return _plot
 
 
 ## Shows only x from low to high (the axis' units).
@@ -215,12 +248,15 @@ func _draw() -> void:
 
 func _draw_markers(font: Font, size_: int) -> void:
 	var color := RLTheme.lesson(self)
-	for marker in _markers:
-		var x := _to_x(float(marker.step) if axis == MetricSeries.Axis.STEPS else marker.time)
+	for i in _markers.size():
+		var x := _marker_x(_markers[i])
 		if x < _plot.position.x or x > _plot.end.x:
 			continue
 		draw_dashed_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), color, 1.0, 4.0)
-		draw_string(font, Vector2(x + 4.0, _plot.position.y + font.get_ascent(size_)), marker.label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, color)
+		var label := _marker_labels[i]
+		if label.has_area():
+			draw_string(font, Vector2(label.position.x, label.position.y + font.get_ascent(size_)), _markers[i].label,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, size_, color)
 
 
 func _draw_hover(font: Font, size_: int) -> void:
@@ -280,8 +316,10 @@ func _layout() -> void:
 	_smooth_points.resize(_series.size())
 	for i in _series.size():
 		_xs[i] = _x_values(_series[i].data)
-		_smoothed[i] = ChartMath.ema(_series[i].data.values if _series[i].data != null else PackedFloat32Array(), smoothing, PackedFloat32Array())
 	_x_range = _view if _zoomed else _full_x_range()
+	for i in _series.size():
+		var weight := ChartMath.point_weight(smoothing, _count_in_view(_xs[i]), SMOOTHING_SPAN)
+		_smoothed[i] = ChartMath.ema(_values_of(_series[i]), weight, PackedFloat32Array())
 	_y_range = _visible_y_range()
 	var font := RLTheme.font(self)
 	var size_ := RLTheme.font_size(self)
@@ -291,8 +329,52 @@ func _layout() -> void:
 	var line := font.get_height(size_)
 	_plot = Rect2(label_width + line * 0.5, line * 0.5, maxf(size.x - label_width - line * 0.5, 0.0), maxf(size.y - line * 2.0, 0.0))
 	for i in _series.size():
-		_raw_points[i] = _points(_xs[i], _series[i].data.values if _series[i].data != null else PackedFloat32Array())
-		_smooth_points[i] = _points(_xs[i], _smoothed[i])
+		_raw_points[i] = ChartMath.envelope(_points(_xs[i], _values_of(_series[i])))
+		_smooth_points[i] = ChartMath.column_means(_points(_xs[i], _smoothed[i]))
+	_place_marker_labels(font, size_)
+
+
+## Each marker's label sits right of its line on the top text row with room; a label that fits on no row of the plot
+## is left out (its dashed line still shows).
+func _place_marker_labels(font: Font, size_: int) -> void:
+	_marker_labels.resize(_markers.size())
+	_marker_labels.fill(Rect2())
+	var line := font.get_height(size_)
+	var rows := maxi(int(_plot.size.y / line), 1)
+	var row_ends := PackedFloat32Array()
+	var order := range(_markers.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return _marker_x(_markers[a]) < _marker_x(_markers[b]))
+	for i: int in order:
+		var x := _marker_x(_markers[i])
+		if x < _plot.position.x or x > _plot.end.x:
+			continue
+		var width := font.get_string_size(_markers[i].label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+		var start := x + MARKER_LABEL_GAP
+		var row := 0
+		while row < row_ends.size() and row_ends[row] > start:
+			row += 1
+		if row >= rows:
+			continue
+		if row == row_ends.size():
+			row_ends.append(0.0)
+		row_ends[row] = start + width + MARKER_LABEL_GAP
+		_marker_labels[i] = Rect2(start, _plot.position.y + line * row, width, line)
+
+
+func _marker_x(marker: ChartMarker) -> float:
+	return _to_x(float(marker.step) if axis == MetricSeries.Axis.STEPS else marker.time)
+
+
+func _count_in_view(xs: PackedFloat64Array) -> int:
+	var count := 0
+	for x in xs:
+		if x >= _x_range.x and x <= _x_range.y:
+			count += 1
+	return count
+
+
+static func _values_of(series: ChartSeries) -> PackedFloat32Array:
+	return series.data.values if series.data != null else PackedFloat32Array()
 
 
 func _x_values(data: MetricSeries) -> PackedFloat64Array:

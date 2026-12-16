@@ -5,6 +5,8 @@ extends ConfirmationDialog
 ## goes in the project, whether a behavior should play it in Inference mode, and whether to also save the whole run as a
 ## zip archive. For a model already in the project only the behavior part. Confirming performs the dialog's ExportPlan.
 ## Open it with open_for_run() (the Runs page's Export / Use Model) or open_for_project_model() (the Models page).
+## It is DIALOG_WIDTH_IN_LINES wide and at most MAX_HEIGHT_IN_LINES tall (its content scrolls past that), both in lines
+## of the editor's text, so it fits the editor and its buttons stay in view.
 
 const ExportPlan := preload("res://addons/godot_rl/editor/models/export_plan.gd")
 const ModelListing := preload("res://addons/godot_rl/editor/models/model_listing.gd")
@@ -24,6 +26,7 @@ const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 const DEFAULT_PROJECT_ROOT := "res://"
 const DEFAULT_MODELS_FOLDER := "res://models"
 const DIALOG_WIDTH_IN_LINES := 44.0
+const MAX_HEIGHT_IN_LINES := 30.0
 const MAX_LISTED_AGENTS := 4
 const OVERWRITES := "A file is already there and will be replaced."
 
@@ -55,6 +58,10 @@ var checkpoints_check := CheckBox.new()
 var archive_size_label := Label.new()
 var problem_label := Label.new()
 var summary_label := Label.new()
+## Under each "Which model" option, what that model is.
+var best_explanation := Label.new()
+var lesson_explanation := Label.new()
+var latest_explanation := Label.new()
 
 var _dependencies: ProjectDependencies
 var _models: Array[RunModel] = []
@@ -67,6 +74,10 @@ var _afterwards: Array[Control] = []
 var _target_dialog := FileDialog.new()
 var _archive_dialog := FileDialog.new()
 var _content := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
+## Labels that wrap at the content's width.
+var _wrapping: Array[Label] = []
+var _dim_labels: Array[Label] = []
 
 
 ## The dialog for a run's models; `initial` is the model to preselect (null: the best, else the latest).
@@ -101,20 +112,22 @@ func _init(context_: RLEditorContext = null) -> void:
 	exclusive = true
 	dialog_hide_on_ok = false
 	ok_button_text = "Export"
-	add_child(_content)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_content)
+	add_child(_scroll)
 	_build_summary()
 	_build_model_choice()
 	_build_target()
 	_build_behavior()
 	_build_afterwards()
 	_build_archive()
-	problem_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrap(problem_label)
 	_content.add_child(problem_label)
 	for dialog in [_target_dialog, _archive_dialog]:
 		add_child(dialog)
 	confirmed.connect(_export)
 	canceled.connect(queue_free)
-	about_to_popup.connect(_size_content)
 
 
 ## The plan the dialog's choices make.
@@ -157,8 +170,9 @@ func _popup(initial: RunModel) -> void:
 		section.visible = run != null
 	_fill_run(initial)
 	_fill_behaviors()
+	_style()
 	_refresh()
-	popup_centered()
+	popup_centered(Vector2i(_fit(), 0))
 
 
 func _fill_run(initial: RunModel) -> void:
@@ -167,17 +181,17 @@ func _fill_run(initial: RunModel) -> void:
 		return
 	summary_label.text = _run_summary()
 	var progress: RLRunProgress = run.section(RLRunProgress)
-	_describe_option(best_option, "Best model", "reward %s" % NumberText.reward(progress.best_reward),
+	_describe_option(best_option, best_explanation, "Best model", "reward %s" % NumberText.reward(progress.best_reward),
 			"Saved at %s steps (highest mean reward over recent episodes)" % NumberText.grouped(int(progress.best_step if progress.best_step != null else 0)),
 			_model_of_kind(RunModel.ModelKind.BEST) != null)
-	_describe_option(latest_option, "Latest model", "reward %s" % NumberText.reward(progress.reward),
+	_describe_option(latest_option, latest_explanation, "Latest model", "reward %s" % NumberText.reward(progress.reward),
 			("So far, " if run.is_running() else "End of training, ") + "%s steps" % NumberText.grouped(progress.steps),
 			_model_of_kind(RunModel.ModelKind.LATEST) != null)
 	var lesson_models := _lesson_models()
 	for model in lesson_models:
 		lesson_picker.add_item(_lesson_label(model))
 		lesson_picker.set_item_metadata(lesson_picker.item_count - 1, model)
-	_describe_option(lesson_option, "Best of a lesson", "", "The best model while each curriculum lesson was active", not lesson_models.is_empty())
+	_describe_option(lesson_option, lesson_explanation, "Best of a lesson", "", "The best model while each curriculum lesson was active", not lesson_models.is_empty())
 	var start := initial if initial != null else (_model_of_kind(RunModel.ModelKind.BEST) if _model_of_kind(RunModel.ModelKind.BEST) != null else _model_of_kind(RunModel.ModelKind.LATEST))
 	_select_option(start)
 	var size_files := ExportPlan.archive_files(run, false)
@@ -245,6 +259,9 @@ func _refresh() -> void:
 		problem = "Choose a behavior to use the model for."
 	problem_label.text = problem
 	get_ok_button().disabled = not problem.is_empty()
+	if visible:
+		_fit()
+		reset_size()
 
 
 func _update_default_target() -> void:
@@ -279,10 +296,12 @@ func _export() -> void:
 		queue_free()
 		return
 	problem_label.text = "\n".join(problems.map(func(p: RLDiagnostic) -> String: return p.format()))
+	_fit()
+	reset_size()
 
 
 func _build_summary() -> void:
-	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrap(summary_label)
 	_content.add_child(summary_label)
 
 
@@ -298,9 +317,12 @@ func _build_model_choice() -> void:
 	var lesson_row := HBoxContainer.new()
 	lesson_row.add_child(lesson_option)
 	lesson_row.add_child(lesson_picker)
-	for control in [best_option, lesson_row, latest_option]:
+	for control in [best_option, best_explanation, lesson_row, lesson_explanation, latest_option, latest_explanation]:
 		_content.add_child(control)
 		_run_sections.append(control)
+	for explanation in [best_explanation, lesson_explanation, latest_explanation]:
+		_wrap(explanation)
+		_dim_labels.append(explanation)
 
 
 func _build_target() -> void:
@@ -340,7 +362,7 @@ func _build_behavior() -> void:
 	switch_label.text = "and switch it to Inference"
 	row.add_child(switch_label)
 	_content.add_child(row)
-	users_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrap(users_label)
 	_content.add_child(users_label)
 	_afterwards.append(users_label)
 
@@ -379,10 +401,12 @@ func _build_archive() -> void:
 		_refresh())
 
 
-func _describe_option(option: CheckBox, text: String, detail: String, explanation: String, available: bool) -> void:
+func _describe_option(option: CheckBox, explanation_label: Label, text: String, detail: String, explanation: String,
+		available: bool) -> void:
 	option.text = "%s   %s" % [text, detail] if not detail.is_empty() else text
 	option.tooltip_text = explanation
 	option.disabled = not available
+	explanation_label.text = explanation
 
 
 func _run_summary() -> String:
@@ -455,5 +479,32 @@ func _file_safe(text: String) -> String:
 	return text.validate_filename() if not text.is_empty() else "model"
 
 
-func _size_content() -> void:
-	_content.custom_minimum_size.x = RLTheme.line_height(_content, DIALOG_WIDTH_IN_LINES)
+func _wrap(label: Label) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrapping.append(label)
+
+
+## Sizes the content for the editor's text: its width, each wrapping label shaped at that width (a label wraps at the
+## width it has, so it is given it before the dialog measures it), and a height up to MAX_HEIGHT_IN_LINES, past which
+## it scrolls. Returns the width.
+func _fit() -> float:
+	var width := RLTheme.line_height(_content, DIALOG_WIDTH_IN_LINES)
+	_content.custom_minimum_size.x = width
+	for label in _wrapping:
+		if label.size.x != width:
+			label.size.x = width
+	var height := minf(_content.get_combined_minimum_size().y, RLTheme.line_height(_content, MAX_HEIGHT_IN_LINES))
+	_scroll.custom_minimum_size = Vector2(width, height)
+	return width
+
+
+func _style() -> void:
+	for button in [target_button, archive_button]:
+		button.icon = RLTheme.icon(button, &"Folder")
+	for label in _dim_labels:
+		label.add_theme_color_override(&"font_color", RLTheme.dim_text(label))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and target_button.is_inside_tree():
+		_style()

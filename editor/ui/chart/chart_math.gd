@@ -1,19 +1,69 @@
 @tool
 extends RefCounted
-## The numbers behind a chart: exponential smoothing, round tick positions, axis labels, and the nearest point to an
-## x. Preloaded, no class_name.
+## The numbers behind a chart: exponential smoothing over x, thinning a line to the screen's pixel columns, round tick
+## positions, axis labels, and the nearest point to an x. Preloaded, no class_name.
 
 
-## Exponential moving average: each point is smoothing * the previous smoothed value + (1 - smoothing) * itself; the
-## first point is itself. 0 leaves the values as they are.
-static func ema(values: PackedFloat32Array, smoothing: float, into: PackedFloat32Array) -> PackedFloat32Array:
+## Exponential moving average: each point keeps `weight` of the average so far and adds (1 - weight) of itself.
+## Debiased (as TensorBoard does): the first points are the mean of what came so far, not pulled towards 0. Weight 0
+## leaves the values as they are.
+static func ema(values: PackedFloat32Array, weight: float, into: PackedFloat32Array) -> PackedFloat32Array:
 	into.resize(values.size())
-	var weight := clampf(smoothing, 0.0, 0.999)
-	var last := 0.0
+	var keep := clampf(weight, 0.0, 0.9999)
+	var sum := 0.0
+	var norm := 0.0
 	for i in values.size():
-		last = values[i] if i == 0 else last * weight + values[i] * (1.0 - weight)
-		into[i] = last
+		sum = sum * keep + values[i] * (1.0 - keep)
+		norm = norm * keep + (1.0 - keep)
+		into[i] = sum / norm
 	return into
+
+
+## The per-point weight that smooths the same however densely the points lie: `smoothing` is kept across each
+## 1/`span` of the points in view, so 7,000 episodes in view are smoothed over as wide a stretch as 70 are.
+static func point_weight(smoothing: float, points_in_view: int, span: float) -> float:
+	if smoothing <= 0.0 or points_in_view <= 0:
+		return 0.0
+	return pow(clampf(smoothing, 0.0, 0.999), span / points_in_view)
+
+
+## A polyline thinned to what a screen can show: for each pixel column its lowest and highest point, in the order
+## they came (one point when the column has one value). The line looks the same, drawn from at most two points a column.
+static func envelope(points: PackedVector2Array) -> PackedVector2Array:
+	var thinned := PackedVector2Array()
+	var i := 0
+	while i < points.size():
+		var column := floorf(points[i].x)
+		var low := i
+		var high := i
+		var j := i + 1
+		while j < points.size() and floorf(points[j].x) == column:
+			if points[j].y < points[low].y:
+				low = j
+			if points[j].y > points[high].y:
+				high = j
+			j += 1
+		thinned.append(points[mini(low, high)])
+		if low != high:
+			thinned.append(points[maxi(low, high)])
+		i = j
+	return thinned
+
+
+## A polyline thinned to one point a pixel column: the mean of the column's points.
+static func column_means(points: PackedVector2Array) -> PackedVector2Array:
+	var thinned := PackedVector2Array()
+	var i := 0
+	while i < points.size():
+		var column := floorf(points[i].x)
+		var sum := Vector2.ZERO
+		var j := i
+		while j < points.size() and floorf(points[j].x) == column:
+			sum += points[j]
+			j += 1
+		thinned.append(sum / (j - i))
+		i = j
+	return thinned
 
 
 ## About `count` round positions between low and high (steps of 1, 2 or 5 times a power of ten).

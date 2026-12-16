@@ -10,9 +10,11 @@ enum Source { PROJECT, RUN }
 
 var source: Source = Source.PROJECT
 var path := ""
-## The list's text ("reach_long.rlmodel", "baseline · best").
+## The model's full name, the details' heading ("reach_long.rlmodel", "baseline · best").
 var title := ""
-## The dim text beside it ("in use", "1.43").
+## Its name in the list, which may be cut short ("reach_long.rlmodel", "baseline").
+var list_title := ""
+## The dim text beside it, never cut: what tells two models of a run apart ("in use", "best · 1.43").
 var detail := ""
 ## The run that kept the model (a run entry), else null.
 var run: RunFolder

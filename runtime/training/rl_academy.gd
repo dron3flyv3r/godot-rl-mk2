@@ -23,7 +23,7 @@ signal training_finished(behavior: RLBehavior, run_folder: String)
 signal lesson_changed(behavior: RLBehavior, lesson: int)
 
 ## Steps each behavior trains for.
-@export_range(1, 100000000, 1000) var total_steps := 1_000_000
+@export_range(1, 1_000_000_000, 1, "or_greater", "suffix:steps") var total_steps := 1_000_000
 ## Physics runs this many times faster while training (same step length).
 @export_range(1, 100, 1) var time_scale := 1.0
 ## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it.

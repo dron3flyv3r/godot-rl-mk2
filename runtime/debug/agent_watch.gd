@@ -66,9 +66,18 @@ func _keep_recent(step: int, reward: float) -> void:
 	_recent_rewards.append(reward)
 
 
-## True when the last step gave the inspected agent any reward.
-func rewarded_this_tick() -> bool:
-	return is_watching() and _core.closed_step and _core.close_reward != 0.0
+## True when the step that closed this tick got a reward from one of the sources named in `source_names`.
+func rewarded_by(source_names: PackedStringArray) -> bool:
+	if not is_watching() or not _core.closed_step:
+		return false
+	for source in _step:
+		if _step[source] != 0.0 and source_names.has(_name_of(source)):
+			return true
+	return false
+
+
+static func _name_of(source: RLRewardSource) -> String:
+	return String(source.name) if source != null else String(RLStd.Rewards.UNLABELED)
 
 
 func fill(state: AgentState, link: Node) -> bool:
@@ -94,7 +103,7 @@ func fill(state: AgentState, link: Node) -> bool:
 	_fill_observation(state)
 	_fill_action(state)
 	state.paused = link.get_tree().paused
-	state.pause_on_reward = link.pause_on_reward
+	state.pause_sources = link.pause_sources
 	return true
 
 
@@ -109,7 +118,7 @@ func _fill_sources(state: AgentState) -> void:
 	state.source_episode.resize(sources.size())
 	for i in sources.size():
 		var source: RLRewardSource = sources[i]
-		state.source_names[i] = String(source.name) if source != null else String(RLStd.Rewards.UNLABELED)
+		state.source_names[i] = _name_of(source)
 		state.source_step[i] = _step.get(source, 0.0)
 		state.source_episode[i] = episode.get(source, 0.0)
 

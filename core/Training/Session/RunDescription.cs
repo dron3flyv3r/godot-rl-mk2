@@ -10,8 +10,8 @@ namespace GodotRL.Training.Session;
 
 /// <summary>
 /// What a run is, written as run.json's <c>run</c> section: its name, behavior, scene, seed, when it started, and the
-/// algorithm it trains with (the catalog id and every setting, through the config's schema, so a new algorithm or
-/// optimizer setting appears with no edit here). Saved in checkpoints, so a resumed run keeps its name and start. It
+/// algorithm it trains with (the catalog id, every setting and the summary rows, through the config's schema, so a new
+/// algorithm or optimizer setting appears with no edit here). Saved in checkpoints, so a resumed run keeps its name and start. It
 /// writes the run, behavior and scene into every model's header (<see cref="ModelOrigin"/>).
 /// </summary>
 public sealed class RunDescription(string behavior) : TrainingCallback, IStateful, IRunSection
@@ -24,7 +24,7 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     {
         public const string Section = RunDescription.Section, Name = "name", Behavior = "behavior", Scene = "scene",
             Seed = "seed", Started = "started", Algorithm = "algorithm", AlgorithmLabel = "algorithm_label",
-            AlgorithmSettings = "algorithm_settings";
+            AlgorithmSettings = "algorithm_settings", AlgorithmSummary = "algorithm_summary";
     }
 
     public static readonly RunSectionKey SectionKey = new(Section);
@@ -59,8 +59,12 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
         var kind = AlgorithmKind.For(config);
         json.WriteString(Keys.Algorithm, kind.Id);
         json.WriteString(Keys.AlgorithmLabel, kind.Label);
+        var schema = ConfigSchema.Of(config.GetType());
         json.WritePropertyName(Keys.AlgorithmSettings);
-        ConfigSchema.Of(config.GetType()).WriteJson(json, config);
+        schema.WriteJson(json, config);
+        json.WriteStartObject(Keys.AlgorithmSummary);
+        foreach (var row in schema.Summary(config)) json.WriteString(row.Label, row.Value);
+        json.WriteEndObject();
     }
 
     public void Save(StateWriter w)

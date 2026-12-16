@@ -149,7 +149,7 @@ func _fill_options() -> void:
 	_options.add_item("No agent selected")
 	for entry in roster.entries:
 		var behavior := " (%s)" % entry.behavior if entry.has_behavior else ""
-		_options.add_item(AgentRoster.display_name(entry.path) + behavior)
+		_options.add_item(roster.display_name(entry.path) + behavior)
 		_options.set_item_tooltip(_options.item_count - 1, String(entry.path))
 	_show_selection()
 

@@ -20,6 +20,11 @@ public sealed class HyperAttribute : Attribute
     public string? Group { get; set; }
     /// <summary>Changeable while training through a <c>Knob</c> declared over this property.</summary>
     public bool Live { get; set; }
+    /// <summary>
+    /// Shown in a run's summary (run.json, the Runs page's details): a value setting as its label and value, a slot as
+    /// the kind it holds. Mark the few settings that tell runs apart.
+    /// </summary>
+    public bool Summary { get; set; }
 }
 
 /// <summary>A config property set only from code (delegates, objects): no Inspector field, not in run configs.</summary>

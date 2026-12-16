@@ -31,6 +31,13 @@ public abstract record Schedule
 
     public static implicit operator Schedule(double value) => Constant(value);
 
+    /// <summary>The schedule in words for a summary: its value, or where it starts and ends (<c>0.0003 → 0</c>).</summary>
+    public virtual string Describe(Func<double, string> number)
+    {
+        double start = At(new TrainingClock(0, 1, 0)), end = At(new TrainingClock(1, 1, 0));
+        return start == end ? number(start) : $"{number(start)} → {number(end)}";
+    }
+
     /// <summary>A constant is a plain number; another schedule is its record (<c>{"type": "linear", "start": …, "end": …}</c>).</summary>
     public abstract void WriteJson(Utf8JsonWriter w);
 

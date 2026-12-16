@@ -1,7 +1,8 @@
 @tool
 extends PanelContainer
 ## A section's title bar, drawn like the Inspector's category rows (the editor's EditorInspectorCategory style): the
-## title, an optional editor icon before it and an optional hint after it. Preloaded, no class_name.
+## title, an optional editor icon before it and an optional hint after it. The hint never widens the header: it ends in
+## an ellipsis when there is no room, and its tooltip holds all of it. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
@@ -21,6 +22,7 @@ var hint := "":
 		hint = value
 		if _hint != null:
 			_hint.text = value
+			_hint.tooltip_text = value
 			_hint.visible = not value.is_empty()
 
 var _icon: TextureRect
@@ -43,6 +45,9 @@ func _init(title_ := "") -> void:
 	_hint.visible = false
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.clip_text = true
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(_hint)
 	title = title_
 

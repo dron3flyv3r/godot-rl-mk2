@@ -10,7 +10,7 @@ namespace GodotRL.Algorithms.A2c;
 /// </summary>
 public sealed record A2cConfig : AlgorithmConfig
 {
-    [Hyper(Min = 1, SoftMax = 8192, Help = "Environment steps collected per update (all agents); one gradient step on all of them.")]
+    [Hyper(Min = 1, SoftMax = 8192, Summary = true, Help = "Environment steps collected per update (all agents); one gradient step on all of them.")]
     public int StepsPerUpdate { get; init; } = 80;
     [Hyper(Min = 0, Max = 1, Help = "Discount.")] public float Gamma { get; init; } = 0.99f;
     [Hyper(Min = 0, Max = 1, Help = "GAE lambda; 1 gives n-step returns.")] public float Lambda { get; init; } = 1f;
@@ -19,7 +19,7 @@ public sealed record A2cConfig : AlgorithmConfig
     [Hyper(Help = "Standardize the rollout's advantages before the policy loss.")] public bool NormalizeAdvantages { get; init; }
     [Hyper(Min = 1, SoftMax = 256, Group = "Memory", Help = "Networks with memory train on chunks of this many consecutive steps of one agent.")]
     public int SequenceLength { get; init; } = 16;
-    [Hyper(Group = "Optimizer", Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = 7e-4, Epsilon = 1e-5f };
+    [Hyper(Group = "Optimizer", Summary = true, Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = 7e-4, Epsilon = 1e-5f };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 }

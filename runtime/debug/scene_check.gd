@@ -3,7 +3,8 @@ extends RefCounted
 ## The scene check a preflight runs: while the scene steps with random actions it collects every diagnostic GodotRL
 ## reports (RLLog listeners) and hands each agent, after every physics tick, to the check's rules (RLSceneCheckRule,
 ## found by class: a new check is one file). At the end each rule adds what it found, then the Academy's own
-## problems, and the check makes the RLSceneCheckReport. Preloaded, no class_name.
+## problems, and the check makes the RLSceneCheckReport. A diagnostic the launch's mode causes on purpose
+## (RLLaunchMode.expected_codes()) is left out. Preloaded, no class_name.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SceneCheckRules := preload("res://addons/godot_rl/runtime/debug/scene_check_rules.gd")
@@ -18,6 +19,13 @@ var _agents := {}
 ## "code|path" -> true, so each problem is listed once.
 var _seen := {}
 var _diagnostics: Array[RLDiagnostic] = []
+var _expected: Array[StringName] = []
+
+
+## `mode`: the launch's mode, whose expected codes the check leaves out (null: none).
+func _init(mode: RLLaunchMode = null) -> void:
+	if mode != null:
+		_expected = mode.expected_codes()
 
 
 func start() -> void:
@@ -65,8 +73,10 @@ func finish(status: RefCounted, scene: String) -> RLSceneCheckReport:
 	return report
 
 
-## Adds a finding; one per code and path.
+## Adds a finding; one per code and path, none the mode expects.
 func add(diagnostic: RLDiagnostic) -> void:
+	if _expected.has(diagnostic.code):
+		return
 	var key := "%s|%s" % [diagnostic.code, diagnostic.path]
 	if _seen.has(key):
 		return

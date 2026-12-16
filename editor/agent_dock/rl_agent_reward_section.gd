@@ -2,7 +2,9 @@
 class_name RLAgentRewardSection
 extends RLInspectedAgentSection
 ## The reward: what each source gave in the last step and in the episode so far, the totals, and a graph of the
-## step reward over the episode, a point for every step (each report brings the steps that closed since the last).
+## step reward over the episode, a point for every step (each report brings the steps that closed since the last). Each
+## source's pause toggle arms the game to pause after a step that source pays (RLPauseOnRewardCommand), so a developer
+## stops at a hit wall and not at the shaping paid every step.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
@@ -12,7 +14,7 @@ const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series
 const AgentFormat := preload("res://addons/godot_rl/editor/agent_dock/agent_format.gd")
 
 const TOTAL_CAPTION := "Total"
-const COLUMNS := 3
+const COLUMNS := 4
 const CHART_LINES := 6.0
 ## The most points the graph keeps; past it the oldest quarter goes.
 const MAX_POINTS := 2000
@@ -27,6 +29,9 @@ var _head_labels: Array[Label] = []
 var _sources := PackedStringArray()
 ## Caption -> [step MonoLabel, episode MonoLabel] of each row, the total row last.
 var _amounts := {}
+## Source name -> its pause toggle.
+var _pause_toggles := {}
+var _context: RLEditorContext
 var _captions: Array[String] = []
 var _episode := -1
 var _step := -1
@@ -40,7 +45,8 @@ func heading() -> String:
 	return "Reward"
 
 
-func build_body(_context: RLEditorContext) -> Control:
+func build_body(context: RLEditorContext) -> Control:
+	_context = context
 	var column := VBoxContainer.new()
 	_table = GridContainer.new()
 	chart = RLChart.new()
@@ -52,6 +58,7 @@ func build_body(_context: RLEditorContext) -> Control:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _head_labels.is_empty() else Control.SIZE_FILL
 		_head_labels.append(label)
 		_table.add_child(label)
+	_table.add_child(Control.new())
 	column.add_child(_table)
 	chart.smoothing = 0.0
 	chart.show_raw = false
@@ -72,6 +79,11 @@ func episode_text_of(caption: String) -> String:
 	return (_amounts[caption][1] as MonoLabel).text
 
 
+## The toggle that pauses the game after a step source `source_name` pays.
+func pause_toggle_of(source_name: String) -> Button:
+	return _pause_toggles.get(source_name)
+
+
 func update(state: AgentState) -> void:
 	if points == null:
 		_start_graph()
@@ -80,6 +92,8 @@ func update(state: AgentState) -> void:
 	for i in _sources.size():
 		_show_amounts(_sources[i], state.source_step[i], state.source_episode[i])
 	_show_amounts(TOTAL_CAPTION, state.step_reward, state.episode_reward)
+	for source_name in _pause_toggles:
+		(_pause_toggles[source_name] as Button).set_pressed_no_signal(state.pause_sources.has(source_name))
 	_style()
 	_follow_graph(state)
 
@@ -104,6 +118,7 @@ func _rebuild_rows(sources: PackedStringArray) -> void:
 		child.free()
 	_sources = sources.duplicate()
 	_amounts.clear()
+	_pause_toggles.clear()
 	_captions.clear()
 	for caption in _sources:
 		_add_row(caption, false)
@@ -120,11 +135,30 @@ func _add_row(caption: String, total: bool) -> void:
 	var episode_label := MonoLabel.new()
 	_table.add_child(step_label)
 	_table.add_child(episode_label)
+	_table.add_child(Control.new() if total else _pause_toggle(caption))
 	if total:
 		for label in [name_label, step_label, episode_label]:
 			label.add_theme_font_override(&"font", RLTheme.bold_font(label))
 	_amounts[caption] = [step_label, episode_label]
 	_captions.append(caption)
+
+
+func _pause_toggle(source_name: String) -> Button:
+	var toggle := Button.new()
+	toggle.toggle_mode = true
+	toggle.flat = true
+	toggle.tooltip_text = "Pause the game after a step that %s pays" % source_name
+	toggle.toggled.connect(func(_on: bool) -> void: _send_armed())
+	_pause_toggles[source_name] = toggle
+	return toggle
+
+
+func _send_armed() -> void:
+	var command := RLPauseOnRewardCommand.new()
+	for source_name in _pause_toggles:
+		if (_pause_toggles[source_name] as Button).button_pressed:
+			command.sources.append(source_name)
+	_context.hub.send(command)
 
 
 func _show_amounts(caption: String, step_amount: float, episode_amount: float) -> void:
@@ -148,6 +182,10 @@ func _style() -> void:
 	var minimum := Vector2(0.0, RLTheme.line_height(chart, CHART_LINES))
 	if chart.custom_minimum_size != minimum:
 		chart.custom_minimum_size = minimum
+	var pause := RLTheme.icon(chart, &"Pause")
+	for toggle in _pause_toggles.values():
+		if toggle.icon != pause:
+			toggle.icon = pause
 	var accent := RLTheme.accent(chart)
 	if _graph.color != accent:
 		_graph.color = accent

@@ -2,7 +2,8 @@
 class_name RLEditorContext
 extends RefCounted
 ## What every GodotRL editor view gets: the hub to the running game (live reports, commands, the launcher's state),
-## the run library, navigation on the GodotRL screen, and the editor itself. Views reach the editor only through the
+## the run library (which follows every runs folder a running game reports writing to), navigation on the GodotRL
+## screen, and the editor itself. Views reach the editor only through the
 ## methods here: each does nothing (or answers null) without an editor, as in headless tests, where `editor` may be a
 ## stand-in object that answers the same EditorInterface calls.
 
@@ -33,6 +34,7 @@ func _init(hub_: EditorHub = null, runs_: RunLibrary = null, editor_: Object = n
 	hub = hub_ if hub_ != null else EditorHub.new()
 	runs = runs_ if runs_ != null else RunLibrary.new(DEFAULT_RUNS)
 	editor = editor_
+	hub.message_received.connect(_follow_runs)
 
 
 func show_page(page: Script) -> void:
@@ -45,6 +47,7 @@ func show_screen() -> void:
 
 ## Shows the run whose behavior folder is `run_path` on the GodotRL screen.
 func show_run(run_path: String) -> void:
+	runs.follow(run_path)
 	run_requested.emit(run_path)
 	show_screen()
 
@@ -96,11 +99,15 @@ func dialog_parent() -> Node:
 	return base if base != null else hub
 
 
-## Has the editor import files that were written outside it (models copied into the project).
+## Has the editor import files that were written outside it (models copied into the project): each is added to the
+## editor's file system first, since it imports only the files it knows.
 func import_files(paths: PackedStringArray) -> void:
 	var filesystem := _filesystem()
-	if filesystem != null:
-		filesystem.reimport_files(paths)
+	if filesystem == null:
+		return
+	for path in paths:
+		filesystem.update_file(path)
+	filesystem.reimport_files(paths)
 
 
 ## Has the editor scan the project for files written outside it.
@@ -142,6 +149,13 @@ func _set_editor(next: Object) -> void:
 	var inspector := _inspector()
 	if inspector != null:
 		inspector.edited_object_changed.connect(_on_inspector_changed)
+
+
+## A training status names the folders its sessions write: the library reads their runs folders too.
+func _follow_runs(message: RLDebugMessage) -> void:
+	if message is RLTrainingStatusReport:
+		for session in message.status.sessions:
+			runs.follow(session.folder)
 
 
 func _on_inspector_changed() -> void:

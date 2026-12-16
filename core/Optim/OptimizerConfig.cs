@@ -12,7 +12,7 @@ namespace GodotRL.Optim;
 /// </summary>
 public abstract record OptimizerConfig : PartConfig
 {
-    [Hyper(Min = 0, Max = 1, Log = true, Live = true, Help = "Step size. Lower is slower but steadier; a schedule may decay it to 0.")]
+    [Hyper(Min = 0, Max = 1, Log = true, Live = true, Summary = true, Help = "Step size. Lower is slower but steadier; a schedule may decay it to 0.")]
     public Schedule LearningRate { get; init; } = 3e-4;
 
     /// <summary>Clip the global gradient norm to this; null = no clipping.</summary>

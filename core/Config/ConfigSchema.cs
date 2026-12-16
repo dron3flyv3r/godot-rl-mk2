@@ -169,6 +169,51 @@ public sealed class ConfigSchema
         }
     }
 
+    /// <summary>
+    /// The rows of a run's summary, in declaration order: each <c>[Hyper(Summary = true)]</c> setting as its label and
+    /// value, and each such slot as the label of the kind it holds, followed by that kind's summary settings. With more
+    /// than one summarized part, a part's settings carry its label (<c>Actor optimizer · Learning rate</c>).
+    /// </summary>
+    public IReadOnlyList<SummaryRow> Summary(object config)
+    {
+        RequireType(config);
+        var rows = new List<SummaryRow>();
+        Summarize(_root, config, null, SummarizedParts(_root, config) > 1, rows);
+        return rows;
+    }
+
+    static void Summarize(Level level, object owner, string? partLabel, bool qualify, List<SummaryRow> rows)
+    {
+        foreach (var m in level.Members)
+        {
+            object? value = m.Property.GetValue(owner);
+            if (m.Entry is { } entry)
+            {
+                if (entry.Attribute.Summary)
+                    rows.Add(new SummaryRow(SummaryText.Sentence(qualify && partLabel is not null ? $"{partLabel} · {entry.Label}" : entry.Label),
+                                            SummaryText.Of(entry.Kind, value)));
+                continue;
+            }
+            if (value is null) continue;
+            var hyper = m.Property.GetCustomAttribute<HyperAttribute>(inherit: true)!;
+            var label = hyper.Label ?? KeyName.WordsOf(m.Property.Name);
+            if (hyper.Summary && m.IsSlot) rows.Add(new SummaryRow(SummaryText.Sentence(label), PartKind.Of((PartConfig)value).Label));
+            Summarize(m.PartFor(value, new DiagnosticList()), value, label, qualify, rows);
+        }
+    }
+
+    static int SummarizedParts(Level level, object owner)
+    {
+        int count = 0;
+        foreach (var m in level.Members)
+        {
+            if (m.Part is null || m.Property.GetValue(owner) is not { } value) continue;
+            if (m.Property.GetCustomAttribute<HyperAttribute>(inherit: true)!.Summary) count++;
+            count += SummarizedParts(m.PartFor(value, new DiagnosticList()), value);
+        }
+        return count;
+    }
+
     /// <summary>One JSON object: snake_case names, parts as nested objects, a schedule as a number or its record.</summary>
     public void WriteJson(Utf8JsonWriter w, object config)
     {

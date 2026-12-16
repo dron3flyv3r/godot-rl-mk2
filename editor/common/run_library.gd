@@ -1,31 +1,63 @@
 @tool
 extends RefCounted
-## Every run under a runs folder (one timestamped folder per run, one folder per behavior inside, as the Academy
-## writes them), for the runs list: newest first, grouped by scene and behavior, and the latest run of a scene
-## (what "resume the last run" continues). refresh() scans again. Preloaded, no class_name.
+## Every run under the runs folders it knows (one timestamped folder per run, one folder per behavior inside, as the
+## Academy writes them), for the runs list: newest first, grouped by scene and behavior, and the latest run of a scene
+## (what "resume the last run" continues). It starts with one folder and follows every other folder a run is written
+## to (follow(), for an Academy whose Runs Folder is set elsewhere). refresh() scans again. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
+## The folder it starts with.
 var root := ""
+## Every runs folder it reads, `root` first (absolute paths).
+var roots := PackedStringArray()
 ## Every behavior run found, newest run first.
 var runs: Array[RunFolder] = []
 
 
 func _init(root_: String) -> void:
 	root = root_
+	if not root.is_empty():
+		add_root(root)
+
+
+## Reads `folder` as a runs folder too; true when it is new.
+func add_root(folder: String) -> bool:
+	var absolute := ProjectSettings.globalize_path(folder).simplify_path()
+	if absolute.is_empty() or roots.has(absolute):
+		return false
+	roots.append(absolute)
+	return true
+
+
+## Reads the runs folder that holds `behavior_folder` (<runs folder>/<run>/<behavior>, as a session reports it); true
+## when that folder is new.
+func follow(behavior_folder: String) -> bool:
+	if behavior_folder.is_empty():
+		return false
+	return add_root(ProjectSettings.globalize_path(behavior_folder).simplify_path().get_base_dir().get_base_dir())
+
+
+## A library over the same folders, scanned on its own.
+func copy() -> RefCounted:
+	var made: RefCounted = get_script().new(root)
+	for folder in roots:
+		made.add_root(folder)
+	return made
 
 
 func refresh() -> void:
 	runs.clear()
-	var absolute := ProjectSettings.globalize_path(root)
-	if not DirAccess.dir_exists_absolute(absolute):
-		return
-	var names := DirAccess.get_directories_at(absolute)
-	names.sort()
-	names.reverse()
-	for run_name in names:
-		for behavior in DirAccess.get_directories_at(absolute.path_join(run_name)):
-			var run: RunFolder = RunFolder.open(absolute.path_join(run_name).path_join(behavior))
+	var run_folders: Array[String] = []
+	for folder in roots:
+		if DirAccess.dir_exists_absolute(folder):
+			for run_name in DirAccess.get_directories_at(folder):
+				run_folders.append(folder.path_join(run_name))
+	run_folders.sort_custom(func(a: String, b: String) -> bool:
+		return a.get_file() > b.get_file() or (a.get_file() == b.get_file() and a > b))
+	for run_folder in run_folders:
+		for behavior in DirAccess.get_directories_at(run_folder):
+			var run: RunFolder = RunFolder.open(run_folder.path_join(behavior))
 			if run != null:
 				runs.append(run)
 

@@ -24,7 +24,7 @@ const LAYER_KERNEL_SCRIPTS := {
 	&"linear": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"LinearKernel"],
 	&"map": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"MapKernel"],
 }
-const PARAM_DISTRIBUTIONS := []
+const PARAM_DISTRIBUTIONS := [&"choice", &"constant", &"ramp", &"range"]
 const VALUE_KINDS := [&"bool", &"enum", &"float", &"int", &"vector2", &"vector3"]
 const ACTIVATIONS := [&"gelu", &"identity", &"relu", &"sigmoid", &"silu", &"tanh"]
 const MAP_FUNCTIONS := [&"abs", &"affine", &"clamp", &"exp", &"gelu", &"identity", &"log", &"pow", &"relu", &"sigmoid", &"silu", &"sqrt", &"square", &"tanh"]

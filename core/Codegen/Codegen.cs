@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using GodotRL.Actions;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
-using GodotRL.NN.Layers;
 using GodotRL.Tensors;
 
 namespace GodotRL.Codegen;
@@ -49,8 +47,9 @@ public static class Codegen
         if (builtin)
         {
             var kernels = GdKernelScan.Find(projectRoot, diagnostics);
-            CheckKernels(kernels, diagnostics);
-            files.Add(GdCatalogEmitter.Emit(CatalogManifest.Build(kernels)));
+            var manifest = CatalogManifest.Build(kernels);
+            CheckKernels(manifest, kernels, diagnostics);
+            files.Add(GdCatalogEmitter.Emit(manifest));
         }
         string folder = builtin ? ConfigLeafEmitter.PluginFolder : ConfigLeafEmitter.ProjectFolder;
         foreach (var kind in Catalog<AlgorithmKind>.All.Where(k => k.IsBuiltin == builtin))
@@ -79,35 +78,26 @@ public static class Codegen
 
     /// <summary>
     /// The <c>rl_catalog.gd</c> lines naming the built-in Map and Binary ops the GDScript runtime runs
-    /// (<see cref="OpKind.Gd"/> is <see cref="GdSupport.Kernel"/>): <c>MAP_FUNCTIONS</c> and <c>BINARY_FUNCTIONS</c>.
-    /// The GDScript kernels' function tables are tested against them.
+    /// (<see cref="OpGdLists.MapFunctions"/>, <see cref="OpGdLists.BinaryFunctions"/>). The GDScript kernels' function
+    /// tables are tested against them.
     /// </summary>
     public static string GdFunctionTables() =>
-        GdIdList("MAP_FUNCTIONS", OpFamily.Map) + "\n" + GdIdList("BINARY_FUNCTIONS", OpFamily.Binary) + "\n";
+        GdCatalogEmitter.ListLine(CatalogList.Of(OpGdLists.MapFunctions)) + GdCatalogEmitter.ListLine(CatalogList.Of(OpGdLists.BinaryFunctions));
 
-    static string GdIdList(string constName, OpFamily family)
-    {
-        var ids = Catalog<OpKind>.All.Where(op => op.IsBuiltin && op.Family == family && op.Gd == GdSupport.Kernel)
-            .Select(op => $"&\"{op.Id}\"");
-        return $"const {constName} := [{string.Join(", ", ids)}]";
-    }
-
-    /// <summary>Every built-in GDScript kernel runs a built-in descriptor; built-in heads and node layers have one (else a warning).</summary>
-    static void CheckKernels(IReadOnlyList<GdKernelScript> kernels, DiagnosticList diagnostics)
+    /// <summary>
+    /// Every built-in GDScript kernel runs a built-in descriptor of its family (else an error); every built-in of a
+    /// kernel family that <see cref="Descriptor.NeedsGdKernel"/> has one (else a warning).
+    /// </summary>
+    internal static void CheckKernels(CatalogManifest manifest, IReadOnlyList<GdKernelScript> kernels, DiagnosticList diagnostics)
     {
         foreach (var k in kernels)
         {
-            bool known = k.Role == GdKernelRole.Head
-                ? Catalog<ActionHeadKind>.TryGet(k.Id, out var head) && head.IsBuiltin
-                : Catalog<LayerType>.TryGet(k.Id, out var layer) && layer.IsBuiltin;
-            if (!known)
-                diagnostics.Error(UnknownGdKernel, k.ScriptPath, $"The {k.Role.ToString().ToLowerInvariant()} kernel '{k.Id}' runs no built-in C# descriptor.");
+            var family = manifest.Families.FirstOrDefault(f => f.Kind == k.Family);
+            if (family is null || !family.Entries.Any(e => e.Id == k.Id && e.IsBuiltin))
+                diagnostics.Error(UnknownGdKernel, k.ScriptPath, $"The {k.Family.Name} kernel '{k.Id}' runs no built-in C# descriptor.");
         }
-        foreach (var head in Catalog<ActionHeadKind>.All.Where(h => h.IsBuiltin))
-            if (!kernels.Any(k => k.Role == GdKernelRole.Head && k.Id == head.Id))
-                diagnostics.Warn(MissingGdKernel, head.Id, $"The built-in head '{head.Id}' has no GDScript kernel; models using it need .NET.");
-        foreach (var layer in Catalog<LayerType>.All.Where(l => l.IsBuiltin && l.ExportAs == LayerExport.Node))
-            if (!kernels.Any(k => k.Role == GdKernelRole.Layer && k.Id == layer.Id))
-                diagnostics.Warn(MissingGdKernel, layer.Id, $"The built-in layer '{layer.Id}' has no GDScript kernel; models using it need .NET.");
+        foreach (var family in manifest.Families.Where(f => f.HasGdKernels))
+            foreach (var entry in family.Entries.Where(e => e.IsBuiltin && e.NeedsGdKernel && e.Gd != GdSupport.Kernel))
+                diagnostics.Warn(MissingGdKernel, entry.Id, $"The built-in {family.Kind.Name} '{entry.Id}' has no GDScript kernel; models using it need .NET.");
     }
 }

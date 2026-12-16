@@ -3,6 +3,7 @@ extends RefCounted
 ## Twin of GodotRL.Keys.Metric: a typed metric key, declared once as a static var. Game metrics live under
 ## "game/" (RLMetric.game). Names follow the C# rules (lowercase snake_case segments split by "/", a dotted
 ## owner first for outside code); the label defaults to the last segment in words, like C#.
+## Declare one with its static factory (RLMetric.game(&"score")), the style of every GDScript key.
 
 ## Mirrors GodotRL.Keys.MetricGroup.
 enum MetricGroup { EPISODE, EVALUATION, LEARNING, REWARD, CURRICULUM, PERFORMANCE, GAME }

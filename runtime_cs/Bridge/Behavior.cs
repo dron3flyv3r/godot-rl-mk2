@@ -1,10 +1,12 @@
 using System;
 using Godot;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 
 namespace GodotRL.Bridge;
 
 /// <summary>What a behavior does. Mirrored as <c>RLBehavior.BehaviorMode</c> (same values).</summary>
+[GdMirror(RLContract.Scripts.Behavior)]
 public enum BehaviorMode { Train = 0, Inference = 1, Heuristic = 2 }
 
 /// <summary>A behavior resource (<c>RLBehavior</c>, GDScript) read through the contract names. The only C# code that reads its properties.</summary>

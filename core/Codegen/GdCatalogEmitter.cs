@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using GodotRL.Discovery;
 
 namespace GodotRL.Codegen;
 
-/// <summary>Writes <c>runtime/generated/rl_catalog.gd</c>: the plugin's own descriptors as GDScript constants.</summary>
+/// <summary>
+/// Writes <c>runtime/generated/rl_catalog.gd</c> from a <see cref="CatalogManifest"/>: the enums, each family's
+/// built-in ids (kernel families: the built-ins that have a kernel, then their kernel scripts), the lists and the
+/// constants. Nothing here names a family: a new one appears by its attribute.
+/// </summary>
 internal static class GdCatalogEmitter
 {
     public const string Path = "addons/godot_rl/runtime/generated/rl_catalog.gd";
@@ -16,50 +22,48 @@ internal static class GdCatalogEmitter
         b.Append(GeneratedFile.GdHeader).Append('\n');
         b.Append("class_name RLCatalog\n");
         b.Append("extends RefCounted\n");
-        b.Append("## What the C# catalog holds that GDScript must know without .NET: head ids, layer kernel ids,\n");
-        b.Append("## activation ids, map and binary function ids, value kinds. A staleness test regenerates it and compares.\n");
+        b.Append("## What the C# catalog holds that GDScript must know without .NET: the built-in ids of every [GdCatalog]\n");
+        b.Append("## family, the [GdCatalogList] views and the [GdCatalogConstant] values. A staleness test regenerates it\n");
+        b.Append("## and compares. The *_KERNEL_SCRIPTS dictionaries are the only lists of built-in kernels; outside kernels\n");
+        b.Append("## are found through the global class list.\n");
         b.Append('\n');
-        b.Append("## How the GDScript runtime runs a descriptor. Mirrors GodotRL.Discovery.GdSupport.\n");
-        b.Append("enum GdSupport { ").Append(string.Join(", ", Enum.GetNames<GdSupport>().Select(GdText.Upper))).Append(" }\n");
-        b.Append('\n');
-
-        var heads = manifest.GdKernels.Where(k => k.Role == GdKernelRole.Head && IsBuiltin(manifest.Heads, k.Id)).ToArray();
-        var layers = manifest.GdKernels.Where(k => k.Role == GdKernelRole.Layer && IsBuiltin(manifest.Layers, k.Id)).ToArray();
-        b.Append("const HEADS := ").Append(GdText.Names(heads.Select(k => k.Id))).Append('\n');
-        b.Append("const KERNELS := ").Append(GdText.Names(layers.Select(k => k.Id))).Append('\n');
-        b.Append("## The built-in GDScript kernels: id -> [script path, inner class name or &\"\" for the script itself].\n");
-        b.Append("## The only list of built-ins; head_kernels.gd and layer_kernels.gd read it, outside kernels are found\n");
-        b.Append("## through the global class list.\n");
-        AppendScripts(b, "HEAD_KERNEL_SCRIPTS", heads);
-        AppendScripts(b, "LAYER_KERNEL_SCRIPTS", layers);
-        b.Append("const ACTIVATIONS := ")
-            .Append(GdText.Names(manifest.Activations.Where(id => IsBuiltin(manifest.Ops, id)))).Append('\n');
-        b.Append("## The map and binary functions the GDScript runtime runs (C# ops with GdSupport.Kernel). The kernels'\n");
-        b.Append("## function tables in math_kernels.gd hold exactly these.\n");
-        b.Append(Codegen.GdFunctionTables());
-        b.Append("const VALUE_KINDS := ").Append(GdText.Names(manifest.ValueKinds.Where(v => v.IsBuiltin).Select(v => v.Id))).Append('\n');
-        b.Append("const MODEL_FORMAT := ").Append(manifest.ModelFormat).Append('\n');
+        foreach (var type in manifest.Enums) AppendEnum(b, type);
+        foreach (var family in manifest.Families) AppendFamily(b, family);
+        foreach (var list in manifest.Lists) b.Append(ListLine(list));
+        foreach (var constant in manifest.Constants)
+            b.Append("const ").Append(constant.ConstName).Append(" := ").Append(GdText.Literal(constant.Value)).Append('\n');
         return new GeneratedFile(Path, b.ToString());
     }
 
-    static bool IsBuiltin(System.Collections.Generic.IReadOnlyList<CatalogManifest.Entry> entries, string id) =>
-        entries.Any(e => e.Id == id && e.IsBuiltin);
+    public static string ListLine(CatalogList list) => $"const {list.ConstName} := {GdText.Names(list.Ids)}\n";
 
-    static void AppendScripts(StringBuilder b, string name, GdKernelScript[] kernels)
+    static void AppendEnum(StringBuilder b, Type type)
     {
-        b.Append("const ").Append(name).Append(" := {\n");
+        b.Append("## Mirrors ").Append(type.FullName).Append(".\n");
+        var members = Enum.GetNames(type).Select((name, index) =>
+        {
+            long value = Convert.ToInt64(Enum.Parse(type, name), CultureInfo.InvariantCulture);
+            return value == index ? GdText.Upper(name) : $"{GdText.Upper(name)} = {value.ToString(CultureInfo.InvariantCulture)}";
+        });
+        b.Append("enum ").Append(type.Name).Append(" { ").Append(string.Join(", ", members)).Append(" }\n\n");
+    }
+
+    static void AppendFamily(StringBuilder b, CatalogFamily family)
+    {
+        if (!family.HasGdKernels)
+        {
+            b.Append(ListLine(new CatalogList(family.ConstName, family.Entries.Where(e => e.IsBuiltin).Select(e => e.Id).ToArray())));
+            return;
+        }
+        var kernels = family.Kernels.Where(k => IsBuiltin(family.Entries, k.Id)).ToArray();
+        b.Append(ListLine(new CatalogList(family.ConstName, kernels.Select(k => k.Id).ToArray())));
+        if (family.KernelScripts is null) return;
+        b.Append("## id -> [script path, inner class name or &\"\" for the script itself].\n");
+        b.Append("const ").Append(family.KernelScripts).Append(" := {\n");
         foreach (var k in kernels)
             b.Append('\t').Append(GdText.Name(k.Id)).Append(": [\"").Append(k.ScriptPath).Append("\", ").Append(GdText.Name(k.InnerClass)).Append("],\n");
         b.Append("}\n");
     }
-}
 
-/// <summary>GDScript literals.</summary>
-internal static class GdText
-{
-    public static string Name(string id) => $"&\"{id}\"";
-    public static string Names(System.Collections.Generic.IEnumerable<string> ids) => "[" + string.Join(", ", ids.Select(Name)) + "]";
-
-    /// <summary><c>Lowered</c> → <c>LOWERED</c>, <c>MetricGroup</c> → <c>METRIC_GROUP</c>.</summary>
-    public static string Upper(string memberName) => Keys.KeyName.SnakeOf(memberName).ToUpperInvariant();
+    static bool IsBuiltin(IReadOnlyList<CatalogEntry> entries, string id) => entries.Any(e => e.Id == id && e.IsBuiltin);
 }

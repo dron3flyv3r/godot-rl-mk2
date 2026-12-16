@@ -1,14 +1,20 @@
 using Godot;
 using GodotRL.Diagnostics;
+using GodotRL.Discovery;
 
 namespace GodotRL.Bridge;
 
 /// <summary>
-/// Every name one language uses to reach the other. runtime/rl_contract.gd holds the same names;
-/// tests/godot/test_contract_parity.gd fails when the two differ.
+/// Every name one language uses to reach the other. Each nested section is mirrored by the same-named inner class
+/// of runtime/rl_contract.gd; tests/godot/test_contract_parity.gd fails when the two differ. A feature adds a
+/// section in a file of its own (<c>partial class RLContract</c>).
 /// </summary>
-internal static class RLContract
+[GdMirror(RLContract.Script)]
+internal static partial class RLContract
 {
+    /// <summary>The GDScript twin of every section and slot enum here.</summary>
+    internal const string Script = "res://addons/godot_rl/runtime/rl_contract.gd";
+
     /// <summary>The one protocol member of an agent node, in both languages.</summary>
     public static class Agent
     {
@@ -93,6 +99,7 @@ internal static class RLContract
 /// <c>Agents</c> are stepper indices; <c>FinalObservations</c> holds one observation per ended step (terminated or
 /// truncated), in order.
 /// </summary>
+[GdMirror(RLContract.Script)]
 internal enum CloseSlot
 {
     Agents, Rewards, Outcomes, FinalObservations, Episodes,
@@ -103,6 +110,7 @@ internal enum CloseSlot
 /// Columns of <c>begin_all()</c>'s packed Array: the externally decided agents that decide this tick, observations
 /// and masks concatenated in <c>Agents</c> order, each agent's draw stage and table version (wire form).
 /// </summary>
+[GdMirror(RLContract.Script)]
 internal enum DecisionSlot
 {
     Agents, Observations, Masks, Stages, TableVersions,
@@ -110,6 +118,7 @@ internal enum DecisionSlot
 }
 
 /// <summary>Slots of one ended episode in <c>CloseSlot.Episodes</c>: the <c>RLEpisodeSummary</c> fields.</summary>
+[GdMirror(RLContract.Script)]
 internal enum EpisodeSlot
 {
     Agent, Reward, Length, Result, Stage, TableVersion, Sources,
@@ -121,6 +130,7 @@ internal enum EpisodeSlot
 /// <c>Declared…</c> columns carry each metric's reduce, format and label once, with the first record of its name
 /// (again only when a name comes back with another reduce or format); read them before the records.
 /// </summary>
+[GdMirror(RLContract.Script)]
 internal enum RecordSlot
 {
     Agents, Metrics, Values, TableVersions,

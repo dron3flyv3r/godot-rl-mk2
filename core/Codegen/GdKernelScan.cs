@@ -9,7 +9,8 @@ namespace GodotRL.Codegen;
 
 /// <summary>
 /// Finds the plugin's built-in GDScript kernels by reading their scripts: a class (the script itself or an inner
-/// <c>class</c>) that extends <c>RLHeadKernel</c>, <c>RLLayerKernel</c> or <c>RLRecurrentKernel</c> and answers
+/// <c>class</c>) that extends a kernel base of a <see cref="GdCatalogAttribute"/> family (<c>RLHeadKernel</c>,
+/// <c>RLLayerKernel</c>, <c>RLRecurrentKernel</c>, or an outside family's) and answers
 /// <c>func id() -> StringName: return &amp;"…"</c> with a literal; abstract classes are skipped. What is found is what the
 /// generated catalog lists: support is measured, not declared.
 /// </summary>
@@ -21,15 +22,16 @@ public static class GdKernelScan
     public static readonly DiagnosticCode KernelWithoutId = new("codegen.gd_kernel_without_id");
     public static readonly DiagnosticCode DuplicateKernel = new("codegen.duplicate_gd_kernel");
 
-    static readonly Dictionary<string, GdKernelRole> RoleByBase = new(StringComparer.Ordinal)
-    {
-        ["RLHeadKernel"] = GdKernelRole.Head,
-        ["RLLayerKernel"] = GdKernelRole.Layer,
-        ["RLRecurrentKernel"] = GdKernelRole.Layer,
-    };
+    /// <summary>The kernels of every <see cref="CatalogFamilies"/> family that names kernel bases.</summary>
+    public static IReadOnlyList<GdKernelScript> Find(string projectRoot, DiagnosticList diagnostics) =>
+        Find(projectRoot, CatalogFamilies.All, diagnostics);
 
-    public static IReadOnlyList<GdKernelScript> Find(string projectRoot, DiagnosticList diagnostics)
+    public static IReadOnlyList<GdKernelScript> Find(string projectRoot, IReadOnlyList<Type> families, DiagnosticList diagnostics)
     {
+        var familyByBase = new Dictionary<string, Type>(StringComparer.Ordinal);
+        foreach (var family in families)
+            foreach (var kernelBase in CatalogFamilies.AttributeOf(family).KernelBases)
+                familyByBase.TryAdd(kernelBase, family);
         var folder = Path.Combine(projectRoot, Folder);
         if (!Directory.Exists(folder)) return [];
         var found = new List<GdKernelScript>();
@@ -38,19 +40,19 @@ public static class GdKernelScan
             string resPath = "res://" + Path.GetRelativePath(projectRoot, file).Replace('\\', '/');
             foreach (var cls in ClassesIn(File.ReadAllLines(file)))
             {
-                if (cls.IsAbstract || cls.Extends is null || !RoleByBase.TryGetValue(cls.Extends, out var role)) continue;
+                if (cls.IsAbstract || cls.Extends is null || !familyByBase.TryGetValue(cls.Extends, out var family)) continue;
                 if (cls.Id is null)
                 {
                     diagnostics.Warn(KernelWithoutId, Where(resPath, cls.Name), "A kernel without 'func id() -> StringName: return &\"…\"' is not listed.");
                     continue;
                 }
-                var twin = found.FirstOrDefault(k => k.Role == role && k.Id == cls.Id);
+                var twin = found.FirstOrDefault(k => k.Family == family && k.Id == cls.Id);
                 if (twin is not null)
                 {
                     diagnostics.Error(DuplicateKernel, Where(resPath, cls.Name), $"Kernel id '{cls.Id}' is also served by {Where(twin.ScriptPath, twin.InnerClass)}.");
                     continue;
                 }
-                found.Add(new GdKernelScript(cls.Id, role, resPath, cls.Name));
+                found.Add(new GdKernelScript(cls.Id, family, resPath, cls.Name));
             }
         }
         return found;

@@ -1,4 +1,5 @@
 using GodotRL.Data;
+using GodotRL.Discovery;
 
 namespace GodotRL.Agents;
 
@@ -6,6 +7,7 @@ namespace GodotRL.Agents;
 /// Where an agent is in its episode lifecycle. Mirrored as the <c>AgentPhase</c> enum of
 /// <c>episode_state_machine.gd</c> (same names and values).
 /// </summary>
+[GdMirror("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")]
 public enum AgentPhase : byte { Unbound = 0, Idle = 1, AwaitingBegin = 2, Acting = 3, Departing = 4, Retired = 5 }
 
 /// <summary>
@@ -13,6 +15,7 @@ public enum AgentPhase : byte { Unbound = 0, Idle = 1, AwaitingBegin = 2, Acting
 /// bootstraps). <see cref="End"/> wins over <see cref="Interrupt"/>. Mirrored as the <c>EndRequest</c> enum of
 /// <c>rl_contract.gd</c>: internal to the runtime, game code calls <c>end_episode</c> or <c>interrupt</c>.
 /// </summary>
+[GdMirror("res://addons/godot_rl/runtime/rl_contract.gd")]
 public enum EndRequest : byte { None = 0, End = 1, Interrupt = 2 }
 
 /// <summary>What fills an agent's action rows: trainer, model, heuristic, random, or outside code.</summary>

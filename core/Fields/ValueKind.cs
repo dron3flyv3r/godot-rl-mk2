@@ -14,6 +14,7 @@ namespace GodotRL.Fields;
 /// type uses: the curriculum codec reading GDScript parameters, run.json, the editor.
 /// Every span a kind reads or writes is the slot's own (<see cref="FieldSlot.Size"/> floats), not the whole row.
 /// </summary>
+[GdCatalog("VALUE_KINDS")]
 public abstract class ValueKind : Descriptor
 {
     /// <summary>The value type the kind encodes; a field of another CLR type it accepts is converted to it.</summary>

@@ -248,10 +248,10 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
                 ushort id = reader.ReadUInt16();
                 if (kind == DefineRecord)
                 {
-                    var (group, _, _) = ((MetricGroup)reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+                    var (group, format, reduce) = ((MetricGroup)reader.ReadByte(), (MetricFormat)reader.ReadByte(), (Reduce)reader.ReadByte());
                     string name = ReadText(reader);
-                    _ = ReadText(reader);
-                    var metric = KeyIndex.ResolveMetric(name, group);
+                    string label = ReadText(reader);
+                    var metric = KeyIndex.ResolveMetric(name, group, reduce, format, label);
                     byId[id] = metric;
                     ids.Add((metric, id));
                 }

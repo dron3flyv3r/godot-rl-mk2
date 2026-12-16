@@ -38,7 +38,7 @@ public static class RL
 
     /// <summary>A game metric (<c>game/…</c>), tagged with the agent's draw version for the curriculum.</summary>
     public static void Record(Node node, Metric metric, float value) =>
-        CoreOf(node)?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, value);
+        CoreOf(node)?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, (int)metric.Format, metric.Label, value);
 
     /// <summary>The agent node of <paramref name="node"/> (itself or its nearest agent ancestor); null when none.</summary>
     public static Node? AgentOf(Node node)

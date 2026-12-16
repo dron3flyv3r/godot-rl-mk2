@@ -43,7 +43,17 @@ public static class KeyIndex
     /// An invalid name is a <see cref="DiagnosticException"/> with <see cref="InvalidName"/>.
     /// </summary>
     public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared = MetricGroup.Game) =>
-        Find<Metric>(name) ?? RuntimeMetrics.GetOrAdd(name, static (n, group) => Checked(n, () => new Metric(n, group)), groupIfUndeclared);
+        ResolveMetric(name, groupIfUndeclared, Reduce.Mean, MetricFormat.Number);
+
+    /// <summary>
+    /// As <see cref="ResolveMetric(string, MetricGroup)"/>, an undeclared metric created with this metadata (a GDScript
+    /// <c>RLMetric</c>, a <c>metrics.bin</c> header, a worker's records). The first metadata of a name wins: a caller that
+    /// gets back another <see cref="Metric.Reduce"/> or <see cref="Metric.Format"/> than it asked for has a conflict.
+    /// </summary>
+    public static Metric ResolveMetric(string name, MetricGroup groupIfUndeclared, Reduce reduce, MetricFormat format, string? label = null) =>
+        Find<Metric>(name) ?? RuntimeMetrics.GetOrAdd(name,
+            static (n, meta) => Checked(n, () => new Metric(n, meta.Group, meta.Format, meta.Reduce, meta.Label)),
+            (Group: groupIfUndeclared, Format: format, Reduce: reduce, Label: string.IsNullOrEmpty(label) ? null : label));
 
     /// <summary>The declared reward source, or an undeclared one cached by name (episode summaries off the wire, GDScript sources).</summary>
     public static RewardSource ResolveRewardSource(string name) =>

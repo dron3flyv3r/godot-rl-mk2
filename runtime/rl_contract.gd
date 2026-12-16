@@ -119,8 +119,14 @@ enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, STAGES, TABLE_VERSIONS, COUNT }
 ## Slots of one ended episode in CloseSlot.EPISODES (the RLEpisodeSummary fields).
 enum EpisodeSlot { AGENT, REWARD, LENGTH, RESULT, STAGE, TABLE_VERSION, SOURCES, COUNT }
 
-## Columns of take_records(): game metrics recorded since the last call.
-enum RecordSlot { AGENTS, METRICS, REDUCES, VALUES, TABLE_VERSIONS, COUNT }
+## Columns of take_records(): game metrics recorded since the last call. The DECLARED_* columns carry each
+## metric's reduce, format and label once, with the first record of its name (again only when a name comes back
+## with another reduce or format).
+enum RecordSlot {
+	AGENTS, METRICS, VALUES, TABLE_VERSIONS,
+	DECLARED_METRICS, DECLARED_REDUCES, DECLARED_FORMATS, DECLARED_LABELS,
+	COUNT,
+}
 
 ## Mirrors GodotRL.Training.StepOutcome.
 enum StepOutcome { CONTINUED, TERMINATED, TRUNCATED }

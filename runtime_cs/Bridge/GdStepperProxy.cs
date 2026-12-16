@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using GodotRL.Curriculum;
+using GodotRL.Keys;
 using GodotRL.Training;
 
 namespace GodotRL.Bridge;
@@ -11,7 +12,8 @@ namespace GodotRL.Bridge;
 /// <c>RLContract.Meta.GdStepper</c>) driven from C#, one <c>Call</c> per phase per tick for every GDScript agent,
 /// never one per agent. Each call returns a packed Array the GDScript side reuses; this proxy reads each column
 /// once into the stepper's typed buffers (columns by <see cref="CloseSlot"/>, <see cref="DecisionSlot"/>,
-/// <see cref="RecordSlot"/>; metric and reward source names resolved once per name through <see cref="WireKeys"/>).
+/// <see cref="RecordSlot"/>; metric and reward source names resolved once per name through <see cref="WireKeys"/>,
+/// a metric's reduce, format and label declared with its first record).
 /// </summary>
 internal sealed class GdStepperProxy : IAgentGroup
 {
@@ -103,6 +105,7 @@ internal sealed class GdStepperProxy : IAgentGroup
     public void TakeRecords(RecordedMetrics into)
     {
         var columns = _stepper.Call(RLContract.Stepper.TakeRecords).AsGodotArray();
+        DeclareMetrics(columns);
         int[] agents = columns[(int)RecordSlot.Agents].AsInt32Array();
         string[] names = columns[(int)RecordSlot.Metrics].AsStringArray();
         float[] values = columns[(int)RecordSlot.Values].AsFloat32Array();
@@ -115,6 +118,17 @@ internal sealed class GdStepperProxy : IAgentGroup
             into.Values.Add(values[i]);
             into.TableVersions.Add(versions[i]);
         }
+    }
+
+    /// <summary>Metadata of metric names recorded for the first time (rare: once per name per take-over).</summary>
+    static void DeclareMetrics(Godot.Collections.Array columns)
+    {
+        if (columns[(int)RecordSlot.DeclaredMetrics].AsStringArray() is not { Length: > 0 } names) return;
+        int[] reduces = columns[(int)RecordSlot.DeclaredReduces].AsInt32Array();
+        int[] formats = columns[(int)RecordSlot.DeclaredFormats].AsInt32Array();
+        string[] labels = columns[(int)RecordSlot.DeclaredLabels].AsStringArray();
+        for (int i = 0; i < names.Length; i++)
+            WireKeys.DeclareMetric(names[i], (Reduce)reduces[i], (MetricFormat)formats[i], labels[i]);
     }
 
     void AddEpisode(Godot.Collections.Array slots, ClosedSteps into)

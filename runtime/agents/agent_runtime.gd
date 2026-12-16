@@ -258,13 +258,14 @@ func interrupt() -> void:
 
 ## A game metric, queued on the stepper with this episode's table version (RL.record lands here).
 func record(metric: RLMetric, value: float) -> void:
-	record_by_name(metric.name, metric.reduce, value)
+	record_by_name(metric.name, metric.reduce, metric.format, metric.label, value)
 
 
-## C# RL.Record lands here: the metric by name and reduce (RLMetric.Reduce values).
-func record_by_name(name: StringName, reduce: int, value: float) -> void:
+## C# RL.Record lands here: the metric by name with its reduce and format (RLMetric.Reduce and
+## RLMetric.MetricFormat values) and label.
+func record_by_name(name: StringName, reduce: int, format: int, label: String, value: float) -> void:
 	if is_instance_valid(_stepper):
-		_stepper.queue_record(_index, name, reduce, value, draw_table_version())
+		_stepper.queue_record(_index, name, reduce, format, label, value, draw_table_version())
 
 
 ## C# RL.AddReward lands here: the source by name, one RLRewardSource cached per name.

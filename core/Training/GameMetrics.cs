@@ -44,14 +44,28 @@ public sealed class GameMetrics
         Count = 0;
     }
 
-    /// <summary>Records as (metric name, value, table version); names resolve through <c>KeyIndex.ResolveMetric</c> on read.</summary>
+    /// <summary>
+    /// Records as (metric name, reduce, format, label, value, table version); names resolve through
+    /// <c>KeyIndex.ResolveMetric</c> on read, with their metadata (an undeclared game metric keeps its reduce and format).
+    /// </summary>
     public void Write(StateWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
         var names = new string[Count];
+        var labels = new string[Count];
+        var reduces = new int[Count];
+        var formats = new int[Count];
         var versions = new int[Count];
-        for (int i = 0; i < Count; i++) (names[i], versions[i]) = (_metrics[i].Name, _versions[i].ToWire());
+        for (int i = 0; i < Count; i++)
+        {
+            var metric = _metrics[i];
+            (names[i], labels[i], reduces[i], formats[i]) = (metric.Name, metric.Label, (int)metric.Reduce, (int)metric.Format);
+            versions[i] = _versions[i].ToWire();
+        }
         w.Text("names", string.Join('\n', names));
+        w.Text("labels", string.Join('\n', labels));
+        w.Ints("reduces", reduces);
+        w.Ints("formats", formats);
         w.Floats("values", _values.AsSpan(0, Count));
         w.Ints("versions", versions);
     }
@@ -70,8 +84,19 @@ public sealed class GameMetrics
         }
         if (values.Length == 0) return;
         var split = names.Split('\n');
+        var labels = r.Text("labels").Split('\n');
+        var reduces = r.Ints("reduces");
+        var formats = r.Ints("formats");
+        if (labels.Length != split.Length || reduces.Length != values.Length || formats.Length != values.Length)
+        {
+            r.Diagnostics.Error(StateReader.SizeMismatch, "reduces", $"{values.Length} values and {reduces.Length} reduces are saved.");
+            return;
+        }
         for (int i = 0; i < values.Length && i < split.Length; i++)
-            Record(KeyIndex.ResolveMetric(split[i]), values[i], TableVersion.FromWire(versions[i]));
+        {
+            var metric = KeyIndex.ResolveMetric(split[i], MetricGroup.Game, (Reduce)reduces[i], (MetricFormat)formats[i], labels[i]);
+            Record(metric, values[i], TableVersion.FromWire(versions[i]));
+        }
     }
 
     void Grow()

@@ -37,6 +37,9 @@ var _decisions := []
 ## Two record sets: one fills while the other is handed out by take_records().
 var _records := [_new_records(), _new_records()]
 var _filling := 0
+## Metric name -> reduce * FORMATS + format, as last declared to C# (sent again only when it changes).
+var _declared := {}
+const FORMATS := 16
 
 
 func _init() -> void:
@@ -115,9 +118,15 @@ func version() -> int:
 	return _version
 
 
-## The C# stepper drives this one from now on.
+## The C# stepper drives this one from now on (true) or no longer (false). A change starts the records afresh:
+## metrics are declared again with their next record.
 func set_driven_externally(value: bool) -> void:
+	if value == _driven_externally:
+		return
 	_driven_externally = value
+	_declared.clear()
+	_clear_records(_records[0])
+	_clear_records(_records[1])
 
 
 func is_driven_externally() -> bool:
@@ -209,14 +218,22 @@ func take_records() -> Array:
 	return handed
 
 
-## A game metric of agent `index`; kept only while the C# stepper drives (it reads them per tick).
-func queue_record(index: int, metric: StringName, reduce: int, value: float, table_version: int) -> void:
+## A game metric of agent `index`; kept only while the C# stepper drives (it reads them per tick). The metric's
+## reduce, format and label go with the first record of its name (RLMetric.Reduce and RLMetric.MetricFormat values).
+func queue_record(index: int, metric: StringName, reduce: int, format: int, label: String, value: float,
+		table_version: int) -> void:
 	if not _driven_externally:
 		return
 	var records: Array = _records[_filling]
+	var metadata := reduce * FORMATS + format
+	if _declared.get(metric, -1) != metadata:
+		_declared[metric] = metadata
+		records[Contract.RecordSlot.DECLARED_METRICS].append(metric)
+		records[Contract.RecordSlot.DECLARED_REDUCES].append(reduce)
+		records[Contract.RecordSlot.DECLARED_FORMATS].append(format)
+		records[Contract.RecordSlot.DECLARED_LABELS].append(label)
 	records[Contract.RecordSlot.AGENTS].append(index)
 	records[Contract.RecordSlot.METRICS].append(metric)
-	records[Contract.RecordSlot.REDUCES].append(reduce)
 	records[Contract.RecordSlot.VALUES].append(value)
 	records[Contract.RecordSlot.TABLE_VERSIONS].append(table_version)
 
@@ -242,9 +259,12 @@ static func _new_records() -> Array:
 	records.resize(Contract.RecordSlot.COUNT)
 	records[Contract.RecordSlot.AGENTS] = PackedInt32Array()
 	records[Contract.RecordSlot.METRICS] = PackedStringArray()
-	records[Contract.RecordSlot.REDUCES] = PackedInt32Array()
 	records[Contract.RecordSlot.VALUES] = PackedFloat32Array()
 	records[Contract.RecordSlot.TABLE_VERSIONS] = PackedInt32Array()
+	records[Contract.RecordSlot.DECLARED_METRICS] = PackedStringArray()
+	records[Contract.RecordSlot.DECLARED_REDUCES] = PackedInt32Array()
+	records[Contract.RecordSlot.DECLARED_FORMATS] = PackedInt32Array()
+	records[Contract.RecordSlot.DECLARED_LABELS] = PackedStringArray()
 	return records
 
 

@@ -116,9 +116,14 @@ internal enum EpisodeSlot
     Count,
 }
 
-/// <summary>Columns of <c>take_records()</c>: game metrics recorded since the last call, with the recording agent.</summary>
+/// <summary>
+/// Columns of <c>take_records()</c>: game metrics recorded since the last call, with the recording agent. The
+/// <c>Declared…</c> columns carry each metric's reduce, format and label once, with the first record of its name
+/// (again only when a name comes back with another reduce or format); read them before the records.
+/// </summary>
 internal enum RecordSlot
 {
-    Agents, Metrics, Reduces, Values, TableVersions,
+    Agents, Metrics, Values, TableVersions,
+    DeclaredMetrics, DeclaredReduces, DeclaredFormats, DeclaredLabels,
     Count,
 }

@@ -96,7 +96,7 @@ static func _training_head(launcher: LauncherStatus) -> String:
 static func _finished(launcher: LauncherStatus) -> String:
 	if launcher.request != null and launcher.request.mode.is_check():
 		return "Scene check passed" + _warnings(launcher)
-	var parts := PackedStringArray(["Finished"])
+	var parts := PackedStringArray(["Stopped" if launcher.was_stopped_by_user() else "Finished"])
 	var best: Variant = _best_reward(launcher)
 	if best != null:
 		parts.append("best %s" % ChartMath.value_label(float(best)))

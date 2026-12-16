@@ -121,7 +121,7 @@ func _add_group(header: SectionHeader, entries: Array[RunEntry]) -> void:
 
 func _tooltip(entry: RunEntry) -> String:
 	var description := entry.description()
-	return "%s · %s" % [description.algorithm_label if not description.algorithm_label.is_empty() else "unknown algorithm", entry.run.path]
+	return "%s\n%s · %s" % [entry.full_name(), description.algorithm_label if not description.algorithm_label.is_empty() else "unknown algorithm", entry.run.path]
 
 
 func _update_selection() -> void:
@@ -152,7 +152,7 @@ func _apply_filter() -> void:
 
 
 static func _matches(entry: RunEntry, needle: String) -> bool:
-	return entry.name().to_lower().contains(needle) or entry.run.behavior.to_lower().contains(needle) \
+	return entry.full_name().to_lower().contains(needle) or entry.run.behavior.to_lower().contains(needle) \
 			or entry.run.scene.get_file().to_lower().contains(needle)
 
 

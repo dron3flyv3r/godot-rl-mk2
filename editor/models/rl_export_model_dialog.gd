@@ -1,9 +1,9 @@
 @tool
 class_name RLExportModelDialog
 extends ConfirmationDialog
-## The Export / Use model dialog. For a run: choose which of its models (best, the best of a lesson, the latest), where it
-## goes in the project, whether a behavior should play it in Inference mode, and whether to also save the whole run as a
-## zip archive. For a model already in the project only the behavior part. Confirming performs the dialog's ExportPlan.
+## The Export / Use model dialog. For a run: choose which of its models (one choice for each kind of model file the run
+## kept: best, the best of a lesson, the latest, ...), where it goes in the project, whether a behavior should play it
+## in Inference mode, and whether to also save the whole run as a zip archive. For a model already in the project only the behavior part. Confirming performs the dialog's ExportPlan.
 ## Open it with open_for_run() (the Runs page's Export / Use Model) or open_for_project_model() (the Models page).
 ## It is DIALOG_WIDTH_IN_LINES wide and at most MAX_HEIGHT_IN_LINES tall (its content scrolls past that), both in lines
 ## of the editor's text, so it fits the editor and its buttons stay in view.
@@ -19,6 +19,8 @@ const ProjectDependencies := preload("res://addons/godot_rl/editor/common/projec
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
+const ModelChoice := preload("res://addons/godot_rl/editor/models/model_choice.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
@@ -40,10 +42,8 @@ var run: RunFolder
 var project_model := ""
 var project_root := DEFAULT_PROJECT_ROOT
 
-var best_option := CheckBox.new()
-var lesson_option := CheckBox.new()
-var latest_option := CheckBox.new()
-var lesson_picker := OptionButton.new()
+## One choice for each kind of model a run keeps, in the order of the kinds' export_order().
+var choices: Array[ModelChoice] = []
 var target_edit := LineEdit.new()
 var target_button := Button.new()
 var overwrite_label := Label.new()
@@ -58,13 +58,8 @@ var checkpoints_check := CheckBox.new()
 var archive_size_label := Label.new()
 var problem_label := Label.new()
 var summary_label := Label.new()
-## Under each "Which model" option, what that model is.
-var best_explanation := Label.new()
-var lesson_explanation := Label.new()
-var latest_explanation := Label.new()
 
 var _dependencies: ProjectDependencies
-var _models: Array[RunModel] = []
 var _models_folder := DEFAULT_MODELS_FOLDER
 var _behavior_paths := PackedStringArray()
 var _behavior_hint := ""
@@ -153,17 +148,24 @@ func chosen_model_path() -> String:
 func chosen_run_model() -> RunModel:
 	if run == null:
 		return null
-	if lesson_option.button_pressed:
-		return lesson_picker.get_item_metadata(lesson_picker.selected) if lesson_picker.selected >= 0 else null
-	return _model_of_kind(RunModel.ModelKind.LATEST if latest_option.button_pressed else RunModel.ModelKind.BEST)
+	for choice in choices:
+		if choice.is_chosen():
+			return choice.model()
+	return null
+
+
+## The choice of the kind `kind`.
+func choice_of(kind: RLRunModelKind) -> ModelChoice:
+	for choice in choices:
+		if choice.kind == kind:
+			return choice
+	return null
 
 
 func _popup(initial: RunModel) -> void:
 	context.dialog_parent().add_child(self)
 	_dependencies = ProjectDependencies.scan(project_root)
 	_models_folder = _folder_of_project_models()
-	if run != null:
-		_models = run.models()
 	title = "Export run" if run != null else "Use model"
 	ok_button_text = "Export" if run != null else "Use"
 	for section in _run_sections:
@@ -180,20 +182,9 @@ func _fill_run(initial: RunModel) -> void:
 		summary_label.text = project_model.get_file()
 		return
 	summary_label.text = _run_summary()
-	var progress: RLRunProgress = run.section(RLRunProgress)
-	_describe_option(best_option, best_explanation, "Best model", "reward %s" % NumberText.reward(progress.best_reward),
-			"Saved at %s steps (highest mean reward over recent episodes)" % NumberText.grouped(int(progress.best_step if progress.best_step != null else 0)),
-			_model_of_kind(RunModel.ModelKind.BEST) != null)
-	_describe_option(latest_option, latest_explanation, "Latest model", "reward %s" % NumberText.reward(progress.reward),
-			("So far, " if run.is_running() else "End of training, ") + "%s steps" % NumberText.grouped(progress.steps),
-			_model_of_kind(RunModel.ModelKind.LATEST) != null)
-	var lesson_models := _lesson_models()
-	for model in lesson_models:
-		lesson_picker.add_item(_lesson_label(model))
-		lesson_picker.set_item_metadata(lesson_picker.item_count - 1, model)
-	_describe_option(lesson_option, lesson_explanation, "Best of a lesson", "", "The best model while each curriculum lesson was active", not lesson_models.is_empty())
-	var start := initial if initial != null else (_model_of_kind(RunModel.ModelKind.BEST) if _model_of_kind(RunModel.ModelKind.BEST) != null else _model_of_kind(RunModel.ModelKind.LATEST))
-	_select_option(start)
+	for choice in choices:
+		choice.describe(run)
+	_select_option(initial if initial != null else _default_model())
 	var size_files := ExportPlan.archive_files(run, false)
 	archive_size_label.text = "run.json, config, metrics, models · %s" % ModelFacts.size_label(ExportPlan.total_size(run, size_files))
 	var checkpoints := run.checkpoints()
@@ -202,19 +193,21 @@ func _fill_run(initial: RunModel) -> void:
 	archive_edit.text = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("%s_%s.zip" % [_file_safe(run.run_name), Time.get_date_string_from_system()])
 
 
+## The model chosen when none is asked for: the first kind the Models page lists that the run has a model of, else any.
+func _default_model() -> RunModel:
+	var any: RunModel = null
+	for choice in choices:
+		if choice.model() == null:
+			continue
+		if choice.kind.is_listed_from_runs():
+			return choice.model()
+		any = any if any != null else choice.model()
+	return any
+
+
 func _select_option(model: RunModel) -> void:
-	if model == null:
-		return
-	match model.kind:
-		RunModel.ModelKind.LATEST:
-			latest_option.button_pressed = true
-		RunModel.ModelKind.BEST:
-			best_option.button_pressed = true
-		_:
-			lesson_option.button_pressed = true
-			for i in lesson_picker.item_count:
-				if lesson_picker.get_item_metadata(i).path == model.path:
-					lesson_picker.select(i)
+	if model != null:
+		choice_of(model.kind).choose(model)
 
 
 func _fill_behaviors() -> void:
@@ -247,7 +240,8 @@ func _behaviors_playing_the_model() -> PackedStringArray:
 func _refresh() -> void:
 	_update_default_target()
 	overwrite_label.visible = run != null and FileAccess.file_exists(target_edit.text)
-	lesson_picker.disabled = not lesson_option.button_pressed
+	for choice in choices:
+		choice.update_picker()
 	behavior_picker.disabled = not use_behavior.button_pressed
 	archive_edit.editable = archive_check.button_pressed
 	archive_button.disabled = not archive_check.button_pressed
@@ -310,19 +304,14 @@ func _build_model_choice() -> void:
 	_content.add_child(header)
 	_run_sections.append(header)
 	var group := ButtonGroup.new()
-	for option in [best_option, lesson_option, latest_option]:
-		option.button_group = group
-		option.toggled.connect(func(_on: bool) -> void: _refresh())
-	lesson_picker.item_selected.connect(func(_i: int) -> void: _refresh())
-	var lesson_row := HBoxContainer.new()
-	lesson_row.add_child(lesson_option)
-	lesson_row.add_child(lesson_picker)
-	for control in [best_option, best_explanation, lesson_row, lesson_explanation, latest_option, latest_explanation]:
-		_content.add_child(control)
-		_run_sections.append(control)
-	for explanation in [best_explanation, lesson_explanation, latest_explanation]:
-		_wrap(explanation)
-		_dim_labels.append(explanation)
+	for kind in RunModelKinds.for_export():
+		var choice := ModelChoice.new(kind, group)
+		choice.changed.connect(_refresh)
+		choices.append(choice)
+		_content.add_child(choice)
+		_run_sections.append(choice)
+		_wrap(choice.explanation)
+		_dim_labels.append(choice.explanation)
 
 
 func _build_target() -> void:
@@ -401,14 +390,6 @@ func _build_archive() -> void:
 		_refresh())
 
 
-func _describe_option(option: CheckBox, explanation_label: Label, text: String, detail: String, explanation: String,
-		available: bool) -> void:
-	option.text = "%s   %s" % [text, detail] if not detail.is_empty() else text
-	option.tooltip_text = explanation
-	option.disabled = not available
-	explanation_label.text = explanation
-
-
 func _run_summary() -> String:
 	var progress: RLRunProgress = run.section(RLRunProgress)
 	var description: RLRunDescription = run.section(RLRunDescription)
@@ -420,37 +401,8 @@ func _run_summary() -> String:
 	return " · ".join(parts)
 
 
-func _model_of_kind(kind: RunModel.ModelKind) -> RunModel:
-	for model in _models:
-		if model.kind == kind:
-			return model
-	return null
-
-
-func _lesson_models() -> Array[RunModel]:
-	var found: Array[RunModel] = []
-	for model in _models:
-		if model.kind == RunModel.ModelKind.BEST_OF_LESSON or model.kind == RunModel.ModelKind.LESSON_COMPLETE:
-			found.append(model)
-	return found
-
-
-func _lesson_label(model: RunModel) -> String:
-	var number := int(model.lesson) + 1
-	return "Best of lesson %d" % number if model.kind == RunModel.ModelKind.BEST_OF_LESSON else "Lesson %d complete" % number
-
-
 func _default_file_name(model: RunModel) -> String:
-	var base := _file_safe(run.run_name)
-	var suffix := ""
-	match model.kind:
-		RunModel.ModelKind.LATEST:
-			suffix = "_latest"
-		RunModel.ModelKind.BEST_OF_LESSON:
-			suffix = "_lesson_%d" % (int(model.lesson) + 1)
-		RunModel.ModelKind.LESSON_COMPLETE:
-			suffix = "_lesson_%d_complete" % (int(model.lesson) + 1)
-	return base + suffix + RunFolder.MODEL_EXTENSION
+	return _file_safe(run.run_name) + model.kind.export_suffix(model) + RunFolder.MODEL_EXTENSION
 
 
 func _folder_of_project_models() -> String:

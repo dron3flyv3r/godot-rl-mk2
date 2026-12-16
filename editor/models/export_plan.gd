@@ -6,6 +6,7 @@ extends RefCounted
 ## perform() returns the problems; none means everything asked for was done. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const BehaviorSave := preload("res://addons/godot_rl/editor/models/behavior_save.gd")
 
 const COPY_FAILED := &"export.copy_failed"
 const BEHAVIOR_UNREADABLE := &"export.behavior_unreadable"
@@ -87,26 +88,32 @@ func _use_for_behavior(context: RLEditorContext, model: RLModel, problems: Array
 	if behavior == null:
 		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BEHAVIOR_UNREADABLE, behavior_path, "The behavior cannot be loaded."))
 		return
-	_assign(context, behavior, model)
-	var error := ResourceSaver.save(behavior)
-	if error != OK:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BEHAVIOR_NOT_SAVED, behavior_path, "The behavior was changed but not saved: %s." % error_string(error)))
+	var saved := _assign(context, behavior, model)
+	if saved.error != OK:
+		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BEHAVIOR_NOT_SAVED, behavior_path, "The behavior was changed but not saved: %s." % error_string(saved.error)))
 	context.inspect(behavior)
 
 
-## Sets the behavior's model and mode: one undo step of the editor's history when there is an editor.
-func _assign(context: RLEditorContext, behavior: RLBehavior, model: RLModel) -> void:
+## Sets the behavior's model and mode and saves the file: one undo step of the editor's history when there is an editor,
+## and undoing or redoing it saves the file again, so the disk follows the history. Returns the save.
+func _assign(context: RLEditorContext, behavior: RLBehavior, model: RLModel) -> BehaviorSave:
+	var saved := BehaviorSave.new(behavior)
 	var undo_redo := context.undo_redo()
 	if undo_redo == null:
 		behavior.model = model
 		behavior.mode = RLBehavior.BehaviorMode.INFERENCE
-		return
+		saved.save()
+		return saved
 	undo_redo.create_action("Use %s for %s" % [target_path.get_file(), behavior.get_display_name()])
 	undo_redo.add_do_property(behavior, &"model", model)
 	undo_redo.add_do_property(behavior, &"mode", RLBehavior.BehaviorMode.INFERENCE)
+	undo_redo.add_do_method(saved, &"save")
+	undo_redo.add_do_reference(saved)
 	undo_redo.add_undo_property(behavior, &"model", behavior.model)
 	undo_redo.add_undo_property(behavior, &"mode", behavior.mode)
+	undo_redo.add_undo_method(saved, &"save")
 	undo_redo.commit_action()
+	return saved
 
 
 ## The run's folder as <run folder>/<behavior folder>/..., the layout of a runs folder, so unpacking the archive into

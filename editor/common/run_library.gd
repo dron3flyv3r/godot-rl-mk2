@@ -7,6 +7,8 @@ extends RefCounted
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
+const USER_FOLDER := "user://"
+
 ## The folder it starts with.
 var root := ""
 ## Every runs folder it reads, `root` first (absolute paths).
@@ -60,6 +62,23 @@ func refresh() -> void:
 			var run: RunFolder = RunFolder.open(run_folder.path_join(behavior))
 			if run != null:
 				runs.append(run)
+
+
+## The run's folder as the runs folder it is in and the path below it ("user://runs/20261216_231843/behavior"); the
+## whole path for a run outside every runs folder.
+func display_path(run: RunFolder) -> String:
+	for folder in roots:
+		if run.path.begins_with(folder + "/"):
+			return _shown(folder).path_join(run.path.substr(folder.length() + 1))
+	return run.path
+
+
+static func _shown(folder: String) -> String:
+	var in_project := ProjectSettings.localize_path(folder)
+	if in_project != folder:
+		return in_project
+	var user := ProjectSettings.globalize_path(USER_FOLDER).trim_suffix("/")
+	return USER_FOLDER + folder.substr(user.length() + 1) if folder.begins_with(user + "/") else folder
 
 
 ## scene -> behavior -> Array[RunFolder] (newest first).

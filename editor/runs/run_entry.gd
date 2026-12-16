@@ -34,7 +34,13 @@ func key() -> String:
 	return run.path
 
 
+## The name as a list shows it (a timestamp name is cut to its day and minute).
 func name() -> String:
+	return run.short_name
+
+
+## The whole name: for a tooltip or a heading.
+func full_name() -> String:
 	return run.run_name
 
 

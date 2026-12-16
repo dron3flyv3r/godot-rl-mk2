@@ -140,7 +140,7 @@ func _on_live_updated() -> void:
 
 
 func _fill_header(entry: RunEntry) -> void:
-	name_label.text = entry.name()
+	name_label.text = entry.full_name()
 	var parts: Array[String] = [entry.run.behavior]
 	var started := RunText.local_time(entry.description().started)
 	if not started.is_empty():

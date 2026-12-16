@@ -20,6 +20,8 @@ const OUTPUT_LIMIT := 1 << 20
 const READ_CHUNK := 65536
 
 var request: RLLaunchRequest
+## False opens the game's window (to watch a run or play a model); true runs without one, as fast as the machine allows.
+var headless := true
 var channel := DebugServerChannel.new()
 var status := LauncherStatus.new()
 var pid := -1
@@ -38,7 +40,8 @@ func _init() -> void:
 
 ## The command line of the process for `request_`.
 func arguments(request_: RLLaunchRequest) -> PackedStringArray:
-	var args := PackedStringArray(["--headless", "--fixed-fps", str(Engine.physics_ticks_per_second), "--path", project])
+	var args := PackedStringArray(["--headless"]) if headless else PackedStringArray()
+	args.append_array(["--fixed-fps", str(Engine.physics_ticks_per_second), "--path", project])
 	if channel.port > 0:
 		args.append_array(["--remote-debug", channel.address()])
 	args.append(LAUNCHER_SCENE)

@@ -35,11 +35,13 @@ func attach(channel_: DebugChannel) -> void:
 	launch_changed.emit()
 
 
-## Starts `request` in a headless process of its own and follows it; false when it could not start.
-func start(request: RLLaunchRequest) -> bool:
+## Starts `request` in a process of its own and follows it: without a window (`headless`), or with the game's window.
+## False when it could not start.
+func start(request: RLLaunchRequest, headless := true) -> bool:
 	if process != null:
 		process.close()
 	process = TrainingProcess.new()
+	process.headless = headless
 	launcher.changed.disconnect(_on_launcher_changed)
 	launcher = process.status
 	launcher.changed.connect(_on_launcher_changed)

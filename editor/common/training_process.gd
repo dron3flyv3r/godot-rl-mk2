@@ -71,10 +71,16 @@ func is_running() -> bool:
 	return pid > 0 and OS.is_process_running(pid)
 
 
+## True until poll() has reported the end of a started process. A process can end between two polls, so whoever polls goes
+## on until this is false, not until is_running() is.
+func needs_polling() -> bool:
+	return pid > 0 and not _ended
+
+
 func poll() -> void:
 	channel.poll()
 	_read_output()
-	if pid > 0 and not _ended and not OS.is_process_running(pid):
+	if needs_polling() and not is_running():
 		_ended = true
 		channel.poll()
 		_read_output()

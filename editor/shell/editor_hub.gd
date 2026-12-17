@@ -90,7 +90,7 @@ func _process(_delta: float) -> void:
 		set_process(false)
 		return
 	process.poll()
-	if not process.is_running():
+	if not process.needs_polling():
 		set_process(false)
 
 

@@ -243,6 +243,11 @@ internal sealed class SessionSet : IDisposable
             PlayOn(built);
         };
         _sessions.Add(session);
+        if (session.State == SessionState.Failed)
+        {
+            scoped.Error(SessionNotStarted, plan.Name, session.Finished?.Describe() ?? "the session failed at its start");
+            return built;
+        }
         Route.Open(session);
         if (_settings.Preflight) session.BeginPreflight();
         else session.Begin();
@@ -293,6 +298,7 @@ internal sealed class SessionSet : IDisposable
     }
 
     internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored");
+    internal static readonly DiagnosticCode SessionNotStarted = new("training.session_not_started");
     internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 
     /// <summary>A behavior's session and its sink (none when the session could not build a trainer).</summary>

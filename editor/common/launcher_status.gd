@@ -73,6 +73,16 @@ static func state_of(mode: RLLaunchMode) -> LauncherState:
 	return LauncherState.TRAINING if mode.builds_sessions() else LauncherState.PLAYING
 
 
+## The run ended because the user stopped it (every session of the status was stopped by the user).
+func was_stopped_by_user() -> bool:
+	if status == null or status.sessions.is_empty():
+		return false
+	for session in status.sessions:
+		if session.finish != SessionStatus.FinishKind.STOPPED_BY_USER:
+			return false
+	return true
+
+
 func is_busy() -> bool:
 	return state == LauncherState.CHECKING or state == LauncherState.TRAINING or state == LauncherState.PLAYING
 

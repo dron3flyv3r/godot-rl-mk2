@@ -7,6 +7,8 @@ extends RefCounted
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
+const RunNames := preload("res://addons/godot_rl/editor/common/run_names.gd")
 const RunSections := preload("res://addons/godot_rl/runtime/training/sections/run_sections.gd")
 
 const MODEL := "model.rlmodel"
@@ -46,6 +48,8 @@ var finished_detail := ""
 ## The run's name (its run folder's name when it has none), its behavior (the folder's name when unknown) and the
 ## scene it trained, from the "run" section.
 var run_name := ""
+## The run's name as a list shows it (RunNames.short).
+var short_name := ""
 var behavior := ""
 var scene := ""
 
@@ -75,6 +79,7 @@ func reload() -> bool:
 	_sections = RunSections.new(_json)
 	var description: RLRunDescription = section(RLRunDescription)
 	run_name = description.run_name if not description.run_name.is_empty() else path.get_base_dir().get_file()
+	short_name = RunNames.short(run_name)
 	behavior = description.behavior if not description.behavior.is_empty() else path.get_file()
 	scene = description.scene
 	return true
@@ -97,25 +102,11 @@ func seconds_since_update() -> float:
 	return Time.get_unix_time_from_system() - Time.get_unix_time_from_datetime_string(updated.left(19))
 
 
-## Every model file the run kept, latest first, then the best, then per lesson in lesson order.
+## Every model file the run kept: each kind's models, the kinds in their order.
 func models() -> Array[RunModel]:
 	var found: Array[RunModel] = []
-	if FileAccess.file_exists(of(MODEL)):
-		found.append(RunModel.new(RunModel.ModelKind.LATEST, of(MODEL)))
-	if FileAccess.file_exists(of(BEST)):
-		found.append(RunModel.new(RunModel.ModelKind.BEST, of(BEST)))
-	var per_lesson: Array[RunModel] = []
-	for file in DirAccess.get_files_at(path):
-		var number := _number_between(file, BEST_OF_STAGE_PREFIX, MODEL_EXTENSION)
-		if number != null:
-			per_lesson.append(RunModel.new(RunModel.ModelKind.BEST_OF_LESSON, of(file), number))
-			continue
-		number = _number_between(file, STAGE_COMPLETE_PREFIX, STAGE_COMPLETE_SUFFIX + MODEL_EXTENSION)
-		if number != null:
-			per_lesson.append(RunModel.new(RunModel.ModelKind.LESSON_COMPLETE, of(file), number))
-	per_lesson.sort_custom(func(a: RunModel, b: RunModel) -> bool:
-		return a.lesson < b.lesson or (a.lesson == b.lesson and a.kind < b.kind))
-	found.append_array(per_lesson)
+	for kind in RunModelKinds.all():
+		found.append_array(kind.models_in(path))
 	return found
 
 

@@ -5,10 +5,8 @@ extends RLModelCard
 ## lesson.
 
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 const NOT_RECORDED := "not recorded"
-const SAVED_KIND_NAMES := {RunModel.ModelKind.LATEST: "latest", RunModel.ModelKind.BEST: "best"}
 
 
 func title() -> String:
@@ -29,6 +27,6 @@ func _saved_at(details: ModelDetails) -> String:
 		return NOT_RECORDED
 	var text := "%s steps" % NumberText.grouped(int(details.info.origin_steps))
 	var run_model := details.entry.run_model
-	if run_model != null and SAVED_KIND_NAMES.has(run_model.kind):
-		text += " (%s)" % SAVED_KIND_NAMES[run_model.kind]
+	if run_model != null and run_model.kind.is_listed_from_runs():
+		text += " (%s)" % run_model.kind.short_name()
 	return text

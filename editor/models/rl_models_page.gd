@@ -19,6 +19,8 @@ const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const DEFAULT_PROJECT_ROOT := "res://"
+## The sidebar's width in font sizes, as wide as the Runs page's list so a run's name and detail fit a row.
+const SIDEBAR_WIDTH_EM := 20
 const SHOW_IN_FILESYSTEM := 0
 const USE_FOR_BEHAVIOR := "Use for behavior…"
 const PLAY := "Play in current scene"
@@ -68,6 +70,7 @@ func order() -> int:
 func build_sidebar(context: RLEditorContext) -> Control:
 	_context = context
 	var column := VBoxContainer.new()
+	column.theme_changed.connect(func() -> void: _fit_sidebar(column))
 	filter = LineEdit.new()
 	filter.placeholder_text = "Filter models…"
 	filter.clear_button_enabled = true
@@ -91,6 +94,12 @@ func build_sidebar(context: RLEditorContext) -> Control:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 	return column
+
+
+func _fit_sidebar(column: Control) -> void:
+	var width := RLTheme.font_size(column) * SIDEBAR_WIDTH_EM
+	if column.custom_minimum_size.x != width:
+		column.custom_minimum_size.x = width
 
 
 func build(context: RLEditorContext) -> Control:
@@ -172,6 +181,7 @@ func _build_header() -> Control:
 	name_label.theme_changed.connect(_style_header)
 	row.add_child(name_label)
 	path_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	path_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(path_label)
 	use_button.text = USE_FOR_BEHAVIOR
@@ -224,7 +234,7 @@ func _fill(list: VBoxContainer, entries: Array[ModelEntry]) -> void:
 		row.button_group = _group
 		list.add_child(row)
 		row.set_model(entry.list_title, entry.detail)
-		row.tooltip_text = entry.path
+		row.tooltip_text = entry.tooltip
 		row.set_meta(&"path", entry.path)
 		if not entry.is_in_project():
 			row.show_run_colour(entry.run_index)
@@ -245,7 +255,8 @@ func _show_selection() -> void:
 	problem_label.visible = selected != null and details == null
 	_detail.visible = has_model
 	name_label.text = selected.title if selected != null else ""
-	path_label.text = selected.path.get_base_dir() if selected != null else ""
+	path_label.text = selected.location if selected != null else ""
+	path_label.tooltip_text = ProjectSettings.globalize_path(selected.path.get_base_dir()) if selected != null else ""
 	for card in cards:
 		if has_model:
 			card.show_model(details)

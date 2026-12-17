@@ -1,17 +1,12 @@
 @tool
 extends RefCounted
 ## One run as the Runs page tracks it: the run folder, its colour (the same in every chart and list), whether it is shown
-## in the charts, and its metrics, read lazily and then only as they grow. A run whose run.json says it is running but
-## has not been written for LIVE_SILENCE_SECONDS died without saying so. Preloaded, no class_name.
+## in the charts, and its metrics, read lazily and then only as they grow. Whether it is live and how its state is
+## worded are the run folder's and FinishWords'. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const MetricsReader := preload("res://addons/godot_rl/editor/common/metrics_reader.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
-const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
-
-const LIVE_SILENCE_SECONDS := 120.0
-## What a run that stopped writing (its game died without saying so) is called.
-const INTERRUPTED := "Interrupted"
 
 var run: RunFolder
 ## Which of the run colours (RLTheme.run) this run has.
@@ -56,22 +51,12 @@ func description() -> RLRunDescription:
 	return run.section(RLRunDescription)
 
 
-## Still writing: run.json says so and was written recently.
 func is_live() -> bool:
-	return run.is_running() and run.seconds_since_update() < LIVE_SILENCE_SECONDS
+	return run.is_live()
 
 
-## Says it is running but stopped writing.
-func is_interrupted() -> bool:
-	return run.is_running() and not is_live()
-
-
-## "Training", how the run ended ("Goal reached", "Stopped", ...: FinishWords), or INTERRUPTED.
+## "Training", "Interrupted" or how the run ended ("Goal reached", "Stopped", ...): FinishWords.of_run.
 func state_word() -> String:
-	if is_interrupted():
-		return INTERRUPTED
-	if is_live():
-		return ActiveWords.TRAINING
 	return FinishWords.of_run(run)
 
 

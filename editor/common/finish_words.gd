@@ -2,7 +2,7 @@
 extends RefCounted
 ## The one place the editor words how a training run ended: "Finished", "Goal reached", "Stopped" (the user stopped it),
 ## "Failed"... per session (the Live page), for a whole launch (the run bar's chip) and for a run folder (the Runs page,
-## the Export dialog). Preloaded, no class_name.
+## the Export dialog), where a run that died without saying so is "Interrupted". Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
@@ -12,6 +12,8 @@ const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.g
 const FINISHED := "Finished"
 const STOPPED := "Stopped"
 const FAILED := "Failed"
+## A run whose run.json says it is running but stopped writing (RunFolder.is_interrupted).
+const INTERRUPTED := "Interrupted"
 
 const WORDS := {
 	SessionStatus.FinishKind.COMPLETED: FINISHED,
@@ -25,7 +27,6 @@ const WORDS := {
 
 ## How a run folder's run.json says it ended, when it does not say why.
 const STATUS_WORDS := {
-	RunFolder.RunStatus.RUNNING: ActiveWords.TRAINING,
 	RunFolder.RunStatus.FINISHED: FINISHED,
 	RunFolder.RunStatus.STOPPED: STOPPED,
 	RunFolder.RunStatus.FAILED: FAILED,
@@ -49,6 +50,9 @@ static func of_launch(launcher: LauncherStatus) -> String:
 	return word
 
 
-## How the run of a run folder ended: why it ended as run.json records it ("Goal reached"), else its status.
+## The state of a run folder's run: "Training" while it is live, INTERRUPTED when it stopped writing, else why it ended
+## as run.json records it ("Goal reached"), else its status.
 static func of_run(run: RunFolder) -> String:
+	if run.is_running():
+		return ActiveWords.TRAINING if run.is_live() else INTERRUPTED
 	return WORDS[run.finish_reason] if run.finish_reason != null else STATUS_WORDS[run.status]

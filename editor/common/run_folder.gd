@@ -3,7 +3,8 @@ extends RefCounted
 ## One behavior's run folder, read for the editor: run.json (its status and its sections, read typed with
 ## section(RLRunProgress) and the like), the models (latest, best, best and completed per lesson), the checkpoints
 ## and the metrics file. The file names and keys are the C# RunFolder's. open() returns null for a folder without
-## run.json; reload() reads run.json again. Preloaded, no class_name.
+## run.json; reload() reads run.json again. A run whose run.json says it is running but has not been written for
+## Liveness.SILENCE_SECONDS died without saying so: it is interrupted, not live. Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
@@ -33,6 +34,12 @@ class StatusKeys:
 	const FINISHED_BY := "finished_by"
 	const FINISHED_BY_TYPE := "finished_by_type"
 	const FINISHED_DETAIL := "finished_detail"
+
+
+## How the editor tells a live run from one whose game died: a reading rule of the editor's own, not mirrored in C#
+## (the C# RunFolder rewrites run.json after every update).
+class Liveness:
+	const SILENCE_SECONDS := 120.0
 
 
 var path := ""
@@ -92,11 +99,22 @@ func section(reader: Script) -> RLRunSection:
 	return _sections.of(reader)
 
 
+## What run.json says; a run that died without saying so says it too (see is_live).
 func is_running() -> bool:
 	return status == RunStatus.RUNNING
 
 
-## Seconds since run.json was last written; a RUNNING run that has not been written for long has likely died.
+## Still training: run.json says so and was written within Liveness.SILENCE_SECONDS.
+func is_live() -> bool:
+	return is_running() and seconds_since_update() < Liveness.SILENCE_SECONDS
+
+
+## Says it is running but stopped writing: its game died without saying so.
+func is_interrupted() -> bool:
+	return is_running() and not is_live()
+
+
+## Seconds since run.json was last written.
 func seconds_since_update() -> float:
 	if updated.is_empty():
 		return INF

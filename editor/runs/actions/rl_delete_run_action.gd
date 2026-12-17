@@ -2,10 +2,10 @@
 class_name RLDeleteRunAction
 extends RLRunAction
 ## "Delete run...": removes a run's behavior folder (its models, checkpoints and metrics) after the user confirms, and
-## its run folder too when no other behavior of it is left. A run that is still training cannot be deleted.
+## its run folder too when no other behavior of it is left. A run that is still training cannot be deleted; an
+## interrupted one can.
 
 const ConfirmDialog := preload("res://addons/godot_rl/editor/runs/confirm_dialog.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 
 func title() -> String:
@@ -21,7 +21,7 @@ func in_menu() -> bool:
 
 
 func is_enabled(_context: RLEditorContext, run: RunFolder) -> bool:
-	return not (run.is_running() and run.seconds_since_update() < RunEntry.LIVE_SILENCE_SECONDS)
+	return not run.is_live()
 
 
 func tooltip(context: RLEditorContext, run: RunFolder) -> String:

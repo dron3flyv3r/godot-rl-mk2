@@ -5,7 +5,6 @@ extends RLRunAction
 ## being trained. Needs .NET: the training engine is C#.
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 
 func title() -> String:
@@ -31,7 +30,7 @@ func tooltip(context: RLEditorContext, run: RunFolder) -> String:
 
 ## Why the run cannot be resumed now; empty when it can.
 func refusal(context: RLEditorContext, run: RunFolder) -> String:
-	if run.is_running() and run.seconds_since_update() < RunEntry.LIVE_SILENCE_SECONDS:
+	if run.is_live():
 		return "The run is still training."
 	if context.hub.is_busy():
 		return "A game is already running; stop it first."

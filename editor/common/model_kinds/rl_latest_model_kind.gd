@@ -43,7 +43,7 @@ func export_suffix(_model: RunModel) -> String:
 
 
 func list_detail(run: RunFolder, model: RunModel) -> String:
-	return "%s · training" % short_name() if run.is_running() else super(run, model)
+	return "%s · training" % short_name() if run.is_live() else super(run, model)
 
 
 func choice_detail(run: RunFolder) -> String:
@@ -52,4 +52,4 @@ func choice_detail(run: RunFolder) -> String:
 
 func choice_explanation(run: RunFolder) -> String:
 	var steps := NumberText.grouped((run.section(RLRunProgress) as RLRunProgress).steps)
-	return "So far, %s steps" % steps if run.is_running() else "End of training, %s steps" % steps
+	return "So far, %s steps" % steps if run.is_live() else "End of training, %s steps" % steps

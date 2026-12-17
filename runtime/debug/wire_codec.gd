@@ -3,7 +3,7 @@ extends RefCounted
 ## Turns a record into the Array the debugger channel carries, and back. A record is a script object whose data is
 ## its script variables (those not starting with "_"), in the order its script lists them. A field holding a record
 ## is encoded in place (it must start non-null), a typed Array of records element by element; every other value
-## travels as it is. The field list of a script is read once. Preloaded, no class_name.
+## travels as it is, arrays and dictionaries as copies. The field list of a script is read once. Preloaded, no class_name.
 
 static var _fields := {}
 
@@ -52,6 +52,17 @@ static func _encoded(value: Variant) -> Variant:
 		for item in value:
 			items.append(encode(item))
 		return items
+	return _snapshot(value)
+
+
+## A copy of a value GDScript shares by reference (an Array, a Dictionary, a packed array): the wire data stays as it was
+## sent while the record changes afterwards, as the remote debugger encodes it later on a thread of its own.
+static func _snapshot(value: Variant) -> Variant:
+	var type := typeof(value)
+	if type == TYPE_ARRAY or type == TYPE_DICTIONARY:
+		return value.duplicate(true)
+	if type >= TYPE_PACKED_BYTE_ARRAY and type < TYPE_MAX:
+		return value.duplicate()
 	return value
 
 

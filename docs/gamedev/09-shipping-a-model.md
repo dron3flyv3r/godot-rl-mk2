@@ -188,10 +188,21 @@ scenes and the models. To make one:
 4. Check that nothing you copied needs C#: no `.cs` script, and no behavior that names an algorithm. A behavior with an
    algorithm holds a C# resource. Give the play behavior none: a training scene holds the algorithm, as in
    [Training](06-training.md). Training scenes stay out of the web project.
-5. Add a **Web** preset in **Project > Export** and export.
+5. Open the new project in the standard Godot editor, not the .NET one, of the same version you train with. The .NET
+   editor cannot export to the web, even a project without C#: it shows "Exporting to Web is currently not supported
+   in Godot 4 when using C#/.NET" and only **Export PCK/ZIP…** works.
+6. Install the standard export templates for that version, not the .NET ones: the **Web** templates come only with
+   the standard set.
+7. Add a **Web** preset in **Project > Export** and click **Export Project…**. Export to a folder outside the
+   project, or put an empty `.gdignore` file in the export folder, so the next export does not pack the last one.
+8. Open the game from a web server, not as a file. A browser does not load the `.wasm` and `.pck` files of a page
+   opened from disk, so the game does not start and the console fills with errors. In the editor, click
+   **Run in Browser** (the button at the top right; the preset must be **Runnable**). Or serve the export folder
+   yourself, for example with `python3 -m http.server 8000 --directory <export folder>`, and open
+   `http://localhost:8000/<name>.html`. A web host such as itch.io serves the files the same way.
 
-The example is checked this way: its play scene depends on no `.cs` file, a project of only these files exports with the
-**Web** preset, and the exported pack plays the model and reaches the coin.
+The example is checked this way: its play scene depends on no `.cs` file, a project of only these files exports a pack
+with the **Web** preset, and the exported pack plays the model and reaches the coin.
 
 ## What you see
 

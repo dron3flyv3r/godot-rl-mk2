@@ -38,7 +38,7 @@ public sealed class TrainedPolicy
         var model = trainer.Export(ModelLevel.Final);
         if (trainer.Get<Policies.PolicyModel>() is { } policy)
         {
-            var report = ModelExport.Verify(model, policy, new VerifyCases());
+            var report = ModelExport.Verify(model, policy, TrainingSession.VerifyRows);
             if (!report.Passed) throw new DiagnosticException(report.Diagnostics);
         }
         _model = model;

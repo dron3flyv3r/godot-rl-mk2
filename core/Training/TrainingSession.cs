@@ -33,7 +33,11 @@ namespace GodotRL.Training;
 public sealed class TrainingSession : IDisposable
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
-    static readonly VerifyCases VerifyRows = new() { RequireGdScript = false };
+    /// <summary>
+    /// How every model a session writes or detaches is verified: against C# inference, with a gap in the GDScript
+    /// runtime (an outside op) a warning, not an error.
+    /// </summary>
+    internal static readonly VerifyCases VerifyRows = new() { RequireGdScript = false };
 
     readonly TrainerContext _trainerContext;
     readonly ITrainerFactory _factory;

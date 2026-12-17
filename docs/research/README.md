@@ -1,0 +1,19 @@
+# GodotRL for researchers
+
+These chapters are for you if you extend GodotRL or drive training from code: a new algorithm, layer, value kind,
+training callback, Academy module or editor view, or a training run written in plain C#. They assume you know C# and
+reinforcement learning. For the editor workflow, read the [game developer guide](../gamedev/README.md) first; its first
+chapter is the game the examples here build on.
+
+Read the overview first. It shows how the plugin is put together, how it finds what you add, and which chapter covers
+each kind of extension. Then read the chapter for what you want to add, and finish with testing.
+
+1. [Overview](01-overview.md): the parts of the plugin, the two API levels, how extensions are found, and every seam.
+2. [Algorithms](02-algorithms.md): add an algorithm, its loss terms, stores and samplers, and optimizer kinds.
+3. [Networks and layers](03-networks-and-layers.md): ops, layers, action heads, and the networks built from them.
+4. [Observations and values](04-observations-and-values.md): value kinds, observation keys, C# sensors and transforms.
+5. [Training loop](05-training-loop.md): sessions, trainers, callbacks, run sections and headless training.
+6. [Curriculum and modules](06-curriculum-and-modules.md): Academy modules and curriculum distributions.
+7. [Models and inference](07-models-and-inference.md): the model file, C# and GDScript inference, and their kernels.
+8. [Extending the editor](08-extending-the-editor.md): pages, dock sections, Train menu entries, Inspector sections.
+9. [Testing extensions](09-testing-extensions.md): conformance kits, real-path and allocation tests, staleness.

@@ -3,11 +3,14 @@ using GodotRL.Bridge;
 
 namespace GodotRL.Academy;
 
-/// <summary>The Academy's settings for one run, read from the GDScript Academy by <see cref="AcademyContract"/> names.</summary>
+/// <summary>
+/// The Academy's settings for one run, read from the GDScript Academy by <see cref="AcademyContract"/> names.
+/// <paramref name="Seed"/> is as asked (<see cref="AcademyContract.RandomSeed"/> included) until the run is configured.
+/// </summary>
 internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Seed, string RunsFolder, float? StopAtReward,
     int ProgressEpisodes, bool PrintProgress, Resource? DefaultAlgorithm = null)
 {
-    public static readonly AcademySettings Default = new(1_000_000, 1f, 0, "user://runs", null, 100, true);
+    public static readonly AcademySettings Default = new(1_000_000, 1f, AcademyContract.RandomSeed, "user://runs", null, 100, true);
 
     /// <summary>The settings of <paramref name="academy"/>; <see cref="Default"/>'s for a property it lacks.</summary>
     public static AcademySettings Read(Node academy)

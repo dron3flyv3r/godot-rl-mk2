@@ -119,7 +119,8 @@ run's line in the charts, so you can lay two runs over each other. **Filter runs
 
 The right column describes the chosen run: its **Steps**, **Duration**, **Final reward**, **Best reward** and where it
 was reached, **Episodes**, the **Algorithm** with the settings that were used, the **Network** (`50 → 64 → 64 → 5`: its
-size from the observations to the actions), the **Seed**, its models, its checkpoints and where the model is used.
+size from the observations to the actions), the **Seed** the run used (also when the Academy picked it), its models, its
+checkpoints and where the model is used.
 Hover over a chart to read its values.
 
 Its buttons:

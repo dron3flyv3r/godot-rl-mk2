@@ -110,7 +110,8 @@ const PICKUP_DISTANCE := 24.0
 <!-- /snippet -->
 
 The agent needs the coin, the player body above it, and a random number generator. `RL.rng_for(self)` gives a
-generator seeded from the training run, so a run can be repeated exactly:
+generator seeded from the training run, so a run can be repeated exactly by
+[using its seed again](06-training.md#1-know-what-the-academy-does):
 
 <!-- snippet: getting_started.nodes -->
 ```gdscript

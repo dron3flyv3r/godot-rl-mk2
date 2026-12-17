@@ -30,8 +30,10 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 @export_range(1, 1_000_000_000, 1, "or_greater", "suffix:steps") var total_steps := 1_000_000
 ## Physics runs this many times faster while training (same step length).
 @export_range(1, 100, 1) var time_scale := 1.0
-## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it.
-@export var seed := 0
+## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it. -1 picks a new seed for every run;
+## any other number gives the same run each time. The Runs page shows the seed a run used: set it here to repeat that run.
+## A resumed run keeps the seed it started with.
+@export var seed := AcademyContract.RANDOM_SEED
 ## The algorithm config (an RLAlgorithmConfig resource, C#) of every TRAIN behavior that does not override it with its
 ## own (RLBehavior.override_algorithm).
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var default_algorithm: Resource

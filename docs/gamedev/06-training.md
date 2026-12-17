@@ -35,7 +35,7 @@ Its settings, as the Inspector shows them:
 | --- | --- | --- |
 | **Total Steps** | 1000000 | The training budget, in agent steps. A step is one decision of one agent. |
 | **Time Scale** | 1 | How much faster than real time the game runs while the Academy is in the scene. 1 to 100. |
-| **Seed** | 0 | The same seed gives the same run on the same machine. Change it to get another run. |
+| **Seed** | -1 | -1 picks a new random seed for every run. Any other number gives the same run on the same machine every time. |
 | **Default Algorithm** | empty | The algorithm every behavior trains with, unless it names its own (step 2). |
 | **Runs Folder** | `user://runs` | Where run folders are written (step 7). |
 | **Stop at Reward** | off | When ticked, training ends once the mean reward of the last **Progress Episodes** episodes reaches this number. |
@@ -44,6 +44,10 @@ Its settings, as the Inspector shows them:
 | **Quit When Done** | Headless | **Never**, **Headless** or **Always**: whether the game quits when training ends. It quits only when the Academy's scene is the main scene (step 5). |
 
 ![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder, Stop at Reward](images/01-inspector-academy.png)
+
+Every run writes the seed it used in its run folder, and the **Runs** page shows it. To repeat a run, put that number in
+**Seed**. Two runs with different seeds never learn in quite the same way, so train with a few seeds before you decide that
+a changed setting helped.
 
 The **mean reward** is the average reward the agents earned per episode ([episodes](05-rewards-and-episodes.md)).
 
@@ -331,7 +335,7 @@ still says **running** but has written nothing for two minutes is shown as inter
   `"coin_chaser" update 49: 100,459 of 100,000 steps (100.0%), reward 1.436 over 100 episodes, 34,434 steps/s`.
 - The chip next to the **Train** menu shows the run, and the **Live** page charts it.
 - When the goal is reached, the run folder holds `model.rlmodel`, `best.rlmodel` and a checkpoint.
-- **Resume last run** continues a stopped run in the same folder, with its step count going on.
+- **Resume last run** continues a stopped run in the same folder, with its step count going on and the seed it started with.
 
 ## Next
 

@@ -172,6 +172,8 @@ public partial class AcademyRunner : Node
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
         if (_launch.RunsFolder is { } runsFolder) _settings = _settings with { RunsFolder = runsFolder };
         if (_launch.WritesRun) ResumeFrom ??= _launch.ResumeFrom;
+        _settings = _settings with { Seed = SeedOfRun() };
+        _runState.Seed = _settings.Seed;
         var seeds = SeedSequence.Root(_settings.Seed);
         Engine.Singleton.SetMeta(RLContract.Meta.Seed, _settings.Seed);
         var modules = ModuleChildren();
@@ -191,6 +193,13 @@ public partial class AcademyRunner : Node
         _sessions = new SessionSet(route, _modules, RunSettingsFor(seeds),
             (behavior, runFolder) => new AcademySignals(this, behavior, runFolder));
         Report();
+    }
+
+    /// <summary>A resumed run's own seed (the Academy's when its run state holds none), else the one the Academy asks for.</summary>
+    long SeedOfRun()
+    {
+        long? resumed = ResumeFrom is { } folder ? RunState.SeedIn(Path.Combine(folder, RunFolder.RunState)) : null;
+        return resumed ?? RunSeed.Resolve(_settings.Seed);
     }
 
     RunSettings RunSettingsFor(SeedSequence seeds)

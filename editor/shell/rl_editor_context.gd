@@ -158,7 +158,22 @@ func _import_pending() -> void:
 		return
 	for path in paths:
 		editor.update_file(path)
-	editor.reimport_files(paths)
+	_behind_open_dialogs(editor.reimport_files.bind(paths))
+
+
+## Runs editor work that shows progress while no open dialog blocks the editor. Godot hangs its one progress dialog under
+## the window that does and leaves it there, so a dialog freed later would take it along, and the editor crashes at its
+## next progress (the build before a scene runs). The dialogs take no input meanwhile.
+func _behind_open_dialogs(work: Callable) -> void:
+	var blocking := _dialogs.filter(func(dialog: Window) -> bool: return dialog.visible and dialog.exclusive)
+	for dialog: Window in blocking:
+		dialog.exclusive = false
+		dialog.gui_disable_input = true
+	work.call()
+	for dialog in blocking:
+		if is_instance_valid(dialog):
+			dialog.gui_disable_input = false
+			dialog.exclusive = true
 
 
 ## Has the editor scan the project for files written outside it.

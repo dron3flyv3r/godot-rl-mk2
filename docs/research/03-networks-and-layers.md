@@ -380,8 +380,9 @@ HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, R
 
 - A policy that contains `guide.prelu` trains and plays like any other. The run's model file names the layer by its id.
 - The same `.rlmodel` plays on the C# runtime and on the GDScript runtime with the same numbers.
-- A layer with no GDScript kernel still plays in C#. The GDScript runtime reports `inference.no_kernel` with the node
-  it cannot run when it builds the model, and the model does not load there.
+- A layer with no GDScript kernel still plays in C#. In GDScript the model file loads, but `model.shared_policy(problems)`
+  returns `null` and fills `problems` with `inference.no_kernel`, naming the node it cannot run
+  ([Models and inference](07-models-and-inference.md#3-play-a-model-in-gdscript) shows the call).
 
 Planned, and not covered here: layers that are written as ops and lowered on export, variable-size observation shapes,
 and a visual network builder.

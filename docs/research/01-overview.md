@@ -266,6 +266,159 @@ How to test each of them: [Testing extensions](09-testing-extensions.md).
 Not built yet, and so not in this guide: training across several processes, the network builder in the editor,
 observations whose shape changes, and module layers that export as plain operations.
 
+## Namespaces
+
+The C# snippets of this guide leave out their `using` lines. A Godot project's `.csproj` has `ImplicitUsings` off, so
+each of your files needs its own: `using System;` for `Math` and `ArgumentOutOfRangeException`, and the namespace of each
+GodotRL type it names. This table lists every GodotRL type the guide's C# snippets name:
+
+<!-- namespaces -->
+| Type | Namespace |
+|---|---|
+| `A2cConfig` | `GodotRL.Algorithms.A2c` |
+| `ActionBranch` | `GodotRL.Actions` |
+| `ActionHeadKind` | `GodotRL.Actions` |
+| `ActionKinds` | `GodotRL.Algorithms` |
+| `ActionSpec` | `GodotRL.Actions` |
+| `AdamConfig` | `GodotRL.Optim` |
+| `Algorithm` | `GodotRL.Algorithms` |
+| `AlgorithmConfig` | `GodotRL.Config` |
+| `AlgorithmKind` | `GodotRL.Discovery` |
+| `AlgorithmSetup` | `GodotRL.Algorithms` |
+| `AlgorithmTrainer` | `GodotRL.Algorithms` |
+| `AlgorithmTraits` | `GodotRL.Algorithms` |
+| `BackwardContext` | `GodotRL.Tensors` |
+| `BuiltinHeads` | `GodotRL.Actions` |
+| `CallbackList` | `GodotRL.Training` |
+| `Catalog` | `GodotRL.Discovery` |
+| `CheckpointEvery` | `GodotRL.Training.Callbacks` |
+| `ConfigCodes` | `GodotRL.Config` |
+| `ConfigSchema` | `GodotRL.Config` |
+| `ConstantParam` | `GodotRL.Curriculum` |
+| `CsvMetrics` | `GodotRL.Training.Callbacks` |
+| `CurriculumContext` | `GodotRL.Curriculum` |
+| `CurriculumDriver` | `GodotRL.Curriculum` |
+| `CurriculumSetup` | `GodotRL.Curriculum` |
+| `DiagnosticException` | `GodotRL.Diagnostics` |
+| `DiagnosticList` | `GodotRL.Diagnostics` |
+| `EntropyBonus` | `GodotRL.Algorithms` |
+| `EnvMetrics` | `GodotRL.Training` |
+| `EpisodeResult` | `GodotRL.Training` |
+| `EpisodeSummary` | `GodotRL.Training` |
+| `ErrorPolicy` | `GodotRL.Training` |
+| `ExperienceStore` | `GodotRL.Data` |
+| `FieldDeclaration` | `GodotRL.Fields` |
+| `FieldSchema` | `GodotRL.Fields` |
+| `FieldSlot` | `GodotRL.Fields` |
+| `FinishKind` | `GodotRL.Training` |
+| `ForwardContext` | `GodotRL.NN` |
+| `GaeAdvantages` | `GodotRL.Algorithms` |
+| `GoalMeasure` | `GodotRL.Curriculum` |
+| `HeadCaps` | `GodotRL.Actions` |
+| `HeadConformance` | `GodotRL.Testing` |
+| `IInferenceKernel` | `GodotRL.Inference` |
+| `IParamController` | `GodotRL.Curriculum` |
+| `IParameterSource` | `GodotRL.Curriculum` |
+| `IRunSection` | `GodotRL.Training.Session` |
+| `ISampler` | `GodotRL.Data` |
+| `IStateful` | `GodotRL.State` |
+| `ITrainer` | `GodotRL.Training` |
+| `IVectorEnv` | `GodotRL.Training` |
+| `Init` | `GodotRL.NN` |
+| `InputDomain` | `GodotRL.Testing` |
+| `KernelContext` | `GodotRL.Inference` |
+| `Key` | `GodotRL.Keys` |
+| `Knob` | `GodotRL.Keys` |
+| `LayerCategory` | `GodotRL.NN.Layers` |
+| `LayerConformance` | `GodotRL.Testing` |
+| `LayerExport` | `GodotRL.NN.Layers` |
+| `LayerInputs` | `GodotRL.NN.Layers` |
+| `LayerModule` | `GodotRL.NN.Layers` |
+| `LayerNormSettings` | `GodotRL.NN.Layers` |
+| `LayerSettings` | `GodotRL.NN.Layers` |
+| `LayerType` | `GodotRL.NN.Layers` |
+| `Lesson` | `GodotRL.Curriculum` |
+| `LessonGoal` | `GodotRL.Curriculum` |
+| `LessonPlan` | `GodotRL.Curriculum` |
+| `LessonSource` | `GodotRL.Curriculum` |
+| `LinearSettings` | `GodotRL.NN.Layers` |
+| `LossBatch` | `GodotRL.Algorithms` |
+| `LossGroup` | `GodotRL.Algorithms` |
+| `LossGroupKey` | `GodotRL.Algorithms` |
+| `LossTerm` | `GodotRL.Algorithms` |
+| `LossValues` | `GodotRL.Algorithms` |
+| `Metric` | `GodotRL.Keys` |
+| `MetricFormat` | `GodotRL.Keys` |
+| `MetricFrame` | `GodotRL.Training` |
+| `MetricGroup` | `GodotRL.Keys` |
+| `ModelExport` | `GodotRL.Models` |
+| `ModelFile` | `GodotRL.Models` |
+| `NetworkTemplate` | `GodotRL.NN.Graphs` |
+| `ObservationKey` | `GodotRL.Observations` |
+| `ObservationSpec` | `GodotRL.Observations` |
+| `OpArgs` | `GodotRL.Tensors` |
+| `OpCase` | `GodotRL.Testing` |
+| `OpConformance` | `GodotRL.Testing` |
+| `OpKind` | `GodotRL.Tensors` |
+| `OpTraits` | `GodotRL.Tensors` |
+| `Optimizer` | `GodotRL.Optim` |
+| `OptimizerConfig` | `GodotRL.Optim` |
+| `OptimizerSlot` | `GodotRL.Optim` |
+| `ParamController` | `GodotRL.Curriculum` |
+| `ParamDistribution` | `GodotRL.Curriculum` |
+| `ParamDraw` | `GodotRL.Curriculum` |
+| `ParamSpec` | `GodotRL.NN` |
+| `Policy` | `GodotRL.Inference` |
+| `PolicyAgent` | `GodotRL.Inference` |
+| `PolicyDecider` | `GodotRL.Training` |
+| `PpoConfig` | `GodotRL.Algorithms.Ppo` |
+| `ProgressReading` | `GodotRL.Training` |
+| `RLAcademyModule` | `GodotRL` |
+| `RLAlgorithmConfig` | `GodotRL` |
+| `RLObservationWriter` | `GodotRL` |
+| `RLSensor2D` | `GodotRL` |
+| `Reduce` | `GodotRL.Keys` |
+| `Rng` | `GodotRL.Seeding` |
+| `Rollout` | `GodotRL.Data` |
+| `RunFolder` | `GodotRL.Training.Session` |
+| `RunSectionKey` | `GodotRL.Training.Session` |
+| `RunSetup` | `GodotRL` |
+| `Schedule` | `GodotRL.Config` |
+| `SeedSequence` | `GodotRL.Seeding` |
+| `SessionOptions` | `GodotRL.Training` |
+| `Shape` | `GodotRL.Tensors` |
+| `ShapeList` | `GodotRL.Tensors` |
+| `Sharing` | `GodotRL.NN.Graphs` |
+| `Space` | `GodotRL.Fields` |
+| `StageRef` | `GodotRL.Curriculum` |
+| `StateReader` | `GodotRL.State` |
+| `StateWriter` | `GodotRL.State` |
+| `Std` | `GodotRL.Keys` |
+| `StepColumn` | `GodotRL.Keys` |
+| `StepLog` | `GodotRL.Data` |
+| `StepOutcome` | `GodotRL.Training` |
+| `StopAtReward` | `GodotRL.Training.Callbacks` |
+| `StoreSpec` | `GodotRL.Data` |
+| `Tensor` | `GodotRL.Tensors` |
+| `Tolerance` | `GodotRL.Testing` |
+| `TrainResult` | `GodotRL.Training` |
+| `TrainerContext` | `GodotRL.Training` |
+| `TrainingCallback` | `GodotRL.Training` |
+| `TrainingContext` | `GodotRL.Training` |
+| `TrainingLoop` | `GodotRL.Training` |
+| `TrainingSession` | `GodotRL.Training` |
+| `TruncatedSteps` | `GodotRL.Algorithms` |
+| `UpdateContext` | `GodotRL.Algorithms` |
+| `UpdateInfo` | `GodotRL.Training` |
+| `ValueKind` | `GodotRL.Fields` |
+| `ValueKindConformance` | `GodotRL.Fields` |
+| `ValueLoss` | `GodotRL.Algorithms` |
+| `VerifyCases` | `GodotRL.Models` |
+| `[Hyper]` | `GodotRL.Config` |
+| `[Layer]` | `GodotRL.NN.Layers` |
+| `[Range]` | `GodotRL.Fields` |
+<!-- /namespaces -->
+
 ## What you see
 
 The headless run and the Academy's run of the training scene both stop after 2 updates, each with the line

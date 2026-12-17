@@ -16,28 +16,21 @@ namespace GodotRL.Observations;
 /// <typeparam name="T">The value type the key observes.</typeparam>
 public sealed class ObservationKey<T> where T : unmanaged
 {
-    public static readonly DiagnosticCode UnsupportedType = new("observation.key_type", Severity.Error,
-        "An observation key was made with a value type or range it does not take (for example only one end of a range).",
-        "Give both ends of the range or neither, and use a key kind made for the value's type.");
-    public static readonly DiagnosticCode BadName = new("observation.key_name", Severity.Error,
-        "An observation key's name is not lowercase snake_case segments split by '/'.",
-        "Rename the key, for example &\"to_coin\" or &\"enemy/distance\".");
-
     readonly ValueKind<T> _kind;
 
     /// <summary>A key with the declared <paramref name="low"/>..<paramref name="high"/> (both, or neither for the kind's default).</summary>
     public ObservationKey(string name, float? low = null, float? high = null)
     {
         try { KeyName.Check(name, KeyNameRules.Path); }
-        catch (ArgumentException e) { throw DiagnosticException.Of(BadName, name, e.Message); }
+        catch (ArgumentException e) { throw DiagnosticException.Of(ObservationKeyCodes.BadName, name, e.Message); }
         if (low.HasValue != high.HasValue)
-            throw DiagnosticException.Of(UnsupportedType, name, "Give both ends of the range or neither.");
+            throw DiagnosticException.Of(ObservationKeyCodes.UnsupportedType, name, "Give both ends of the range or neither.");
         Name = name;
         var problems = new DiagnosticList();
         var kind = FieldSchema.KindFor(typeof(T), name, problems);
         if (kind is not ValueKind<T> typed)
             throw problems.HasErrors ? new DiagnosticException(problems)
-                : DiagnosticException.Of(UnsupportedType, name, $"The kind '{kind?.Id}' does not take {typeof(T).Name} as is.");
+                : DiagnosticException.Of(ObservationKeyCodes.UnsupportedType, name, $"The kind '{kind?.Id}' does not take {typeof(T).Name} as is.");
         _kind = typed;
         var range = low.HasValue ? new RangeAttribute(low.Value, high!.Value) : null;
         Slot = _kind.Bind(new FieldDeclaration(name, typeof(T), range, null, null, name), problems);

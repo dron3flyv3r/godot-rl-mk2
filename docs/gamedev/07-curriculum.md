@@ -141,10 +141,10 @@ has no goal; it runs until the training stops. The settings of a goal:
 
 | Setting | What it means |
 |---|---|
-| **Measure** | What is measured: **Success Rate** (the share of the episodes that ended in success), **Reward** (the mean episode reward), **Episode Length** (the mean number of decisions), **Steps** (the training steps the lesson has run) or **Metric** (the mean of a metric your game records, over the last updates; set from code with `RLLessonGoal.for_metric()`). |
+| **Measure** | What is measured: **Success Rate** (the share of the episodes that ended in success), **Reward** (the mean episode reward), **Episode Length** (the mean number of decisions), **Steps** (the training steps the lesson has run) or **Metric** (the mean of a metric your game records, over the last **Window** updates; pick it in the **Metric** list, which lists the metrics your agents declare with `RLMetric.game`, or use `RLLessonGoal.for_metric()` in code). |
 | **Threshold** | The value to reach. A success rate is from 0 to 1. |
 | **Compare** | **At Least** or **At Most** the threshold. |
-| **Window** | The number of episodes (updates, for a metric) the measure averages over. The default is 100. **Steps** has no window. |
+| **Window** | The number of episodes (updates, for a metric) the measure averages over. The default is 100; a goal made with `RLLessonGoal.for_metric()` defaults to 10. **Steps** has no window. |
 | **Min Steps** | The fewest steps the lesson lasts. The default is 0. |
 
 The window starts empty in every lesson and must be full before the goal can be met, so a lesson lasts at least a window of
@@ -175,7 +175,8 @@ Open the **GodotRL** tab's **Live** page. While a run has lessons it shows a **C
 
 The **Agent** dock names the lesson of the agent you inspect. The Academy sends `lesson_changed(behavior, lesson)` at each
 change; `lesson` is the number of the new lesson, from 0. The run keeps a model for every lesson: the **Use Model…** dialog
-lists them as **Lesson 1 complete**, **Best of lesson 1** and so on, and the final model records the lesson it was trained
+lists them as **Lesson 1 complete**, **Best of lesson 1** and so on. The files count from 0 like `lesson`, so
+`stage_0_complete.rlmodel` is **Lesson 1 complete**. The final model records the lesson it was trained
 in ([Shipping a model](09-shipping-a-model.md#1-know-the-model-files) lists the files). A run you resume goes on in the lesson it stopped in.
 
 ### 7. Build the lessons in code
@@ -186,6 +187,13 @@ draw a value are `RLParamConstant.of()`, `RLParamRange.between()`, `RLParamRamp.
 
 <!-- snippet: curriculum.in_code -->
 ```gdscript
+class_name FlagCurriculum
+extends RefCounted
+
+const WINDOW := 100
+const SUCCESS := 0.8
+
+
 static func build() -> RLCurriculum:
 	var curriculum := RLCurriculum.new()
 	curriculum.param_set = FlagParams
@@ -206,8 +214,18 @@ static func _mastered() -> RLLessonGoal:
 ```
 <!-- /snippet -->
 
-Save it with `ResourceSaver.save()` to get a file for the **Curriculum** slot. The `flag_lessons.tres` of this chapter was
-made this way, and the example's test checks that the file and the code describe the same lessons.
+To get a file for the **Curriculum** slot, save it with `ResourceSaver.save()`. Add this to the class and call
+`FlagCurriculum.save_to()` once, with a `res://` path such as `res://flag_lessons.tres`:
+
+<!-- snippet: curriculum.save -->
+```gdscript
+static func save_to(path: String) -> Error:
+	return ResourceSaver.save(build(), path)
+```
+<!-- /snippet -->
+
+The `flag_lessons.tres` of this chapter was made this way, and the example's test checks that the file and the code
+describe the same lessons.
 
 ### 8. More settings
 

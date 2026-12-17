@@ -20,5 +20,5 @@ internal static class MemoryInit
         return inputs[0][0];
     }
 
-    static DiagnosticException Problem(string message) => DiagnosticException.Of(LayerModule<LayerSettings>.BadInput, "", message);
+    static DiagnosticException Problem(string message) => DiagnosticException.Of(LayerCodes.BadInput, "", message);
 }

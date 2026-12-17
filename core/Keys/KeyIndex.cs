@@ -25,6 +25,9 @@ public static class KeyIndex
     public static readonly DiagnosticCode MissingOwner = new("key.missing_owner", Severity.Warning,
         "A key declared outside the plugin has no owner prefix, so it could clash with the plugin's keys.",
         "Give it an owner, for example 'lab.my_key' (in code that extends GodotRL).");
+    public static readonly DiagnosticCode GenericDeclaration = new("key.generic_declaration", Severity.Error,
+        "A key (a diagnostic code, metric or other key) is declared on a generic type, so the index cannot find it.",
+        "Declare it on a non-generic class (for example a static 'Codes' class beside the generic type) and use it from there.");
 
     static readonly object Gate = new();
     static volatile Snapshot? _snapshot;
@@ -105,9 +108,15 @@ public static class KeyIndex
         var declaredBy = new Dictionary<Key, string>(ReferenceEqualityComparer.Instance);
         var declared = new List<(Key Key, Type Type, FieldInfo Field)>();
 
-        foreach (var type in types.Where(t => !t.IsGenericTypeDefinition).OrderBy(t => t.FullName, StringComparer.Ordinal))
+        foreach (var type in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
             foreach (var field in KeyFieldsOf(type))
             {
+                if (type.IsGenericTypeDefinition)
+                {
+                    problems.Error(GenericDeclaration, $"{type.FullName}.{field.Name}",
+                        $"'{type.Name}' is generic: declare '{field.Name}' on a non-generic class.");
+                    continue;
+                }
                 string where = $"{type.FullName}.{field.Name}";
                 Key? key;
                 try { key = (Key?)field.GetValue(null); }

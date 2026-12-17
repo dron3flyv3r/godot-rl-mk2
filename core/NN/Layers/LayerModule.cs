@@ -7,10 +7,6 @@ namespace GodotRL.NN.Layers;
 /// <summary>A layer written as a module; constructor <c>(TSettings settings, ShapeList inputs)</c>.</summary>
 public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule where TSettings : LayerSettings
 {
-    public static readonly DiagnosticCode BadInput = new("layer.bad_input", Severity.Error,
-        "A network layer got inputs of a shape it does not take.",
-        "Check the network: the layer's input must have the shape it expects (the message says which).");
-
     public TSettings Settings { get; } = settings;
 
     /// <summary>The size of a rank-1 input; <c>layer.bad_input</c> otherwise.</summary>
@@ -26,7 +22,7 @@ public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule 
         ArgumentNullException.ThrowIfNull(inputs);
         if (inputs.Count != count) throw Problem($"Takes {count} input(s); got {inputs.Count}.");
     }
-    protected static DiagnosticException Problem(string message) => DiagnosticException.Of(BadInput, "", message);
+    protected static DiagnosticException Problem(string message) => DiagnosticException.Of(LayerCodes.BadInput, "", message);
 }
 
 /// <summary>A memory layer written as a module (the built-in ones: <see cref="Lstm"/>, <see cref="Gru"/>).</summary>

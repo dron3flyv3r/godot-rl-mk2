@@ -101,7 +101,9 @@ written in GDScript with no native code, so it runs wherever Godot runs. Three c
 - `RLModel`: the file. `RLModel.load_file(path, problems)` returns `null` and fills `problems` (an array of
   `RLDiagnostic`) when it cannot read it. `RLModel.from_bytes` reads bytes you have in memory, from a download for
   example.
-- `RLPolicy`: the runtime of one model, shared by every agent that plays it. `model.shared_policy()` makes it once.
+- `RLPolicy`: the runtime of one model, shared by every agent that plays it. `model.shared_policy(problems)` makes it
+  once. It returns `null` and fills `problems` when the model cannot run in GDScript: a file with a layer that has no
+  GDScript kernel loads, and its policy reports `inference.no_kernel` with the node.
 - `RLPolicyAgent`: one agent's use of a policy, from `policy.new_agent(seed)`.
 
 <!-- snippet: models.load -->
@@ -117,8 +119,10 @@ static func load_model(path: String) -> RLModel:
 
 <!-- snippet: models.act_gd -->
 ```gdscript
-static func act(model: RLModel, observation: PackedFloat32Array) -> float:
-	var policy := model.shared_policy()
+static func act(model: RLModel, observation: PackedFloat32Array, problems: Array[RLDiagnostic]) -> float:
+	var policy := model.shared_policy(problems)
+	if policy == null:
+		return NAN
 	var agent := policy.new_agent(1)
 	return agent.act(observation, PackedByteArray())[0]
 ```
@@ -176,8 +180,13 @@ deviations) and its deterministic actions. A GDScript test loads the model besid
 ## What the GDScript runtime answers differently from the golden's C# answers; empty when it agrees.
 static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
 	var problems := PackedStringArray()
-	var model := RLModel.load_file(folder.path_join(golden["model"]))
-	var policy := model.shared_policy()
+	var diagnostics: Array[RLDiagnostic] = []
+	var model := RLModel.load_file(folder.path_join(golden["model"]), diagnostics)
+	var policy: RLPolicy = model.shared_policy(diagnostics) if model != null else null
+	if policy == null:
+		for diagnostic in diagnostics:
+			problems.append(diagnostic.format())
+		return problems
 	var rows := int(golden["rows"])
 	var tolerance := float(golden["tolerance"])
 	var observations := PackedFloat32Array(_flat(golden["observations"]))

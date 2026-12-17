@@ -203,7 +203,20 @@ that report nothing, before you wait for a run that cannot learn. A good scene s
 A problem shows `From:` (where it comes from), `Fix:` and a button that selects the agent or node. The dialog has
 **Close** and **Train**, or **Train anyway** when it found problems.
 
-Training also runs from a terminal, with no editor. Run this in your project folder, with your own scene's path:
+Training also runs from a terminal, with no editor. On a project the editor has never opened (a fresh clone, a build
+server), run two commands first, in your project folder. Build the C# once, and again after every C# change:
+
+```sh
+godot --headless --path . --build-solutions --quit
+```
+
+Import once, so Godot knows your classes (`class_name` scripts such as your agent):
+
+```sh
+godot --headless --path . --import
+```
+
+Then start the training, with your own scene's path:
 
 ```sh
 godot --headless --fixed-fps 60 --path . res://scenes/train_coin_chase.tscn

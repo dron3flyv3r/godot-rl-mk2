@@ -67,7 +67,7 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
         string summary = Summary(settings);
         if (inputs.Count < MinInputs || inputs.Count > MaxInputs)
         {
-            diagnostics.Error(LayerModule<LayerSettings>.BadInput, Id,
+            diagnostics.Error(LayerCodes.BadInput, Id,
                 MinInputs == MaxInputs ? $"Takes {MinInputs} input(s); got {inputs.Count}."
                                        : $"Takes {MinInputs} to {MaxInputs} inputs; got {inputs.Count}.");
             return new LayerReport(null, 0, 0, summary, diagnostics);
@@ -161,13 +161,4 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
         var summary = method.CreateDelegate<Func<TSettings, string>>();
         return settings => summary((TSettings)settings);
     }
-}
-
-/// <summary>Problems a layer reports while it is analysed.</summary>
-public static class LayerCodes
-{
-    /// <summary>Building or running the layer on the shape device failed.</summary>
-    public static readonly DiagnosticCode Failed = new("layer.failed", Severity.Error,
-        "A network layer could not be built; the message holds the error.",
-        "Fix the layer's settings the message names.");
 }

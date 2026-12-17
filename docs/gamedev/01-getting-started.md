@@ -49,7 +49,8 @@ web ([Shipping a model](09-shipping-a-model.md)).
 <!-- /snippet -->
 
 5. Build the C# project with the **Build** button (the hammer at the top right of the editor). Build again after you
-   update the plugin.
+   update the plugin. Without the editor, build and import from a terminal instead
+   ([Training](06-training.md#5-start-check-and-stop-a-run) shows the two commands).
 
 ## Steps
 

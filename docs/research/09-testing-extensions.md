@@ -33,8 +33,13 @@ The kits themselves need no Godot: the plugin's own core tests run them in plain
 only the marked assemblies, so an op in an unmarked test assembly still passes the op kit, but `LayerType.Of` and
 loading a model do not find what that assembly declares.
 
-The test files here use the small runner of the GodotRL repository (`tests/godot/run_tests.gd`): every `test_*`
-method of every `test_*.gd` under `tests/godot/` runs, with `assert_eq` and `assert_true` from its base script. Any
+The test files here use the small runner of the GodotRL repository (`tests/godot/run_tests.gd`). It runs every `test_*`
+method of every `test_*.gd` file under `res://tests/godot/` and its subfolders. A test file anywhere else is not found:
+the run reports `0 passed, 0 failed`. Each test file must extend the base script `res://tests/godot/gd_test.gd`. The
+base script gives the test `tree` (the running scene tree), `scene_root` (a node for the test's nodes, freed after the
+test), `failures` (the messages of the failed checks), `assert_eq(actual, expected)` and `assert_true(condition)`. The
+runner sets these members, so a test file that extends anything else breaks the run. The two scripts are not part of the
+plugin: to use them in your game, copy `run_tests.gd` and `gd_test.gd` into your project's `tests/godot/` folder. Any
 GDScript test framework works the same way.
 
 ## Steps
@@ -91,6 +96,15 @@ so the GDScript test reads one value:
 
 <!-- snippet: research_testing.gd_test -->
 ```gdscript
+extends "res://tests/godot/gd_test.gd"
+## The testing chapter's example, used the way the chapter uses it: an outside op and an outside layer in the game
+## assembly, found by the catalog with no list, pass the conformance kits (and the op kit fails a wrong reference); a
+## policy using the op trains on the real path, writes a verified model that loads and finds the coin, and plays
+## without allocating; and the project's generated files are current.
+
+const CHECKS_PATH := "res://tests/godot/guide/research/testing_extensions/ExtensionChecks.cs"
+
+
 func test_the_op_passes_the_op_conformance_kit() -> void:
 	var checks: RefCounted = load(CHECKS_PATH).new()
 	assert_eq(checks.OpConformanceFailure(), "")
@@ -264,7 +278,8 @@ GODOT=/usr/bin/godot-mono-rc tests/visual/capture.sh /tmp/shots
 
 ## Run the tests
 
-Run the GDScript tests of one folder (the last argument filters by path):
+Run the GDScript tests of one folder. The last argument keeps the tests whose `<folder>/<file>.<method>` under
+`tests/godot/` contains it (`guide/research/testing_extensions` keeps every test of that folder):
 
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/godot/run_tests.gd -- guide/research/testing_extensions

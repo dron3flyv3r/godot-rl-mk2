@@ -32,9 +32,10 @@ Each run folder holds up to four kinds of model:
 | `best.rlmodel` | The **Best model**: saved when the mean reward over the last **Progress Episodes** episodes was at its highest. | You want the strongest player. This is the default. |
 | `model.rlmodel` | The **Latest model**: rewritten after every update. It is the end of training. | The reward was still rising when the run ended. |
 | `best_stage_<n>.rlmodel` | The **Best of a lesson**, when you train with a curriculum. | You want the strongest player of an earlier lesson. |
-| `stage_<n>_complete.rlmodel` | **Lesson completed**: the model at the moment lesson `n` was passed. | You want a weaker player of a known level, such as an easy opponent. |
+| `stage_<n>_complete.rlmodel` | **Lesson completed**: the model at the moment a lesson was passed. | You want a weaker player of a known level, such as an easy opponent. |
 
-Lessons are in [Curriculum](07-curriculum.md). When you put a `.rlmodel` file into your project, the editor imports it as
+`<n>` counts lessons from 0: `stage_0_complete.rlmodel` is **Lesson 1 complete** in the **Use Model…** dialog, and
+`best_stage_0.rlmodel` is **Best of lesson 1**. Lessons are in [Curriculum](07-curriculum.md). When you put a `.rlmodel` file into your project, the editor imports it as
 a resource of type `RLModel`. You can then pick it in the Inspector wherever a **Model** is asked for.
 
 ### 2. Export a model into the project

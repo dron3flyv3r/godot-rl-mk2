@@ -23,8 +23,9 @@ runs the same training through an Academy in a scene.
 ## Before you start
 
 You need the plugin installed and your project building (see the
-[game-dev guide, chapter 1](../gamedev/01-getting-started.md)). The headless examples use these namespaces:
-`GodotRL.Training`, `GodotRL.Training.Callbacks`, `GodotRL.Training.Session`, `GodotRL.Keys` and `GodotRL.Algorithms.Ppo`.
+[game-dev guide, chapter 1](../gamedev/01-getting-started.md)). The snippets leave out their `using` lines: the
+[namespace table](01-overview.md#namespaces) names the namespace of every GodotRL type they use, and `Math` and the
+exceptions need `using System;`.
 
 ## Steps
 

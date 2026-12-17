@@ -404,6 +404,7 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `key.conflicting_declaration` | Error | Two places declare a key (metric, reward source, setting…) with the same name. | Declare each key once and share it. |
+| `key.generic_declaration` | Error | A key (a diagnostic code, metric or other key) is declared on a generic type, so the index cannot find it. | Declare it on a non-generic class (for example a static 'Codes' class beside the generic type) and use it from there. |
 | `key.invalid_name` | Error | A key's name (a metric, reward source or other key) is not lowercase snake_case segments split by '/'. | Rename it, for example &"coin" or &"game/coins_found". |
 | `key.missing_owner` | Warning | A key declared outside the plugin has no owner prefix, so it could clash with the plugin's keys. | Give it an owner, for example 'lab.my_key' (in code that extends GodotRL). |
 
@@ -430,6 +431,7 @@ your game.
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
+| `layer.bad_input` | Error | A network layer got inputs of a shape it does not take. | Check the network: the layer's input must have the shape it expects (the message says which). |
 | `layer.failed` | Error | A network layer could not be built; the message holds the error. | Fix the layer's settings the message names. |
 
 ### metrics
@@ -474,6 +476,8 @@ your game.
 | `observation.bad_scaled` | Error | A sensor wrote a different number of value names than values. | Write one name per value from the sensor, or none. |
 | `observation.bad_tensor_name` | Error | A sensor's tensor name is not lowercase snake_case segments split by '/'. | Rename the tensor, for example 'rays/hit_distance'. |
 | `observation.bad_value` | Error | An observation got a value it cannot hold: the wrong number of values for its key, or a type it cannot observe. | Write a value that matches the key: a float for a scalar key, a Vector2 for a vector2 key, and so on, and as many values as the key's size. |
+| `observation.key_name` | Error | An observation key's name is not lowercase snake_case segments split by '/'. | Rename the key, for example &"to_coin" or &"enemy/distance". |
+| `observation.key_type` | Error | An observation key was made with a value type or range it does not take (for example only one end of a range). | Give both ends of the range or neither, and use a key kind made for the value's type. |
 | `observation.not_a_sensor` | Error | A node registered as a sensor has no method to write observations. | Make the node extend RLSensor, RLSensor2D or RLSensor3D, or remove it from the agent's sensors. |
 | `observation.not_finite` | Error | An observation is infinite or NaN (not a number). | Guard the computation behind the value: a division by zero or a missing node gives infinity or NaN. |
 | `observation.out_of_range` | Warning | An observation went outside the range its key declares; the policy sees it clamped to the range. | Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the value into the range before adding it. |

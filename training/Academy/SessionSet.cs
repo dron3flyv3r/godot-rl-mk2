@@ -187,7 +187,7 @@ internal sealed class SessionSet : IDisposable
                 $"Behavior '{plan.Name}' has an algorithm but does not override the Academy's default algorithm, so its own config is not used; turn on override algorithm.");
         if (plan.Behavior.AlgorithmOr(_settings.DefaultAlgorithm) is not RLAlgorithmConfig algorithm)
         {
-            scoped.Error(MissingAlgorithm, plan.Behavior.Resource.ResourcePath,
+            scoped.Error(RLContract.DiagnosticCodes.BehaviorNoAlgorithm, plan.Behavior.Resource.ResourcePath,
                 $"Behavior '{plan.Name}' trains but has no algorithm; set the Academy's default algorithm, or turn on the behavior's override algorithm and set a config (RLPpoConfig).");
             return null;
         }
@@ -292,7 +292,6 @@ internal sealed class SessionSet : IDisposable
         else diagnostics.Error(CallbackList.ExclusiveConflict, by, $"Both {keptBy} and {by} {what} for this behavior; keep one of them.");
     }
 
-    static readonly DiagnosticCode MissingAlgorithm = new("behavior.no_algorithm");
     internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored");
     internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
 

@@ -4,10 +4,7 @@ extends RefCounted
 ## editor's theme). Preloaded, no class_name.
 
 
-## Adds `dialog` under the host, shows it centred and frees it when it closes.
+## Adds `dialog` under the host (the context keeps it until it closes), shows it centred and frees it when it closes.
 static func open(context: RLEditorContext, dialog: Window) -> void:
-	context.dialog_parent().add_child(dialog)
-	dialog.visibility_changed.connect(func() -> void:
-		if not dialog.visible:
-			dialog.queue_free())
+	context.host_dialog(dialog)
 	dialog.popup_centered()

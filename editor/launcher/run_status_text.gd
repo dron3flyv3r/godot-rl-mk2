@@ -52,8 +52,12 @@ static func figures(launcher: LauncherStatus) -> String:
 	return SEPARATOR.join(parts)
 
 
+## The chip's whole line first (the chip itself may end its head in an ellipsis), then the launch and what went wrong.
 static func tooltip(launcher: LauncherStatus) -> String:
 	var lines := PackedStringArray()
+	var line := text(launcher)
+	if not line.is_empty():
+		lines.append(line)
 	if launcher.request != null:
 		lines.append("%s: %s" % [launcher.request.mode.label(), launcher.request.scene])
 	elif launcher.hello != null and not launcher.hello.scene.is_empty():

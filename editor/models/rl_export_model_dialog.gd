@@ -163,7 +163,7 @@ func choice_of(kind: RLRunModelKind) -> ModelChoice:
 
 
 func _popup(initial: RunModel) -> void:
-	context.dialog_parent().add_child(self)
+	context.host_dialog(self)
 	_dependencies = ProjectDependencies.scan(project_root)
 	_models_folder = _folder_of_project_models()
 	title = "Export run" if run != null else "Use model"

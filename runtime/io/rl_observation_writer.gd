@@ -20,6 +20,8 @@ const BAD_TENSOR_NAME := &"observation.bad_tensor_name"
 
 var values := PackedFloat32Array()
 var names := PackedStringArray()
+## What a person reads for each name ("to_target.x" for the vector's "to_target/0"), recorded with the names.
+var labels := PackedStringArray()
 ## Tensor keys in write order, their full names and values, which follow the vector in the row.
 var tensor_keys: Array[RLObservationKey] = []
 var tensor_names := PackedStringArray()
@@ -56,6 +58,7 @@ func clear() -> void:
 	_tensor_writes = 0
 	if record_names:
 		names.resize(0)
+		labels.resize(0)
 		tensor_names.resize(0)
 		_refused_tensor_writes.resize(0)
 	if inspect:
@@ -118,6 +121,7 @@ func add_value(value: float) -> void:
 		_inspected(value, -INF, INF)
 	if record_names:
 		names.append("")
+		labels.append("")
 
 
 ## A tensor input of its own (row-major, channels last), scaled like every value.
@@ -154,6 +158,7 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), 
 		value_names.resize(scaled.size())
 	for value_name in value_names:
 		names.append(_prefix + value_name)
+		labels.append(_prefix + value_name)
 
 
 ## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares; while inspect is true, `raw` is
@@ -197,6 +202,7 @@ func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 		_inspected(value, key.low, key.high)
 	if record_names:
 		names.append(_prefix + (String(key.name) if key.size == 1 else "%s/%d" % [key.name, component]))
+		labels.append(_prefix + key.component_label(component))
 
 
 func _inspected(value: float, low: float, high: float) -> void:

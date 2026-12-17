@@ -1,0 +1,75 @@
+@tool
+class_name RLEditorInterfacePort
+extends RLEditorPort
+## The Godot editor (EditorInterface) as RLEditorPort: the one place the views' questions meet the editor's own methods.
+
+var _inspector: EditorInspector
+var _filesystem: EditorFileSystem
+
+
+func _init() -> void:
+	_inspector = EditorInterface.get_inspector()
+	_inspector.edited_object_changed.connect(inspected_object_changed.emit)
+	_filesystem = EditorInterface.get_resource_filesystem()
+	_filesystem.filesystem_changed.connect(_on_filesystem_changed)
+
+
+func is_attached() -> bool:
+	return true
+
+
+func edited_scene_root() -> Node:
+	return EditorInterface.get_edited_scene_root()
+
+
+func inspect_object(object: Object) -> void:
+	EditorInterface.inspect_object(object)
+
+
+func edit_node(node: Node) -> void:
+	EditorInterface.edit_node(node)
+
+
+func inspected_object() -> Object:
+	return _inspector.get_edited_object()
+
+
+func undo_redo() -> Object:
+	return EditorInterface.get_editor_undo_redo()
+
+
+func base_control() -> Node:
+	return EditorInterface.get_base_control()
+
+
+func is_scanning() -> bool:
+	return _filesystem.is_scanning()
+
+
+func update_file(path: String) -> void:
+	_filesystem.update_file(path)
+
+
+func reimport_files(paths: PackedStringArray) -> void:
+	_filesystem.reimport_files(paths)
+
+
+func scan() -> void:
+	_filesystem.scan()
+
+
+func has_filesystem_dock() -> bool:
+	return EditorInterface.get_file_system_dock() != null
+
+
+func show_in_filesystem(path: String) -> bool:
+	var dock := EditorInterface.get_file_system_dock()
+	if dock == null:
+		return false
+	dock.navigate_to_path(path)
+	return true
+
+
+func _on_filesystem_changed() -> void:
+	if not _filesystem.is_scanning():
+		scan_finished.emit()

@@ -23,6 +23,7 @@ const ICON := &"GraphEdit"
 
 var _model_importer: EditorImportPlugin
 var _context: RLEditorContext
+var _port: RLEditorInterfacePort
 var _debugger: DebuggerPlugin
 var _screen: Screen
 var _screen_dock: EditorDock
@@ -37,7 +38,9 @@ func _enter_tree() -> void:
 	add_import_plugin(_model_importer)
 	var hub := EditorHub.new()
 	add_child(hub)
-	_context = RLEditorContext.new(hub, null, EditorInterface)
+	_port = RLEditorInterfacePort.new()
+	scene_changed.connect(func(_root: Node) -> void: _port.edited_scene_changed.emit())
+	_context = RLEditorContext.new(hub, null, _port)
 	_context.page_requested.connect(func(_page: Script) -> void: _show_screen())
 	_debugger = DebuggerPlugin.new()
 	_debugger.session_started.connect(hub.attach)
@@ -62,6 +65,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	_context.close_dialogs()
 	for action in _actions:
 		remove_tool_menu_item(ACTION_PREFIX + action.title())
 	_actions.clear()

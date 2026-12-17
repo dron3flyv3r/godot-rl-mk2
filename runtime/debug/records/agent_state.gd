@@ -29,6 +29,8 @@ var source_names := PackedStringArray()
 var source_step := PackedFloat32Array()
 var source_episode := PackedFloat32Array()
 var observation_names := PackedStringArray()
+## What a person reads for each name ("to_target.x" for the vector's "to_target/0"), one per name.
+var observation_labels := PackedStringArray()
 ## Each value as the agent gave it, its key's range, and the value the policy got (scaled to -1..1, clamped).
 var observation_raw := PackedFloat32Array()
 var observation_low := PackedFloat32Array()

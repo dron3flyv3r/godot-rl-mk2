@@ -2,8 +2,8 @@
 extends ConfirmationDialog
 ## What a scene check found: a line for each thing that passed (a tick), then each warning and error with where it came
 ## from, how to fix it (RLCheckAdvice) and a button that shows the node it names in the editor, then what the check ran.
-## Close ends it; the confirm button trains anyway (train_requested). Built again for each report. Preloaded, no
-## class_name.
+## Close ends it; the confirm button trains anyway (train_requested). Built again for each report, as tall as its lines
+## need up to MAX_HEIGHT_IN_LINES, then it scrolls. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const CheckAdvice := preload("res://addons/godot_rl/editor/launcher/check/check_advice.gd")
@@ -15,7 +15,7 @@ const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labe
 signal train_requested()
 
 const WIDTH_IN_LINES := 40.0
-const HEIGHT_IN_LINES := 16.0
+const MAX_HEIGHT_IN_LINES := 24.0
 const SHOW_AGENT := "Show agent"
 const SHOW_NODE := "Show node"
 
@@ -34,6 +34,7 @@ func _init(context_: RLEditorContext) -> void:
 	_scroll.add_child(lines)
 	add_child(_scroll)
 	confirmed.connect(train_requested.emit)
+	lines.minimum_size_changed.connect(_fit_height)
 
 
 ## Shows `report_`'s findings and opens the dialog.
@@ -41,7 +42,7 @@ func show_report(report_: RLSceneCheckReport) -> void:
 	report = report_
 	title = "Check scene: %s" % LaunchLabels.scene_name(report.scene)
 	ok_button_text = "Train anyway" if report.diagnostics.any(_is_problem) else "Train"
-	_scroll.custom_minimum_size = Vector2(RLTheme.line_height(_scroll, WIDTH_IN_LINES), RLTheme.line_height(_scroll, HEIGHT_IN_LINES))
+	_scroll.custom_minimum_size = Vector2(RLTheme.line_height(_scroll, WIDTH_IN_LINES), 0.0)
 	for child in lines.get_children():
 		lines.remove_child(child)
 		child.queue_free()
@@ -56,6 +57,16 @@ func show_report(report_: RLSceneCheckReport) -> void:
 				_add_problem(diagnostic)
 	_add_line(&"NodeInfo", "%d test ticks ran with random actions (%d steps closed); no run folder was written." % [report.ticks, report.steps], true)
 	popup_centered()
+
+
+## The lines' room, up to the most the dialog grows to; the lines scroll beyond it. The dialog shrinks to match.
+func _fit_height() -> void:
+	var height := minf(lines.get_combined_minimum_size().y, RLTheme.line_height(_scroll, MAX_HEIGHT_IN_LINES))
+	if _scroll.custom_minimum_size.y != height:
+		_scroll.custom_minimum_size.y = height
+		reset_size()
+		if visible:
+			popup_centered()
 
 
 func _add_problem(diagnostic: RLDiagnostic) -> void:

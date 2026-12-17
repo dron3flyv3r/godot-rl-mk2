@@ -14,6 +14,11 @@ const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_st
 signal message_received(message: RLDebugMessage)
 ## Another game is attached, the followed game went away, or the launch changed state.
 signal launch_changed()
+## A launch did not start: why, in words for the user.
+signal launch_failed(reason: String)
+
+const STILL_RUNNING := "A game of GodotRL is still running. Stop it before starting another."
+const COULD_NOT_START := "The game process could not be started. Check that the Godot executable can run and that the project builds."
 
 var channel: DebugChannel
 var process: TrainingProcess
@@ -49,14 +54,19 @@ func start(request: RLLaunchRequest, headless := true) -> bool:
 	return run(made, request)
 
 
-## Starts `request` in `process_` (a TrainingProcess set up by the caller) and follows it; false when it could not start.
+## Starts `request` in `process_` (a TrainingProcess set up by the caller) and follows it. False (and launch_failed)
+## when a process of the hub still runs, which a new launch never closes, or when the new one could not start.
 func run(process_: TrainingProcess, request: RLLaunchRequest) -> bool:
+	if process != null and process.is_running():
+		launch_failed.emit(STILL_RUNNING)
+		return false
 	if process != null:
 		process.close()
 	process = process_
 	_use_launcher(process.status)
 	attach(process.channel)
 	if not process.start(request):
+		launch_failed.emit(COULD_NOT_START)
 		return false
 	set_process(true)
 	return true

@@ -66,7 +66,7 @@ func update(state: AgentState) -> void:
 		_rebuild(names)
 	var outside := PackedStringArray()
 	var ranges := PackedStringArray()
-	var count := mini(state.observation_names.size(), state.observation_raw.size())
+	var count := mini(state.observation_labels.size(), state.observation_raw.size())
 	for i in count:
 		var value := state.observation_raw[i]
 		var low := state.observation_low[i]
@@ -101,7 +101,7 @@ func reset() -> void:
 
 
 func _row_names_of(state: AgentState) -> PackedStringArray:
-	var names := state.observation_names.slice(0, mini(state.observation_names.size(), state.observation_raw.size()))
+	var names := state.observation_labels.slice(0, mini(state.observation_labels.size(), state.observation_raw.size()))
 	for tensor in state.tensors:
 		names.append("%s %s" % [tensor.name, _shape_text(tensor.shape)])
 	return names

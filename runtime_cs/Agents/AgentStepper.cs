@@ -27,7 +27,6 @@ internal sealed partial class AgentStepper : Node
     public const int Priority = 1_000_000_000;
 
     static readonly DiagnosticCode UnknownAgent = new("agent.unknown_in_batch");
-    static readonly DiagnosticCode ShapeDiffers = new("agent.shape_differs");
 
     readonly List<IAgent> _agents = new();
     readonly List<IAgentGroup> _groups = new();
@@ -80,7 +79,7 @@ internal sealed partial class AgentStepper : Node
         var shape = sink.Shape;
         if (agent.Observation.TotalSize != shape.ObservationWidth)
         {
-            RLLog.ErrorOnce(ShapeDiffers,
+            RLLog.ErrorOnce(RLContract.DiagnosticCodes.AgentShapeDiffers,
                 $"It observes {agent.Observation.TotalSize} values; its behavior's rows have {shape.ObservationWidth}.", agent.Body.GetPath());
             return;
         }

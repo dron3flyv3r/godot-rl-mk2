@@ -33,8 +33,15 @@ var _amounts := {}
 var _pause_toggles := {}
 var _context: RLEditorContext
 var _captions: Array[String] = []
-var _episode := -1
-var _step := -1
+## The episode and the step the graph shows up to; null before the first report of an agent.
+var _episode: Variant = null
+var _step: Variant = null
+## The sources sent as armed that the game has not confirmed yet, and when they were sent; null while nothing waits.
+## How long (milliseconds) after a change of the user's a state report may still keep the toggles from showing what the
+## game says: a game that never confirms (a lost command) is believed again after it.
+var confirm_msec := 2000
+var _unconfirmed: Variant = null
+var _sent_at_msec := 0
 
 
 func order() -> int:
@@ -92,15 +99,15 @@ func update(state: AgentState) -> void:
 	for i in _sources.size():
 		_show_amounts(_sources[i], state.source_step[i], state.source_episode[i])
 	_show_amounts(TOTAL_CAPTION, state.step_reward, state.episode_reward)
-	for source_name in _pause_toggles:
-		(_pause_toggles[source_name] as Button).set_pressed_no_signal(state.pause_sources.has(source_name))
+	_show_armed(state.pause_sources)
 	_style()
 	_follow_graph(state)
 
 
 func reset() -> void:
-	_episode = -1
-	_step = -1
+	_episode = null
+	_step = null
+	_unconfirmed = null
 	if points != null:
 		points.clear()
 		chart.data_changed()
@@ -119,6 +126,7 @@ func _rebuild_rows(sources: PackedStringArray) -> void:
 	_sources = sources.duplicate()
 	_amounts.clear()
 	_pause_toggles.clear()
+	_unconfirmed = null
 	_captions.clear()
 	for caption in _sources:
 		_add_row(caption, false)
@@ -158,7 +166,27 @@ func _send_armed() -> void:
 	for source_name in _pause_toggles:
 		if (_pause_toggles[source_name] as Button).button_pressed:
 			command.sources.append(source_name)
+	_unconfirmed = _sorted(command.sources)
+	_sent_at_msec = Time.get_ticks_msec()
 	_context.hub.send(command)
+
+
+## The toggles show the sources the game says are armed, except while a change of the user's has not come back in a report:
+## a report made before the game heard it would undo the toggle.
+func _show_armed(armed: PackedStringArray) -> void:
+	if _unconfirmed != null:
+		if _sorted(armed) == _unconfirmed or Time.get_ticks_msec() - _sent_at_msec > confirm_msec:
+			_unconfirmed = null
+		else:
+			return
+	for source_name in _pause_toggles:
+		(_pause_toggles[source_name] as Button).set_pressed_no_signal(armed.has(source_name))
+
+
+static func _sorted(names: PackedStringArray) -> PackedStringArray:
+	var sorted := names.duplicate()
+	sorted.sort()
+	return sorted
 
 
 func _show_amounts(caption: String, step_amount: float, episode_amount: float) -> void:
@@ -201,7 +229,7 @@ func _follow_graph(state: AgentState) -> void:
 	var seconds_per_step := state.episode_seconds / state.episode_step if state.episode_step > 0 else 0.0
 	for i in state.recent_steps.size():
 		var step := state.recent_steps[i]
-		if step <= _step:
+		if _step != null and step <= _step:
 			points.clear()
 		_step = step
 		points.append(step, step * seconds_per_step, state.recent_rewards[i])

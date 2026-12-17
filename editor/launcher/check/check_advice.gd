@@ -20,7 +20,7 @@ static func _index() -> void:
 	if _indexed:
 		return
 	_indexed = true
-	for script in GlobalClasses.extending(&"RLCheckAdvice"):
+	for script in GlobalClasses.of_kind(RLCheckAdvice):
 		var advice: RLCheckAdvice = script.new()
 		for code in advice.codes():
 			if not _by_code.has(code):

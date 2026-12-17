@@ -22,7 +22,9 @@ public sealed class LeafTemplateEmitter : CodegenEmitter
     const string CsExtension = ".cs.template";
     static readonly string[] BuildFolders = ["bin", "obj"];
 
-    public static readonly DiagnosticCode DuplicateLeaf = new("codegen.duplicate_leaf");
+    public static readonly DiagnosticCode DuplicateLeaf = new("codegen.duplicate_leaf", Severity.Error,
+        "Two leaf templates make a class of the same name.",
+        "Rename the leaf in one of the templates.");
 
     public override string Id => "leaf_templates";
 

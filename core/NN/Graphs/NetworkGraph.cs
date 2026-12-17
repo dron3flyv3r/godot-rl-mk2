@@ -35,8 +35,12 @@ public sealed record GraphOutput(Head Head, string Node);
 /// </summary>
 public sealed class NetworkGraph
 {
-    public static readonly DiagnosticCode MissingHead = new("network.missing_head");
-    public static readonly DiagnosticCode BadNode = new("network.bad_node");
+    public static readonly DiagnosticCode MissingHead = new("network.missing_head", Severity.Error,
+        "The network has no node for a head the algorithm needs (such as the policy or value).",
+        "Add an output for that head to the network graph.");
+    public static readonly DiagnosticCode BadNode = new("network.bad_node", Severity.Error,
+        "A network graph names an input or node twice, or reads an observation that does not exist.",
+        "Give every node and input its own name, and read only observations the agent writes.");
     public const int GraphVersion = 1;
 
     /// <summary>

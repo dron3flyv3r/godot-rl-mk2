@@ -55,10 +55,18 @@ public abstract class LossTerm
 /// <summary>Terms summed into one loss. Terms change between updates only.</summary>
 public sealed class LossGroup
 {
-    public static readonly DiagnosticCode MissingHead = new("algorithm.missing_head");
-    public static readonly DiagnosticCode MissingColumn = new("algorithm.missing_column");
-    public static readonly DiagnosticCode UnknownGroup = new("algorithm.unknown_loss_group");
-    public static readonly DiagnosticCode BadTerm = new("algorithm.bad_loss_term");
+    public static readonly DiagnosticCode MissingHead = new("algorithm.missing_head", Severity.Error,
+        "A loss term needs a network head the policy does not have.",
+        "Declare the head in the algorithm's traits, or remove the term (in code that extends GodotRL).");
+    public static readonly DiagnosticCode MissingColumn = new("algorithm.missing_column", Severity.Error,
+        "A loss term or block reads a step column no part declares.",
+        "Declare the column in the algorithm's setup, or remove the term (in code that extends GodotRL).");
+    public static readonly DiagnosticCode UnknownGroup = new("algorithm.unknown_loss_group", Severity.Error,
+        "A loss term adds to a loss group the algorithm does not have.",
+        "Add the term to one of the algorithm's loss groups (the algorithm's settings list them).");
+    public static readonly DiagnosticCode BadTerm = new("algorithm.bad_loss_term", Severity.Error,
+        "A loss term returned no value or more than one, or changed during an update.",
+        "Return one value from the loss term (call Mean() or Sum()) and change terms between updates (in code that extends GodotRL).");
 
     readonly AlgorithmHost _host;
     readonly List<LossTerm> _terms = new();

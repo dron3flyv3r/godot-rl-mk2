@@ -3,6 +3,8 @@ extends RLHeadKernel
 ## head_kernels.gd.
 
 ## Logged once per branch when its mask allows no choice; the agent then gets choice 0.
+## Error: While a model plays, the action mask allows no choice of one action.
+## Fix: Leave at least one choice of each action allowed when you forbid choices.
 const ALL_MASKED := &"actions.all_masked"
 
 var _weights := PackedFloat64Array()

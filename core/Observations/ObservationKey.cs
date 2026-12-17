@@ -12,8 +12,12 @@ namespace GodotRL.Observations;
 /// </summary>
 public sealed class ObservationKey : Key
 {
-    public static readonly DiagnosticCode VariableDimsUnsupported = new("observation.variable_dims_unsupported");
-    public static readonly DiagnosticCode EmptyShape = new("observation.tensor_shape");
+    public static readonly DiagnosticCode VariableDimsUnsupported = new("observation.variable_dims_unsupported", Severity.Error,
+        "A tensor observation key has a dimension of variable size, which is not supported yet.",
+        "Give every dimension of the tensor key a fixed size.");
+    public static readonly DiagnosticCode EmptyShape = new("observation.tensor_shape", Severity.Error,
+        "A tensor observation key has no dimensions, or a dimension below 1.",
+        "Give the tensor key at least one dimension, each at least 1.");
 
     ObservationKey(string name, Shape? shape) : base(name, null) => DeclaredShape = shape;
 

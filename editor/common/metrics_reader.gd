@@ -16,6 +16,8 @@ const MAGIC := "GDRLMET2"
 const DEFINE := 0
 const VALUE := 1
 const VALUE_SIZE := 1 + 2 + 8 + 8 + 4
+## Error: A run's metrics file cannot be read.
+## Fix: The run folder is damaged or from another version: train again, or remove the run.
 const BAD_FILE := &"metrics.bad_file"
 
 var path := ""

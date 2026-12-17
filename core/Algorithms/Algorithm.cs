@@ -18,8 +18,12 @@ public enum ActionKinds { None = 0, Discrete = 1, Continuous = 2, Both = Discret
 public sealed record AlgorithmTraits(string Id, string Label, IReadOnlyList<Head> Heads, IReadOnlyList<LossGroupKey> Groups,
     ActionKinds Actions, HeadCaps RequiredCaps = HeadCaps.None, bool Memory = false)
 {
-    public static readonly DiagnosticCode UnsupportedActions = new("algorithm.unsupported_actions");
-    public static readonly DiagnosticCode NoMemory = new("algorithm.no_memory");
+    public static readonly DiagnosticCode UnsupportedActions = new("algorithm.unsupported_actions", Severity.Error,
+        "The algorithm cannot train one kind of the agent's actions (for example choices with an algorithm for ranges only).",
+        "Pick an algorithm that trains those actions (PPO and A2C train every kind; SAC trains ranges only), or change the actions.");
+    public static readonly DiagnosticCode NoMemory = new("algorithm.no_memory", Severity.Error,
+        "The algorithm cannot train a network with memory.",
+        "Pick an algorithm that supports memory, or a network without memory layers.");
 
     /// <summary>Reports action branches of a kind this algorithm cannot train, and a policy with memory it cannot unroll.</summary>
     public void Check(ActionSpec actions, int stateSize, DiagnosticList diagnostics)

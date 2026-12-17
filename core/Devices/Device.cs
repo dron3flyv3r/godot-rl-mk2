@@ -36,7 +36,9 @@ public sealed record DeviceInfo(string Name, string Kind, int Threads);
 public abstract class Device
 {
     /// <summary>A device without a kernel for an op that has no composite.</summary>
-    public static readonly DiagnosticCode MissingOp = new("device.missing_op");
+    public static readonly DiagnosticCode MissingOp = new("device.missing_op", Severity.Error,
+        "The compute device has no kernel for an operation, and the operation has no fallback.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     [ThreadStatic] static Device? _current;
 

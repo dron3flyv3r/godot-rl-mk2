@@ -20,9 +20,15 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
     internal const string PluginFolder = "addons/godot_rl/training/Config";
     internal const string ProjectFolder = "godot_rl_generated/configs";
 
-    public static readonly DiagnosticCode NameCollision = new("codegen.name_collision");
-    public static readonly DiagnosticCode ScheduleDefault = new("codegen.schedule_default");
-    public static readonly DiagnosticCode NestedSlot = new("codegen.nested_slot");
+    public static readonly DiagnosticCode NameCollision = new("codegen.name_collision", Severity.Error,
+        "Two settings of a config would get the same Inspector name.",
+        "Rename one of the settings.");
+    public static readonly DiagnosticCode ScheduleDefault = new("codegen.schedule_default", Severity.Error,
+        "A schedule's default cannot be shown in the Inspector.",
+        "Use a constant or a linear schedule from a non-zero start as the default.");
+    public static readonly DiagnosticCode NestedSlot = new("codegen.nested_slot", Severity.Error,
+        "A config slot sits inside a part or another slot.",
+        "Put slots directly on the config.");
 
     public override string Id => "config_leaves";
 

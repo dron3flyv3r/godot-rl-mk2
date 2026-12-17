@@ -26,10 +26,18 @@ public sealed partial class LeafTemplate
     public const string ClassKey = "class";
     public const string BaseKey = "base";
 
-    public static readonly DiagnosticCode WithoutLeaves = new("codegen.template_without_leaves");
-    public static readonly DiagnosticCode BadLeafLine = new("codegen.bad_leaf_line");
-    public static readonly DiagnosticCode KeysDiffer = new("codegen.leaf_keys_differ");
-    public static readonly DiagnosticCode UnknownPlaceholder = new("codegen.unknown_placeholder");
+    public static readonly DiagnosticCode WithoutLeaves = new("codegen.template_without_leaves", Severity.Error,
+        "A leaf template has no '#leaf' lines.",
+        "Start the template with one '#leaf <Class> extends <Base>' line per variant.");
+    public static readonly DiagnosticCode BadLeafLine = new("codegen.bad_leaf_line", Severity.Error,
+        "A leaf template has a '#leaf' line that cannot be read.",
+        "Write it as '#leaf <Class> extends <Base> [key=value ...]'.");
+    public static readonly DiagnosticCode KeysDiffer = new("codegen.leaf_keys_differ", Severity.Error,
+        "The variants of a leaf template set different keys.",
+        "Give every '#leaf' line of the template the same keys.");
+    public static readonly DiagnosticCode UnknownPlaceholder = new("codegen.unknown_placeholder", Severity.Error,
+        "A leaf template uses a placeholder no '#leaf' line fills.",
+        "Add the key to every '#leaf' line, or remove the placeholder.");
 
     LeafTemplate(string path, IReadOnlyList<LeafVariant> variants, string text)
     {

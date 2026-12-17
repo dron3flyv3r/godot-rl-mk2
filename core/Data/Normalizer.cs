@@ -143,7 +143,9 @@ public enum NormalizeScope : byte { PerValue, PerChannel }
 /// </summary>
 public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISyncedStatistic
 {
-    public static readonly DiagnosticCode ScopeUnsupported = new("data.normalize_scope");
+    public static readonly DiagnosticCode ScopeUnsupported = new("data.normalize_scope", Severity.Error,
+        "The observation normalizer was set to a scope that is not supported yet.",
+        "Set the normalizer's scope to PerValue.");
 
     RunningMeanStd? _statistics;
     float[] _mean = [];

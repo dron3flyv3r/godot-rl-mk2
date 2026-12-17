@@ -14,10 +14,18 @@ namespace GodotRL.State;
 /// </summary>
 public sealed class StateReader
 {
-    public static readonly DiagnosticCode Missing = new("state.missing");
-    public static readonly DiagnosticCode SizeMismatch = new("state.size_mismatch");
-    public static readonly DiagnosticCode Unknown = new("state.unknown");
-    public static readonly DiagnosticCode BadName = new("state.bad_name");
+    public static readonly DiagnosticCode Missing = new("state.missing", Severity.Error,
+        "A checkpoint lacks a value the run needs (a warning when the value is optional and starts fresh).",
+        "Resume a checkpoint from the same setup, or start a new run.");
+    public static readonly DiagnosticCode SizeMismatch = new("state.size_mismatch", Severity.Error,
+        "A checkpoint value has another size or type than the run expects.",
+        "Resume with the setup the checkpoint was made with, or start a new run.");
+    public static readonly DiagnosticCode Unknown = new("state.unknown", Severity.Warning,
+        "A checkpoint holds a value nothing read.",
+        "Nothing to fix if you removed a part of training since the checkpoint was saved.");
+    public static readonly DiagnosticCode BadName = new("state.bad_name", Severity.Error,
+        "A saved-state name is not lowercase snake_case segments.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     readonly Blob _blob;
     readonly string _prefix;

@@ -6,8 +6,12 @@ extends RLInspectionCheck
 
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 
+## Error: The behavior's Override Algorithm is on, but its Algorithm is empty.
+## Fix: Set the behavior's Algorithm (for example New RLPpoConfig), or turn Override Algorithm off.
 const OVERRIDE_WITHOUT_ALGORITHM := &"inspector.override_without_algorithm"
 const NO_ALGORITHM := &"inspector.no_algorithm"
+## Warning: The behavior's Mode is Inference, but no Model is set.
+## Fix: Set the behavior's Model to a trained .rlmodel file, or set Mode to Train or Heuristic.
 const NO_MODEL := &"inspector.no_model"
 
 

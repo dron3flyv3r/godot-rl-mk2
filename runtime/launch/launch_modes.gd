@@ -5,7 +5,11 @@ extends RefCounted
 
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
 
+## Error: Two launch modes use the same id; the second is ignored.
+## Fix: Give each launch mode (RLLaunchMode) its own id.
 const DUPLICATE_ID := &"launch.duplicate_mode"
+## Warning: A launch request names a mode no launch mode answers to.
+## Fix: Start from the Train menu; if an extension adds the mode, check that it is installed.
 const UNKNOWN_MODE := &"launch.unknown_mode"
 
 static var _by_id := {}

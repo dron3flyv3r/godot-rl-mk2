@@ -12,7 +12,9 @@ namespace GodotRL.State;
 public sealed class PolicySnapshot
 {
     public const ushort FormatVersion = 1;
-    public static readonly DiagnosticCode Format = new("snapshot.format");
+    public static readonly DiagnosticCode Format = new("snapshot.format", Severity.Error,
+        "A saved policy snapshot cannot be read (not a snapshot, another format, or cut short).",
+        "Use a snapshot made by this version of GodotRL, or start a new run.");
 
     static ReadOnlySpan<byte> Magic => "GDRLSNAP"u8;
 

@@ -3,6 +3,8 @@ class_name RLRewardFiniteRule
 extends RLSceneCheckRule
 ## Every closed step's reward is a finite number.
 
+## Error: A reward is infinite or NaN (not a number).
+## Fix: Find the reward that gives infinity or NaN (a division by zero, or a value read from a freed node) and guard it.
 const NOT_FINITE := &"reward.not_finite"
 
 

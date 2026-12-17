@@ -17,7 +17,9 @@ internal sealed record LaunchSettings(string Mode, bool BuildsSessions, bool Wri
     string? ResumeFrom, string? RunName, float? TimeScale, long? TotalSteps, string? RunsFolder)
 {
     public const string TrainMode = "train";
-    public static readonly DiagnosticCode BadLaunch = new("launch.bad_request");
+    public static readonly DiagnosticCode BadLaunch = new("launch.bad_request", Severity.Error,
+        "The launch request names no mode; the scene trains instead.",
+        "Start training from the Train menu, which writes a full request.");
 
     public static readonly LaunchSettings Default = new(TrainMode, true, true, null, "", null, null, null, null, null);
 

@@ -7,6 +7,8 @@ extends Resource
 ## RLParams.of(self, ParamScript); RLCurriculumLearning (a child of the RLAcademy) runs it.
 
 const Contract := preload("res://addons/godot_rl/training/Curriculum/curriculum_contract.gd")
+## Error: The curriculum names no parameter script.
+## Fix: Set the curriculum's Param Set to the script whose fields the lessons set.
 const PARAM_SET := &"curriculum.param_set"
 
 ## The parameter script: a class (extends RefCounted, Resource or Object) of typed vars.

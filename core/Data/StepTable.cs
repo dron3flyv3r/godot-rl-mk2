@@ -16,12 +16,22 @@ namespace GodotRL.Data;
 /// </summary>
 public sealed class StepSpec
 {
-    public static readonly DiagnosticCode UnknownColumn = new("steps.unknown_column");
-    public static readonly DiagnosticCode WidthUnresolved = new("steps.width_unresolved");
-    public static readonly DiagnosticCode Frozen = new("steps.frozen");
-    public static readonly DiagnosticCode DuplicateColumn = new("steps.duplicate_column");
+    public static readonly DiagnosticCode UnknownColumn = new("steps.unknown_column", Severity.Error,
+        "A step column was read that the step layout does not have.",
+        "Declare the column before reading it (in code that extends GodotRL).");
+    public static readonly DiagnosticCode WidthUnresolved = new("steps.width_unresolved", Severity.Error,
+        "A step column's width is missing or does not match its declared width.",
+        "Pass the column's width (at least 1) where it is declared (in code that extends GodotRL).");
+    public static readonly DiagnosticCode Frozen = new("steps.frozen", Severity.Error,
+        "A step column was declared after the trainer froze the step layout.",
+        "Declare columns in the algorithm's constructor (in code that extends GodotRL).");
+    public static readonly DiagnosticCode DuplicateColumn = new("steps.duplicate_column", Severity.Error,
+        "A step column is declared twice, or with two widths.",
+        "Declare each step column once, as a static field (in code that extends GodotRL).");
     /// <summary>Ragged columns (variable-size observations) are a seam; no table stores one yet.</summary>
-    public static readonly DiagnosticCode RaggedUnsupported = new("steps.ragged_unsupported");
+    public static readonly DiagnosticCode RaggedUnsupported = new("steps.ragged_unsupported", Severity.Error,
+        "A step column of variable size was asked for; that is not supported yet.",
+        "Use fixed-size columns (in code that extends GodotRL).");
 
     readonly List<StepColumn> _columns = new();
     readonly List<int> _widths = new();
@@ -138,8 +148,12 @@ public sealed class StepSpec
 public sealed class StepTable
 {
     public const int FormatVersion = 1;
-    public static readonly DiagnosticCode LayoutMismatch = new("steps.layout_mismatch");
-    public static readonly DiagnosticCode BadValue = new("steps.bad_value");
+    public static readonly DiagnosticCode LayoutMismatch = new("steps.layout_mismatch", Severity.Error,
+        "Saved steps do not fit the run's step layout (another format or size).",
+        "Resume with the setup the checkpoint was made with, or start a new run.");
+    public static readonly DiagnosticCode BadValue = new("steps.bad_value", Severity.Error,
+        "A step holds an outcome that is not continued, terminated or truncated.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     byte[][] _columns;
     int _count;

@@ -14,7 +14,9 @@ namespace GodotRL.Bridge;
 internal static class WireKeys
 {
     /// <summary>Reported once per metric name that arrives with a second reduce or format.</summary>
-    public static readonly DiagnosticCode ConflictingMetric = new("bridge.conflicting_metric");
+    public static readonly DiagnosticCode ConflictingMetric = new("bridge.conflicting_metric", Severity.Warning,
+        "A metric was recorded with another way to combine or show its values than it already has; the first one wins.",
+        "Declare the metric once (a static RLMetric) and record through it.");
 
     static readonly Dictionary<string, RewardSource?> s_sources = new();
 

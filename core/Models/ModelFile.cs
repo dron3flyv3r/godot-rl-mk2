@@ -53,12 +53,24 @@ public sealed class ModelFile
     public const ushort Version = 5;
     const int HeaderOffset = 10;
 
-    public static readonly DiagnosticCode BadMagic = new("model.bad_magic");
-    public static readonly DiagnosticCode TooNew = new("model.too_new");
-    public static readonly DiagnosticCode TooOld = new("model.too_old");
-    public static readonly DiagnosticCode Truncated = new("model.truncated");
-    public static readonly DiagnosticCode BadHeader = new("model.bad_header");
-    public static readonly DiagnosticCode Unreadable = new("model.unreadable");
+    public static readonly DiagnosticCode BadMagic = new("model.bad_magic", Severity.Error,
+        "The file is not an .rlmodel file.",
+        "Pick a model file (.rlmodel) made by GodotRL.");
+    public static readonly DiagnosticCode TooNew = new("model.too_new", Severity.Error,
+        "The model file was made by a newer GodotRL than this one.",
+        "Update the GodotRL plugin, or export the model with this version.");
+    public static readonly DiagnosticCode TooOld = new("model.too_old", Severity.Error,
+        "The model file was made by an older GodotRL whose format this one no longer reads.",
+        "Export the model again from its run (Use Model… on the Runs page), or train again.");
+    public static readonly DiagnosticCode Truncated = new("model.truncated", Severity.Error,
+        "The model file is cut short.",
+        "Export or copy the model again; the file was not written completely.");
+    public static readonly DiagnosticCode BadHeader = new("model.bad_header", Severity.Error,
+        "A model file's header is damaged or does not match its weights.",
+        "Export the model again from its run (Use Model… on the Runs page).");
+    public static readonly DiagnosticCode Unreadable = new("model.unreadable", Severity.Error,
+        "The model file cannot be read.",
+        "Check that the file exists and is a model file, then pick it again.");
 
     public ModelFile(ModelHeader header, float[] weights)
     {

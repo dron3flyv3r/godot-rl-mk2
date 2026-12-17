@@ -22,11 +22,27 @@ const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
 const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
 
+## Error: The agent's _collect_observations() wrote no values, so it has nothing to see.
+## Fix: Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent.
 const NO_OBSERVATIONS := &"agent.no_observations"
+## Error: The agent wrote a different number of observation values than at its first decision.
+## Fix: Write the same observations at every decision: the same keys, each with the same size, in every branch of your
+## code.
 const OBSERVATION_CHANGED := &"agent.observation_changed"
+## Error: The agent's action mask forbids every choice of one action, so there is nothing left to pick.
+## Fix: Leave at least one choice of each action allowed when you forbid choices.
 const ALL_CHOICES_FORBIDDEN := &"agent.all_choices_forbidden"
+## Warning: A reward came in outside an episode (in _on_episode_begin() or during a reset) and is ignored.
+## Fix: Give rewards between an episode's start and its end only, for example in _on_actions(); end the previous episode
+## before rewarding the next.
 const REWARD_OUTSIDE_EPISODE := &"agent.reward_outside_episode"
+## Error: The behavior's Mode is Inference, but its Model is empty, so the agent cannot act.
+## Fix: Set the behavior's Model to a trained .rlmodel file (Use Model… on the Runs page does it), or set Mode to Train
+## or Heuristic.
 const NO_MODEL := &"agent.no_model"
+## Warning: An agent's behavior is in Train mode, but no training session runs, so it acts at random.
+## Fix: Train from the Train menu (or play a scene with an RLAcademy), or set the behavior's Mode to Inference or
+## Heuristic to play.
 const RANDOM_WITHOUT_TRAINING := &"agent.random_without_training"
 
 static var STEP_PENALTY := RLRewardSource.new(RLStd.Rewards.STEP_PENALTY)

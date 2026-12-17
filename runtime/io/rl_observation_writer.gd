@@ -12,10 +12,22 @@ extends RefCounted
 
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
+## Error: An observation got a value it cannot hold: the wrong number of values for its key, or a type it cannot
+## observe.
+## Fix: Write a value that matches the key: a float for a scalar key, a Vector2 for a vector2 key, and so on, and as
+## many values as the key's size.
 const BAD_VALUE := &"observation.bad_value"
+## Error: An observation key's range is empty: its low is not below its high.
+## Fix: Give the observation key a low below its high.
 const BAD_RANGE := &"observation.bad_range"
+## Error: A node registered as a sensor has no method to write observations.
+## Fix: Make the node extend RLSensor, RLSensor2D or RLSensor3D, or remove it from the agent's sensors.
 const NOT_A_SENSOR := &"observation.not_a_sensor"
+## Error: A sensor wrote a different number of value names than values.
+## Fix: Write one name per value from the sensor, or none.
 const BAD_SCALED := &"observation.bad_scaled"
+## Error: A sensor's tensor name is not lowercase snake_case segments split by '/'.
+## Fix: Rename the tensor, for example 'rays/hit_distance'.
 const BAD_TENSOR_NAME := &"observation.bad_tensor_name"
 
 var values := PackedFloat32Array()

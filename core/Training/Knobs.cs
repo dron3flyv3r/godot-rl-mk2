@@ -119,10 +119,18 @@ public sealed class KnobControl<T> : KnobControl where T : unmanaged, IComparabl
 /// </summary>
 public sealed class KnobSet : IStateful
 {
-    public static readonly DiagnosticCode Missing = new("knob.missing");
-    public static readonly DiagnosticCode SetDuringUpdate = new("knob.set_during_update");
-    public static readonly DiagnosticCode NotOffered = new("training.knob_not_offered");
-    public static readonly DiagnosticCode Duplicate = new("knob.duplicate");
+    public static readonly DiagnosticCode Missing = new("knob.missing", Severity.Error,
+        "A training knob was asked for where none is declared.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode SetDuringUpdate = new("knob.set_during_update", Severity.Error,
+        "A training knob was changed during an update.",
+        "Change knobs between updates, for example in a module's update callback (in code that extends GodotRL).");
+    public static readonly DiagnosticCode NotOffered = new("training.knob_not_offered", Severity.Error,
+        "A module asked to steer a training setting the algorithm does not have.",
+        "Use the module with an algorithm that offers that setting, or remove the module.");
+    public static readonly DiagnosticCode Duplicate = new("knob.duplicate", Severity.Error,
+        "A training knob is declared twice.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     readonly List<KnobControl> _controls = new();
 

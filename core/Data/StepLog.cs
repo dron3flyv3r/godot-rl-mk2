@@ -59,7 +59,9 @@ public sealed class DecisionBatch
 /// </summary>
 public sealed class StepLog : IStateful
 {
-    public static readonly DiagnosticCode BadState = new("steps.bad_log");
+    public static readonly DiagnosticCode BadState = new("steps.bad_log", Severity.Error,
+        "A saved step log is inconsistent.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     enum RowState : byte { Open, Closed, Dropped }
 

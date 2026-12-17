@@ -38,7 +38,9 @@ public sealed record NetworkTemplate(
     LayerSettings? Memory,
     Sharing Sharing)
 {
-    public static readonly DiagnosticCode BadTemplate = new("network.bad_template");
+    public static readonly DiagnosticCode BadTemplate = new("network.bad_template", Severity.Error,
+        "A network template names layer settings no layer type takes.",
+        "Use settings of an installed layer type.");
 
     public static NetworkTemplate Mlp(int[] hidden, OpKind activation, Sharing sharing = Sharing.Separate)
     {

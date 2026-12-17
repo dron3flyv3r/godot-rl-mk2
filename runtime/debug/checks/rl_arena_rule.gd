@@ -3,6 +3,8 @@ class_name RLArenaRule
 extends RLSceneCheckRule
 ## One passed line for a scene that fills arenas with copies (RLArenaCopies): how many agents train in how many arenas.
 
+## Info: The scene check counted the agents and the arenas they sit in.
+## Fix: Nothing to fix: it is a summary line.
 const SUMMARY := &"scene_check.arenas"
 
 var _seen := {}

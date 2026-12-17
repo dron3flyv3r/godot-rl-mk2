@@ -7,7 +7,12 @@ extends RefCounted
 const DebugMessages := preload("res://addons/godot_rl/runtime/debug/debug_messages.gd")
 
 const PREFIX := "godot_rl"
+## Warning: The editor or game got a message no message class answers to; usually the two run different plugin versions.
+## Fix: Build the C# project and restart the game, so the game and the editor run the same plugin.
 const UNKNOWN_MESSAGE := &"debug.unknown_message"
+## Warning: The editor got a message from the game whose data does not fit; usually the game runs another plugin
+## version.
+## Fix: Build the C# project and restart the game, so the game and the editor run the same plugin.
 const BAD_MESSAGE := &"debug.bad_message"
 
 signal received(message: RLDebugMessage)

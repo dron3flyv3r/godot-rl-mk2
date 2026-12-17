@@ -5,7 +5,12 @@ extends RLSceneCheckRule
 ## outside it is a warning (the policy sees it clamped), counted over the check's steps; a value that is not finite
 ## is an error.
 
+## Warning: An observation went outside the range its key declares; the policy sees it clamped to the range.
+## Fix: Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the
+## value into the range before adding it.
 const OUT_OF_RANGE := &"observation.out_of_range"
+## Error: An observation is infinite or NaN (not a number).
+## Fix: Guard the computation behind the value: a division by zero or a missing node gives infinity or NaN.
 const NOT_FINITE := &"observation.not_finite"
 
 ## "agent path:value name" -> [times outside, last value, low, high, value name]

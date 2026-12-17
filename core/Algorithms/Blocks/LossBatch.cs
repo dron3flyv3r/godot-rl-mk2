@@ -24,7 +24,9 @@ namespace GodotRL.Algorithms;
 /// </summary>
 public sealed class LossBatch
 {
-    public static readonly DiagnosticCode UnknownValue = new("algorithm.unknown_loss_value");
+    public static readonly DiagnosticCode UnknownValue = new("algorithm.unknown_loss_value", Severity.Error,
+        "A loss term reads a loss value no part provides.",
+        "Provide the value in the algorithm's setup, or remove the term (in code that extends GodotRL).");
 
     readonly AlgorithmHost _host;
     readonly Tensor?[] _matrices;

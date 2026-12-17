@@ -17,6 +17,9 @@ extends RefCounted
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const CACHE := &"_rl_params"
 const ENVIRONMENT_DRAW := &"_rl_params_draw"
+## Error: A curriculum drew a value with the wrong number of values for a parameter; the parameter keeps its declared
+## value.
+## Fix: Check the lesson's value for that parameter: it must match the parameter's type.
 const BAD_DRAW := &"params.bad_draw"
 
 

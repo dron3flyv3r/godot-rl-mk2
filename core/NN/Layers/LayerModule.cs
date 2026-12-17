@@ -7,7 +7,9 @@ namespace GodotRL.NN.Layers;
 /// <summary>A layer written as a module; constructor <c>(TSettings settings, ShapeList inputs)</c>.</summary>
 public abstract class LayerModule<TSettings>(TSettings settings) : TensorModule where TSettings : LayerSettings
 {
-    public static readonly DiagnosticCode BadInput = new("layer.bad_input");
+    public static readonly DiagnosticCode BadInput = new("layer.bad_input", Severity.Error,
+        "A network layer got inputs of a shape it does not take.",
+        "Check the network: the layer's input must have the shape it expects (the message says which).");
 
     public TSettings Settings { get; } = settings;
 

@@ -13,16 +13,32 @@ namespace GodotRL.Config;
 
 public static class ConfigCodes
 {
-    public static readonly DiagnosticCode OutOfRange = new("config.out_of_range");
-    public static readonly DiagnosticCode UnknownKey = new("config.unknown_key");
-    public static readonly DiagnosticCode BadValue = new("config.bad_value");
-    public static readonly DiagnosticCode Deprecated = new("config.deprecated");
-    public static readonly DiagnosticCode NullEntry = new("config.null_entry");
-    public static readonly DiagnosticCode CrossField = new("config.cross_field");
+    public static readonly DiagnosticCode OutOfRange = new("config.out_of_range", Severity.Error,
+        "An algorithm setting is outside its allowed range.",
+        "Set it inside the range the message gives.");
+    public static readonly DiagnosticCode UnknownKey = new("config.unknown_key", Severity.Warning,
+        "A saved config names a setting the algorithm does not have; it is ignored.",
+        "Nothing to fix if you renamed or removed the setting; save the config again to drop it.");
+    public static readonly DiagnosticCode BadValue = new("config.bad_value", Severity.Error,
+        "An algorithm setting has a value it cannot take (empty, not a number, or not one of its options).",
+        "Set the setting in the algorithm's Inspector to a valid value.");
+    public static readonly DiagnosticCode Deprecated = new("config.deprecated", Severity.Warning,
+        "An algorithm setting is deprecated.",
+        "Use the setting the message names instead.");
+    public static readonly DiagnosticCode NullEntry = new("config.null_entry", Severity.Error,
+        "A list in the algorithm config (transforms or loss terms) has an empty entry.",
+        "Fill the entry or remove it.");
+    public static readonly DiagnosticCode CrossField = new("config.cross_field", Severity.Error,
+        "Two algorithm settings do not fit together (for example a buffer smaller than one batch).",
+        "Change one of the two settings the message names.");
     /// <summary>A public settable property with neither <c>[Hyper]</c> nor <c>[CodeOnly]</c>.</summary>
-    public static readonly DiagnosticCode UndeclaredProperty = new("config.undeclared_property");
+    public static readonly DiagnosticCode UndeclaredProperty = new("config.undeclared_property", Severity.Error,
+        "A config has a settable property that is neither [Hyper] nor [CodeOnly].",
+        "Mark the property [Hyper] (shown and saved) or [CodeOnly] (in code that extends GodotRL).");
     /// <summary>A <c>[Hyper]</c> on a type that is neither a value nor a config part.</summary>
-    public static readonly DiagnosticCode BadHyperType = new("config.bad_hyper_type");
+    public static readonly DiagnosticCode BadHyperType = new("config.bad_hyper_type", Severity.Error,
+        "A config property marked [Hyper] has a type the Inspector cannot show.",
+        "Use a number, bool, enum, Schedule or config part for [Hyper] properties (in code that extends GodotRL).");
 }
 
 /// <summary>What a <c>[Hyper]</c> property holds; decides its JSON form, its checks and its Inspector field.</summary>

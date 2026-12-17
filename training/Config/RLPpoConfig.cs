@@ -29,14 +29,14 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     /// <summary>Ratio clip.</summary>
     [Export(PropertyHint.Range, "0,1,0.001")] public double ClipRange { get; set; } = 0.2;
     /// <summary>Value loss weight.</summary>
-    [Export] public float ValueCoef { get; set; } = 0.5f;
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public float ValueCoef { get; set; } = 0.5f;
     /// <summary>Entropy bonus.</summary>
-    [Export] public double EntropyCoef { get; set; } = 0.0;
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public double EntropyCoef { get; set; } = 0.0;
     /// <summary>Turns Target Kl on; off leaves it unset.</summary>
     [ExportGroup("Optional")]
     [Export] public bool UseTargetKl { get; set; }
     /// <summary>Stop the update's epochs at 1.5 × this KL.</summary>
-    [Export] public float TargetKl { get; set; } = 0f;
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public float TargetKl { get; set; } = 0f;
     /// <summary>Networks with memory train on chunks of this many consecutive steps of one agent.</summary>
     [ExportGroup("Memory")]
     [Export(PropertyHint.Range, "1,256,1,or_greater")] public int SequenceLength { get; set; } = 16;

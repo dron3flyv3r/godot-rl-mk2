@@ -21,7 +21,7 @@ public partial class RLAdamConfig : RLOptimizerConfig
     /// <summary>Decay of the squared gradient's running mean; below 1.</summary>
     [Export(PropertyHint.Range, "0,0.99999,0.0001")] public float Beta2 { get; set; } = 0.999f;
     /// <summary>Added to the square root of the second moment; keeps steps finite.</summary>
-    [Export] public float Epsilon { get; set; } = 1E-08f;
+    [Export(PropertyHint.Range, "0,1,1e-08,or_greater,hide_control")] public float Epsilon { get; set; } = 1E-08f;
     /// <summary>How Learning Rate changes over the run; empty keeps it constant.</summary>
     [ExportGroup("Schedules")]
     [Export] public RLSchedule? LearningRateSchedule { get; set; }

@@ -19,6 +19,7 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
 {
     internal const string PluginFolder = "addons/godot_rl/training/Config";
     internal const string ProjectFolder = "godot_rl_generated/configs";
+    const double StepWithoutRange = 0.0001;
 
     public static readonly DiagnosticCode NameCollision = new("codegen.name_collision", Severity.Error,
         "Two settings of a config would get the same Inspector name.",
@@ -190,7 +191,7 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         }
         b.Append("    /// <summary>").Append(Xml(help)).Append("</summary>\n");
         AppendGroup(b, opensGroup);
-        b.Append("    ").Append(ExportAttribute(e)).Append(" public ").Append(ExportType(e)).Append(' ').Append(export.Name)
+        b.Append("    ").Append(ExportAttribute(export)).Append(" public ").Append(ExportType(e)).Append(' ').Append(export.Name)
             .Append(" { get; set; } = ").Append(DefaultLiteral(export)).Append(";\n");
     }
 
@@ -253,18 +254,53 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         _ => "double",
     };
 
-    static string ExportAttribute(HyperEntry e)
+    static string ExportAttribute(Export export)
     {
-        var a = e.Attribute;
+        var e = export.Entry;
         if (e.Kind is HyperKind.Bool or HyperKind.Enum) return "[Export]";
-        bool hasMax = double.IsFinite(a.Max);
-        double high = hasMax ? a.Max : a.SoftMax;
-        if (!double.IsFinite(a.Min) || !double.IsFinite(high)) return "[Export]";
-        bool whole = e.Kind is HyperKind.Int or HyperKind.Long;
-        var parts = new List<string> { Number(a.Min), Number(high), whole ? "1" : Number(StepFor(a.Min, high, a.Log)) };
-        if (!hasMax) parts.Add("or_greater");
-        if (a.Log) parts.Add("exp");
+        return e.Kind is HyperKind.Int or HyperKind.Long ? WholeExport(e.Attribute) : FractionExport(e.Attribute, export.Schedule?.Start ?? e.Default ?? 0);
+    }
+
+    static string WholeExport(HyperAttribute a)
+    {
+        double high = HighEnd(a);
+        return double.IsFinite(a.Min) && double.IsFinite(high) ? RangeExport(a, a.Min, high, 1) : "[Export]";
+    }
+
+    /// <summary>
+    /// Godot rounds what it shows and takes to the export's step (0.001 without one), so every fraction gets a step its
+    /// default fits. An end the setting does not limit is open, and the slider is left out: it has no range to show.
+    /// </summary>
+    static string FractionExport(HyperAttribute a, object shown)
+    {
+        double high = HighEnd(a);
+        if (double.IsFinite(a.Min) && double.IsFinite(high))
+            return RangeExport(a, a.Min, high, Math.Min(StepFor(a.Min, high, a.Log), LastDigitOf(shown)));
+        double step = Math.Min(StepWithoutRange, LastDigitOf(shown));
+        double low = double.IsFinite(a.Min) ? a.Min : double.IsFinite(high) ? high - 1 : 0;
+        return RangeExport(a, low, double.IsFinite(high) ? high : low + 1, step, hasSlider: false);
+    }
+
+    static double HighEnd(HyperAttribute a) => double.IsFinite(a.Max) ? a.Max : a.SoftMax;
+
+    static string RangeExport(HyperAttribute a, double low, double high, double step, bool hasSlider = true)
+    {
+        var parts = new List<string> { Number(low), Number(high), Number(step) };
+        if (!double.IsFinite(a.Min)) parts.Add("or_less");
+        if (!double.IsFinite(a.Max)) parts.Add("or_greater");
+        if (!hasSlider) parts.Add("hide_control");
+        else if (a.Log) parts.Add("exp");
         return $"[Export(PropertyHint.Range, \"{string.Join(",", parts)}\")]";
+    }
+
+    /// <summary>The place of the last digit <paramref name="number"/> is written with: 0.00001 for 0.00012.</summary>
+    static double LastDigitOf(object number)
+    {
+        string[] written = Convert.ToString(number, CultureInfo.InvariantCulture)!.Split('E');
+        int point = written[0].IndexOf('.');
+        int decimals = point < 0 ? 0 : written[0].Length - point - 1;
+        int exponent = written.Length > 1 ? int.Parse(written[1], CultureInfo.InvariantCulture) : 0;
+        return Math.Pow(10, exponent - decimals);
     }
 
     /// <summary>

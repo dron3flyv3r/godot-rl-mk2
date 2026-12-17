@@ -156,7 +156,51 @@ lacks the lines that build the training core as a library of its own. Add them a
 [Getting started](01-getting-started.md#before-you-start) and build again. Build again after every update of the
 plugin: **Train** uses the C# code as it was last built.
 
-### 7. Look up a code
+### 7. When Godot asks for a restart after a build
+
+After every build, Godot unloads your old C# code and loads the new code. If something still holds the old code, the
+Output panel says `Failed to unload assemblies`, then `Giving up on assembly reloading`, and the new code only runs after
+you restart the editor.
+
+The usual cause is an editor tool of your own (a C# class with `[Tool]`) that subscribes to a **static .NET event**, such
+as those of `AppDomain`. The event lives as long as the editor, so it holds your code until you unsubscribe. Events you
+declare in your own classes are fine.
+
+Subscribe through `AssemblyUnload` (namespace `GodotRL.Discovery`) instead. It unsubscribes right before the unload:
+
+<!-- snippet: troubleshooting.unload_subscribe -->
+```csharp
+public static class CrashNotes
+{
+    static readonly List<string> Notes = [];
+
+    public static void Start() => AssemblyUnload.Subscribe<UnhandledExceptionEventHandler>(OnCrash,
+        add: handler => AppDomain.CurrentDomain.UnhandledException += handler,
+        remove: handler => AppDomain.CurrentDomain.UnhandledException -= handler);
+
+    static void OnCrash(object sender, UnhandledExceptionEventArgs e) => Notes.Add(e.ExceptionObject.ToString()!);
+}
+```
+<!-- /snippet -->
+
+A running timer or thread holds your code too. Give `AssemblyUnload.Run` what stops it:
+
+<!-- snippet: troubleshooting.unload_run -->
+```csharp
+public static void StartTimer()
+{
+    var timer = new Timer(_ => Interlocked.Increment(ref _ticks), null, dueTime: 0, period: 1000);
+    AssemblyUnload.Run(timer.Dispose);
+}
+```
+<!-- /snippet -->
+
+Both return an `IDisposable` that does the cleanup earlier when you dispose it. In a `[Tool]` node, keep it and dispose it
+in `_ExitTree()`: until then the event keeps the node in memory.
+
+Restart the editor once after you fix such a tool: the open editor still holds the old code.
+
+### 8. Look up a code
 
 Search the list below for the code in square brackets. Codes are grouped by their first part: `agent` codes are about
 agents, `observation` codes about what they see, and so on. Some areas, such as `algorithm`, `catalog` or `steps`,

@@ -29,7 +29,7 @@ public partial class RLSacConfig : RLAlgorithmConfig
     /// <summary>Turns Target Entropy on; off leaves it unset.</summary>
     [Export] public bool UseTargetEntropy { get; set; }
     /// <summary>The policy entropy α is tuned toward.</summary>
-    [Export] public float TargetEntropy { get; set; } = 0f;
+    [Export(PropertyHint.Range, "-1,0,0.0001,or_less,or_greater,hide_control")] public float TargetEntropy { get; set; } = 0f;
     /// <summary>Steps the replay buffer holds; the oldest are overwritten.</summary>
     [ExportGroup("Replay")]
     [Export(PropertyHint.Range, "1,10000000,1,or_greater")] public int Capacity { get; set; } = 1000000;

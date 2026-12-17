@@ -21,9 +21,9 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     /// <summary>GAE lambda; 1 gives n-step returns.</summary>
     [Export(PropertyHint.Range, "0,1,0.001")] public float Lambda { get; set; } = 1f;
     /// <summary>Value loss weight.</summary>
-    [Export] public float ValueCoef { get; set; } = 0.5f;
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public float ValueCoef { get; set; } = 0.5f;
     /// <summary>Entropy bonus.</summary>
-    [Export] public double EntropyCoef { get; set; } = 0.0;
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public double EntropyCoef { get; set; } = 0.0;
     /// <summary>Standardize the rollout's advantages before the policy loss.</summary>
     [Export] public bool NormalizeAdvantages { get; set; } = false;
     /// <summary>Networks with memory train on chunks of this many consecutive steps of one agent.</summary>

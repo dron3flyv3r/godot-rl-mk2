@@ -159,8 +159,8 @@ Update** 64, **Gradient Steps** 64 (learning passes per update), **Tau** 0.005 (
 
 ### 4. Set the optimizer
 
-The **Optimizer** group is how the network learns from an update. The only kind today is **RLAdamConfig**. Its
-settings:
+The **Optimizer** group is how the network learns from an update. The only kind today is **RLAdamConfig**. Click its
+row to open its settings:
 
 | Inspector label | Default (PPO) | What it does |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ settings:
 | **Beta 1**, **Beta 2**, **Epsilon** | 0.9, 0.999, 0.00001 | Adam's inner workings. Leave them. |
 | **Learning Rate Schedule** | **RLLinearSchedule**, **End Factor** 0 | Lowers the learning rate in a straight line, down to **End Factor** times its value at **Total Steps**. Empty keeps it constant. |
 
-![The settings of an RLPpoConfig: Rollout, and Optimizer with an RLAdamConfig and its learning rate schedule (shown for a sample scene)](images/06-algorithm-inspector.png)
+![The Optimizer group of an RLPpoConfig: the RLAdamConfig row is open and shows its settings, and the Learning Rate Schedule row is open inside it (shown for a sample scene)](images/06-algorithm-inspector.png)
 
 The Live page shows the rate as `0.0003 → 0`. A schedule runs over **Total Steps**, so a run that stops early at its
 reward goal ends with the rate not fully lowered. PPO's **Clip Range Schedule** and **Entropy Coef Schedule** work the

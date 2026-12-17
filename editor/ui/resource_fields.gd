@@ -27,8 +27,6 @@ var accepts := Callable()
 ## (property info: Dictionary, value, set_value: Callable) -> Control: a widget of the owner's own for a setting, or null
 ## for the usual one. `set_value` takes the setting's new value.
 var custom_widget := Callable()
-## False leaves the export groups' headings out (the Inspector's own group header is already above the rows).
-var show_headings := true
 var resource: Resource
 
 ## property -> widget (a Control, or the first of an HBox of axes)
@@ -71,7 +69,7 @@ func bind(resource_: Resource) -> void:
 		elif info["usage"] & PROPERTY_USAGE_CATEGORY or not String(info["name"]).begins_with(prefix):
 			heading = ""
 			prefix = ""
-		if _is_shown(info) and _add_row(info, heading if show_headings else ""):
+		if _is_shown(info) and _add_row(info, heading):
 			heading = ""
 
 

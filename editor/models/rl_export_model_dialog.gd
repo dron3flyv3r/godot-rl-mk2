@@ -17,6 +17,8 @@ const ModelUsers := preload("res://addons/godot_rl/editor/common/model_users.gd"
 const ModelFacts := preload("res://addons/godot_rl/editor/common/model_facts.gd")
 const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
+const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
@@ -394,10 +396,11 @@ func _run_summary() -> String:
 	var progress: RLRunProgress = run.section(RLRunProgress)
 	var description: RLRunDescription = run.section(RLRunDescription)
 	var parts := PackedStringArray([run.behavior, run.run_name])
-	if not description.started.is_empty():
-		parts.append(description.started.left(16).replace("T", " "))
+	var started := RunText.local_time(description.started)
+	if not started.is_empty():
+		parts.append(started)
 	parts.append("%s steps" % NumberText.grouped(progress.steps))
-	parts.append(RunFolder.RunStatus.keys()[run.status].to_lower())
+	parts.append(FinishWords.of_run(run))
 	return " · ".join(parts)
 
 

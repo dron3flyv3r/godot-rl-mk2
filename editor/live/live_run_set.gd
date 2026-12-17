@@ -6,18 +6,24 @@ extends "res://addons/godot_rl/editor/runs/run_set.gd"
 
 var _live: RunEntry
 var _folder := ""
+var _library: RunLibrary
 
 
-## Shows the run in `folder` (absolute) alone; nothing when there is none yet or the folder holds no run.
-func follow(folder: String) -> void:
+## Shows the run in `folder` (absolute) alone, with the name and colour `library` gives it; nothing when there is none
+## yet or the folder holds no run.
+func follow(folder: String, library: RunLibrary) -> void:
+	_library = library
 	if folder == _folder and _live != null:
+		if _follow_library():
+			shown_changed.emit()
 		return
 	var run: RunFolder = RunFolder.open(folder) if not folder.is_empty() else null
 	if run == null and _live == null:
 		_folder = folder
 		return
 	_folder = folder
-	_live = RunEntry.new(run, 0) if run != null else null
+	_live = RunEntry.new(run, library.color_index_of_folder(folder)) if run != null else null
+	_follow_library()
 	entries.assign([_live] if _live != null else [])
 	selected = _live
 	focus_behavior = run.behavior if run != null else ""
@@ -35,7 +41,22 @@ func shown_entries() -> Array[RunEntry]:
 ## Reads the run's new points; looks for the run's files again while there are none.
 func poll() -> void:
 	if _live == null:
-		follow(_folder)
+		follow(_folder, _library)
 		return
 	if _live.poll() > 0:
 		points_arrived.emit()
+
+
+## Gives the live run the colour and list name the library has for it (they change when the library first reads the
+## run); true when they changed.
+func _follow_library() -> bool:
+	if _live == null:
+		return false
+	var known := _library.run_at(_folder)
+	var name := known.short_name if known != null else _live.run.short_name
+	var color_index := _library.color_index_of_folder(_folder)
+	if _live.color_index == color_index and _live.run.short_name == name:
+		return false
+	_live.color_index = color_index
+	_live.run.short_name = name
+	return true

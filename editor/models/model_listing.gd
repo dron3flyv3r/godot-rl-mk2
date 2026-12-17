@@ -54,8 +54,7 @@ func _read_runs(runs: RunLibrary) -> void:
 	var copies := {}
 	for entry in project:
 		copies[FileAccess.get_md5(entry.path)] = true
-	for i in runs.runs.size():
-		var run: RunFolder = runs.runs[i]
+	for run in runs.runs:
 		for model in run.models():
 			if not model.kind.is_listed_from_runs() or copies.has(FileAccess.get_md5(model.path)):
 				continue
@@ -63,11 +62,11 @@ func _read_runs(runs: RunLibrary) -> void:
 			entry.source = ModelEntry.Source.RUN
 			entry.path = model.path
 			entry.title = "%s · %s" % [run.run_name, model.kind.short_name()]
-			entry.list_title = run.short_name
-			entry.tooltip = "%s\n%s" % [entry.title, model.path]
+			entry.list_title = "%s · %s" % [run.short_name, run.behavior]
+			entry.tooltip = "%s\n%s\n%s" % [entry.title, run.behavior, model.path]
 			entry.location = runs.display_path(run)
 			entry.detail = model.kind.list_detail(run, model)
 			entry.run = run
-			entry.run_index = i
+			entry.color_index = runs.color_index_of(run)
 			entry.run_model = model
 			from_runs.append(entry)

@@ -13,6 +13,7 @@ const ParamValueWidgets := preload("res://addons/godot_rl/training/Curriculum/in
 const ADD_PROMPT := "Add parameter…"
 const KIND_PREFIX := "RLParam"
 const REMOVE_TIP := "Remove this parameter from the lesson"
+const REMOVE_ICON := &"Remove"
 
 ## (lesson: RLLesson, property: StringName, value) -> void: how a change is applied (undoable).
 var apply := Callable()
@@ -87,8 +88,7 @@ func _row_for(param: StringName, value: RLParamValue) -> Control:
 	var remove := Button.new()
 	remove.name = &"Remove"
 	remove.flat = true
-	remove.icon = RLTheme.icon(self, &"Remove") if is_inside_tree() and RLTheme.has_icon(self, &"Remove") else null
-	remove.text = "" if remove.icon != null else "✕"
+	remove.theme_changed.connect(func() -> void: remove.icon = RLTheme.icon(remove, REMOVE_ICON))
 	remove.tooltip_text = REMOVE_TIP
 	remove.pressed.connect(func() -> void: _remove(param))
 	header.add_child(remove)

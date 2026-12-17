@@ -2,18 +2,23 @@
 extends RefCounted
 ## What the run bar's status chip says for the launcher's state: idle says nothing, a scene check or a training run says
 ## what runs and how far it got, a finished run its best reward and whether a model was saved, a problem why it stopped.
-## A line is a head (what runs: "Training · reach_discrete") and its figures (how far: "lesson 2/4 · 4.2k sps · 41 %"),
-## so the chip can shorten the head and keep every figure. tooltip() holds the whole story. Preloaded, no class_name.
+## A line is a head (what runs: "reach_discrete", or "Paused · reach_discrete") and its figures (how far: "lesson 2/4 ·
+## 4.2k sps · 41 %"), so the chip can shorten the head and keep every figure. A training run's head is its behavior alone,
+## since the chip's icon and fill already say it trains. tooltip() holds the whole story, in words ("Training ·
+## reach_discrete", "model saved"). Preloaded, no class_name.
 
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
+const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 
 const SEPARATOR := " · "
 ## A problem longer than this is cut in the chip (the tooltip keeps it all).
 const PROBLEM_CHARS := 48
+const STARTING := "Starting"
+const MODEL_SAVED := "model saved"
 
 
 ## The whole line: the head, then the figures.
@@ -37,7 +42,7 @@ static func head(launcher: LauncherStatus) -> String:
 	return ""
 
 
-## How far a training run got (lesson, steps per second, share done); empty in the other states.
+## How far a training run got (lesson, steps per second while it is not paused, share done); empty in the other states.
 static func figures(launcher: LauncherStatus) -> String:
 	if launcher.state != LauncherStatus.LauncherState.TRAINING or _sessions(launcher).is_empty():
 		return ""
@@ -45,7 +50,7 @@ static func figures(launcher: LauncherStatus) -> String:
 	var parts := PackedStringArray()
 	if progress.lessons > 1 and progress.lesson != null:
 		parts.append("lesson %d/%d" % [int(progress.lesson) + 1, progress.lessons])
-	if progress.steps_per_second != null:
+	if progress.steps_per_second != null and not launcher.paused:
 		parts.append("%s sps" % ChartMath.steps_label(float(progress.steps_per_second)))
 	var done: Variant = progress.fraction_done()
 	if done != null:
@@ -53,10 +58,11 @@ static func figures(launcher: LauncherStatus) -> String:
 	return SEPARATOR.join(parts)
 
 
-## The chip's whole line first (the chip itself may end its head in an ellipsis), then the launch and what went wrong.
+## The chip's whole line in words first (the chip itself may end its head in an ellipsis), then the launch and what went
+## wrong.
 static func tooltip(launcher: LauncherStatus) -> String:
 	var lines := PackedStringArray()
-	var line := text(launcher)
+	var line := _joined(_spelled_out_head(launcher), figures(launcher))
 	if not line.is_empty():
 		lines.append(line)
 	if launcher.request != null:
@@ -89,13 +95,33 @@ static func _sessions(launcher: LauncherStatus) -> Array:
 	return launcher.status.sessions if launcher.status != null else []
 
 
+## The head with every word the chip leaves to its icon: "Training · reach_discrete", "Finished · best 1.31 · model saved".
+static func _spelled_out_head(launcher: LauncherStatus) -> String:
+	match launcher.state:
+		LauncherStatus.LauncherState.TRAINING:
+			return _joined(ActiveWords.of(launcher.paused), _behaviors(launcher))
+		LauncherStatus.LauncherState.FINISHED:
+			return _joined(_finished(launcher), MODEL_SAVED if _saved_a_model(launcher) else "")
+	return head(launcher)
+
+
+## The behavior that trains ("reach_discrete +1" with others); "Paused · " before it while the game is paused.
 static func _training_head(launcher: LauncherStatus) -> String:
+	if _sessions(launcher).is_empty():
+		return STARTING
+	return _joined(ActiveWords.PAUSED, _behaviors(launcher)) if launcher.paused else _behaviors(launcher)
+
+
+static func _behaviors(launcher: LauncherStatus) -> String:
 	var sessions := _sessions(launcher)
 	if sessions.is_empty():
-		return "Training" + SEPARATOR + "starting"
+		return STARTING.to_lower()
 	var first: SessionStatus = sessions[0]
-	var behavior := first.behavior if sessions.size() == 1 else "%s +%d" % [first.behavior, sessions.size() - 1]
-	return "Training" + SEPARATOR + behavior
+	return first.behavior if sessions.size() == 1 else "%s +%d" % [first.behavior, sessions.size() - 1]
+
+
+static func _saved_a_model(launcher: LauncherStatus) -> bool:
+	return launcher.request != null and launcher.request.mode.writes_run() and not launcher.request.mode.is_check()
 
 
 static func _finished(launcher: LauncherStatus) -> String:
@@ -105,8 +131,6 @@ static func _finished(launcher: LauncherStatus) -> String:
 	var best: Variant = _best_reward(launcher)
 	if best != null:
 		parts.append("best %s" % ChartMath.value_label(float(best)))
-	if launcher.request != null and launcher.request.mode.writes_run():
-		parts.append("model saved")
 	return SEPARATOR.join(parts)
 
 

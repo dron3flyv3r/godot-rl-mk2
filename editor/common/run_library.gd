@@ -3,9 +3,12 @@ extends RefCounted
 ## Every run under the runs folders it knows (one timestamped folder per run, one folder per behavior inside, as the
 ## Academy writes them), for the runs list: newest first, grouped by scene and behavior, and the latest run of a scene
 ## (what "resume the last run" continues). It starts with one folder and follows every other folder a run is written
-## to (follow(), for an Academy whose Runs Folder is set elsewhere). refresh() scans again. Preloaded, no class_name.
+## to (follow(), for an Academy whose Runs Folder is set elsewhere). refresh() scans again. It names the runs as a list
+## shows them (short, and told apart over the whole library) and gives each run its colour, the same on every page that
+## shows it: by the order the runs started, oldest first. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RunNames := preload("res://addons/godot_rl/editor/common/run_names.gd")
 
 const USER_FOLDER := "user://"
 
@@ -15,6 +18,9 @@ var root := ""
 var roots := PackedStringArray()
 ## Every behavior run found, newest run first.
 var runs: Array[RunFolder] = []
+
+## Behavior folder -> the run's colour index (RLTheme.run).
+var _color_indices: Dictionary[String, int] = {}
 
 
 func _init(root_: String) -> void:
@@ -62,6 +68,51 @@ func refresh() -> void:
 			var run: RunFolder = RunFolder.open(run_folder.path_join(behavior))
 			if run != null:
 				runs.append(run)
+	_name_runs()
+	_color_indices.clear()
+	for i in runs.size():
+		_color_indices[runs[i].path] = runs.size() - 1 - i
+
+
+## Scans again when a session reports a behavior folder (absolute) that is not read yet; true when it did.
+func catch_up(folders: PackedStringArray) -> bool:
+	var unknown := false
+	for folder in folders:
+		if not folder.is_empty() and not _color_indices.has(folder):
+			follow(folder)
+			unknown = true
+	if unknown:
+		refresh()
+	return unknown
+
+
+## The run read from the behavior folder `folder` (absolute), or null.
+func run_at(folder: String) -> RunFolder:
+	for run in runs:
+		if run.path == folder:
+			return run
+	return null
+
+
+## Which run colour (RLTheme.run) `run` has: its place among the runs by the order they started, oldest first, so a new
+## run leaves the colours of the others as they are.
+func color_index_of(run: RunFolder) -> int:
+	return color_index_of_folder(run.path)
+
+
+## The colour index of the run in the behavior folder `folder` (absolute); a run not read yet (it has no run.json yet)
+## started after every run read, so it has the next colour.
+func color_index_of_folder(folder: String) -> int:
+	return _color_indices.get(folder, runs.size())
+
+
+func _name_runs() -> void:
+	var names := PackedStringArray()
+	for run in runs:
+		names.append(run.run_name)
+	var shown := RunNames.shorten_all(names)
+	for run in runs:
+		run.short_name = shown[run.run_name]
 
 
 ## The run's folder as the runs folder it is in and the path below it ("user://runs/20261216_231843/behavior"); the

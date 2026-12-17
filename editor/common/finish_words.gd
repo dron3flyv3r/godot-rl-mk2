@@ -1,21 +1,34 @@
 @tool
 extends RefCounted
 ## The one place the editor words how a training run ended: "Finished", "Goal reached", "Stopped" (the user stopped it),
-## "Failed"... per session (the Live page) and for a whole launch (the run bar's chip). Preloaded, no class_name.
+## "Failed"... per session (the Live page), for a whole launch (the run bar's chip) and for a run folder (the Runs page,
+## the Export dialog). Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 
 const FINISHED := "Finished"
 const STOPPED := "Stopped"
+const FAILED := "Failed"
 
 const WORDS := {
 	SessionStatus.FinishKind.COMPLETED: FINISHED,
 	SessionStatus.FinishKind.STOP_CONDITION: "Goal reached",
 	SessionStatus.FinishKind.STOPPED_BY_USER: STOPPED,
-	SessionStatus.FinishKind.FAILED: "Failed",
+	SessionStatus.FinishKind.FAILED: FAILED,
 	SessionStatus.FinishKind.DIVERGED: "Diverged",
 	SessionStatus.FinishKind.PREFLIGHT_FAILED: "Preflight failed",
+}
+
+
+## How a run folder's run.json says it ended, when it does not say why.
+const STATUS_WORDS := {
+	RunFolder.RunStatus.RUNNING: ActiveWords.TRAINING,
+	RunFolder.RunStatus.FINISHED: FINISHED,
+	RunFolder.RunStatus.STOPPED: STOPPED,
+	RunFolder.RunStatus.FAILED: FAILED,
 }
 
 
@@ -34,3 +47,8 @@ static func of_launch(launcher: LauncherStatus) -> String:
 		if of_session(session) != word:
 			return FINISHED
 	return word
+
+
+## How the run of a run folder ended: why it ended as run.json records it ("Goal reached"), else its status.
+static func of_run(run: RunFolder) -> String:
+	return WORDS[run.finish_reason] if run.finish_reason != null else STATUS_WORDS[run.status]

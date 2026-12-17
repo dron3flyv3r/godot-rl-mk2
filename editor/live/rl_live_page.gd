@@ -108,7 +108,8 @@ func choose(behavior: String) -> void:
 func refresh() -> void:
 	var runs := _runs()
 	var run := _chosen(runs)
-	list.set_runs(runs, selected)
+	_context.runs.catch_up(_folders(runs))
+	list.set_runs(runs, selected, _context.runs)
 	empty.visible = run == null
 	_body.visible = run != null
 	if run == null:
@@ -195,6 +196,13 @@ func _runs() -> Array[LiveRun]:
 	for session in launcher.status.sessions:
 		runs.append(LiveRun.new(session, launcher.status, launcher.paused))
 	return runs
+
+
+static func _folders(runs: Array[LiveRun]) -> PackedStringArray:
+	var folders := PackedStringArray()
+	for run in runs:
+		folders.append(run.folder())
+	return folders
 
 
 ## The run of the chosen behavior, else the first (which then becomes the chosen one).

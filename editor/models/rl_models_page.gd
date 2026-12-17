@@ -228,7 +228,7 @@ func _fill(list: VBoxContainer, entries: Array[ModelEntry]) -> void:
 		row.tooltip_text = entry.tooltip
 		row.set_meta(&"path", entry.path)
 		if not entry.is_in_project():
-			row.show_run_colour(entry.run_index)
+			row.show_run_colour(entry.color_index)
 		row.pressed.connect(func() -> void: select(entry))
 		rows.append(row)
 	_project_header.visible = not listing.project.is_empty()

@@ -1,7 +1,7 @@
 @tool
 extends VBoxContainer
 ## The Live page's sidebar: a row for each session that trains (its behavior, its share done, a dot while it runs), in the
-## run's colour, and a line saying so when there is none. Clicking a row chooses the session the page shows. The rows are
+## run's colour (the run library's, so the run has it on every page), and a line saying so when there is none. Clicking a row chooses the session the page shows. The rows are
 ## made when the set of sessions changes; after that only their text changes. Preloaded, no class_name.
 
 const RunRow := preload("res://addons/godot_rl/editor/ui/run_row.gd")
@@ -9,6 +9,7 @@ const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.g
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
 const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 
 ## A session's row was clicked: its behavior.
 signal chosen(behavior: String)
@@ -33,14 +34,14 @@ func _init() -> void:
 	add_child(_list)
 
 
-## Shows `runs`, `selected` among them chosen.
-func set_runs(runs: Array[LiveRun], selected: String) -> void:
+## Shows `runs`, `selected` among them chosen, each in the colour `library` gives its run.
+func set_runs(runs: Array[LiveRun], selected: String, library: RunLibrary) -> void:
 	none_label.visible = runs.is_empty()
 	if not _same_behaviors(runs):
 		_rebuild(runs)
 	for i in runs.size():
 		var progress := runs[i].progress()
-		rows[i].set_run(runs[i].behavior(), RLTheme.run(self, i), LiveText.percent(progress) if progress.budget != null else "")
+		rows[i].set_run(runs[i].behavior(), RLTheme.run(self, library.color_index_of_folder(runs[i].folder())), LiveText.percent(progress) if progress.budget != null else "")
 		rows[i].set_live(runs[i].is_active())
 		rows[i].set_pressed_no_signal(runs[i].behavior() == selected)
 

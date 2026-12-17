@@ -22,6 +22,7 @@ func _init() -> void:
 
 ## Says `reason` and opens the dialog.
 func show_reason(reason: String) -> void:
+	title = TITLE
 	dialog_text = reason
 	_open()
 

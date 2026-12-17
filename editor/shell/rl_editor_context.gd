@@ -44,6 +44,8 @@ var edited_scene := "":
 			scene_to_train_changed.emit()
 
 var _dialogs: Array[Window] = []
+## Files to import once the editor's scan ends.
+var _pending_imports := PackedStringArray()
 
 
 func _init(hub_: EditorHub = null, runs_: RunLibrary = null, editor_: RLEditorPort = null) -> void:
@@ -135,12 +137,24 @@ func close_dialogs() -> void:
 
 ## Has the editor import files that were written outside it (models copied into the project): each is added to the
 ## editor's file system first, since it imports only the files it knows. While the editor scans, it ignores files added to
-## it, so the import waits for the scan to end.
+## it, so the import waits for the scan to end: every file asked for meanwhile is imported then, together.
 func import_files(paths: PackedStringArray) -> void:
 	if not editor.is_attached():
 		return
+	for path in paths:
+		if not _pending_imports.has(path):
+			_pending_imports.append(path)
 	if editor.is_scanning():
-		editor.scan_finished.connect(import_files.bind(paths), CONNECT_ONE_SHOT)
+		if not editor.scan_finished.is_connected(_import_pending):
+			editor.scan_finished.connect(_import_pending, CONNECT_ONE_SHOT)
+		return
+	_import_pending()
+
+
+func _import_pending() -> void:
+	var paths := _pending_imports
+	_pending_imports = PackedStringArray()
+	if paths.is_empty():
 		return
 	for path in paths:
 		editor.update_file(path)
@@ -163,6 +177,9 @@ func has_filesystem_dock() -> bool:
 
 func _set_editor(next: RLEditorPort) -> void:
 	if editor != null:
+		if editor.scan_finished.is_connected(_import_pending):
+			editor.scan_finished.disconnect(_import_pending)
+		_pending_imports.clear()
 		editor.inspected_object_changed.disconnect(_on_inspector_changed)
 		editor.edited_scene_changed.disconnect(scene_to_train_changed.emit)
 	editor = next if next != null else RLEditorPort.new()

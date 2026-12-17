@@ -2,9 +2,10 @@
 class_name RLLiveProgressSection
 extends RLLiveSection
 ## How far the run got: a bar over its budget and a tile for each figure (steps, share, speed, updates, the time it ran and
-## the time it still needs).
+## the time it still needs; while the game is paused its speed and time left say so).
 
 const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const StatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -68,10 +69,14 @@ func show_run(run: LiveRun) -> void:
 		bar.value = float(done) * FRACTION_STEPS
 	steps_tile.set_value(LiveText.steps(progress))
 	share_tile.set_value(LiveText.percent(progress))
-	speed_tile.set_value(LiveText.speed(progress))
+	var paused := run.paused and run.is_active()
+	speed_tile.set_value(ActiveWords.PAUSED if paused else LiveText.speed(progress))
 	updates_tile.set_value(RunText.count(progress.updates))
 	elapsed_tile.set_value(RunText.duration(progress.elapsed_seconds))
-	left_tile.set_value(LiveText.time_left(progress) if run.is_active() else LiveText.UNKNOWN)
+	if paused:
+		left_tile.set_value(ActiveWords.PAUSED)
+	else:
+		left_tile.set_value(LiveText.time_left(progress) if run.is_active() else LiveText.UNKNOWN)
 
 
 func _fit_tile(tile: Control) -> void:

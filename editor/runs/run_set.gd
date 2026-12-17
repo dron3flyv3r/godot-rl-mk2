@@ -35,10 +35,9 @@ func refresh(library: RunLibrary) -> void:
 	var before := _live_keys()
 	var kept := {}
 	var next: Array[RunEntry] = []
-	for i in library.runs.size():
-		var run: RunFolder = library.runs[i]
+	for run in library.runs:
 		var entry: RunEntry = _by_key.get(run.path)
-		var color_index := library.runs.size() - 1 - i
+		var color_index := library.color_index_of(run)
 		if entry == null:
 			entry = RunEntry.new(run, color_index)
 			entry.shown = _is_in_focus(entry) if has_focus() else true

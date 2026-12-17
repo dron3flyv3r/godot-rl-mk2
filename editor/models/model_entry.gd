@@ -22,8 +22,8 @@ var location := ""
 var detail := ""
 ## The run that kept the model (a run entry), else null.
 var run: RunFolder
-## The index of the run among the library's runs; its colour is RLTheme.run(control, run_index).
-var run_index := -1
+## The run's colour (RLTheme.run(control, color_index)), as the run library gives it.
+var color_index := 0
 var run_model: RunModel
 
 

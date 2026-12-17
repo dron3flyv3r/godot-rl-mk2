@@ -3,7 +3,7 @@ extends "res://addons/godot_rl/editor/ui/run_row.gd"
 ## A model in the Models page's list: its name and a dim detail. A model a run kept shows the run's colour square (not
 ## clickable here, and following the editor theme); a project model has none. Preloaded, no class_name.
 
-var run_index := -1
+var color_index := 0
 
 
 func _init() -> void:
@@ -18,16 +18,16 @@ func set_model(title: String, detail: String) -> void:
 		detail_label.text = detail
 
 
-## The run colour of the run at `index` (RLTheme.run) in front of the name.
+## The run colour `index` (RLTheme.run) in front of the name.
 func show_run_colour(index: int) -> void:
-	run_index = index
+	color_index = index
 	swatch.visible = true
 	_update_colour()
 
 
 func _update_colour() -> void:
-	if run_index >= 0 and is_inside_tree():
-		swatch.color = RLTheme.run(self, run_index)
+	if swatch.visible and is_inside_tree():
+		swatch.color = RLTheme.run(self, color_index)
 
 
 func _notification(what: int) -> void:

@@ -3,7 +3,8 @@ extends Button
 ## The run bar's status chip: nothing while idle; while a run goes the behavior, then its lesson, steps per second and
 ## share done in the editor's monospace font (or the scene check or the game being played); after it the best reward
 ## and whether a model was saved, or the problem that stopped it. It follows the hub's launcher and its training
-## reports, restyles itself from the editor's colours (the accent while a run goes, the warning colour for a problem).
+## reports, restyles itself from the editor's colours (the accent while a run goes, the warning colour while it is paused
+## or for a problem).
 ## Clicked, it shows the run on the GodotRL screen (the screen as it is when the launch has no run). The chip is never
 ## wider than MAX_LINES text lines, so it leaves room for the editor's main-screen tabs: a longer head ends in an
 ## ellipsis, the figures are never cut (the button's right margin holds them), and the tooltip holds all of it.
@@ -18,7 +19,7 @@ const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 const TINT := 0.3
 const STYLED_STATES: Array[StringName] = [&"normal", &"hover", &"pressed"]
 ## The widest the chip gets, in lines of the editor's text.
-const MAX_LINES := 12.0
+const MAX_LINES := 13.0
 ## How far the figures' colour moves from the editor's text colour towards the accent.
 const FIGURES_TINT := 0.4
 
@@ -103,9 +104,11 @@ func _on_message(message: RLDebugMessage) -> void:
 		refresh()
 
 
-func _fill_of(state: LauncherStatus.LauncherState) -> Color:
+func _fill_of(launcher: LauncherStatus) -> Color:
 	var panel := RLTheme.color(self, &"base_color")
-	match state:
+	if launcher.state == LauncherStatus.LauncherState.TRAINING and launcher.paused:
+		return panel.lerp(RLTheme.warning(self), TINT)
+	match launcher.state:
 		LauncherStatus.LauncherState.CHECKING, LauncherStatus.LauncherState.TRAINING, LauncherStatus.LauncherState.PLAYING:
 			return panel.lerp(RLTheme.accent(self), TINT)
 		LauncherStatus.LauncherState.PROBLEM:
@@ -118,7 +121,7 @@ func _fill_of(state: LauncherStatus.LauncherState) -> Color:
 func _restyle(again := false) -> void:
 	if not is_inside_tree():
 		return
-	var fill := _fill_of(context.hub.launcher.state)
+	var fill := _fill_of(context.hub.launcher)
 	var room := figures_room()
 	if not again and fill == _applied_fill and room == _applied_room:
 		return
@@ -143,7 +146,11 @@ func _restyle(again := false) -> void:
 
 
 func _update_icon() -> void:
-	match context.hub.launcher.state:
+	var launcher := context.hub.launcher
+	if launcher.state == LauncherStatus.LauncherState.TRAINING and launcher.paused:
+		icon = RLTheme.icon(self, &"Pause")
+		return
+	match launcher.state:
 		LauncherStatus.LauncherState.FINISHED:
 			icon = RLTheme.icon(self, &"StatusSuccess")
 		LauncherStatus.LauncherState.PROBLEM:

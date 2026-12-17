@@ -8,6 +8,7 @@ extends VBoxContainer
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const RunRow := preload("res://addons/godot_rl/editor/ui/run_row.gd")
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
@@ -90,9 +91,10 @@ func detail_text(entry: RunEntry) -> String:
 		var fraction: Variant = progress.fraction_done()
 		return "%d %%" % roundi(float(fraction) * 100.0) if fraction != null else ChartMath.steps_label(float(progress.steps))
 	var steps := ChartMath.steps_label(float(progress.steps))
-	if entry.run.status == RunFolder.RunStatus.FINISHED and progress.reward != null:
+	var ending := entry.state_word()
+	if ending == FinishWords.FINISHED and progress.reward != null:
 		return "%s · %s" % [steps, ChartMath.value_label(float(progress.reward))]
-	return "%s · %s" % [steps, "interrupted" if entry.is_interrupted() else String(RunFolder.RunStatus.find_key(entry.run.status)).to_lower()]
+	return "%s · %s" % [steps, ending]
 
 
 func _add_group(header: SectionHeader, entries: Array[RunEntry]) -> void:

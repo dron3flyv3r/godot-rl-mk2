@@ -11,6 +11,8 @@ const RunCharts := preload("res://addons/godot_rl/editor/runs/run_charts.gd")
 var run_set := LiveRunSet.new()
 var charts: RunCharts
 
+var _context: RLEditorContext
+
 
 func title() -> String:
 	return "Charts"
@@ -28,14 +30,15 @@ func heading() -> String:
 	return ""
 
 
-func build(_context: RLEditorContext) -> Control:
+func build(context: RLEditorContext) -> Control:
+	_context = context
 	charts = RunCharts.new(run_set)
 	charts.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return charts
 
 
 func show_run(run: LiveRun) -> void:
-	run_set.follow(run.folder())
+	run_set.follow(run.folder(), _context.runs)
 
 
 func poll() -> void:

@@ -145,17 +145,8 @@ func _fill_header(entry: RunEntry) -> void:
 	var started := RunText.local_time(entry.description().started)
 	if not started.is_empty():
 		parts.append(started)
-	parts.append(status_text(entry))
+	parts.append(entry.state_word())
 	subtitle_label.text = " · ".join(parts)
-
-
-## "training", "finished", "stopped", "failed", or "interrupted" for a run that stopped writing.
-static func status_text(entry: RunEntry) -> String:
-	if entry.is_interrupted():
-		return "interrupted"
-	if entry.is_live():
-		return "training"
-	return String(RunFolder.RunStatus.find_key(entry.run.status)).to_lower()
 
 
 func _update_actions(entry: RunEntry) -> void:

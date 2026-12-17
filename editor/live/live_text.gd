@@ -10,6 +10,7 @@ const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_s
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
+const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 
 ## How a session looks on the page: its state's colour.
 enum Tone { ACTIVE, PAUSED, DONE, FAILED }
@@ -21,7 +22,7 @@ const OTHERS_FORMAT := "%s +%d"
 const STATE_LABELS := {
 	SessionStatus.SessionState.CREATED: "Starting",
 	SessionStatus.SessionState.PREFLIGHT: "Checking",
-	SessionStatus.SessionState.RUNNING: "Training",
+	SessionStatus.SessionState.RUNNING: ActiveWords.TRAINING,
 	SessionStatus.SessionState.FINISHED: FinishWords.FINISHED,
 	SessionStatus.SessionState.FAILED: "Failed",
 }
@@ -32,7 +33,7 @@ const FAILED_FINISHES: Array = [SessionStatus.FinishKind.FAILED, SessionStatus.F
 ## "Training", "Paused", "Finished", "Stopped", "Failed": what the session is doing.
 static func state_label(run: LiveRun) -> String:
 	if run.paused and run.is_active():
-		return "Paused"
+		return ActiveWords.PAUSED
 	if run.session.finish != null:
 		return FinishWords.of_session(run.session)
 	return STATE_LABELS[run.session.state]
@@ -107,8 +108,9 @@ static func reward(value: Variant) -> String:
 	return ChartMath.value_label(float(value)) if value != null else UNKNOWN
 
 
-## The summary line of a training run: "reach_discrete training · lesson 2/4 · 41% · 4.2k steps/s". Empty when no session
-## trains (nothing is reported, or every session ended).
+## The summary line of a training run: "reach_discrete training · lesson 2/4 · 41% · 4.2k steps/s" ("reach_discrete
+## paused · lesson 2/4 · 41%": a paused run has no speed). Empty when no session trains (nothing is reported, or every
+## session ended).
 static func summary(status: AcademyStatus, paused: bool) -> String:
 	var active: Array[SessionStatus] = []
 	for session in status.sessions:
@@ -118,9 +120,9 @@ static func summary(status: AcademyStatus, paused: bool) -> String:
 		return ""
 	var first: SessionStatus = active[0]
 	var name := first.behavior if active.size() == 1 else OTHERS_FORMAT % [first.behavior, active.size() - 1]
-	var parts := PackedStringArray(["%s %s" % [name, "paused" if paused else "training"]])
+	var parts := PackedStringArray(["%s %s" % [name, ActiveWords.of(paused).to_lower()]])
 	var progress: RLRunProgress = first.section(RLRunProgress)
-	for part in [lesson(progress), percent(progress), speed(progress)]:
+	for part in [lesson(progress), percent(progress), "" if paused else speed(progress)]:
 		if part != "" and part != UNKNOWN:
 			parts.append(part)
 	return SEPARATOR.join(parts)

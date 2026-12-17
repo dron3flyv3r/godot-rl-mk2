@@ -8,7 +8,6 @@ extends RefCounted
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
-const RunNames := preload("res://addons/godot_rl/editor/common/run_names.gd")
 const RunSections := preload("res://addons/godot_rl/runtime/training/sections/run_sections.gd")
 
 const MODEL := "model.rlmodel"
@@ -48,7 +47,8 @@ var finished_detail := ""
 ## The run's name (its run folder's name when it has none), its behavior (the folder's name when unknown) and the
 ## scene it trained, from the "run" section.
 var run_name := ""
-## The run's name as a list shows it (RunNames.short).
+## The run's name as a list shows it: the run library sets it (RunNames.shorten_all, over all its runs); a folder read
+## on its own shows its whole name.
 var short_name := ""
 var behavior := ""
 var scene := ""
@@ -79,7 +79,8 @@ func reload() -> bool:
 	_sections = RunSections.new(_json)
 	var description: RLRunDescription = section(RLRunDescription)
 	run_name = description.run_name if not description.run_name.is_empty() else path.get_base_dir().get_file()
-	short_name = RunNames.short(run_name)
+	if short_name.is_empty():
+		short_name = run_name
 	behavior = description.behavior if not description.behavior.is_empty() else path.get_file()
 	scene = description.scene
 	return true

@@ -6,6 +6,8 @@ extends RLDebugReport
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 
 var status := AcademyStatus.new()
+## Whether the game is paused (a run steered from the editor, a pause on reward).
+var paused := false
 
 
 func id() -> StringName:
@@ -24,4 +26,5 @@ func collect(link: RLGameLink) -> bool:
 	if read == null:
 		return false
 	status = read
+	paused = link.get_tree().paused
 	return true

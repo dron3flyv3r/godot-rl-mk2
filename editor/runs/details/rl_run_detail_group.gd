@@ -9,8 +9,15 @@ extends RLEditorView
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 
-## The group's rows; the details page places it.
-var grid := ValueGrid.new()
+## The group's rows; the details page places it. Made when first asked for, so a group that is made and never shown owns
+## no node.
+var grid: ValueGrid:
+	get:
+		if _grid == null:
+			_grid = ValueGrid.new()
+		return _grid
+
+var _grid: ValueGrid
 
 
 ## True: filled again on every live update of a training run. False: only when another run is chosen.

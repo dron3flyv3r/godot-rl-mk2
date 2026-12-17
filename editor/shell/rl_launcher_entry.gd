@@ -16,6 +16,12 @@ func group() -> int:
 	return 0
 
 
+## True for the entry the run bar's Train button and the Live page's Train button run (one entry says so; with several the
+## first by group and order is used).
+func is_default() -> bool:
+	return false
+
+
 func is_enabled(_context: RLEditorContext) -> bool:
 	return true
 

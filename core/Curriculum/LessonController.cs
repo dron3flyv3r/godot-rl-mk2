@@ -48,6 +48,7 @@ public sealed class LessonController : ParamController
     public long StepsInStage => _stepsInStage;
     /// <summary>As of the last update.</summary>
     public GoalProgress Progress { get; private set; }
+    public override GoalProgress? GoalProgress => Progress;
     /// <summary>Every lesson change so far, oldest first.</summary>
     public IReadOnlyList<StageChange> Changes => _changes;
 

@@ -19,6 +19,8 @@ var request: RLLaunchRequest
 var hello: RLHelloReport
 ## The newest training status, or null.
 var status: AcademyStatus
+## Whether the game is paused, as its last training report said.
+var paused := false
 ## The scene check of the last preflight (or of a launch that could not run), or null.
 var check: RLSceneCheckReport
 ## Why the state is PROBLEM.
@@ -29,6 +31,7 @@ func started(request_: RLLaunchRequest) -> void:
 	request = request_
 	hello = null
 	status = null
+	paused = false
 	check = null
 	problems.clear()
 	_enter(state_of(request.mode))
@@ -40,7 +43,7 @@ func on_message(message: RLDebugMessage) -> void:
 			_played(message)
 		hello = message
 	elif message is RLTrainingStatusReport:
-		_on_status(message.status)
+		_on_status(message.status, message.paused)
 	elif message is RLSceneCheckReport:
 		_on_check(message)
 
@@ -74,8 +77,9 @@ func is_busy() -> bool:
 	return state == LauncherState.CHECKING or state == LauncherState.TRAINING or state == LauncherState.PLAYING
 
 
-func _on_status(next: AcademyStatus) -> void:
+func _on_status(next: AcademyStatus, paused_: bool) -> void:
 	status = next
+	paused = paused_ and not next.finished
 	if request == null and state == LauncherState.PLAYING and not next.finished and not next.sessions.is_empty():
 		_enter(LauncherState.TRAINING)
 	if not next.finished or state == LauncherState.CHECKING:
@@ -99,6 +103,7 @@ func _on_check(report: RLSceneCheckReport) -> void:
 func _played(hello_: RLHelloReport) -> void:
 	hello = hello_
 	status = null
+	paused = false
 	check = null
 	problems.clear()
 	_enter(LauncherState.PLAYING)

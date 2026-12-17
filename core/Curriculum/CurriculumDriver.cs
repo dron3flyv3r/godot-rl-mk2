@@ -84,6 +84,8 @@ public sealed class CurriculumDriver : IStateful
     public ParamDraw Draw(Span<float> values) => Table is { } table ? table.Draw(_draws, values) : ParamDraw.None;
 
     public int StageCount => _source?.StageCount ?? 0;
+    /// <summary>Where the current lesson's goal stands (as of the last update); null without a lesson controller.</summary>
+    public GoalProgress? Goal => _controller?.GoalProgress;
     public bool IsFinalStage(StageRef stage) => StageCount == 0 || stage.Index >= StageCount - 1;
     public bool IsCurrent(StageRef stage) => stage == Stage;
     internal bool SaveAtCompletion => _source?.SaveAtCompletion ?? false;

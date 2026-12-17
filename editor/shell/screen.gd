@@ -6,10 +6,12 @@ extends HSplitContainer
 
 const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
+const LiveStatusLine := preload("res://addons/godot_rl/editor/live/live_status_line.gd")
 
 var context: RLEditorContext
 var pages: Array[RLScreenPage] = []
 var segments := SegmentedControl.new()
+var status_line: LiveStatusLine
 var _sidebars: Array[Control] = []
 var _contents: Array[Control] = []
 var _current := -1
@@ -29,6 +31,8 @@ func _init(context_: RLEditorContext) -> void:
 	var content_holder := VBoxContainer.new()
 	content_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(content_holder)
+	status_line = LiveStatusLine.new(context)
+	content_holder.add_child(status_line)
 	for view in ViewCatalog.create(RLScreenPage, context):
 		var page: RLScreenPage = view
 		pages.append(page)

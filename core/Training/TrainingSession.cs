@@ -65,7 +65,7 @@ public sealed class TrainingSession : IDisposable
             RLLog.Report(new Diagnostic(Severity.Warning, BudgetConflict, context.Behavior,
                 $"The session's budget ({budget:N0} steps) and the trainer context's ({trainerBudget:N0}) differ; the session's is used."));
 
-        if (options.Folder is not null) AddRunSections(callbacks, context.Behavior, factory);
+        if (options.Folder is not null) AddRunSections(callbacks, context.Behavior, factory, options.Curriculum is { StageCount: > 0 });
         Sections = options.Folder?.Sections ?? new RunSections();
         DescribeSections();
         var problems = new DiagnosticList();
@@ -364,8 +364,9 @@ public sealed class TrainingSession : IDisposable
     /// A session that writes a run folder describes its run and its progress in run.json, whoever drives it; a caller's own
     /// <see cref="RunDescription"/> or <see cref="RunProgress"/> (with a run name, scene or seed) is kept.
     /// </summary>
-    static void AddRunSections(CallbackList callbacks, string behavior, ITrainerFactory factory)
+    static void AddRunSections(CallbackList callbacks, string behavior, ITrainerFactory factory, bool hasLessons)
     {
+        if (hasLessons && callbacks.First<RunCurriculum>() is null) callbacks.Add(new RunCurriculum());
         if (callbacks.First<RunDescription>() is null) callbacks.Add(new RunDescription(behavior) { Algorithm = factory as AlgorithmConfig });
         if (callbacks.First<RunProgress>() is null) callbacks.Add(new RunProgress());
     }

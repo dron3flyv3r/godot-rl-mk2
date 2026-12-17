@@ -8,6 +8,8 @@ extends "res://addons/godot_rl/runtime/debug/debug_channel.gd"
 const HOST := "127.0.0.1"
 const FIRST_PORT := 6100
 const PORTS := 200
+## The size of the length every remote debugger message starts with.
+const LENGTH_BYTES := 4
 ## Remote debugger messages this channel answers on its own.
 const DEBUG_ENTER := "debug_enter"
 const CONTINUE := "continue"
@@ -44,8 +46,19 @@ func is_open() -> bool:
 func send(message: RLDebugMessage) -> bool:
 	if not is_open():
 		return false
-	_peer.put_var([name_of(message), _thread, message.to_wire()])
-	return true
+	return _peer.put_data(packet_of([name_of(message), _thread, message.to_wire()])) == OK
+
+
+## What goes on the wire for `message` (a remote debugger message): its length, then the Variant. put_var() writes the two
+## apart, and a game that reads the length before the Variant arrived drops the connection ("Connection lost while
+## reading packet payload"), so a packet is written whole.
+static func packet_of(message: Array) -> PackedByteArray:
+	var payload := var_to_bytes(message)
+	var packet := PackedByteArray()
+	packet.resize(LENGTH_BYTES)
+	packet.encode_u32(0, payload.size())
+	packet.append_array(payload)
+	return packet
 
 
 ## Accepts the game, then reads every message that arrived.

@@ -17,8 +17,6 @@ const FILTER_PLACEHOLDER := "Filter runs…"
 const LIVE_TITLE := "Training now"
 const UNKNOWN_SCENE := "unknown scene"
 const HINT := "Click a run to see it. Click its colour square to show or hide it in the charts."
-## The list's width in font sizes.
-const WIDTH_EM := 20
 
 var filter := LineEdit.new()
 var rows: Array[RunRow] = []
@@ -158,7 +156,6 @@ static func _matches(entry: RunEntry, needle: String) -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
-		custom_minimum_size.x = RLTheme.font_size(self) * WIDTH_EM
 		hint.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
 		if is_inside_tree():
 			for i in rows.size():

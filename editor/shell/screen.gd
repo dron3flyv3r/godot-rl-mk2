@@ -1,12 +1,16 @@
 @tool
 extends HSplitContainer
 ## The GodotRL main screen: a segmented control picking one of the screen's pages (every RLScreenPage, by order), the
-## page's sidebar under it and the page itself beside. No page is listed here: they are found when the screen is
-## made. context.show_page() switches to a page. Preloaded, no class_name.
+## page's sidebar under it and the page itself beside. The sidebar column is one width for every page. No page is listed
+## here: they are found when the screen is made. context.show_page() switches to a page. Preloaded, no class_name.
 
 const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const LiveStatusLine := preload("res://addons/godot_rl/editor/live/live_status_line.gd")
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+
+## The sidebar column's width in font sizes: a run's name and its detail fit a row.
+const SIDEBAR_WIDTH_EM := 20
 
 var context: RLEditorContext
 var pages: Array[RLScreenPage] = []
@@ -16,18 +20,18 @@ var _sidebars: Array[Control] = []
 var _contents: Array[Control] = []
 var _current := -1
 var _active := false
+var _left := VBoxContainer.new()
 
 
 func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLScreen"
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := VBoxContainer.new()
-	add_child(left)
-	left.add_child(segments)
+	add_child(_left)
+	_left.add_child(segments)
 	var sidebar_holder := VBoxContainer.new()
 	sidebar_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(sidebar_holder)
+	_left.add_child(sidebar_holder)
 	var content_holder := VBoxContainer.new()
 	content_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(content_holder)
@@ -109,3 +113,10 @@ func _show(index: int) -> void:
 	_contents[index].visible = true
 	if _active:
 		pages[index].shown()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		var width := RLTheme.font_size(_left) * SIDEBAR_WIDTH_EM
+		if _left.custom_minimum_size.x != width:
+			_left.custom_minimum_size.x = width

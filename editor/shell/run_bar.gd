@@ -7,7 +7,7 @@ extends HBoxContainer
 ## so in a message of its own. No entry is listed here: they are found when the bar is made. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
+const LauncherEntries := preload("res://addons/godot_rl/editor/shell/launcher_entries.gd")
 const RunStatusChip := preload("res://addons/godot_rl/editor/launcher/run_status_chip.gd")
 const CheckResultDialog := preload("res://addons/godot_rl/editor/launcher/check/check_result_dialog.gd")
 const LaunchProblemDialog := preload("res://addons/godot_rl/editor/launcher/launch_problem_dialog.gd")
@@ -27,10 +27,7 @@ var stop := Button.new()
 func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLRunBar"
-	for view in ViewCatalog.create(RLLauncherEntry, context):
-		entries.append(view)
-	entries.sort_custom(func(a: RLLauncherEntry, b: RLLauncherEntry) -> bool:
-		return a.group() < b.group() or (a.group() == b.group() and a.order() < b.order()))
+	entries = LauncherEntries.all(context)
 	status = RunStatusChip.new(context)
 	add_child(status)
 	check_dialog = CheckResultDialog.new(context)
@@ -59,10 +56,7 @@ func _init(context_: RLEditorContext) -> void:
 
 ## The entry the Train button runs: the first entry that says it is the default, or null when none does.
 func default_entry() -> RLLauncherEntry:
-	for entry in entries:
-		if entry.is_default():
-			return entry
-	return null
+	return LauncherEntries.default_among(entries)
 
 
 ## Runs the default entry (the Train button, and "Train anyway" of the check dialog) when it can run.

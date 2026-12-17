@@ -9,6 +9,7 @@ const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_st
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
+const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 
 const SEPARATOR := " · "
 ## A problem longer than this is cut in the chip (the tooltip keeps it all).
@@ -100,7 +101,7 @@ static func _training_head(launcher: LauncherStatus) -> String:
 static func _finished(launcher: LauncherStatus) -> String:
 	if launcher.request != null and launcher.request.mode.is_check():
 		return "Scene check passed" + _warnings(launcher)
-	var parts := PackedStringArray(["Stopped" if launcher.was_stopped_by_user() else "Finished"])
+	var parts := PackedStringArray([FinishWords.of_launch(launcher)])
 	var best: Variant = _best_reward(launcher)
 	if best != null:
 		parts.append("best %s" % ChartMath.value_label(float(best)))

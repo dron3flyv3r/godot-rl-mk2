@@ -82,6 +82,7 @@ func build(context: RLEditorContext) -> Control:
 	_train_entry = LauncherEntries.default_of(context)
 	context.hub.message_received.connect(_on_message)
 	context.hub.launch_changed.connect(_on_launch_changed)
+	context.scene_to_train_changed.connect(_on_launch_changed)
 	refresh()
 	return page
 
@@ -212,8 +213,10 @@ func _show_empty() -> void:
 	if launcher.state == LauncherStatus.LauncherState.TRAINING:
 		empty.show_starting()
 		return
-	var enabled := _train_entry != null and _train_entry.is_enabled(_context)
-	empty.show_idle(_train_entry, enabled, _train_entry.detail(_context) if _train_entry != null else "")
+	if _train_entry == null:
+		empty.show_idle(null, "", "")
+	else:
+		empty.show_idle(_train_entry, _train_entry.disabled_reason(_context), _train_entry.detail(_context))
 
 
 func _pause(paused: bool) -> void:

@@ -19,8 +19,6 @@ const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const DEFAULT_PROJECT_ROOT := "res://"
-## The sidebar's width in font sizes, as wide as the Runs page's list so a run's name and detail fit a row.
-const SIDEBAR_WIDTH_EM := 20
 const SHOW_IN_FILESYSTEM := 0
 const USE_FOR_BEHAVIOR := "Use for behavior…"
 const PLAY := "Play in current scene"
@@ -70,7 +68,6 @@ func order() -> int:
 func build_sidebar(context: RLEditorContext) -> Control:
 	_context = context
 	var column := VBoxContainer.new()
-	column.theme_changed.connect(func() -> void: _fit_sidebar(column))
 	filter = LineEdit.new()
 	filter.placeholder_text = "Filter models…"
 	filter.clear_button_enabled = true
@@ -94,12 +91,6 @@ func build_sidebar(context: RLEditorContext) -> Control:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 	return column
-
-
-func _fit_sidebar(column: Control) -> void:
-	var width := RLTheme.font_size(column) * SIDEBAR_WIDTH_EM
-	if column.custom_minimum_size.x != width:
-		column.custom_minimum_size.x = width
 
 
 func build(context: RLEditorContext) -> Control:

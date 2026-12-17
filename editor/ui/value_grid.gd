@@ -3,7 +3,8 @@ extends GridContainer
 ## Captions and their values in two columns ("Steps  152,000 / 150,000"), as in the run details and the Models
 ## screen. set_value() adds a row the first time a caption is given and later changes only that row's text, so a view
 ## can call it on every update without making nodes. Captions are dim, values plain; a value can be marked as a
-## warning. Preloaded, no class_name.
+## warning. A value too wide for its column ends in an ellipsis; its tooltip always holds the whole value. Preloaded, no
+## class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
@@ -15,7 +16,7 @@ func _init() -> void:
 	columns = 2
 
 
-## Shows `value` beside `caption`; `tooltip` explains it on hover.
+## Shows `value` beside `caption`; on hover the whole value shows, then `tooltip` explaining it.
 func set_value(caption: String, value: String, tooltip := "") -> void:
 	var row: Array = _rows.get(caption, [])
 	if row.is_empty():
@@ -26,7 +27,7 @@ func set_value(caption: String, value: String, tooltip := "") -> void:
 	var label: Label = row[1]
 	if label.text != value:
 		label.text = value
-	label.tooltip_text = tooltip
+	label.tooltip_text = _tooltip_of(value, tooltip)
 
 
 ## Marks a value as a warning (the editor's warning colour) or not.
@@ -66,6 +67,12 @@ func clear_rows() -> void:
 		remove_row(caption)
 
 
+static func _tooltip_of(value: String, tooltip: String) -> String:
+	if tooltip.is_empty() or tooltip == value:
+		return value
+	return tooltip if tooltip.begins_with(value) else "%s\n%s" % [value, tooltip]
+
+
 func _label(text: String, caption: bool) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -74,6 +81,7 @@ func _label(text: String, caption: bool) -> Label:
 	else:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
 	return label
 
 

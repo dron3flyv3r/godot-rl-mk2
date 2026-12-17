@@ -121,6 +121,7 @@ func _rebuild(names: PackedStringArray) -> void:
 		var label := Label.new()
 		label.text = caption
 		label.tooltip_text = caption
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_captions.append(label)

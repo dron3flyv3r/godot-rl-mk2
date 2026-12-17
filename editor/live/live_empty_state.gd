@@ -36,16 +36,16 @@ func _init() -> void:
 	column.add_child(train_button)
 
 
-## Nothing runs: the Train button of `entry` (the launcher's default entry; null when this editor cannot launch), enabled or
-## not, with `detail` as its tooltip.
-func show_idle(entry: RLLauncherEntry, enabled: bool, detail: String) -> void:
+## Nothing runs: the Train button of `entry` (the launcher's default entry; null when this editor cannot launch), off with
+## `disabled_reason` as its tooltip when that is not empty, else with `detail` as its tooltip.
+func show_idle(entry: RLLauncherEntry, disabled_reason: String, detail: String) -> void:
 	title_label.text = NOTHING
 	train_button.visible = entry != null
 	hint_label.text = HINT if entry != null else NO_LAUNCHER
 	if entry != null:
 		train_button.text = entry.title()
-		train_button.disabled = not enabled
-		train_button.tooltip_text = detail
+		train_button.disabled = not disabled_reason.is_empty()
+		train_button.tooltip_text = detail if disabled_reason.is_empty() else disabled_reason
 
 
 ## The run was launched but reported nothing yet.

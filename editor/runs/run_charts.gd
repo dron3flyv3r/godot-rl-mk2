@@ -222,6 +222,7 @@ func _update_bar(shown: Array[RunEntry]) -> void:
 	behavior_label.text = _set.focus_behavior if not _set.focus_behavior.is_empty() else "No runs yet"
 	behavior_label.tooltip_text = behavior_label.text
 	count_label.text = "%d run%s shown" % [shown.size(), "" if shown.size() == 1 else "s"]
+	count_label.tooltip_text = count_label.text
 
 
 func _axis() -> MetricSeries.Axis:

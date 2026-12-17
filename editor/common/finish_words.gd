@@ -1,0 +1,36 @@
+@tool
+extends RefCounted
+## The one place the editor words how a training run ended: "Finished", "Goal reached", "Stopped" (the user stopped it),
+## "Failed"... per session (the Live page) and for a whole launch (the run bar's chip). Preloaded, no class_name.
+
+const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+
+const FINISHED := "Finished"
+const STOPPED := "Stopped"
+
+const WORDS := {
+	SessionStatus.FinishKind.COMPLETED: FINISHED,
+	SessionStatus.FinishKind.STOP_CONDITION: "Goal reached",
+	SessionStatus.FinishKind.STOPPED_BY_USER: STOPPED,
+	SessionStatus.FinishKind.FAILED: "Failed",
+	SessionStatus.FinishKind.DIVERGED: "Diverged",
+	SessionStatus.FinishKind.PREFLIGHT_FAILED: "Preflight failed",
+}
+
+
+## How a session ended, in a word; FINISHED for a session that has not said how.
+static func of_session(session: SessionStatus) -> String:
+	return WORDS.get(session.finish, FINISHED) if session.finish != null else FINISHED
+
+
+## How a launch's run ended: the word of its sessions when they all ended the same way ("Stopped" when the user stopped
+## every one, "Goal reached"), else FINISHED.
+static func of_launch(launcher: LauncherStatus) -> String:
+	if launcher.status == null or launcher.status.sessions.is_empty():
+		return FINISHED
+	var word := of_session(launcher.status.sessions[0])
+	for session in launcher.status.sessions:
+		if of_session(session) != word:
+			return FINISHED
+	return word

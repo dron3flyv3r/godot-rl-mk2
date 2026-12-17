@@ -64,6 +64,7 @@ func _rebuild(runs: Array[LiveRun]) -> void:
 		row.button_group = _group
 		row.swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.set_meta(BEHAVIOR_META, run.behavior())
+		row.tooltip_text = run.behavior()
 		var behavior := run.behavior()
 		row.pressed.connect(func() -> void: chosen.emit(behavior))
 		_list.add_child(row)

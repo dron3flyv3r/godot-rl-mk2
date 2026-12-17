@@ -9,6 +9,7 @@ const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_s
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
+const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 
 ## How a session looks on the page: its state's colour.
 enum Tone { ACTIVE, PAUSED, DONE, FAILED }
@@ -17,19 +18,11 @@ const UNKNOWN := "-"
 const SEPARATOR := " · "
 const OTHERS_FORMAT := "%s +%d"
 
-const FINISH_LABELS := {
-	SessionStatus.FinishKind.COMPLETED: "Finished",
-	SessionStatus.FinishKind.STOP_CONDITION: "Goal reached",
-	SessionStatus.FinishKind.STOPPED_BY_USER: "Stopped",
-	SessionStatus.FinishKind.FAILED: "Failed",
-	SessionStatus.FinishKind.DIVERGED: "Diverged",
-	SessionStatus.FinishKind.PREFLIGHT_FAILED: "Preflight failed",
-}
 const STATE_LABELS := {
 	SessionStatus.SessionState.CREATED: "Starting",
 	SessionStatus.SessionState.PREFLIGHT: "Checking",
 	SessionStatus.SessionState.RUNNING: "Training",
-	SessionStatus.SessionState.FINISHED: "Finished",
+	SessionStatus.SessionState.FINISHED: FinishWords.FINISHED,
 	SessionStatus.SessionState.FAILED: "Failed",
 }
 const FAILED_FINISHES: Array = [SessionStatus.FinishKind.FAILED, SessionStatus.FinishKind.DIVERGED,
@@ -40,8 +33,8 @@ const FAILED_FINISHES: Array = [SessionStatus.FinishKind.FAILED, SessionStatus.F
 static func state_label(run: LiveRun) -> String:
 	if run.paused and run.is_active():
 		return "Paused"
-	if run.session.finish != null and FINISH_LABELS.has(run.session.finish):
-		return FINISH_LABELS[run.session.finish]
+	if run.session.finish != null:
+		return FinishWords.of_session(run.session)
 	return STATE_LABELS[run.session.state]
 
 

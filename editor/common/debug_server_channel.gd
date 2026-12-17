@@ -5,11 +5,11 @@ extends "res://addons/godot_rl/runtime/debug/debug_channel.gd"
 ## (each message a [name, thread, data] Variant) and lets a game that stops at a script error continue, so a
 ## training process never waits for a debugger nobody watches. poll() it every frame. Preloaded, no class_name.
 
+const DebugPackets := preload("res://addons/godot_rl/editor/common/debug_packets.gd")
+
 const HOST := "127.0.0.1"
 const FIRST_PORT := 6100
 const PORTS := 200
-## The size of the length every remote debugger message starts with.
-const LENGTH_BYTES := 4
 ## Remote debugger messages this channel answers on its own.
 const DEBUG_ENTER := "debug_enter"
 const CONTINUE := "continue"
@@ -21,6 +21,7 @@ var port := 0
 var _server := TCPServer.new()
 var _peer: StreamPeerTCP
 var _thread := 1
+var _packets := DebugPackets.new()
 
 
 ## Listens on the first free port from FIRST_PORT; returns it, or 0 when none was free.
@@ -46,25 +47,14 @@ func is_open() -> bool:
 func send(message: RLDebugMessage) -> bool:
 	if not is_open():
 		return false
-	return _peer.put_data(packet_of([name_of(message), _thread, message.to_wire()])) == OK
-
-
-## What goes on the wire for `message` (a remote debugger message): its length, then the Variant. put_var() writes the two
-## apart, and a game that reads the length before the Variant arrived drops the connection ("Connection lost while
-## reading packet payload"), so a packet is written whole.
-static func packet_of(message: Array) -> PackedByteArray:
-	var payload := var_to_bytes(message)
-	var packet := PackedByteArray()
-	packet.resize(LENGTH_BYTES)
-	packet.encode_u32(0, payload.size())
-	packet.append_array(payload)
-	return packet
+	return _peer.put_data(DebugPackets.packet_of([name_of(message), _thread, message.to_wire()])) == OK
 
 
 ## Accepts the game, then reads every message that arrived.
 func poll() -> void:
 	if _peer == null and _server.is_listening() and _server.is_connection_available():
 		_peer = _server.take_connection()
+		_packets = DebugPackets.new()
 		connected.emit()
 	if _peer == null:
 		return
@@ -74,8 +64,14 @@ func poll() -> void:
 		disconnected.emit()
 		closed.emit()
 		return
-	while _peer.get_available_bytes() >= 4:
-		var message: Variant = _peer.get_var()
+	var available := _peer.get_available_bytes()
+	if available > 0:
+		var read: Array = _peer.get_data(available)
+		if read[0] == OK:
+			_packets.append(read[1])
+	for message: Variant in _packets.take_messages():
+		if _peer == null:
+			return
 		if message is Array and message.size() == 3:
 			_on_message(String(message[0]), int(message[1]), message[2])
 
@@ -94,7 +90,7 @@ func close() -> void:
 func _on_message(name: String, thread: int, data: Variant) -> void:
 	_thread = thread
 	if name == DEBUG_ENTER:
-		_peer.put_var([CONTINUE, thread, []])
+		_peer.put_data(DebugPackets.packet_of([CONTINUE, thread, []]))
 		return
 	var id := id_in(name)
 	if not id.is_empty() and data is Array:

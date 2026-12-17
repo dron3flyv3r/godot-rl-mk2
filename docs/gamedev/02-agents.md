@@ -62,7 +62,8 @@ Moth1 (CharacterBody2D)
 
 The agent's script reaches its body with `get_parent()`. The other way round, game code that holds the body (a
 collision, an `Area2D` that was entered) finds the agent with `RL.agent_of(body)`. This works when the agent is a
-direct child of a physics body or an area. Reward areas find agents the same way.
+direct child of a physics body or an area. [Reward areas](05-rewards-and-episodes.md#2-let-the-areas-pay) find agents
+the same way.
 
 ### 3. Write the agent
 
@@ -244,9 +245,9 @@ moths play a model, they all play the same one.
 - **The name** of a behavior is its **Behavior Name**, or the name of its file when that is empty. The scene check
   lists agents and behaviors by that name.
 - **Agents of one behavior must see the same number of values.** An agent that observes a different number is refused
-  with `agent.shape_differs` ("It observes 3 values; its behavior's rows have 2."). Give agents that see different
-  things their own behavior file.
-- **Two different behavior files with one name** are an error when they train (`behavior.duplicate_name`). Give one of
+  with [`agent.shape_differs`](10-troubleshooting.md#agent) ("It observes 3 values; its behavior's rows have 2.").
+  Give agents that see different things their own behavior file.
+- **Two different behavior files with one name** are an error when they train ([`behavior.duplicate_name`](10-troubleshooting.md#behavior)). Give one of
   them another **Behavior Name**.
 
 To share a behavior between scenes, save it as a file and point every agent to that file, as the moth scene does.
@@ -273,7 +274,8 @@ Period** is 4. `Moth3` has **Override Decision Period** on and a **Decision Peri
 as the other two. When you change the behavior's period later, `Moth1` and `Moth2` follow and `Moth3` does not.
 
 Keep the periods of the agents of one behavior equal when you train them. An agent with its own period trains the same
-policy on a different rhythm. The scene check warns about it:
+policy on a different rhythm. The scene check warns about it
+([`training.mixed_decision_periods`](10-troubleshooting.md#training)):
 
 ```text
 The agents of behavior 'moths' decide every 4 and every 2 physics ticks (repeating actions: True and True); the model

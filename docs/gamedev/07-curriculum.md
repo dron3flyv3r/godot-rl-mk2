@@ -176,7 +176,7 @@ Open the **GodotRL** tab's **Live** page. While a run has lessons it shows a **C
 The **Agent** dock names the lesson of the agent you inspect. The Academy sends `lesson_changed(behavior, lesson)` at each
 change; `lesson` is the number of the new lesson, from 0. The run keeps a model for every lesson: the **Use Model…** dialog
 lists them as **Lesson 1 complete**, **Best of lesson 1** and so on, and the final model records the lesson it was trained
-in. A run you resume goes on in the lesson it stopped in.
+in ([Shipping a model](09-shipping-a-model.md#1-know-the-model-files) lists the files). A run you resume goes on in the lesson it stopped in.
 
 ### 7. Build the lessons in code
 

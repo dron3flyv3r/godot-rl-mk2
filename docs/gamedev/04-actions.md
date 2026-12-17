@@ -189,7 +189,8 @@ Set the behavior's **Mode** to **Heuristic** and run `runner.tscn`. The arrow ke
 
   `masked` appears when the script has `_write_action_mask()`.
 - **The Agent dock.** While the game runs, the **Actions** part of the **Agent** tab shows what the agent chose at its
-  last decision (here `LEFT`, from a sample agent), and lets you step or end the episode by hand.
+  last decision (here `LEFT`, from a sample agent), and lets you step or end the episode by hand
+  ([Watching training](08-watching-training.md#5-debug-one-agent-in-the-agent-dock)).
 
   ![The Actions part of the Agent dock: the name and value of each action, with Continue, Step once and End episode (shown for a sample agent)](images/04-agent-dock-actions.png)
 
@@ -202,7 +203,8 @@ Set the behavior's **Mode** to **Heuristic** and run `runner.tscn`. The arrow ke
 A trained model remembers every action by its name, its kind and its size. An agent plays a model only when its fields
 match: the same names, the same kinds, the same sizes. If you rename `gait` or add a field, the model is refused
 (`binding.missing_branch`, `binding.branch_count`, `binding.branch_kind`) and you train again. A continuous range that
-changed only plays rescaled, with a warning (`binding.range_rescaled`).
+changed only plays rescaled, with a warning (`binding.range_rescaled`). [Troubleshooting](10-troubleshooting.md#binding)
+explains each of these codes.
 
 ## What you see
 

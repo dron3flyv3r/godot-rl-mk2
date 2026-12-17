@@ -88,6 +88,7 @@ public sealed class AlgorithmTrainer : ITrainer
         var traits = kind.Traits;
         config.Check(_diagnostics);
         CheckLossTermGroups(config, traits, _diagnostics);
+        traits.CheckActions(context.Actions, _diagnostics);
         _diagnostics.ThrowIfErrors();
 
         var actions = context.Actions.ResolveHeads(traits.RequiredCaps, _diagnostics);
@@ -96,7 +97,7 @@ public sealed class AlgorithmTrainer : ITrainer
         var source = config.Policy ?? (context.Network is { } network ? new GraphPolicySource(network) : config.DefaultNetwork);
         var policy = source.Build(policyContext);
         _diagnostics.ThrowIfErrors();
-        traits.Check(actions, policy.State.Size, _diagnostics);
+        traits.CheckMemory(policy.State.Size, _diagnostics);
         _diagnostics.ThrowIfErrors();
         PolicyInit.Default(policy, seeds.Spawn("init").Rng());
 

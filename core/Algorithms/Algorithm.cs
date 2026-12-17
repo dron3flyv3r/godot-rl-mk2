@@ -28,6 +28,13 @@ public sealed record AlgorithmTraits(string Id, string Label, IReadOnlyList<Head
     /// <summary>Reports action branches of a kind this algorithm cannot train, and a policy with memory it cannot unroll.</summary>
     public void Check(ActionSpec actions, int stateSize, DiagnosticList diagnostics)
     {
+        CheckActions(actions, diagnostics);
+        CheckMemory(stateSize, diagnostics);
+    }
+
+    /// <summary>Reports action branches of a kind this algorithm cannot train; needs no action heads resolved yet.</summary>
+    public void CheckActions(ActionSpec actions, DiagnosticList diagnostics)
+    {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(diagnostics);
         for (int i = 0; i < actions.Branches.Count; i++)
@@ -38,6 +45,12 @@ public sealed record AlgorithmTraits(string Id, string Label, IReadOnlyList<Head
                 diagnostics.Error(UnsupportedActions, ActionSpec.PathOf(branch, i),
                     $"{Label} cannot train {kind.ToString().ToLowerInvariant()} actions.");
         }
+    }
+
+    /// <summary>Reports a policy with memory (a recurrent state of <paramref name="stateSize"/> values) this algorithm cannot unroll.</summary>
+    public void CheckMemory(int stateSize, DiagnosticList diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
         if (stateSize > 0 && !Memory)
             diagnostics.Error(NoMemory, "network", $"{Label} cannot train a network with memory (state size {stateSize}).");
     }

@@ -4,8 +4,7 @@ In this chapter you write a new training algorithm as new files only, and train 
 from the editor. You start with the least you can write (one extra loss term on a built-in algorithm) and end with a
 whole algorithm that appears in the Inspector next to PPO.
 
-An algorithm is the method that turns rewards into a better policy. A policy is the part of an agent that picks its
-actions. A hyperparameter is a setting of the method that you choose before training, such as a learning rate. The
+The
 [game-dev guide](../gamedev/01-getting-started.md) uses the built-in algorithms through their Inspector resources. This
 chapter shows the C# underneath those resources and how the two levels work together.
 
@@ -231,7 +230,8 @@ public sealed class PenaltySurrogate : LossTerm
 <!-- /snippet -->
 
 The penalty term takes its weight from a **knob**. A knob is a hyperparameter that has a typed key, follows a schedule
-and can be read while training. The term reads it through `LossBatch.Value`:
+and can be read while training. A callback can change it during a run (`TryKnob`,
+[The training loop](05-training-loop.md#4-write-a-callback)). The term reads it through `LossBatch.Value`:
 
 <!-- snippet: research_algorithms.penalty -->
 ```csharp
@@ -330,7 +330,8 @@ Counters, checkpoints, resume and the experience log belong to the trainer, not 
 
 ### 6. Train from code
 
-`TrainingLoop.Run` is the primitive under the Academy. It needs an `IVectorEnv` (a batch of environments stepped
+`TrainingLoop.Run` is the primitive under the Academy ([The training loop](05-training-loop.md) covers it in depth). It
+needs an `IVectorEnv` (a batch of environments stepped
 together, with no Godot in it), a config, a step budget and a seed. `LitArmEnv`, in the example folder, is a bandit with
 four arms: one arm is lit, pulling it pays 1, and the lit arm changes every step.
 
@@ -348,7 +349,7 @@ var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 16_38
 <!-- /snippet -->
 
 The result holds the trained policy, the reason the run finished, the steps taken and the final metrics. Export the
-policy, load it the way a game does, and score it:
+policy, load it the way a game does ([Models and inference](07-models-and-inference.md)), and score it:
 
 <!-- snippet: research_algorithms.evaluate -->
 ```csharp
@@ -407,7 +408,7 @@ academy.default_algorithm = config
 ```
 <!-- /snippet -->
 
-Set it as **Default Algorithm** on an `RLAcademy`, or on a training scene as in chapter 1. The test scene
+Set it as **Default Algorithm** on an `RLAcademy`, as the game-dev guide does with `RLPpoConfig`. The test scene
 `train_coin_chase_penalty.tscn` is the coin chase of [Getting started](../gamedev/01-getting-started.md) with this
 resource as its algorithm. Its run folder has `run.json` with `algorithm` set to `guide.penalty_ppo`, the label **PPO
 with a KL penalty**, the settings by name, and a `metrics.bin` that holds `knob/guide.penalty_coef`.

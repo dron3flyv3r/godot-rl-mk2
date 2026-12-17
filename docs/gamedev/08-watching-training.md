@@ -19,7 +19,7 @@ ended. Then you:
 ## Before you start
 
 You need the coin chase from [Getting started](01-getting-started.md) and its training scene. The agent used here is the
-chapter 1 agent with the extra metric of step 3. The screenshots show the sample game that ships with GodotRL, not
+chapter 1 agent with the extra metric of step 3. The screenshots show the `reach_target` sample in the GodotRL repository, not
 the coin chase. The pages look the same for every game.
 
 ## Steps
@@ -135,8 +135,8 @@ covers it.
 ### 5. Debug one agent in the Agent dock
 
 When a run does not learn, the cause is often in one agent: it cannot see what it needs, it is paid for the wrong thing,
-or it cannot do what you think. The **Agent** dock shows one agent while the game plays. Its tab sits next to
-**Inspector** in the dock on the right.
+or it cannot do what you think. The **Agent** dock shows one agent while the game plays. Its tab sits in the dock on
+the right, with **Inspector** and **Groups**.
 
 1. Play the scene: F6 for the open scene, or F5 for the main scene. A training scene works too.
 2. Click the **Agent** tab. Choose an agent in the drop-down at the top, or select its node in the scene tree. While the
@@ -183,6 +183,6 @@ The dock works for any game the editor plays or launches: your game with a train
 
 ## Next
 
-- [Curriculum](07-curriculum.md): the dashed lines on the charts are lesson changes.
 - [Shipping a model](09-shipping-a-model.md): export a model from the **Runs** page.
+- [Curriculum](07-curriculum.md): the dashed lines on the charts are lesson changes.
 - [Troubleshooting](10-troubleshooting.md): what a flat or noisy chart means.

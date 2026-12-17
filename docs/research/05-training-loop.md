@@ -4,8 +4,7 @@ In this chapter you drive training from code. You train without a scene, step th
 callback that stops a run, add a section to a run's `run.json`, and resume a run from its folder. Then you see the same
 pieces behind the Academy, the node a game developer uses.
 
-Reinforcement learning (RL) teaches a program by trial and error: it tries actions, gets a reward when they go well, and
-slowly learns to pick the actions that earn the most. In GodotRL every run, in the editor, in a scene or in a unit
+In GodotRL every run, in the editor, in a scene or in a unit
 test, goes through one class, `TrainingSession`. The Academy and `TrainingLoop` only feed it.
 
 ## What you'll build
@@ -34,11 +33,10 @@ You need the plugin installed and your project building (see the
 A **vector environment** runs many copies of one game side by side and steps them together. It is the one thing a
 trainer needs from a game. Implement `IVectorEnv`:
 
-- `Observation` and `Actions` say what the policy sees and what it picks. The **policy** is the part of an agent that
-  picks its actions.
+- `Observation` and `Actions` say what the policy sees and what it picks.
 - `Reset` starts every copy. `Step` takes one action per copy and writes the next observation, the reward, and a
   `StepOutcome` (`Continued`, `Truncated` or `Terminated`). When a copy ends, it also writes the last observation
-  into `finalObservations` and starts a new episode in `observations`. An **episode** is one attempt, from start to end.
+  into `finalObservations` and starts a new episode in `observations`.
 - `Annotate` lets the game say how an episode went (`EpisodeResult.Success`).
 - `TakeMetrics` hands over numbers the game wants charted, under keys it owns.
 
@@ -111,7 +109,7 @@ never writes it.
 
 `TrainingLoop.Run` builds a session, steps the environment until the session finishes, and returns the result. The
 second argument is an `ITrainerFactory`: every algorithm config is one (here `PpoConfig`, the settings of the PPO
-algorithm). An **algorithm** is the method that turns rewards into a better policy.
+algorithm). The [Overview](01-overview.md#2-train-in-plain-c) ran the same call with a config from the Inspector.
 
 <!-- snippet: training_loop.run -->
 ```csharp
@@ -162,7 +160,8 @@ The settings of a session are in `SessionOptions`:
 
 ### 4. Write a callback
 
-A callback is a class that extends `TrainingCallback` and overrides the hooks it needs. The others cost nothing.
+A callback is a class that extends `TrainingCallback` and overrides the hooks it needs. The others cost nothing. The
+[Overview](01-overview.md#1-write-a-callback) wrote a first one, `UpdateBudget`.
 
 | Hook | Called |
 |---|---|

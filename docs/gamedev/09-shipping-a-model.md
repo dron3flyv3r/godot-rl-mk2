@@ -16,7 +16,7 @@ A play scene for the coin chase that:
 ## Before you start
 
 You need a trained coin chase from [Getting started](01-getting-started.md): a run on the **Runs** page. The screenshots
-show the sample game that ships with GodotRL, not the coin chase. The pages look the same for every game.
+show the `reach_target` sample in the GodotRL repository, not the coin chase. The pages look the same for every game.
 
 ## Steps
 
@@ -125,7 +125,7 @@ func play_downloaded(path: String) -> bool:
 ```
 <!-- /snippet -->
 
-A file that is no model gives `model.bad_magic`, and a missing file `model.unreadable`. A model written by a newer
+A file that is no model gives [`model.bad_magic`](10-troubleshooting.md#model), and a missing file `model.unreadable`. A model written by a newer
 GodotRL gives `model.too_new`. The problems are logged, and the model in use stays. Use `load_file` for files outside
 your project. For a model that is in your project, use the **Model** property or `load()`.
 
@@ -165,7 +165,8 @@ The other cards of the page:
 - **Origin**: the behavior, the run, when it was saved, the mean reward and the lesson.
 - **Runs on**: **GDScript / Web** says that the model plays without .NET. **Format** is the file format
   version and size, and **Decision cost** the time of one decision in GDScript.
-- **Observations it expects** and **Actions it chooses**: the header's list. They must match your agent.
+- **Observations it expects** and **Actions it chooses**: the header's list. They must match your agent
+  ([Observations and sensors](03-observations-and-sensors.md#1-know-the-rules), [Actions](04-actions.md#6-check-and-train)).
 - **Network**: the layers of the network, read-only.
 
 The buttons **Use for behavior…** and **Play in current scene** do what they say. **Play in current scene** needs a scene

@@ -238,7 +238,8 @@ LayerConformance.Check(LayerType.Of(new PreluSettings()), new PreluSettings(0.25
 <!-- /snippet -->
 
 Use `InputDomain.Grid` for a layer with a kink at zero (a ReLU), so no finite-difference step crosses it. Use
-`InputDomain.Positive` for a layer that takes a log or a square root.
+`InputDomain.Positive` for a layer that takes a log or a square root. [Testing extensions](09-testing-extensions.md)
+lists every kit and its tolerances.
 
 ### 7. Train with it and export the model
 
@@ -279,7 +280,8 @@ var parameters := policy.parameters(observations, rows)
 ```
 <!-- /snippet -->
 
-In the example's test the GDScript output matches the C# output to 1e-5 on eight observations, the trained slopes differ
+[Models and inference](07-models-and-inference.md) shows the file format, the export check and the golden files that
+compare the two runtimes. In the example's test the GDScript output matches the C# output to 1e-5 on eight observations, the trained slopes differ
 from their initial value, and the trained policy pulls the lit arm in at least 90 of 100 episodes.
 
 ### 8. Go down a level: ops

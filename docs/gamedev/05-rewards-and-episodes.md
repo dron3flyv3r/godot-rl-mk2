@@ -186,7 +186,7 @@ Two rules matter here.
 - Godot reports a body as entering an area that was moved, in the same frame, onto the spot where the body stood a moment
   ago, even if the body has moved away. The script keeps the new places of the goal and the lava away from where the player
   was (`previous`). Without that, about 1 episode in 20 starts with a reward for touching an area that is nowhere near the
-  player.
+  player. Do the same in any game that moves reward areas when an episode begins.
 
 ### 7. How rewards add up
 
@@ -205,7 +205,8 @@ With **Repeat Actions** off, `_on_actions()` runs only on the tick of a decision
 ### 8. See what the agent was paid
 
 Everything an agent is paid shows by source. Run the game from the editor and open the **Agent** dock (the **Agent** tab
-beside **Groups**), then pick the agent at the top. Its **Reward** section lists each source with what it paid in the last
+beside **Groups**, see [Watching training](08-watching-training.md#5-debug-one-agent-in-the-agent-dock)), then pick the
+agent at the top. Its **Reward** section lists each source with what it paid in the last
 step and in the episode so far, then the total, and a graph of the reward of each step:
 
 ![The Reward section of the Agent dock, with a row for each reward source and a total (shown for the reach_target sample)](images/05-agent-dock-reward.png)
@@ -213,7 +214,8 @@ step and in the episode so far, then the total, and a graph of the reward of eac
 A reward with no source shows as `unlabeled`. The pause button at the end of a source's row pauses the game after the next
 step that source pays. Use it to stop at the moment the lava hits, and not at the `closer` reward that is paid every step.
 
-Training keeps the mean reward of each source per episode as a chart on the **Runs** page, named after the source.
+Training keeps the mean reward of each source per episode as a chart on the **Runs** page, named after the source
+([Watching training](08-watching-training.md#4-compare-runs-on-the-runs-page)).
 
 Your code can read rewards too. `get_episode_reward()` is the total so far in this episode and `get_episode_steps()` the
 decisions so far. When an episode ends, `_on_episode_ended(summary)` runs, and the `episode_ended` signal is emitted with
@@ -230,7 +232,7 @@ func _on_episode_ended(summary: RLEpisodeSummary) -> void:
 
 ### 9. Train it
 
-Make the training scene as in chapter 1: an **RLAcademy** with an **RLPpoConfig**, **Time Scale** 16, and an
+Make the training scene as in [chapter 1](01-getting-started.md#5-make-the-training-scene): an **RLAcademy** with an **RLPpoConfig**, **Time Scale** 16, and an
 **RLArenaCopies** with **Scene** `lava_field.tscn`, **Play Behavior** `lava_runner.tres` (a behavior with **Decision
 Period** 4) and **Spacing** 450. Tick **Stop at Reward** and set it to 0.8. Click **Train**. The mean episode reward starts
 near 0 and passes 0.8 within a minute (about 2 seconds without a window). A model trained like this reaches the goal in 85

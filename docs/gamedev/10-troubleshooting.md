@@ -83,7 +83,7 @@ The lane is 400 pixels long, so the distance stays between -400 and 400:
 With **Lane Length** at 400, **Check scene** passes with no warning. Now select **Agent** and set **Lane Length** to
 1000, and check the scene again. The check still passes, but it warns:
 
-> The observation 'to_flag' went outside its range -400.0..400.0 in 196 of 200 steps (last -491.549865722656); the
+> The observation 'to_flag' went outside its range -400.0..400.0 in 196 of 200 steps (last -491.5499); the
 > policy sees it clamped.\
 > From: Training/Lane/Runner/Agent · to_flag [observation.out_of_range]\
 > Fix: Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the
@@ -93,6 +93,10 @@ The policy is the part of the agent that picks its actions. Clamped means that e
 to it: a flag 500 pixels away and one 1000 pixels away give the same value. To fix it here, set `SIGHT` to 1000, or keep the lane at 400. Then check the scene again.
 
 A warning never stops a run, so read the dialog before you click **Train anyway**.
+
+The Output panel may show `agent.random_without_training` while a scene check of a training scene runs, even when the
+check passes. The check plays the agents at random on purpose, so this warning means nothing there. It matters only
+when you play a scene whose behavior is in **Train** mode without an Academy.
 
 ### 3. When the agent does not learn
 
@@ -114,7 +118,10 @@ The run gives no error, but the **Episode reward** chart on the **Live** page st
    decisions. Too short, and one decision changes almost nothing, so the agent needs many decisions to see any result.
    Too long, and it cannot react in time. Start with 4 (15 decisions a second) and change it in small steps. Every
    agent of one behavior should decide at the same rate (`training.mixed_decision_periods`).
-5. **The behavior does not train.** The scene check's summary names each behavior with its algorithm. A behavior with
+5. **Reward areas pay at the start of an episode.** If your `_on_episode_begin()` moves a reward area onto the spot
+   where the body stood a moment ago, Godot can report the body as entering it. Keep new area spots away from the
+   body's last position ([Rewards and episodes](05-rewards-and-episodes.md#6-start-the-next-episode)).
+6. **The behavior does not train.** The scene check's summary names each behavior with its algorithm. A behavior with
    no algorithm stops the run (`behavior.no_algorithm`); an agent in **Train** mode outside a training session acts at
    random (`agent.random_without_training`).
 
@@ -126,7 +133,7 @@ steps the run makes per second. To raise it:
 - **Train headless.** **Train > Train headless** trains without a window, as fast as the machine allows.
 - **Raise Time Scale.** The Academy's **Time Scale** runs physics that many times faster while it trains (up to 100).
 - **Add copies.** More copies of the game under an **RLArenaCopies** (its **Copies**) give more experience per tick
-  ([Training](06-training.md)).
+  ([Training](06-training.md#copies-of-the-game)).
 - **Keep the scene light.** Training runs your game's physics and scripts at every tick: heavy work in
   `_physics_process()` slows it as much as it slows the game.
 
@@ -142,7 +149,14 @@ The **Live** page shows the run that trains now. When it is empty, its text says
 - **Training from the editor needs the .NET editor.** Open the project in the .NET build of Godot. Without .NET,
   an Academy trains nothing (`academy.needs_dotnet`).
 
-### 6. Look up a code
+### 6. When the C# project does not build
+
+Training needs the C# project. If the **Build** button reports `Duplicate 'GodotRLExtension' attribute`, the `.csproj`
+lacks the lines that build the training core as a library of its own. Add them as in
+[Getting started](01-getting-started.md#before-you-start) and build again. Build again after every update of the
+plugin: **Train** uses the C# code as it was last built.
+
+### 7. Look up a code
 
 Search the list below for the code in square brackets. Codes are grouped by their first part: `agent` codes are about
 agents, `observation` codes about what they see, and so on. Some areas, such as `algorithm`, `catalog` or `steps`,
@@ -579,6 +593,7 @@ your game.
 | `training.knob_not_offered` | Error | A module asked to steer a training setting the algorithm does not have. | Use the module with an algorithm that offers that setting, or remove the module. |
 | `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |
+| `training.session_not_started` | Error | A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains. | Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names. |
 | `training.would_finish` | Info | The scene check found that this training would finish (for example a goal is already met). | Nothing to fix: it tells you what a real run would do. |
 
 ### value_kind

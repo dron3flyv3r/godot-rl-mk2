@@ -94,7 +94,8 @@ var result = TrainingLoop.Evaluate(new CueEnv(count: 8), new PolicyDecider(polic
 
 ### 3. Play a model in GDScript
 
-The GDScript runtime is what runs in a build that has no .NET, such as a web export. It reads the same file. It is
+The GDScript runtime is what runs in a build that has no .NET, such as a web export ([Shipping a
+model](../gamedev/09-shipping-a-model.md) shows the game's side). It reads the same file. It is
 written in GDScript with no native code, so it runs wherever Godot runs. Three classes make it:
 
 - `RLModel`: the file. `RLModel.load_file(path, problems)` returns `null` and fills `problems` (an array of
@@ -197,7 +198,9 @@ static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
 
 The repository's own goldens are in `tests/fixtures/goldens/`. `GoldenTests` regenerates each one and fails when the committed
 file is stale (`GODOTRL_UPDATE_GOLDEN=1` rewrites them). `tests/godot/inference/test_goldens.gd` replays every file
-on the GDScript runtime. To check a new op, add a golden that uses it and replay it the same way.
+on the GDScript runtime. To check a new op or layer, add a golden that uses it and replay it the same way. A layer of your
+own needs a GDScript kernel first ([Networks and layers](03-networks-and-layers.md#5-write-the-gdscript-kernel)), and
+[Testing extensions](09-testing-extensions.md) shows the other checks.
 
 ## What you see
 

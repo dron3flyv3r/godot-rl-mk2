@@ -46,6 +46,8 @@ An agent writes its observations every time it decides. These rules hold for all
 - **A trained model fits only agents that write the same number of values.** If you change what an agent sees, train
   again. A model that does not fit is refused with `binding.observation_size`.
 
+[Troubleshooting](10-troubleshooting.md#agent) explains every code this chapter names.
+
 To choose what to write, ask what a player would look at to decide. Give the agent an arrow to the target instead of two
 positions: it then does not have to work out the difference.
 
@@ -136,7 +138,7 @@ If you pass a value of the wrong type or size, the value is refused and the row 
 
 The range says which values the game can make. GodotRL scales each value from its range to -1..1, which is the size
 training works best with. A value at the low end is written as -1, the middle as 0 and the high end as 1. A value
-outside the range is clamped to -1 or 1, so the policy (the part of the agent that picks its actions) never sees more.
+outside the range is clamped to -1 or 1, so the policy never sees more.
 If you leave the range out, it is -1 to 1, which suits a direction that is already a unit vector. The values above are
 written like this:
 
@@ -170,14 +172,15 @@ There are three places to look:
   your own, and 4 values from the agent. It also warns when a value leaves its range:
 
   ```text
-  The observation 'position/0' went outside its range 0.0..100.0 in 56 of 60 steps (last 151.364318847656); the
+  The observation 'position/0' went outside its range 0.0..100.0 in 56 of 60 steps (last 151.3643); the
   policy sees it clamped.
   ```
 
   A value that is not a number (`INF`, `NAN`) is an error (`observation.not_finite`).
 
 - **The Agent dock.** While the game runs, the **Agent** tab (next to **Groups**) shows the values the selected agent
-  sees, as the game gave them, with a bar for where each one lies in its range.
+  sees, as the game gave them, with a bar for where each one lies in its range
+  ([Watching training](08-watching-training.md#5-debug-one-agent-in-the-agent-dock)).
 
   ![The Observations part of the Agent dock: the name, value and a bar for each value (shown for a sample agent)](images/03-agent-dock-observations.png)
 

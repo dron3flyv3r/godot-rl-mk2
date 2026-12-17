@@ -41,8 +41,9 @@ GDScript test framework works the same way.
 
 ### 1. Check an op with the op kit
 
-An op is a function of tensors with a backward rule, the gradient autograd uses. `Softsign` computes
-`x / (1 + |x|)`, and its gradient is `(1 - |y|)²`:
+An op is a function of tensors with a backward rule, the gradient autograd uses ([Networks and
+layers](03-networks-and-layers.md#8-go-down-a-level-ops) writes one). `Softsign` computes `x / (1 + |x|)`, and its
+gradient is `(1 - |y|)²`:
 
 <!-- snippet: research_testing.op -->
 ```csharp

@@ -89,7 +89,8 @@ public sealed class UpdateBudget(int updates) : TrainingCallback
 <!-- /snippet -->
 
 `ctx` is the session's `TrainingContext`: it reads the clock, the recent episodes and the policy, records metrics,
-turns knobs, and ends the run with `Finish`. The session names the callback that ended it.
+turns knobs, and ends the run with `Finish`. The session names the callback that ended it. Every hook is in
+[The training loop](05-training-loop.md#4-write-a-callback).
 
 ### 2. Train in plain C#
 
@@ -237,26 +238,28 @@ The built-in to copy is the smallest one that does the same job.
 |---|---|---|---|---|
 | an algorithm | a `<X>Config : AlgorithmConfig` record, an `<X> : Algorithm<TConfig, TStore>` with a `static readonly AlgorithmTraits Traits`, its loss terms; then generate code | `AlgorithmSource` | A2C (`core/Algorithms/A2c/`) | [2](02-algorithms.md) |
 | an optimizer kind (a slot kind) | a `<X>Config : OptimizerConfig` record with `PartTraits Traits`, its `Optimizer`; then generate code | `PartSource` | `AdamConfig`, `Adam` | [2](02-algorithms.md) |
-| a slot family | a direct `PartConfig` base and the slot property on a config | config kinds | `OptimizerConfig` | [2](02-algorithms.md) |
+| a slot family | a direct `PartConfig` base and the slot property on a config | config kinds | `OptimizerConfig` | this table |
 | a loss term, store, sampler | a subclass, listed in the algorithm's constructor | your code | `ValueLoss`, `Rollout`, `ShuffleSampler` | [2](02-algorithms.md) |
 | a Map or Binary op | a `static readonly OpKind` field (`OpKind.Map`, `OpKind.Binary`) | `Catalog<OpKind>` | `Ops.Tanh` | [3](03-networks-and-layers.md) |
-| a differentiable function | an `[Op("owner.id")]` `TensorFunction` | `TensorFunctionSource` | none built in | [3](03-networks-and-layers.md) |
+| a differentiable function | an `[Op("owner.id")]` `TensorFunction` | `TensorFunctionSource` | none built in | this table |
 | a layer | a settings record and a `[Layer]` module; to export, a static `Kernel` and an `RLLayerKernel` script | `LayerModuleSource` | `LayerNorm` | [3](03-networks-and-layers.md) |
 | an action head | an `ActionHeadKind` subclass and an `RLHeadKernel` script with the same id | `Catalog<ActionHeadKind>` | `CategoricalHead` | [3](03-networks-and-layers.md) |
 | a value kind | a `ValueKind<T>` subclass (its GDScript twin: see above) | `Catalog<ValueKind>` | `Vector2Kind` | [4](04-observations-and-values.md) |
 | a sensor | a node that extends `RLSensor`, `RLSensor2D` or `RLSensor3D` (GDScript or C#) | the sensor protocol, below each agent | `RLRayCastSensor2D` | [4](04-observations-and-values.md) |
-| a step or observation transform | a `StepTransform` or `ObservationTransform` subclass, from a module or a config's `Transforms` | your code | `ObservationNormalizer` | [4](04-observations-and-values.md) |
+| a step or observation transform | a `StepTransform` or `ObservationTransform` subclass, from a module or a config's `Transforms` | your code | `ObservationNormalizer` | this table |
 | a training callback | a `TrainingCallback` subclass | the session it is given to | `StopAtReward` | [5](05-training-loop.md) |
 | a run section | a callback that is also an `IRunSection`, and an `RLRunSection` script that reads it | the session | `RunProgress`, `RLRunProgress` | [5](05-training-loop.md) |
-| a launch mode | an `RLLaunchMode` script | its `class_name` | `RLTrainMode` | [5](05-training-loop.md) |
+| a launch mode | an `RLLaunchMode` script | its `class_name` | `RLTrainMode` | [8](08-extending-the-editor.md) |
 | an Academy module | an `RLAcademyModule` subclass, as a child node of `RLAcademy` | the Academy's children | `RLCurriculumLearning` | [6](06-curriculum-and-modules.md) |
-| a curriculum distribution | a `ParamDistributionKind` with its param (C#) and an `RLParamValue` script | `Catalog<ParamDistributionKind>` | range | [6](06-curriculum-and-modules.md) |
+| a curriculum distribution | a `ParamDistributionKind` with its param (C#) and an `RLParamValue` script | `Catalog<ParamDistributionKind>` | range | this table |
 | a GDScript kernel | an `RLLayerKernel`, `RLRecurrentKernel` or `RLHeadKernel` script whose `id()` is the C# id | its `class_name` | the built-in kernels in `runtime/inference/` | [7](07-models-and-inference.md) |
 | an editor page, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLLivePage`, `RLTrainEntry`, `RLGenerateCodeAction` | [8](08-extending-the-editor.md) |
 | a scene-check rule | an `RLSceneCheckRule` script (and an `RLCheckAdvice` for its fix text) | its `class_name` | `RLRewardFiniteRule` | [8](08-extending-the-editor.md) |
-| a debug message | an `RLDebugReport` or `RLDebugCommand` script with an `id()` | its `class_name` | `RLPauseCommand` | [8](08-extending-the-editor.md) |
+| a debug message | an `RLDebugReport` or `RLDebugCommand` script with an `id()` | its `class_name` | `RLPauseCommand` | this table |
 | a family of leaf classes | a `*.gd.template` or `*.cs.template`; then generate code | `LeafTemplateEmitter` | `runtime/sensors/sensor_leaf.gd.template` | this chapter |
 | a kind of generated file | a `CodegenEmitter` subclass | `Catalog<CodegenEmitter>` | `ConfigLeafEmitter` | this chapter |
+
+A row whose chapter is "this table" has no worked example yet: copy the built-in it names.
 
 How to test each of them: [Testing extensions](09-testing-extensions.md).
 

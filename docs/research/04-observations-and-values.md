@@ -147,7 +147,8 @@ var failures = ValueKindConformance.Run(Catalog<ValueKind>.Of<AngleKind>(), decl
 The kit checks that the kind binds without problems and is reachable by its id, that the flat form and the plain-data form
 of each sample round-trip, that every observed number is finite and, for a bounded kind, between -1 and 1, that `Observe`
 writes no more than `ObservedSize` numbers, that `Check` accepts the sample, and that encoding, decoding and observing
-allocate nothing. It returns the list of what failed, so an empty list is a pass.
+allocate nothing. It returns the list of what failed, so an empty list is a pass. [Testing extensions](09-testing-extensions.md)
+lists the kit of every family.
 
 The kit finds the kind through the catalog, and the catalog reads only assemblies marked as GodotRL extensions: the plugin
 core and your game project. A test project of your own is not marked, so run the kit from a test inside your game project
@@ -181,11 +182,12 @@ schema.Write(ref back, flat);
 
 The schema is two numbers wide: one for the angle, one for the speed. `Read` writes a value into a row and `Write` reads
 it back. Both allocate nothing, because the schema reads the fields at their byte offsets (`IsFast`). The curriculum reads its
-parameters through the same kind of schema.
+parameters through the same kind of schema ([Curriculum and modules](06-curriculum-and-modules.md#1-declare-the-parameters-in-the-game)).
 
 ### 6. Write a sensor
 
-A sensor is a node under an agent that writes observations for it. In C#, derive from `RLSensor2D` (or `RLSensor3D`, or
+A sensor is a node under an agent that writes observations for it ([Observations and
+sensors](../gamedev/03-observations-and-sensors.md#6-add-a-ray-sensor) shows them from the game's side). In C#, derive from `RLSensor2D` (or `RLSensor3D`, or
 `RLSensor` for a node with no position) and override `Write`:
 
 <!-- snippet: research_values.sensor -->
@@ -237,6 +239,6 @@ a GDScript sensor.
 
 ## Next
 
+- [The training loop](05-training-loop.md): drive training from code.
 - [Networks and layers](03-networks-and-layers.md): the network that takes these numbers.
-- [Writing an algorithm](02-algorithms.md): the algorithm that trains on them.
-- [Getting started](../gamedev/01-getting-started.md): the game-dev view of observations.
+- [Testing extensions](09-testing-extensions.md): the value kind kit and the other kits.

@@ -13,6 +13,8 @@ const OUT_OF_RANGE := &"observation.out_of_range"
 ## Fix: Guard the computation behind the value: a division by zero or a missing node gives infinity or NaN.
 const NOT_FINITE := &"observation.not_finite"
 
+const LAST_VALUE_DECIMALS := 4
+
 ## "agent path:value name" -> [times outside, last value, low, high, value name]
 var _outside := {}
 
@@ -40,7 +42,7 @@ func finish(_status: RefCounted, check: SceneCheck) -> void:
 		var seen: Array = _outside[path]
 		check.add(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, OUT_OF_RANGE, path,
 				"The observation '%s' went outside its range %s..%s in %d of %d steps (last %s); the policy sees it clamped."
-				% [seen[4], seen[2], seen[3], seen[0], maxi(check.ticks, 1), seen[1]]))
+				% [seen[4], seen[2], seen[3], seen[0], maxi(check.ticks, 1), String.num(seen[1], LAST_VALUE_DECIMALS)]))
 
 
 func _check_value(agent: Node, value_name: String, value: float, low: float, high: float, check: SceneCheck) -> void:

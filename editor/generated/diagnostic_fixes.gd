@@ -210,6 +210,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"training.knob_not_offered": "Use the module with an algorithm that offers that setting, or remove the module.",
 	&"training.mixed_decision_periods": "Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's.",
 	&"training.module_failed": "Fix the module's own errors, listed just before this one, then train again.",
+	&"training.session_not_started": "Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names.",
 	&"training.would_finish": "Nothing to fix: it tells you what a real run would do.",
 	&"value_kind.ambiguous": "Remove one of the value kinds, or make one of them accept a narrower type (in code that extends GodotRL).",
 }

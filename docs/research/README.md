@@ -9,11 +9,11 @@ Read the overview first. It shows how the plugin is put together, how it finds w
 each kind of extension. Then read the chapter for what you want to add, and finish with testing.
 
 1. [Overview](01-overview.md): the parts of the plugin, the two API levels, how extensions are found, and every seam.
-2. [Algorithms](02-algorithms.md): add an algorithm, its loss terms, stores and samplers, and optimizer kinds.
+2. [Algorithms](02-algorithms.md): add an algorithm: its config, loss terms, knobs, optimizers and Inspector resource.
 3. [Networks and layers](03-networks-and-layers.md): ops, layers, action heads, and the networks built from them.
-4. [Observations and values](04-observations-and-values.md): value kinds, observation keys, C# sensors and transforms.
+4. [Observations and values](04-observations-and-values.md): value kinds, field schemas and C# sensors.
 5. [Training loop](05-training-loop.md): sessions, trainers, callbacks, run sections and headless training.
-6. [Curriculum and modules](06-curriculum-and-modules.md): Academy modules and curriculum distributions.
-7. [Models and inference](07-models-and-inference.md): the model file, C# and GDScript inference, and their kernels.
-8. [Extending the editor](08-extending-the-editor.md): pages, dock sections, Train menu entries, Inspector sections.
+6. [Curriculum and modules](06-curriculum-and-modules.md): Academy modules, lesson plans and curriculum controllers of your own.
+7. [Models and inference](07-models-and-inference.md): the model file, C# and GDScript inference, and golden checks between them.
+8. [Extending the editor](08-extending-the-editor.md): every view base, a Live page section and a scene-check rule.
 9. [Testing extensions](09-testing-extensions.md): conformance kits, real-path and allocation tests, staleness.

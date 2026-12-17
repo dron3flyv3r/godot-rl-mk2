@@ -45,8 +45,7 @@ Its settings, as the Inspector shows them:
 
 ![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder, Stop at Reward](images/01-inspector-academy.png)
 
-An **episode** is one attempt, from the agent's start to its end. The **mean reward** is the average reward the agents
-earned per episode.
+The **mean reward** is the average reward the agents earned per episode ([episodes](05-rewards-and-episodes.md)).
 
 Under the settings, the Inspector shows what the scene holds and whether it passed a check:
 
@@ -54,6 +53,24 @@ Under the settings, the Inspector shows what the scene holds and whether it pass
 
 **Time Scale** speeds up every scene that has an Academy, also when you only play it. Keep the Academy in training
 scenes and out of the scenes you play.
+
+#### Copies of the game
+
+One game trains slowly. A training scene therefore holds an **RLArenaCopies** under the Academy (**RLArenaCopies3D** for
+a 3D game). When the scene runs, it fills itself with copies of your game scene, named `Arena0`, `Arena1` and so on,
+on a grid. Every agent in the copies that plays the **Play Behavior** trains with one shared training copy of that
+behavior, in **Train** mode and under the same name. Your game scene and its behavior file stay as they are.
+
+| Inspector label | Default | What it does |
+| --- | --- | --- |
+| **Scene** | empty | The game scene to copy. |
+| **Copies** | 16 | How many copies, 1 to 256. More copies give more experience per tick, and each tick costs more. |
+| **Spacing** | 1000 in 2D, 100 in 3D | The distance between two neighboring copies, along both axes of the grid. Make it larger than your game, so the copies do not touch. |
+| **Play Behavior** | empty | The behavior the game scene's agents use. Its training copy replaces it in every copy. |
+| **Override Algorithm**, **Algorithm** | off, empty | Train the copies with this algorithm (step 2). |
+
+Nothing places a camera for the grid. Add a **Camera2D** (or **Camera3D**) that shows every copy, as in
+[Getting started](01-getting-started.md#5-make-the-training-scene).
 
 ### 2. Choose the algorithm
 
@@ -96,10 +113,11 @@ ranges, such as a throttle or a joystick.
 SAC on the coin game does not start, because `move` is a choice. The scene check fails and says why:
 
 ```text
-failed: the trainer could not be built: actions.move: No default action head serves discrete branches with Reparameterized, Bounded.
+failed: the trainer could not be built: actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
 ```
 
-Give the coin game PPO or A2C.
+Give the coin game PPO or A2C. [Troubleshooting](10-troubleshooting.md#training) lists this and the other messages of a
+run that cannot start.
 
 ### 3. Tune the main numbers
 
@@ -307,3 +325,5 @@ still says **running** but has written nothing for two minutes is shown as inter
 - [Curriculum](07-curriculum.md): teach a hard task in easy lessons first.
 - [Watching training](08-watching-training.md): read the charts and debug an agent while it plays.
 - [Shipping a model](09-shipping-a-model.md): put the trained model in your game.
+- [The training loop](../research/05-training-loop.md) in the research guide: drive training from C# code instead of a
+  scene.

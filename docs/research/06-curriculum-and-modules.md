@@ -271,7 +271,8 @@ var changed = driver.AfterUpdate("chaser", totalSteps: 512);
 
 ### 5. Write the module
 
-A module is a node that extends `RLAcademyModule`. Its hooks are all optional:
+A module is a node that extends `RLAcademyModule` (the [Overview](01-overview.md#3-add-it-under-the-academy) added a
+first one). Its hooks are all optional:
 
 | Hook | Use |
 |---|---|

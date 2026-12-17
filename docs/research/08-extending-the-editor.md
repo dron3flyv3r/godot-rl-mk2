@@ -45,7 +45,7 @@ reference.
 | A kind of model file a run keeps | `RLRunModelKind` | `id`, `label`, `models_in` | `RLLessonModelKind` |
 | A way to launch a scene | `RLLaunchMode` | `id`, `label`, `writes_run`, `is_check` | `RLTrainMode` |
 | A scene-check rule | `RLSceneCheckRule` | `observe_agent`, `finish` | `RLObservationRangeRule` |
-| The fix for a check's finding | `RLCheckAdvice` | `codes`, `how_to_fix` | `RLRewardAdvice` |
+| The fix for a finding of your own rule | `RLCheckAdvice` | `codes`, `how_to_fix` | none built in (see step 4) |
 | A reader of a run section | `RLRunSection` | `key`, `read` | `RLRunProgress` |
 
 Two rules keep a view cheap:
@@ -184,7 +184,9 @@ for your own agent class first, as `agent is LineAgent` does here. The finding's
 rule: code that refers to a finding never writes a string.
 
 The advice is a second small class. The check dialog shows its sentence as **Fix** under the message, with a button to
-show the node in the editor:
+show the node in the editor. The plugin's own codes need no advice class: each declares its fix text in `## Fix:` doc
+lines beside its constant, and codegen collects them. A code declared outside the plugin gets its fix from an
+`RLCheckAdvice`:
 
 <!-- snippet: editor_views.advice -->
 ```gdscript
@@ -230,6 +232,7 @@ The tests are in `tests/godot/guide/research/editor_views/test_editor_views.gd`.
 
 ## Next
 
+- [9. Testing extensions](09-testing-extensions.md): prove an extension works, with headless view tests among them.
 - [5. The training loop](05-training-loop.md): where the section comes from.
 - [6. Curriculum and modules](06-curriculum-and-modules.md): the module that adds the callback to the run.
 - [7. Models and inference](07-models-and-inference.md): what a model card reads from a model.

@@ -29,15 +29,9 @@ public static class KeyIndex
         "A key (a diagnostic code, metric or other key) is declared on a generic type, so the index cannot find it.",
         "Declare it on a non-generic class (for example a static 'Codes' class beside the generic type) and use it from there.");
 
-    static readonly object Gate = new();
-    static volatile Snapshot? _snapshot;
+    static readonly ExtensionCache<Snapshot> Cache = new(() => Build(Catalog.ExtensionTypes(exportedOnly: false)));
     static readonly ConcurrentDictionary<string, Metric> RuntimeMetrics = new(StringComparer.Ordinal);
     static readonly ConcurrentDictionary<string, RewardSource> RuntimeRewardSources = new(StringComparer.Ordinal);
-
-    static KeyIndex() => AppDomain.CurrentDomain.AssemblyLoad += (_, e) =>
-    {
-        if (e.LoadedAssembly.IsDefined(typeof(GodotRLExtensionAttribute))) _snapshot = null;
-    };
 
     /// <summary>Everything the last scan found wrong.</summary>
     public static DiagnosticList Problems => Current.Problems;
@@ -86,20 +80,7 @@ public static class KeyIndex
         catch (ArgumentException e) { throw DiagnosticException.Of(InvalidName, name, e.Message); }
     }
 
-    static Snapshot Current
-    {
-        get
-        {
-            var s = _snapshot;
-            if (s is not null) return s;
-            lock (Gate)
-            {
-                s = _snapshot ?? Build(Catalog.ExtensionTypes(exportedOnly: false));
-                _snapshot = s;
-                return s;
-            }
-        }
-    }
+    static Snapshot Current => Cache.Value;
 
     static Snapshot Build(IEnumerable<Type> types)
     {

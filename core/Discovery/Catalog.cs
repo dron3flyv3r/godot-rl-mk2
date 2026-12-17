@@ -85,13 +85,7 @@ public static class Catalog
 /// </summary>
 public static class Catalog<T> where T : Descriptor
 {
-    static readonly object Gate = new();
-    static volatile Snapshot? _snapshot;
-
-    static Catalog() => AppDomain.CurrentDomain.AssemblyLoad += (_, e) =>
-    {
-        if (e.LoadedAssembly.IsDefined(typeof(GodotRLExtensionAttribute))) _snapshot = null;
-    };
+    static readonly ExtensionCache<Snapshot> Cache = new(() => Build(Catalog.ExtensionTypes(exportedOnly: true)));
 
     public static ImmutableArray<T> All => Current.Items;
 
@@ -122,20 +116,7 @@ public static class Catalog<T> where T : Descriptor
         return (s.Items, s.Problems);
     }
 
-    static Snapshot Current
-    {
-        get
-        {
-            var s = _snapshot;
-            if (s is not null) return s;
-            lock (Gate)
-            {
-                s = _snapshot ?? Build(Catalog.ExtensionTypes(exportedOnly: true));
-                _snapshot = s;
-                return s;
-            }
-        }
-    }
+    static Snapshot Current => Cache.Value;
 
     static Snapshot Build(IEnumerable<Type> typeList)
     {

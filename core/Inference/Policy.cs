@@ -14,7 +14,9 @@ namespace GodotRL.Inference;
 /// </summary>
 public sealed class Policy
 {
-    public static readonly DiagnosticCode Mismatch = new("inference.mismatch");
+    public static readonly DiagnosticCode Mismatch = new("inference.mismatch", Severity.Error,
+        "A model's network does not fit its own observations or actions.",
+        "Export the model again from its run; if it persists, this points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     float[] _freshState = [];
     float[] _discardedState = [];

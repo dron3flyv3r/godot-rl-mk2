@@ -8,9 +8,17 @@ extends RefCounted
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const BehaviorSave := preload("res://addons/godot_rl/editor/models/behavior_save.gd")
 
+## Error: The model could not be copied into the project.
+## Fix: Check that the target folder exists and can be written, then try again.
 const COPY_FAILED := &"export.copy_failed"
+## Error: The behavior to give the model to cannot be loaded.
+## Fix: Pick an existing behavior file (.tres) in the Use Model dialog.
 const BEHAVIOR_UNREADABLE := &"export.behavior_unreadable"
+## Error: Use Model set the model on the behavior, but the behavior file could not be saved.
+## Fix: Check that the behavior file can be written (not read-only), then use the model again.
 const BEHAVIOR_NOT_SAVED := &"export.behavior_not_saved"
+## Error: The archive of a run could not be written.
+## Fix: Check that the target folder exists and can be written, then export again.
 const ARCHIVE_FAILED := &"export.archive_failed"
 const MODEL_EXTENSION := ".rlmodel"
 const IMPORT_EXTENSION := ".import"

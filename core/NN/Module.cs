@@ -21,8 +21,12 @@ public delegate void ForwardHook(string path, Module module, Tensor output);
 /// </summary>
 public abstract class Module : IStateful
 {
-    public static readonly DiagnosticCode MutableChild = new("nn.mutable_child");
-    public static readonly DiagnosticCode StructureMismatch = new("nn.structure_mismatch");
+    public static readonly DiagnosticCode MutableChild = new("nn.mutable_child", Severity.Warning,
+        "A network module keeps a child module in a field that is not readonly.",
+        "Make the field readonly (or a get-only property) (in code that extends GodotRL).");
+    public static readonly DiagnosticCode StructureMismatch = new("nn.structure_mismatch", Severity.Error,
+        "Two modules that should match (for example a network and its copy) have different parts.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     readonly List<(ParamSpec Spec, Tensor Value)> _tensors = new();
     List<KeyValuePair<string, Module>>? _added;

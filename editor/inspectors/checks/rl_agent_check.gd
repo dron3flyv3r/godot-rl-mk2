@@ -5,6 +5,8 @@ extends RLInspectionCheck
 
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 
+## Warning: The agent has no behavior, so it takes no part in training or play.
+## Fix: Set the agent's Behavior (New RLBehavior, or a saved behavior file).
 const NO_BEHAVIOR := &"inspector.agent_without_behavior"
 
 

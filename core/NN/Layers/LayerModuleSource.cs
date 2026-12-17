@@ -167,5 +167,7 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
 public static class LayerCodes
 {
     /// <summary>Building or running the layer on the shape device failed.</summary>
-    public static readonly DiagnosticCode Failed = new("layer.failed");
+    public static readonly DiagnosticCode Failed = new("layer.failed", Severity.Error,
+        "A network layer could not be built; the message holds the error.",
+        "Fix the layer's settings the message names.");
 }

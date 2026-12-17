@@ -20,11 +20,21 @@ public enum SignatureParts { None = 0, Observations = 1, Actions = 2, Network = 
 /// </summary>
 public sealed record PolicySignature(ObservationSpec Observations, ActionSpec Actions, string NetworkHash, string[] Settings, int FormatVersion)
 {
-    public static readonly DiagnosticCode ObservationsDiffer = new("signature.observations");
-    public static readonly DiagnosticCode ActionsDiffer = new("signature.actions");
-    public static readonly DiagnosticCode NetworkDiffers = new("signature.network");
-    public static readonly DiagnosticCode SettingsDiffer = new("signature.settings");
-    public static readonly DiagnosticCode FormatDiffers = new("signature.format");
+    public static readonly DiagnosticCode ObservationsDiffer = new("signature.observations", Severity.Error,
+        "The saved policy was trained with other observations than the agents have now.",
+        "Resume only with the observations the run was trained with, or start a new run.");
+    public static readonly DiagnosticCode ActionsDiffer = new("signature.actions", Severity.Error,
+        "The saved policy was trained with other actions than the agents have now.",
+        "Resume only with the actions the run was trained with, or start a new run.");
+    public static readonly DiagnosticCode NetworkDiffers = new("signature.network", Severity.Error,
+        "The saved policy has another network than the behavior has now.",
+        "Resume with the network the run was trained with, or start a new run.");
+    public static readonly DiagnosticCode SettingsDiffer = new("signature.settings", Severity.Error,
+        "The saved policy was trained with other settings that change what it computes.",
+        "Resume with the settings the run was trained with, or start a new run.");
+    public static readonly DiagnosticCode FormatDiffers = new("signature.format", Severity.Error,
+        "The saved policy is in another format version.",
+        "Start a new run; a saved policy of another format cannot be resumed.");
 
     /// <summary>The signature of a trainable policy with these settings, in the newest format.</summary>
     public static PolicySignature Of(PolicyModel policy, IReadOnlyList<Setting> settings)

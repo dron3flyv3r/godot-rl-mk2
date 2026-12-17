@@ -19,8 +19,12 @@ public static class GdKernelScan
     /// <summary>Where the built-in kernels live, relative to the project root.</summary>
     public const string Folder = "addons/godot_rl/runtime/inference";
 
-    public static readonly DiagnosticCode KernelWithoutId = new("codegen.gd_kernel_without_id");
-    public static readonly DiagnosticCode DuplicateKernel = new("codegen.duplicate_gd_kernel");
+    public static readonly DiagnosticCode KernelWithoutId = new("codegen.gd_kernel_without_id", Severity.Warning,
+        "A GDScript kernel has no id() returning a literal, so it is not listed.",
+        "Add 'func id() -> StringName: return &\"<id>\"' to the kernel.");
+    public static readonly DiagnosticCode DuplicateKernel = new("codegen.duplicate_gd_kernel", Severity.Error,
+        "Two GDScript kernels serve the same id.",
+        "Give each kernel its own id, or remove one.");
 
     /// <summary>The kernels of every <see cref="CatalogFamilies"/> family that names kernel bases.</summary>
     public static IReadOnlyList<GdKernelScript> Find(string projectRoot, DiagnosticList diagnostics) =>

@@ -32,17 +32,37 @@ public sealed class ChoicesAttribute(int count) : Attribute
 /// <summary>The field checks' diagnostic codes.</summary>
 public static class FieldCodes
 {
-    public static readonly DiagnosticCode UnsupportedType = new("field.unsupported_type");
-    public static readonly DiagnosticCode AmbiguousKind = new("value_kind.ambiguous");
-    public static readonly DiagnosticCode BadRange = new("field.bad_range");
-    public static readonly DiagnosticCode DuplicateName = new("field.duplicate_name");
-    public static readonly DiagnosticCode OutOfRange = new("field.out_of_range");
-    public static readonly DiagnosticCode BadData = new("field.bad_data");
-    public static readonly DiagnosticCode EnumEmpty = new("field.enum_empty");
-    public static readonly DiagnosticCode Readonly = new("field.readonly");
-    public static readonly DiagnosticCode NoFields = new("field.no_fields");
+    public static readonly DiagnosticCode UnsupportedType = new("field.unsupported_type", Severity.Error,
+        "A C# field has a type no value kind supports.",
+        "Use one of the supported types the message lists.");
+    public static readonly DiagnosticCode AmbiguousKind = new("value_kind.ambiguous", Severity.Error,
+        "Two value kinds both accept one C# type, so a field of that type is ambiguous.",
+        "Remove one of the value kinds, or make one of them accept a narrower type (in code that extends GodotRL).");
+    public static readonly DiagnosticCode BadRange = new("field.bad_range", Severity.Error,
+        "A field's declared range or choices are unusable (empty, not finite, or both a range and choices).",
+        "Give a range with a low below its high, or a list of choices, not both.");
+    public static readonly DiagnosticCode DuplicateName = new("field.duplicate_name", Severity.Error,
+        "Two fields of one action set, parameter set or record have the same name; the second is left out.",
+        "Rename one of the fields.");
+    public static readonly DiagnosticCode OutOfRange = new("field.out_of_range", Severity.Error,
+        "A value is outside its field's range, or is not one of its choices.",
+        "Set a value inside the field's declared range, or one of its choices.");
+    public static readonly DiagnosticCode BadData = new("field.bad_data", Severity.Error,
+        "A value for a field has the wrong shape (for example text where a number is expected, or the wrong number of numbers).",
+        "Give the field a value of its own type, as the field declares it.");
+    public static readonly DiagnosticCode EnumEmpty = new("field.enum_empty", Severity.Error,
+        "An enum field's enum has no members to choose from.",
+        "Give the enum at least one member.");
+    public static readonly DiagnosticCode Readonly = new("field.readonly", Severity.Error,
+        "A C# field that training writes is readonly.",
+        "Remove 'readonly' from the field.");
+    public static readonly DiagnosticCode NoFields = new("field.no_fields", Severity.Error,
+        "A C# action or parameter type has no public fields.",
+        "Add public fields of a supported type to it.");
     /// <summary>Info: a struct's fields are read and written through reflection (correct, but it allocates).</summary>
-    public static readonly DiagnosticCode SlowAccess = new("field.slow_access");
+    public static readonly DiagnosticCode SlowAccess = new("field.slow_access", Severity.Info,
+        "A C# field set is read through reflection, which works but allocates at every decision.",
+        "Nothing is wrong; for speed, use a struct of public fields so the fast path is taken.");
 }
 
 /// <summary>

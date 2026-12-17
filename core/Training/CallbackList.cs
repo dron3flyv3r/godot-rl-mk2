@@ -17,7 +17,9 @@ namespace GodotRL.Training;
 /// </summary>
 public sealed class CallbackList : IEnumerable<TrainingCallback>
 {
-    public static readonly DiagnosticCode ExclusiveConflict = new("training.exclusive_conflict");
+    public static readonly DiagnosticCode ExclusiveConflict = new("training.exclusive_conflict", Severity.Error,
+        "Two Academy modules both want to do a job only one may do (for example two curricula for one behavior).",
+        "Keep one of the two modules for that behavior.");
 
     public CallbackList(ErrorPolicy policy, DiagnosticList? collected = null)
     {

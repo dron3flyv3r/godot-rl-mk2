@@ -5,6 +5,9 @@ extends RLSceneCheckRule
 ## parameter script (a session counts lessons only once every lesson value names a parameter of the script and fits its
 ## kind; a curriculum that does not fit reports its own errors and no lessons).
 
+## Info: The scene check's summary of a behavior's curriculum: its lessons, and that its parameters match the parameter
+## script.
+## Fix: Nothing to fix: it is a summary line.
 const SUMMARY := &"scene_check.curriculum"
 
 

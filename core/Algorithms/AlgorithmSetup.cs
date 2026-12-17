@@ -22,8 +22,12 @@ namespace GodotRL.Algorithms;
 /// </summary>
 public sealed class AlgorithmSetup
 {
-    public static readonly DiagnosticCode Sealed = new("algorithm.setup_sealed");
-    public static readonly DiagnosticCode DuplicateGroup = new("algorithm.duplicate_loss_group");
+    public static readonly DiagnosticCode Sealed = new("algorithm.setup_sealed", Severity.Error,
+        "An algorithm used its AlgorithmSetup after its constructor.",
+        "Use the setup only inside the algorithm's constructor (in code that extends GodotRL).");
+    public static readonly DiagnosticCode DuplicateGroup = new("algorithm.duplicate_loss_group", Severity.Error,
+        "An algorithm declares a loss group twice.",
+        "Declare each loss group once (in code that extends GodotRL).");
 
     readonly AlgorithmHost _host;
     readonly Rng _rng;

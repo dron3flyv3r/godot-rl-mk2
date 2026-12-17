@@ -4,6 +4,8 @@ extends RLSceneCheckRule
 ## One passed line per behavior the Academy built a session for: what it trains with and the shape it trains
 ## ("reach_discrete: PPO, 6 observations, 1 action branch (5 choices)").
 
+## Info: The scene check's summary of one behavior: its algorithm, observations and actions.
+## Fix: Nothing to fix: it is a summary line.
 const SUMMARY := &"scene_check.behavior"
 
 

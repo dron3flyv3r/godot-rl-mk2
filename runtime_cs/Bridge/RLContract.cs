@@ -92,11 +92,21 @@ internal static partial class RLContract
 
     public static class DiagnosticCodes
     {
-        public static readonly DiagnosticCode AgentUnknownMode = new("agent.unknown_mode");
-        public static readonly DiagnosticCode ContractDecisionLength = new("contract.decision_length");
-        public static readonly DiagnosticCode BehaviorDuplicateName = new("behavior.duplicate_name");
-        public static readonly DiagnosticCode BehaviorNoAlgorithm = new("behavior.no_algorithm");
-        public static readonly DiagnosticCode AgentShapeDiffers = new("agent.shape_differs");
+        public static readonly DiagnosticCode AgentUnknownMode = new("agent.unknown_mode", Severity.Error,
+            "A behavior's Mode holds a value that is not Train, Inference or Heuristic.",
+            "Open the behavior and pick its Mode again in the Inspector.");
+        public static readonly DiagnosticCode ContractDecisionLength = new("contract.decision_length", Severity.Error,
+            "The training sent a different number of action values than the agents take.",
+            "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+        public static readonly DiagnosticCode BehaviorDuplicateName = new("behavior.duplicate_name", Severity.Error,
+            "Two different behavior files in the scene have the same name.",
+            "Give each behavior its own Behavior Name (or file name), or let the agents that should share a policy share one behavior file.");
+        public static readonly DiagnosticCode BehaviorNoAlgorithm = new("behavior.no_algorithm", Severity.Error,
+            "A behavior trains, but it has no algorithm: the Academy has no Default Algorithm and the behavior overrides none.",
+            "Give the behavior an algorithm (turn on its Override Algorithm and set its Algorithm), or set Default Algorithm on the RLAcademy (New RLPpoConfig).");
+        public static readonly DiagnosticCode AgentShapeDiffers = new("agent.shape_differs", Severity.Error,
+            "An agent sees a different number of values than the other agents of its behavior.",
+            "Agents of one behavior must observe the same values and take the same actions: give the odd agent the same observations, sensors and action set, or its own behavior.");
     }
 }
 

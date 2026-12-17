@@ -18,7 +18,9 @@ namespace GodotRL;
 /// </summary>
 public sealed class RLObservationWriter
 {
-    public static readonly DiagnosticCode WrongTensorSize = new("observation.tensor_size");
+    public static readonly DiagnosticCode WrongTensorSize = new("observation.tensor_size", Severity.Error,
+        "A tensor observation got a different number of values than its key's shape holds.",
+        "Write exactly as many values as the key's dimensions multiply to.");
 
     readonly List<string> _names = [];
     readonly Dictionary<ObservationKey, TensorBuffer> _tensors = [];

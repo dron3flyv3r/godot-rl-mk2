@@ -297,9 +297,15 @@ internal sealed class SessionSet : IDisposable
         else diagnostics.Error(CallbackList.ExclusiveConflict, by, $"Both {keptBy} and {by} {what} for this behavior; keep one of them.");
     }
 
-    internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored");
-    internal static readonly DiagnosticCode SessionNotStarted = new("training.session_not_started");
-    internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed");
+    internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored", Severity.Warning,
+        "The behavior has an Algorithm set, but Override Algorithm is off, so the Academy's Default Algorithm is used instead.",
+        "Turn on the behavior's Override Algorithm to use its own algorithm, or clear its Algorithm.");
+    internal static readonly DiagnosticCode SessionNotStarted = new("training.session_not_started", Severity.Error,
+        "A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains.",
+        "Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names.");
+    internal static readonly DiagnosticCode ModuleFailed = new("training.module_failed", Severity.Error,
+        "An Academy module (for example a curriculum) could not be set up, so its behavior does not train.",
+        "Fix the module's own errors, listed just before this one, then train again.");
 
     /// <summary>A behavior's session and its sink (none when the session could not build a trainer).</summary>
     sealed record Built(TrainingSession Session, SessionSink? Sink)

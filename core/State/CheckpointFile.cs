@@ -15,7 +15,9 @@ namespace GodotRL.State;
 public static class CheckpointFile
 {
     public const ushort FormatVersion = 2;
-    public static readonly DiagnosticCode Format = new("checkpoint.format");
+    public static readonly DiagnosticCode Format = new("checkpoint.format", Severity.Error,
+        "A checkpoint file cannot be read (it is damaged, or from another version).",
+        "Resume from another checkpoint of the run, or start a new run.");
 
     static ReadOnlySpan<byte> Magic => "GDRLCKPT"u8;
 

@@ -5,7 +5,9 @@ namespace GodotRL.Training;
 /// <summary>Why a run ended, and who ended it.</summary>
 public sealed record FinishReason(FinishKind Kind, string Detail = "", string? By = null, string? ByType = null)
 {
-    public static readonly DiagnosticCode CallbackFailed = new("training.callback_failed");
+    public static readonly DiagnosticCode CallbackFailed = new("training.callback_failed", Severity.Error,
+        "A part of training (an Academy module or a callback) threw an error, and the run stopped.",
+        "Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel.");
 
     /// <summary>The one FinishKind to RunStatus mapping.</summary>
     public RunStatus Status => Kind switch

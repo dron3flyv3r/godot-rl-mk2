@@ -165,7 +165,7 @@ internal static class CurriculumCodec
 
     static Diagnostic ProblemOf(Godot.Collections.Dictionary problem) => new(
         (Severity)problem[Wire.ProblemKeys.Severity].AsInt32(),
-        new DiagnosticCode(problem[Wire.ProblemKeys.Code].AsString()),
+        DiagnosticCode.Named(problem[Wire.ProblemKeys.Code].AsString()),
         problem[Wire.ProblemKeys.Path].AsString(),
         problem[Wire.ProblemKeys.Message].AsString());
 }

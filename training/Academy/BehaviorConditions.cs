@@ -9,7 +9,9 @@ namespace GodotRL.Academy;
 /// <summary>What the agents of one behavior run under, as the model its session writes will record it.</summary>
 internal static class BehaviorConditions
 {
-    internal static readonly DiagnosticCode MixedDecisionPeriods = new("training.mixed_decision_periods");
+    internal static readonly DiagnosticCode MixedDecisionPeriods = new("training.mixed_decision_periods", Severity.Warning,
+        "The agents of one behavior decide at different rates (Decision Period or repeat actions differ).",
+        "Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's.");
 
     /// <summary>
     /// The decision period and action repeat every agent of <paramref name="plan"/> shares, at the physics ticks per

@@ -13,8 +13,12 @@ namespace GodotRL.State;
 /// </summary>
 public sealed class StateTree : IStateful
 {
-    public static readonly DiagnosticCode Duplicate = new("state.duplicate");
-    public static readonly DiagnosticCode Unregistered = new("state.unregistered");
+    public static readonly DiagnosticCode Duplicate = new("state.duplicate", Severity.Error,
+        "A saved-state entry is written or registered twice.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode Unregistered = new("state.unregistered", Severity.Warning,
+        "A part of training holds state that is not in the state tree, so it would not be saved.",
+        "Add it to the state tree, or mark the field [NotSaved] (in code that extends GodotRL).");
 
     readonly List<(string Name, IStateful Part, bool Optional)> _parts = new();
     List<(string Path, ISyncedStatistic Statistic)>? _synced;

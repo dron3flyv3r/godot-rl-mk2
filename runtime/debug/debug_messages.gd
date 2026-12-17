@@ -5,6 +5,8 @@ extends RefCounted
 
 const HeadKernels := preload("res://addons/godot_rl/runtime/inference/head_kernels.gd")
 
+## Error: Two debug message classes use the same id.
+## Fix: Give each RLDebugMessage its own id.
 const DUPLICATE_ID := &"debug.duplicate_message"
 
 static var _by_id := {}

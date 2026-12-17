@@ -32,8 +32,12 @@ public sealed record GeneratedFile(string Path, string Content)
 /// </summary>
 public static class Codegen
 {
-    public static readonly DiagnosticCode UnknownGdKernel = new("codegen.unknown_gd_kernel");
-    public static readonly DiagnosticCode MissingGdKernel = new("codegen.missing_gd_kernel");
+    public static readonly DiagnosticCode UnknownGdKernel = new("codegen.unknown_gd_kernel", Severity.Error,
+        "A GDScript kernel serves an id that no built-in C# descriptor has.",
+        "Fix the kernel's id, or remove the kernel.");
+    public static readonly DiagnosticCode MissingGdKernel = new("codegen.missing_gd_kernel", Severity.Warning,
+        "A built-in layer or op has no GDScript kernel, so models using it need .NET.",
+        "Add the GDScript kernel, or keep such models to .NET builds.");
 
     /// <summary>
     /// Every <see cref="CodegenEmitter"/>'s files for <paramref name="target"/>, in catalog order. <see cref="GenerateTarget.Plugin"/>:

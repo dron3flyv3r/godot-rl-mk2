@@ -16,9 +16,15 @@ namespace GodotRL.Keys;
 /// </summary>
 public static class KeyIndex
 {
-    public static readonly DiagnosticCode InvalidName = new("key.invalid_name");
-    public static readonly DiagnosticCode ConflictingDeclaration = new("key.conflicting_declaration");
-    public static readonly DiagnosticCode MissingOwner = new("key.missing_owner");
+    public static readonly DiagnosticCode InvalidName = new("key.invalid_name", Severity.Error,
+        "A key's name (a metric, reward source or other key) is not lowercase snake_case segments split by '/'.",
+        "Rename it, for example &\"coin\" or &\"game/coins_found\".");
+    public static readonly DiagnosticCode ConflictingDeclaration = new("key.conflicting_declaration", Severity.Error,
+        "Two places declare a key (metric, reward source, setting…) with the same name.",
+        "Declare each key once and share it.");
+    public static readonly DiagnosticCode MissingOwner = new("key.missing_owner", Severity.Warning,
+        "A key declared outside the plugin has no owner prefix, so it could clash with the plugin's keys.",
+        "Give it an owner, for example 'lab.my_key' (in code that extends GodotRL).");
 
     static readonly object Gate = new();
     static volatile Snapshot? _snapshot;
@@ -38,6 +44,9 @@ public static class KeyIndex
     /// <see cref="Std"/>'s first, then by declaring type; each type's in declaration order.
     /// </summary>
     public static IReadOnlyList<TKey> Declared<TKey>() where TKey : Key => Current.Declared<TKey>();
+
+    /// <summary>True when the plugin itself declares <paramref name="key"/> (not a game or an outside extension).</summary>
+    public static bool IsBuiltin(Key key) => Current.Builtin.Contains(key);
 
     /// <summary>The declared key of kind <typeparamref name="TKey"/> with this name, or null.</summary>
     public static TKey? Find<TKey>(string name) where TKey : Key => Current.Find<TKey>(name);
@@ -120,7 +129,8 @@ public static class KeyIndex
             .OrderBy(d => IsStd(d.Type) ? 0 : 1).ThenBy(d => IsStd(d.Type) ? d.Type.MetadataToken : 0)
             .ThenBy(d => d.Type.FullName, StringComparer.Ordinal).ThenBy(d => d.Field.MetadataToken)
             .Select(d => d.Key).Distinct(ReferenceEqualityComparer.Instance).Cast<Key>().ToArray();
-        return new Snapshot(byName.ToFrozenDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal), inOrder, problems);
+        var builtin = declared.Where(d => Catalog.IsBuiltinType(d.Type)).Select(d => d.Key).ToFrozenSet();
+        return new Snapshot(byName.ToFrozenDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal), inOrder, builtin, problems);
 
         void Add(Key key, string where, bool reportConflict)
         {
@@ -156,7 +166,7 @@ public static class KeyIndex
     static Exception Inner(Exception e) =>
         e is TargetInvocationException or TypeInitializationException && e.InnerException is not null ? Inner(e.InnerException) : e;
 
-    internal sealed record Snapshot(FrozenDictionary<string, Key[]> ByName, Key[] DeclaredKeys, DiagnosticList Problems)
+    internal sealed record Snapshot(FrozenDictionary<string, Key[]> ByName, Key[] DeclaredKeys, FrozenSet<Key> Builtin, DiagnosticList Problems)
     {
         public TKey[] Declared<TKey>() where TKey : Key => DeclaredKeys.OfType<TKey>().ToArray();
 

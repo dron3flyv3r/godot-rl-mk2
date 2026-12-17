@@ -26,7 +26,9 @@ public sealed class AlgorithmKind : ConfigKind
     public override string Label => Traits.Label;
     public override Type FamilyType => typeof(AlgorithmConfig);
 
-    public static readonly DiagnosticCode UnknownConfig = new("catalog.unknown_config");
+    public static readonly DiagnosticCode UnknownConfig = new("catalog.unknown_config", Severity.Error,
+        "No algorithm takes the given config type.",
+        "Declare an Algorithm<TConfig, TStore> for it in an assembly marked [GodotRLExtension] (in code that extends GodotRL).");
 
     /// <summary>Calls the <c>(TConfig, AlgorithmSetup)</c> constructor (once per trainer).</summary>
     public Algorithm Create(AlgorithmConfig config, AlgorithmSetup setup)
@@ -55,8 +57,12 @@ public sealed class AlgorithmKind : ConfigKind
 /// <summary>Reads <see cref="Algorithm{TConfig,TStore}"/> subclasses with a static <c>Traits</c> field into kinds.</summary>
 public sealed class AlgorithmSource : DescriptorSource<AlgorithmKind>
 {
-    public static readonly DiagnosticCode MissingTraits = new("catalog.algorithm_traits");
-    public static readonly DiagnosticCode MissingConstructor = new("catalog.algorithm_constructor");
+    public static readonly DiagnosticCode MissingTraits = new("catalog.algorithm_traits", Severity.Error,
+        "An algorithm class has no 'static readonly AlgorithmTraits Traits' field.",
+        "Add the Traits field (in code that extends GodotRL).");
+    public static readonly DiagnosticCode MissingConstructor = new("catalog.algorithm_constructor", Severity.Error,
+        "An algorithm class has no public constructor taking its config and an AlgorithmSetup.",
+        "Add 'public MyAlgorithm(MyConfig config, AlgorithmSetup setup)' (in code that extends GodotRL).");
 
     public override IEnumerable<AlgorithmKind> From(Type type, DiagnosticList problems)
     {

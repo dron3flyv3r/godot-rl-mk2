@@ -12,9 +12,19 @@ extends RefCounted
 
 const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
 
+## Error: The agent has more than one member holding an action set (or parameter set), so it cannot tell which one is
+## meant.
+## Fix: Keep one member of that type on the agent (var act := Actions.new()).
 const AMBIGUOUS_MEMBER := &"schema.ambiguous_member"
+## Error: The agent has no member holding its action set (or parameter set).
+## Fix: Declare one, for example 'var act := Actions.new()' where Actions extends RLActionSet.
 const MISSING_MEMBER := &"schema.missing_member"
+## Error: A field of an action set or parameter script has a type GodotRL cannot use.
+## Fix: Use a supported type: for actions a bool, a script enum, a float with @export_range, RLChoice, RLToggle or
+## RLRange; for parameters a bool, int, float, script enum, Vector2 or Vector3.
 const UNSUPPORTED_FIELD := &"schema.unsupported_field"
+## Error: A float action has no range.
+## Fix: Declare the range with @export_range(low, high), or use an RLRange field.
 const MISSING_RANGE := &"schema.missing_range"
 const BAD_RANGE := &"field.bad_range"
 

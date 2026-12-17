@@ -267,9 +267,15 @@ public sealed class TrainingSession : IDisposable
         Progress(new ProgressReading(result.MeanReward, _stage, FromEvaluation: true));
     }
 
-    public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused");
-    public static readonly DiagnosticCode BudgetConflict = new("session.budget_conflict");
-    public static readonly DiagnosticCode ExportVerifyFailed = new("session.export_verify_failed");
+    public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused", Severity.Warning,
+        "An evaluation played no episodes, so it gave no progress.",
+        "Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code).");
+    public static readonly DiagnosticCode BudgetConflict = new("session.budget_conflict", Severity.Warning,
+        "The training session and its trainer were given different step budgets; the session's is used.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode ExportVerifyFailed = new("session.export_verify_failed", Severity.Error,
+        "The model file exported at the end of training acts unlike the trained policy, so it was not written.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     /// <summary>Module messages every call; <c>OnPoll</c> about once a second of wall time, never during an update.</summary>
     public void Poll()
@@ -337,7 +343,9 @@ public sealed class TrainingSession : IDisposable
         Finish(reason);
     }
 
-    public static readonly DiagnosticCode FinishNote = new("training.would_finish");
+    public static readonly DiagnosticCode FinishNote = new("training.would_finish", Severity.Info,
+        "The scene check found that this training would finish (for example a goal is already met).",
+        "Nothing to fix: it tells you what a real run would do.");
 
     internal void RequestCheckpoint()
     {

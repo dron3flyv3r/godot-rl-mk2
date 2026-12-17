@@ -13,9 +13,15 @@ namespace GodotRL.Optim;
 /// </summary>
 public abstract class Optimizer : IStateful
 {
-    public static readonly DiagnosticCode ParamsChanged = new("nn.params_changed");
-    public static readonly DiagnosticCode NotTrainable = new("optim.not_trainable");
-    public static readonly DiagnosticCode DeviceChanged = new("optim.device_changed");
+    public static readonly DiagnosticCode ParamsChanged = new("nn.params_changed", Severity.Error,
+        "A module's parameters changed after its optimizer was made.",
+        "Make the optimizer after the module's parts are final (in code that extends GodotRL).");
+    public static readonly DiagnosticCode NotTrainable = new("optim.not_trainable", Severity.Error,
+        "An optimizer was given a tensor that does not require gradients.",
+        "Pass Module.Parameters() to the optimizer (in code that extends GodotRL).");
+    public static readonly DiagnosticCode DeviceChanged = new("optim.device_changed", Severity.Error,
+        "A parameter moved to another device after its optimizer was made.",
+        "Make the optimizer after moving the model (in code that extends GodotRL).");
 
     readonly Tensor[] _parameters;
     readonly List<(string Name, Tensor[] Values)> _slots = new();

@@ -48,7 +48,9 @@ public sealed class KernelContext
         _weights = weights;
     }
 
-    public static readonly DiagnosticCode BadWeights = new("inference.bad_weights");
+    public static readonly DiagnosticCode BadWeights = new("inference.bad_weights", Severity.Error,
+        "A model file has no weights, or the wrong number of weights, for one of its layers.",
+        "Export the model again from its run.");
 
     public GraphNode Node { get; }
     public ShapeList Inputs { get; }
@@ -85,7 +87,9 @@ public sealed class KernelContext
 /// </summary>
 public sealed class KernelGraph
 {
-    public static readonly DiagnosticCode NoKernel = new("inference.no_kernel");
+    public static readonly DiagnosticCode NoKernel = new("inference.no_kernel", Severity.Error,
+        "The model uses a layer or operation this runtime cannot run.",
+        "Play the model in the .NET build, or train it with layers the GDScript runtime supports (the export warns about them).");
 
     delegate IInferenceKernel KernelFactory(LayerSettings settings, KernelContext context);
     static readonly ConcurrentDictionary<LayerType, KernelFactory?> Factories = new();

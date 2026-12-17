@@ -12,7 +12,9 @@ namespace GodotRL.Training.Session;
 /// </summary>
 public sealed class RunSections : IReadOnlyList<IRunSection>
 {
-    public static readonly DiagnosticCode Duplicate = new("run.duplicate_section");
+    public static readonly DiagnosticCode Duplicate = new("run.duplicate_section", Severity.Warning,
+        "Two parts of training describe a run section under the same name; the first is kept.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     readonly List<IRunSection> _sections = new();
 

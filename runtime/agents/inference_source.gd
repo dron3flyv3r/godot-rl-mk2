@@ -5,10 +5,22 @@ extends "res://addons/godot_rl/runtime/agents/action_source.gd"
 ## is rescaled (warned once). act() reorders masks into the model's order and values back into the
 ## agent's. Preloaded, no class_name.
 
+## Error: The model reads a different number of observation values than the agent writes.
+## Fix: Play a model trained with this agent's observations, or train again after you changed what the agent observes.
 const OBSERVATION_SIZE := &"binding.observation_size"
+## Error: The model was trained with a different number of actions than the agent has.
+## Fix: Play a model trained with this agent's actions, or train again after you changed the actions.
 const BRANCH_COUNT := &"binding.branch_count"
+## Error: The model has an action the agent does not have (it was renamed or removed).
+## Fix: Play a model trained with this agent's actions, or train again after you changed the actions.
 const MISSING_BRANCH := &"binding.missing_branch"
+## Error: One of the model's actions differs from the agent's action of that name in kind or size (for example a choice
+## with another number of options).
+## Fix: Play a model trained with this agent's actions, or train again after you changed the actions.
 const BRANCH_KIND := &"binding.branch_kind"
+## Warning: The model was trained with another range for a range action than the agent declares; its values are rescaled
+## to the agent's range.
+## Fix: Train again with the agent's range, or set the range back to the one the model was trained with.
 const RANGE_RESCALED := &"binding.range_rescaled"
 
 var model: RLModel

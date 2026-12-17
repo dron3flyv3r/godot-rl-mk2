@@ -3,6 +3,8 @@ extends "res://addons/godot_rl/runtime/agents/action_source.gd"
 ## clamped into their range, and a forbidden choice becomes the nearest allowed one (warned once per
 ## agent and field). Preloaded, no class_name.
 
+## Warning: Your _heuristic() picked a choice the mask forbids; the nearest allowed choice is used instead.
+## Fix: In _heuristic(), pick only choices that are allowed in that moment.
 const CHOICE_FORBIDDEN := &"agent.heuristic_choice_forbidden"
 
 

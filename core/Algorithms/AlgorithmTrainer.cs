@@ -50,8 +50,12 @@ namespace GodotRL.Algorithms;
 /// </summary>
 public sealed class AlgorithmTrainer : ITrainer
 {
-    public static readonly DiagnosticCode MissingFinalObservation = new("algorithm.missing_final_observation");
-    public static readonly DiagnosticCode NoAllowedAction = new("algorithm.no_allowed_action");
+    public static readonly DiagnosticCode MissingFinalObservation = new("algorithm.missing_final_observation", Severity.Error,
+        "An ended step reached the trainer without its final observation.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode NoAllowedAction = new("algorithm.no_allowed_action", Severity.Error,
+        "An action mask allowed no choice of an action during training.",
+        "Leave at least one choice of each action allowed when you forbid choices.");
 
     internal static readonly Setting[] PolicySettings = [Std.Settings.Temperature];
 

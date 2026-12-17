@@ -68,7 +68,9 @@ public sealed class ShuffleSampler(int batchSize, bool shuffle = true) : ISample
 /// </summary>
 public sealed class SequenceSampler(int length, int perBatch) : ISampler<ExperienceStore>
 {
-    public static readonly DiagnosticCode FewSequencesPerBatch = new("data.few_sequences_per_batch");
+    public static readonly DiagnosticCode FewSequencesPerBatch = new("data.few_sequences_per_batch", Severity.Warning,
+        "A minibatch holds too few sequences for steady learning with memory.",
+        "Use shorter sequences or larger batches in the algorithm settings.");
 
     readonly Dictionary<long, int> _groupOf = new();
     int[] _group = [];

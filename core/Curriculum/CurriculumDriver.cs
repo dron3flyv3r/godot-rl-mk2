@@ -21,7 +21,9 @@ namespace GodotRL.Curriculum;
 /// </summary>
 public sealed class CurriculumDriver : IStateful
 {
-    public static readonly DiagnosticCode PinRefused = new("curriculum.pin_refused");
+    public static readonly DiagnosticCode PinRefused = new("curriculum.pin_refused", Severity.Error,
+        "A lesson was asked to be played or pinned, but the curriculum has no table for it.",
+        "Pick a lesson the curriculum has.");
     const string PinsKey = "pins";
 
     readonly CurriculumContext _context = new();

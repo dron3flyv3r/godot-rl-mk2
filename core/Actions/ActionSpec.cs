@@ -66,11 +66,21 @@ public sealed class ActionBranch : IEquatable<ActionBranch>
 /// <summary>A behavior's action branches, in order.</summary>
 public sealed class ActionSpec : IEquatable<ActionSpec>
 {
-    public static readonly DiagnosticCode NoHead = new("actions.no_head");
-    public static readonly DiagnosticCode HeadKindMismatch = new("actions.head_kind_mismatch");
-    public static readonly DiagnosticCode HeadLacksCaps = new("actions.head_lacks_caps");
-    public static readonly DiagnosticCode Unresolved = new("actions.unresolved");
-    public static readonly DiagnosticCode BadBranch = new("actions.bad_branch");
+    public static readonly DiagnosticCode NoHead = new("actions.no_head", Severity.Error,
+        "No action head serves one of the actions: the head named is not in this build, or none fits the algorithm.",
+        "Use an action kind the algorithm trains, or name a head that exists in this build (a model made with an extension needs that extension).");
+    public static readonly DiagnosticCode HeadKindMismatch = new("actions.head_kind_mismatch", Severity.Error,
+        "An action head is set for a kind of action it does not serve (a choice head on a range action, or the other way round).",
+        "Pick an action head made for that kind of action, or leave the head to the default.");
+    public static readonly DiagnosticCode HeadLacksCaps = new("actions.head_lacks_caps", Severity.Error,
+        "The algorithm needs an action head that can do more than the one picked for an action.",
+        "Leave the action head to the default for this algorithm, or pick a head that the algorithm supports.");
+    public static readonly DiagnosticCode Unresolved = new("actions.unresolved", Severity.Error,
+        "An action branch has no action head when its layout is built.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode BadBranch = new("actions.bad_branch", Severity.Error,
+        "An action branch in a model or config is malformed (no kind, no positive size, or a range without numbers).",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     ActionLayout? _layout;
 

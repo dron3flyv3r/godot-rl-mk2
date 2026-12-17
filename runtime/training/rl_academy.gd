@@ -9,6 +9,10 @@ extends Node
 
 const AcademyContract := preload("res://addons/godot_rl/runtime/training/academy_contract.gd")
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+## Error: The scene has an RLAcademy, but this Godot build has no .NET, so nothing trains; the agents play as their
+## behaviors say.
+## Fix: Train in the .NET build of Godot with the C# project built (the Build button). A game that only plays a model
+## needs no Academy.
 const NEEDS_DOTNET := &"academy.needs_dotnet"
 
 ## When the game quits after every session ended. HEADLESS and ALWAYS quit only when the Academy is part

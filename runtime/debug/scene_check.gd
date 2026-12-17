@@ -9,6 +9,9 @@ extends RefCounted
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SceneCheckRules := preload("res://addons/godot_rl/runtime/debug/scene_check_rules.gd")
 
+## Error: The scene check ran, but no agent took part.
+## Fix: Add agents (a node that extends RLAgent, RLAgent2D or RLAgent3D, with a behavior) to the scene, and check that
+## they are not freed before the check starts.
 const NO_AGENTS := &"scene.no_agents"
 
 var ticks := 0

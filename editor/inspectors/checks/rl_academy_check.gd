@@ -8,7 +8,12 @@ const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/ed
 const SceneCensus := preload("res://addons/godot_rl/editor/inspectors/support/scene_census.gd")
 const ConfigChecks := preload("res://addons/godot_rl/editor/inspectors/support/config_checks.gd")
 
+## Warning: The scene has agents, but none of their behaviors trains.
+## Fix: Set a behavior's Mode to Train, or train in a training scene with RLArenaCopies (it trains a copy of its Play
+## Behavior).
 const NOTHING_TRAINS := &"inspector.nothing_trains"
+## Warning: A behavior trains, but there is no algorithm to train it with.
+## Fix: Set the Academy's Default Algorithm, or turn on the behavior's Override Algorithm and set its Algorithm.
 const NO_ALGORITHM := &"inspector.no_algorithm"
 
 

@@ -21,7 +21,9 @@ namespace GodotRL;
 public static class RL
 {
     /// <summary><see cref="RngFor"/> met an engine-made node name; the stream key uses the sibling index instead.</summary>
-    public static readonly DiagnosticCode AutoNamedNode = new("rl.auto_named_node");
+    public static readonly DiagnosticCode AutoNamedNode = new("rl.auto_named_node", Severity.Warning,
+        "A node on an agent's path has a name Godot made up (like @Node2D@3), so its random stream follows its position among its siblings.",
+        "Give the node a name of your own in the scene tree, so RL.rng_for() keeps the same stream when the scene changes.");
 
     static readonly ConditionalWeakTable<GodotRL.Keys.Key, StringName> s_names = new();
 

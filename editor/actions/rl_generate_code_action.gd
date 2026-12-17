@@ -6,8 +6,14 @@ extends RLEditorAction
 ## then lets the editor see them. Needs .NET (the generator is C#).
 
 const CODEGEN := "res://addons/godot_rl/training/Codegen/ProjectCodegen.cs"
+## Info: Generate code wrote the files the message lists.
+## Fix: Nothing to fix.
 const GENERATED := &"codegen.generated"
+## Warning: GodotRL's generated files are out of date with your C# code.
+## Fix: Run Project > Tools > GodotRL: Generate code.
 const STALE := &"codegen.stale"
+## Warning: Generate code found a problem; the message says what.
+## Fix: Fix what the message names, then run Project > Tools > GodotRL: Generate code again.
 const PROBLEM := &"codegen.problem"
 
 ## The project the files are written into.

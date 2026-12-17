@@ -13,7 +13,9 @@ namespace GodotRL.Training.Session;
 /// </summary>
 public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep)
 {
-    public static readonly Diagnostics.DiagnosticCode NothingToResume = new("checkpoint.none");
+    public static readonly Diagnostics.DiagnosticCode NothingToResume = new("checkpoint.none", Diagnostics.Severity.Error,
+        "The run has no checkpoint to resume from.",
+        "Resume a run that saved a checkpoint, or start a new run with Train.");
     const string Prefix = RunFolder.CheckpointPrefix;
     const string Extension = RunFolder.CheckpointExtension;
 

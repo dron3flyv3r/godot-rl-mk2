@@ -10,7 +10,12 @@ const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_s
 
 enum LauncherState { IDLE, CHECKING, TRAINING, PLAYING, FINISHED, PROBLEM }
 
+## Error: The training process ended before the run reported its end, usually because the game crashed or was closed.
+## Fix: Read the process output (the Output panel) for the error that stopped it, fix it, and train again.
 const ENDED_EARLY := &"launch.ended_early"
+## Error: A training session failed; the message says why.
+## Fix: Read the message and the Output panel of the training process, fix the cause, and train again.
+const SESSION_FAILED := &"session.failed"
 
 signal changed(state: LauncherState)
 
@@ -103,7 +108,7 @@ func _on_status(next: AcademyStatus, paused_: bool) -> void:
 		return
 	for session in next.sessions:
 		if session.state == SessionStatus.SessionState.FAILED or session.finish in [SessionStatus.FinishKind.FAILED, SessionStatus.FinishKind.DIVERGED]:
-			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, &"session.failed", session.behavior, session.finish_detail))
+			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, SESSION_FAILED, session.behavior, session.finish_detail))
 	problems.append_array(next.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
 	_enter(LauncherState.PROBLEM if not problems.is_empty() else LauncherState.FINISHED)
 

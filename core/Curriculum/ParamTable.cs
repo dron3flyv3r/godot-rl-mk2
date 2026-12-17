@@ -18,7 +18,9 @@ namespace GodotRL.Curriculum;
 public sealed class ParamTable
 {
     /// <summary>A saved table's fields are not the fields it is read with.</summary>
-    public static readonly DiagnosticCode FieldsDiffer = new("curriculum.table_fields");
+    public static readonly DiagnosticCode FieldsDiffer = new("curriculum.table_fields", Severity.Error,
+        "The curriculum's values do not fit the parameter script's fields (they were saved for other fields, or a value kind cannot draw a field).",
+        "Set the lesson values again for the parameter script's current fields.");
 
     public ParamTable(StageRef stage, string label, TableVersion version, FieldSchema fields, IReadOnlyList<ParamDistribution> values)
     {

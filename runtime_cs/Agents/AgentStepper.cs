@@ -26,7 +26,9 @@ internal sealed partial class AgentStepper : Node
 {
     public const int Priority = 1_000_000_000;
 
-    static readonly DiagnosticCode UnknownAgent = new("agent.unknown_in_batch");
+    static readonly DiagnosticCode UnknownAgent = new("agent.unknown_in_batch", Severity.Error,
+        "An agent group handed the training a row for an agent it never claimed; that row is skipped.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     readonly List<IAgent> _agents = new();
     readonly List<IAgentGroup> _groups = new();

@@ -98,11 +98,19 @@ public sealed record VerifyReport(float MaxError, string WorstOutput, int WorstR
 /// </summary>
 public static class ModelExport
 {
-    public static readonly DiagnosticCode Mismatch = new("export.mismatch");
-    public static readonly DiagnosticCode NotLowerable = new("export.not_lowerable");
-    public static readonly DiagnosticCode NoGdScriptKernel = new("export.no_gdscript_kernel");
+    public static readonly DiagnosticCode Mismatch = new("export.mismatch", Severity.Error,
+        "The exported model acts unlike the trained policy when checked.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    public static readonly DiagnosticCode NotLowerable = new("export.not_lowerable", Severity.Error,
+        "The policy cannot be exported to a model file.",
+        "Use a network built from a network template or graph; other policies do not export yet.");
+    public static readonly DiagnosticCode NoGdScriptKernel = new("export.no_gdscript_kernel", Severity.Warning,
+        "The model uses an operation the GDScript runtime cannot run, so it plays only in .NET builds, not on the web.",
+        "To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports.");
     /// <summary>A fragment weight for a node outside the fragment or a parameter its layer lacks, or a parameter left without values.</summary>
-    public static readonly DiagnosticCode BadFragmentWeights = new("export.bad_fragment_weights");
+    public static readonly DiagnosticCode BadFragmentWeights = new("export.bad_fragment_weights", Severity.Error,
+        "Exported network fragments give weights that do not fit their nodes.",
+        "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
     /// <summary>Relative tolerance: <c>|a - b| &lt;= Tolerance · (1 + |b|)</c>.</summary>
     public const float Tolerance = 1e-4f;

@@ -18,8 +18,12 @@ namespace GodotRL.Algorithms;
 /// </summary>
 public sealed class CriticSet : IStateful
 {
-    public static readonly DiagnosticCode NotACritic = new("algorithm.not_a_critic");
-    public static readonly DiagnosticCode NoTargets = new("algorithm.no_targets");
+    public static readonly DiagnosticCode NotACritic = new("algorithm.not_a_critic", Severity.Error,
+        "A critic set was given heads that are not critics.",
+        "Give the critic set critic heads computed in the critic branch (in code that extends GodotRL).");
+    public static readonly DiagnosticCode NoTargets = new("algorithm.no_targets", Severity.Error,
+        "A critic set made without a target update was asked for its targets.",
+        "Make the critic set with a TargetUpdate (in code that extends GodotRL).");
 
     readonly PolicyModel _policy;
     readonly Head[] _heads;

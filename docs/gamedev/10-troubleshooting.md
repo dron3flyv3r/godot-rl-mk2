@@ -320,7 +320,6 @@ your game.
 |---|---|---|---|
 | `codegen.bad_diagnostic_description` | Warning | The doc lines above a GDScript diagnostic code have a severity line without a fix, or a fix without a severity line. | Write both: '## Error: <what went wrong>' (or Info, Warning) and then '## Fix: <what to change>', right above the const. |
 | `codegen.bad_leaf_line` | Error | A leaf template has a '#leaf' line that cannot be read. | Write it as '#leaf <Class> extends <Base> [key=value ...]'. |
-| `codegen.bad_shown_when` | Error | A config setting is shown only for a value of another setting the Inspector cannot read that way. | Name a bool or enum setting of the same config in [ShownWhen], with a value of its type. |
 | `codegen.diagnostic_described_twice` | Warning | Two declarations of one diagnostic code each carry a description, so they can disagree. | Keep the description on one declaration (the C# one when there is one) and remove it from the others. |
 | `codegen.duplicate_gd_kernel` | Error | Two GDScript kernels serve the same id. | Give each kernel its own id, or remove one. |
 | `codegen.duplicate_leaf` | Error | Two leaf templates make a class of the same name. | Rename the leaf in one of the templates. |
@@ -503,13 +502,7 @@ your game.
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
-| `multiprocess.bad_fragment` | Error | A worker's steps could not be trained on (they do not fit the learner's trainer), so they were dropped. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
-| `multiprocess.learner_lost` | Error | A worker process lost its learner (it closed, crashed, or went silent), so the worker stops. | Look at the learner's own output for why it stopped; a worker never trains alone. |
-| `multiprocess.not_reproducible` | Warning | A synchronous multi-process run lost a worker, so a rerun with the same seed will not give the same model. | Nothing to fix for this run; for a reproducible run, find out why the worker stopped (its output is prefixed "worker n"). |
-| `multiprocess.preview_export_failed` | Warning | The learner's preview could not load the newest weights, so its agents keep acting with older ones; training is not affected. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
-| `multiprocess.unhandled_module_channel` | Warning | A module message arrived from another process on a channel no module here listens to, so it was dropped. | Usually harmless (the module that listens may run only where training happens, or only where the scene runs); if a module expects it, check that it runs in this process (its Placement). |
-| `multiprocess.worker_lost` | Error | A worker process was lost more often than its restarts allow, so it was given up; the run goes on with the others. | Read the worker's own output (prefixed "worker n") for why it stopped; raise RLMultiProcess.restarts if it only fails now and then. |
-| `multiprocess.worker_refused` | Error | A worker process was refused by the learner (another protocol or build, a wrong run token, or a behavior whose policy differs), so it does not take part in the run. | Build the project once more so the learner and its workers run the same code and scene; the message says what differs. |
+| `multiprocess.provider_not_on_workers` | Warning | An Academy module draws episode parameters, but it runs only where training happens, so the workers' episodes draw none. | Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value. |
 
 ### network
 
@@ -663,7 +656,6 @@ your game.
 | `training.callback_failed` | Error | A part of training (an Academy module or a callback) threw an error, and the run stopped. | Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel. |
 | `training.evaluation_refused` | Warning | An evaluation played no episodes, so it gave no progress. | Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code). |
 | `training.exclusive_conflict` | Error | Two Academy modules both want to do a job only one may do (for example two curricula for one behavior). | Keep one of the two modules for that behavior. |
-| `training.floor_raises_update` | Info | The step floor makes each update bigger than Steps per update: every agent gives an update at least the floor's steps. | Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed. |
 | `training.knob_not_offered` | Error | A module asked to steer a training setting the algorithm does not have. | Use the module with an algorithm that offers that setting, or remove the module. |
 | `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using GodotRL.Bridge;
@@ -78,6 +79,20 @@ public sealed class RunSetup
     /// removed when the run ends (only if the slot still holds it).
     /// </summary>
     public void RegisterParamProvider(ParamProvider provider) => ParamProvider = provider;
+
+    /// <summary>
+    /// A provider that draws from a value decided where training happens: <paramref name="decidedBy"/>'s value as of the
+    /// last version boundary (published with <c>Synced.Publish</c>). Until the first value arrives its agents draw
+    /// <see cref="ParamDraw.None"/>. Register it from a module placed where the scene runs (<c>Scene</c> or <c>Everywhere</c>).
+    /// </summary>
+    public void RegisterParamProvider<T>(SyncedKey<T> decidedBy, SyncedParamProvider<T> provider)
+    {
+        ArgumentNullException.ThrowIfNull(decidedBy);
+        ArgumentNullException.ThrowIfNull(provider);
+        var synced = Synced;
+        RegisterParamProvider((agent, reset, values) =>
+            synced.TryGet(decidedBy, out var decided) ? provider(decided, agent, reset, values) : ParamDraw.None);
+    }
 
     /// <summary>Whether this setup's components reach the sessions and agents of the behavior named <paramref name="behavior"/>.</summary>
     internal bool Covers(string behavior) => Behaviors.Count == 0 || _names.Contains(behavior);

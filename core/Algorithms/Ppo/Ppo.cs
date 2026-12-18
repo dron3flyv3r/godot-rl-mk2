@@ -8,10 +8,9 @@ using GodotRL.Training;
 
 namespace GodotRL.Algorithms.Ppo;
 
-/// <summary>PPO settings. The generated Inspector resource is <c>RLPpoConfig</c>.</summary>
-public sealed record PpoConfig : AlgorithmConfig
+/// <summary>PPO settings: the shared on-policy ones, then its own. The generated Inspector resource is <c>RLPpoConfig</c>.</summary>
+public sealed record PpoConfig : OnPolicyConfig
 {
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 65536, Summary = true, Help = "Environment steps collected per update (all agents).")] public int StepsPerUpdate { get; init; } = 2048;
     [Hyper(Group = "Rollout", Min = 1, SoftMax = 8192, Help = "Rows per minibatch.")] public int BatchSize { get; init; } = 64;
     [Hyper(Group = "Rollout", Min = 1, SoftMax = 50, Summary = true, Help = "Passes over the rollout per update.")] public int Epochs { get; init; } = 10;
     [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "Discount.")] public float Gamma { get; init; } = 0.99f;
@@ -32,12 +31,13 @@ public sealed record PpoConfig : AlgorithmConfig
 /// KL (k3) early stop, linear learning-rate decay by default. The constructor offers three knobs through
 /// <see cref="AlgorithmSetup.Knob"/>: <see cref="ClipRange"/> over <c>ClipRange</c>,
 /// <c>Std.Knobs.EntropyCoef</c> over <c>EntropyCoef</c>, and <c>Std.Knobs.LearningRate</c> (through its optimizer).
-/// Its store is <c>new Rollout(spec, config.StepsPerUpdate)</c>. Two loss groups, one step: <c>Policy</c>
+/// Its store is <c>new Rollout(spec, config.StepsPerUpdate)</c>; its step floor (<see cref="IStepFloor"/>) is
+/// <see cref="AdvantageHorizon.Floor"/> of its Gamma and Lambda. Two loss groups, one step: <c>Policy</c>
 /// (<see cref="PpoPolicyLoss"/>, <see cref="EntropyBonus"/>) and <c>Value</c> (<see cref="ValueLoss"/>) are summed
 /// into one loss for one optimizer, so a config <c>LossTerm</c> may join either group. Minibatches come from
 /// <c>setup.Minibatches(BatchSize, SequenceLength)</c>, so a policy with memory trains unchanged.
 /// </summary>
-public sealed class Ppo : Algorithm<PpoConfig, Rollout>
+public sealed class Ppo : Algorithm<PpoConfig, Rollout>, IStepFloor
 {
     public static readonly AlgorithmTraits Traits = new("ppo", "PPO",
         [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
@@ -69,6 +69,9 @@ public sealed class Ppo : Algorithm<PpoConfig, Rollout>
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
     }
+
+    /// <summary>About three advantage look-aheads per agent (<see cref="AdvantageHorizon.Floor"/>): 51 at γ 0.99, λ 0.95.</summary>
+    public int MinStepsPerAgent => AdvantageHorizon.Floor(Config.Gamma, Config.Lambda);
 
     protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);
     protected override void OnTruncated(in TruncatedSteps steps) => _gae.OnTruncated(steps);

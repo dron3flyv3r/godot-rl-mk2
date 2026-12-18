@@ -5,13 +5,16 @@ using GodotRL.Training;
 namespace GodotRL.Algorithms.A2c;
 
 /// <summary>
-/// A2C settings. The generated Inspector resource is <c>RLA2cConfig</c>. Defaults follow Stable-Baselines3's A2C
-/// (n-step returns, one gradient step per short rollout), with Adam instead of RMSprop.
+/// A2C settings: the shared on-policy ones (80 steps per update, one gradient step on all of them), then its own. The
+/// generated Inspector resource is <c>RLA2cConfig</c>. Defaults follow Stable-Baselines3's A2C (n-step returns, one
+/// gradient step per short rollout), with Adam instead of RMSprop.
 /// </summary>
-public sealed record A2cConfig : AlgorithmConfig
+public sealed record A2cConfig : OnPolicyConfig
 {
-    [Hyper(Min = 1, SoftMax = 8192, Summary = true, Help = "Environment steps collected per update (all agents); one gradient step on all of them.")]
-    public int StepsPerUpdate { get; init; } = 80;
+    public const int DefaultStepsPerUpdate = 80;
+
+    public A2cConfig() => StepsPerUpdate = DefaultStepsPerUpdate;
+
     [Hyper(Min = 0, Max = 1, Help = "Discount.")] public float Gamma { get; init; } = 0.99f;
     [Hyper(Min = 0, Max = 1, Help = "GAE lambda; 1 gives n-step returns.")] public float Lambda { get; init; } = 1f;
     [Hyper(Min = 0, Help = "Value loss weight.")] public float ValueCoef { get; init; } = 0.5f;

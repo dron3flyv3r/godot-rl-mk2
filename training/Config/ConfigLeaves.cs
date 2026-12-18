@@ -1,3 +1,5 @@
+using System;
+using Godot;
 using GodotRL.Config;
 using GodotRL.Diagnostics;
 
@@ -18,5 +20,19 @@ public static class ConfigLeaves
         if (slot is not null) return slot.ToCore(diagnostics);
         diagnostics.Error(PartCodes.EmptySlot, path, $"{path} is empty: pick a kind.");
         return fallback;
+    }
+
+    /// <summary>In a leaf's <c>_ValidateProperty</c>: the export stays saved but leaves the Inspector (a <c>[ShownWhen]</c> setting).</summary>
+    public static void HideInInspector(Godot.Collections.Dictionary property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        property["usage"] = (long)(property["usage"].As<PropertyUsageFlags>() & ~PropertyUsageFlags.Editor);
+    }
+
+    /// <summary>After a setting another export is shown for changed: the Inspector shows or hides that export.</summary>
+    public static void RefreshInspector(GodotObject leaf)
+    {
+        ArgumentNullException.ThrowIfNull(leaf);
+        if (Engine.IsEditorHint()) leaf.NotifyPropertyListChanged();
     }
 }

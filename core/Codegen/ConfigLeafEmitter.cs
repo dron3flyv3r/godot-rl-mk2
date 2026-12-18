@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using GodotRL.Config;
 using GodotRL.Diagnostics;
@@ -13,7 +14,9 @@ namespace GodotRL.Codegen;
 /// Writes the Inspector resource of every <see cref="ConfigKind"/> (<c>RLPpoConfig</c>, <c>RLAdamConfig</c>) from its config's
 /// <c>[Hyper]</c> properties: one export per entry (named like the property, part prefix dropped), a <c>Use…</c> toggle
 /// before an optional value, a <c>…Schedule</c> slot per schedule, one resource export per slot (holding the kind the
-/// config holds by default), and <c>CreateCore</c>, which builds the config from the exports.
+/// config holds by default), and <c>CreateCore</c>, which builds the config from the exports. An entry marked
+/// <see cref="ShownWhenAttribute"/> is hidden in <c>_ValidateProperty</c> while its setting holds another value; that
+/// setting's export refreshes the Inspector when it changes.
 /// </summary>
 public sealed class ConfigLeafEmitter : CodegenEmitter
 {
@@ -30,6 +33,9 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
     public static readonly DiagnosticCode NestedSlot = new("codegen.nested_slot", Severity.Error,
         "A config slot sits inside a part or another slot.",
         "Put slots directly on the config.");
+    public static readonly DiagnosticCode BadShownWhen = new("codegen.bad_shown_when", Severity.Error,
+        "A config setting is shown only for a value of another setting the Inspector cannot read that way.",
+        "Name a bool or enum setting of the same config in [ShownWhen], with a value of its type.");
 
     public override string Id => "config_leaves";
 
@@ -56,6 +62,7 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         foreach (var clash in exports.Select(e => (e.Name, Path: e.Entry.Path)).Concat(slots.Select(s => (s.Name, Path: s.Slot.Path)))
                      .GroupBy(e => e.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
             at.Error(NameCollision, clash.Key, $"{string.Join(" and ", clash.Select(e => e.Path))} would share the export '{clash.Key}'.");
+        var conditions = ConditionsOf(exports, at);
         diagnostics.AddRange(problems);
         if (problems.HasErrors) return null;
 
@@ -80,7 +87,7 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
             foreach (var member in members.Where(m => m.Group == group))
             {
                 string? opens = group != openGroup ? group : null;
-                if (member is Export export) AppendExport(b, export, opens);
+                if (member is Export export) AppendExport(b, export, opens, conditions.Any(c => c.Setting == export));
                 else AppendSlot(b, (SlotExport)member, opens);
                 openGroup = group;
             }
@@ -98,6 +105,8 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
                 b.Append('\n');
             }
         }
+
+        if (conditions.Count > 0) AppendValidateProperty(b, conditions);
 
         b.Append('\n');
         b.Append("    protected override ").Append(TypeName(kind.ConfigType)).Append(" CreateCore(DiagnosticList diagnostics) => new()\n");
@@ -126,6 +135,46 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
     {
         public abstract string Name { get; }
         public abstract string? Group { get; }
+    }
+
+    /// <summary>An export shown only while <see cref="Setting"/> holds <see cref="Value"/> (<see cref="ShownWhenAttribute"/>).</summary>
+    sealed record ShownCondition(Export Shown, Export Setting, object Value);
+
+    /// <summary>Every <see cref="ShownWhenAttribute"/> of the exports; one that names no bool or enum export of the leaf, or a value of another type, is an error.</summary>
+    static List<ShownCondition> ConditionsOf(List<Export> exports, DiagnosticList problems)
+    {
+        var conditions = new List<ShownCondition>();
+        foreach (var export in exports)
+        {
+            if (export.Entry.Property.GetCustomAttribute<ShownWhenAttribute>() is not { } shown) continue;
+            var setting = exports.FirstOrDefault(e => e.Name == shown.Setting && e != export);
+            if (setting is null || setting.Entry.Kind is not (HyperKind.Bool or HyperKind.Enum) || setting.Entry.IsOptional)
+                problems.Error(BadShownWhen, export.Entry.Path, $"'{shown.Setting}' is not a bool or enum setting of this config.");
+            else if (shown.Value?.GetType() != setting.Entry.ValueType)
+                problems.Error(BadShownWhen, export.Entry.Path, $"{shown.Value} is not a value of {setting.Entry.Path} ({setting.Entry.ValueType.Name}).");
+            else conditions.Add(new ShownCondition(export, setting, shown.Value));
+        }
+        return conditions;
+    }
+
+    /// <summary><c>_ValidateProperty</c>: each conditional export (and its <c>Use…</c> toggle) is hidden while its setting holds another value.</summary>
+    static void AppendValidateProperty(StringBuilder b, List<ShownCondition> conditions)
+    {
+        b.Append('\n');
+        b.Append("    /// <summary>Hides each setting while the setting it is shown for holds another value.</summary>\n");
+        b.Append("    public override void _ValidateProperty(global::Godot.Collections.Dictionary property)\n");
+        b.Append("    {\n");
+        b.Append("        base._ValidateProperty(property);\n");
+        b.Append("        var name = property[\"name\"].AsStringName();\n");
+        foreach (var c in conditions)
+        {
+            var names = c.Shown.Entry.IsOptional ? new[] { "Use" + c.Shown.Name, c.Shown.Name } : new[] { c.Shown.Name };
+            string test = string.Join(" || ", names.Select(n => $"name == PropertyName.{n}"));
+            if (names.Length > 1) test = "(" + test + ")";
+            b.Append("        if (").Append(test).Append(" && ").Append(c.Setting.Name).Append(" != ").Append(Literal(c.Setting.Entry, c.Value))
+                .Append(") HideInInspector(property);\n");
+        }
+        b.Append("    }\n");
     }
 
     /// <summary>The slot's default kind written as the export assignments its leaf needs: only what differs from the kind's own defaults.</summary>
@@ -175,8 +224,11 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         }
     }
 
-    /// <summary>A member's lines: doc comment, the group it opens (if any), the export.</summary>
-    static void AppendExport(StringBuilder b, Export export, string? opensGroup)
+    /// <summary>
+    /// A member's lines: doc comment, the group it opens (if any), the export. A setting another export is shown for keeps
+    /// its value in a field and refreshes the Inspector when it changes.
+    /// </summary>
+    static void AppendExport(StringBuilder b, Export export, string? opensGroup, bool refreshes)
     {
         var e = export.Entry;
         string help = e.Attribute.Help ?? e.Label;
@@ -191,8 +243,23 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         }
         b.Append("    /// <summary>").Append(Xml(help)).Append("</summary>\n");
         AppendGroup(b, opensGroup);
-        b.Append("    ").Append(ExportAttribute(export)).Append(" public ").Append(ExportType(e)).Append(' ').Append(export.Name)
-            .Append(" { get; set; } = ").Append(DefaultLiteral(export)).Append(";\n");
+        b.Append("    ").Append(ExportAttribute(export)).Append(" public ").Append(ExportType(e)).Append(' ').Append(export.Name);
+        if (!refreshes)
+        {
+            b.Append(" { get; set; } = ").Append(DefaultLiteral(export)).Append(";\n");
+            return;
+        }
+        string field = "_" + char.ToLowerInvariant(export.Name[0]) + export.Name[1..];
+        b.Append('\n');
+        b.Append("    {\n");
+        b.Append("        get => ").Append(field).Append(";\n");
+        b.Append("        set\n");
+        b.Append("        {\n");
+        b.Append("            ").Append(field).Append(" = value;\n");
+        b.Append("            RefreshInspector(this);\n");
+        b.Append("        }\n");
+        b.Append("    }\n");
+        b.Append("    ").Append(ExportType(e)).Append(' ').Append(field).Append(" = ").Append(DefaultLiteral(export)).Append(";\n");
     }
 
     /// <summary>A slot's lines: doc comment, the group it opens (if any), and the resource export holding the default kind.</summary>

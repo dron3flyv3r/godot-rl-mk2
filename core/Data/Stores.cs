@@ -9,10 +9,20 @@ namespace GodotRL.Data;
 public enum LearningMode : byte { OnPolicy, OffPolicy }
 
 /// <summary>What a store is built from: the step spec (open until the trainer freezes it), agents, its own rng stream.</summary>
-public sealed record StoreSpec(StepSpec Steps, int Agents, Rng Rng);
+public sealed record StoreSpec(StepSpec Steps, int Agents, Rng Rng)
+{
+    /// <summary>The fewest steps each active agent gives one on-policy update (<see cref="StepFloor"/>, resolved); 0 for none.</summary>
+    public int MinStepsPerAgent { get; init; }
+}
 
-/// <summary>What <see cref="ExperienceStore.Ready"/> reads: steps added since the last update, rows held, updates done.</summary>
-public readonly record struct StorageStatus(int NewSteps, long Stored, int Updates);
+/// <summary>
+/// What <see cref="ExperienceStore.Ready"/> reads: steps added since the last update, rows held, updates done, and the
+/// active agents (<see cref="ActiveAgents"/>) an on-policy update is scaled by.
+/// </summary>
+public readonly record struct StorageStatus(int NewSteps, long Stored, int Updates)
+{
+    public int Agents { get; init; }
+}
 
 /// <summary>
 /// A store of experience an algorithm samples from. Subclass it outside the plugin for prioritized replay,
@@ -28,7 +38,10 @@ public abstract class ExperienceStore : IStateful
     /// <summary>Rows 0..<see cref="Count"/>-1 of this table are valid; samplers and loss batches read them.</summary>
     public abstract StepTable Steps { get; }
     public abstract long Count { get; }
-    /// <summary>The update cadence: new steps an update waits for (a worker sizes its fragments by it).</summary>
+    /// <summary>
+    /// The update cadence as set: new steps an update waits for, over all agents. An on-policy store may wait for more
+    /// (<see cref="Rollout.UpdateSize"/>: its per-agent floor).
+    /// </summary>
     public abstract int StepsPerUpdate { get; }
     public abstract void Add(StepTable closedSteps);
     /// <summary>Whether an update may run now (a replay store also waits for warm-up).</summary>
@@ -42,7 +55,10 @@ public abstract class ExperienceStore : IStateful
     public abstract void Load(StateReader r);
 }
 
-/// <summary>The on-policy store: one rollout in arrival order, ready at <see cref="StepsPerUpdate"/>, cleared after the update.</summary>
+/// <summary>
+/// The on-policy store: one rollout in arrival order, ready at <see cref="UpdateSize"/> (<see cref="StepsPerUpdate"/>, or
+/// every active agent × <see cref="MinStepsPerAgent"/> when that is more), cleared after the update.
+/// </summary>
 public sealed class Rollout : ExperienceStore
 {
     readonly int _stepsPerUpdate;
@@ -51,8 +67,16 @@ public sealed class Rollout : ExperienceStore
     public Rollout(StoreSpec spec, int stepsPerUpdate) : base(spec)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(stepsPerUpdate, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(spec.MinStepsPerAgent);
         _stepsPerUpdate = stepsPerUpdate;
+        MinStepsPerAgent = spec.MinStepsPerAgent;
     }
+
+    /// <summary>The fewest steps each active agent gives an update (<see cref="StoreSpec.MinStepsPerAgent"/>); 0 for none.</summary>
+    public int MinStepsPerAgent { get; }
+
+    /// <summary>The steps an update with <paramref name="agents"/> active agents waits for (<see cref="StepFloor.UpdateSize"/>).</summary>
+    public int UpdateSize(int agents) => StepFloor.UpdateSize(_stepsPerUpdate, agents, MinStepsPerAgent);
 
     public override LearningMode Learning => LearningMode.OnPolicy;
     /// <summary>Made on first use, after the trainer froze the spec.</summary>
@@ -60,7 +84,7 @@ public sealed class Rollout : ExperienceStore
     public override long Count => _steps?.Count ?? 0;
     public override int StepsPerUpdate => _stepsPerUpdate;
     public override void Add(StepTable closedSteps) => Steps.Append(closedSteps);
-    public override bool Ready(in StorageStatus status) => status.NewSteps >= _stepsPerUpdate;
+    public override bool Ready(in StorageStatus status) => status.NewSteps >= UpdateSize(status.Agents);
     public override void AfterUpdate() => Steps.Clear();
     public override void Save(StateWriter w) => Steps.Write(w.Child("steps"));
 

@@ -320,6 +320,7 @@ your game.
 |---|---|---|---|
 | `codegen.bad_diagnostic_description` | Warning | The doc lines above a GDScript diagnostic code have a severity line without a fix, or a fix without a severity line. | Write both: '## Error: <what went wrong>' (or Info, Warning) and then '## Fix: <what to change>', right above the const. |
 | `codegen.bad_leaf_line` | Error | A leaf template has a '#leaf' line that cannot be read. | Write it as '#leaf <Class> extends <Base> [key=value ...]'. |
+| `codegen.bad_shown_when` | Error | A config setting is shown only for a value of another setting the Inspector cannot read that way. | Name a bool or enum setting of the same config in [ShownWhen], with a value of its type. |
 | `codegen.diagnostic_described_twice` | Warning | Two declarations of one diagnostic code each carry a description, so they can disagree. | Keep the description on one declaration (the C# one when there is one) and remove it from the others. |
 | `codegen.duplicate_gd_kernel` | Error | Two GDScript kernels serve the same id. | Give each kernel its own id, or remove one. |
 | `codegen.duplicate_leaf` | Error | Two leaf templates make a class of the same name. | Rename the leaf in one of the templates. |
@@ -650,6 +651,7 @@ your game.
 | `training.callback_failed` | Error | A part of training (an Academy module or a callback) threw an error, and the run stopped. | Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel. |
 | `training.evaluation_refused` | Warning | An evaluation played no episodes, so it gave no progress. | Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code). |
 | `training.exclusive_conflict` | Error | Two Academy modules both want to do a job only one may do (for example two curricula for one behavior). | Keep one of the two modules for that behavior. |
+| `training.floor_raises_update` | Info | The step floor makes each update bigger than Steps per update: every agent gives an update at least the floor's steps. | Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed. |
 | `training.knob_not_offered` | Error | A module asked to steer a training setting the algorithm does not have. | Use the module with an algorithm that offers that setting, or remove the module. |
 | `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |

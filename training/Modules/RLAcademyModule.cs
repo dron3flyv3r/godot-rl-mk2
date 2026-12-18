@@ -1,6 +1,6 @@
 using Godot;
 using GodotRL.Data;
-using GodotRL.Diagnostics;
+using GodotRL.Distributed;
 using GodotRL.Training;
 
 namespace GodotRL;
@@ -21,11 +21,17 @@ public abstract partial class RLAcademyModule : Node
     public Godot.Collections.Array<Resource> Behaviors { get; set; } = new();
 
     /// <summary>
-    /// Once per run, before any <see cref="ConfigureRun"/>: the route every session's steps take. Null: no opinion.
-    /// Two modules answering is <c>training.exclusive_conflict</c>; nobody answering means <see cref="LocalRoute"/>.
-    /// The distributed feature's launcher module answers here.
+    /// Where this module runs in a multi-process run (<see cref="ModulePlacements.RunsIn"/>): only where training happens
+    /// (the default), where the scene runs, or everywhere. A module that is not placed in a process is neither configured
+    /// nor asked for components there. May depend on the module's settings.
     /// </summary>
-    protected internal virtual IUpdateRoute? CreateRoute(DiagnosticList diagnostics) => null;
+    protected internal virtual ModulePlacement Placement => ModulePlacement.Training;
+    /// <summary>
+    /// Once per run, before any <see cref="ConfigureRun"/>, asked of every module whatever its placement: the route every
+    /// session's steps take. Null: no opinion. Two modules answering is <c>training.exclusive_conflict</c>; nobody
+    /// answering means <see cref="LocalRoute"/>. <c>RLMultiProcess</c> answers here.
+    /// </summary>
+    protected internal virtual IUpdateRoute? CreateRoute(RouteSetup setup) => null;
     /// <summary>
     /// Once per run before any session exists (in the Academy's enter-tree notification, so before any node's
     /// <c>_ready</c>), and once more with a fresh setup after preflight: reseed from <see cref="RunSetup.Seeds"/> there.

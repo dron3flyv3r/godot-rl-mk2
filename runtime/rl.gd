@@ -72,6 +72,13 @@ static func role() -> ProcessRole:
 	return Engine.get_meta(Contract.Meta.ROLE, ProcessRole.NONE)
 
 
+## True in a process that only runs the scene for a learner (a worker or a calibration trial), for example to skip
+## audio or effects there.
+static func is_worker() -> bool:
+	var current := role()
+	return current == ProcessRole.WORKER or current == ProcessRole.CALIBRATE
+
+
 ## The node's reproducible random stream (node/<path> under the run's seed); random without an Academy.
 static func rng_for(node: Node) -> RandomNumberGenerator:
 	if not Engine.has_meta(Contract.Meta.SEED):

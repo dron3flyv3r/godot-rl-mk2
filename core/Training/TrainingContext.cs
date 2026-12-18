@@ -43,6 +43,8 @@ public sealed class TrainingContext
 
     public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => _session.Trainer?.TryKnob(knob);
     public LossGroup? TryLossGroup(LossGroupKey key) => _session.Trainer?.TryLossGroup(key);
+    /// <summary>A capability of the session's trainer (<see cref="ITrainer.Get{T}"/>); null when it has none.</summary>
+    public T? Get<T>() where T : class => _session.Trainer?.Get<T>();
     /// <summary>Module traffic across processes (<see cref="SessionOptions.Messages"/>; a local router in one process).</summary>
     public ModuleRouter Messages => _session.Options.Messages ?? (_localMessages ??= new ModuleRouter(ProcessRole.Local));
     /// <summary>The run folder; null when the session writes nothing (an outside logger writes next to the run here).</summary>

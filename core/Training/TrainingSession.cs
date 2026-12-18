@@ -44,6 +44,7 @@ public sealed class TrainingSession : IDisposable
     readonly Action<StageRef> _onStageChanged;
     readonly Func<ModelFile?> _exportModel;
     readonly Dictionary<string, string> _metadata = new(StringComparer.Ordinal);
+    readonly IUpdateRunner _runner;
     SessionRun? _run;
     StageRef _stage = StageRef.None;
     StageRef? _stageDuringUpdate;
@@ -61,6 +62,7 @@ public sealed class TrainingSession : IDisposable
         _factory = factory;
         Options = options;
         Callbacks = callbacks;
+        _runner = options.UpdateRunner ?? new InlineUpdateRunner();
         Context = new TrainingContext(this);
         _onStageChanged = OnStageChanged;
         _exportModel = ExportModel;
@@ -70,6 +72,7 @@ public sealed class TrainingSession : IDisposable
                 $"The session's budget ({budget:N0} steps) and the trainer context's ({trainerBudget:N0}) differ; the session's is used."));
 
         if (options.Folder is not null) AddRunSections(callbacks, context.Behavior, factory, options.Curriculum is { StageCount: > 0 });
+        if (callbacks.First<RunUpdateSize>() is null) callbacks.Add(new RunUpdateSize());
         Sections = options.Folder?.Sections ?? new RunSections();
         DescribeSections();
         var problems = new DiagnosticList();
@@ -215,28 +218,37 @@ public sealed class TrainingSession : IDisposable
         run.Speed.Resume();
     }
 
-    /// <summary><see cref="TryBeginUpdate"/>, <c>Trainer.Update</c>, <see cref="EndUpdate"/>.</summary>
+    /// <summary>
+    /// <see cref="TryBeginUpdate"/>, then <c>Trainer.Update</c> on the session's <see cref="IUpdateRunner"/>, then
+    /// <see cref="EndUpdate"/> when it ended: at once inline, at a later <see cref="Poll"/> in the background.
+    /// </summary>
     public void UpdateNow()
     {
         if (!TryBeginUpdate()) return;
-        UpdateInfo info;
-        try
-        {
-            info = Run.Trainer.Update();
-        }
-        catch (Exception e)
+        _runner.Start(Run.Trainer);
+        CompleteUpdate();
+    }
+
+    /// <summary><see cref="UpdateNow"/> when the trainer is ready and no update is running.</summary>
+    public void UpdateIfReady()
+    {
+        if (IsActive && !_updating && Run.Trainer.ReadyToUpdate) UpdateNow();
+    }
+
+    /// <summary>An update is running on the session's runner (a background update between its start and its end).</summary>
+    public bool IsUpdating => _updating;
+
+    /// <summary>The started update's end, once it has ended: <see cref="EndUpdate"/>, or <c>Failed</c> when it threw.</summary>
+    void CompleteUpdate()
+    {
+        if (!_runner.TryComplete(out var info, out var error)) return;
+        if (error is not null)
         {
             _updating = false;
-            Finish(new FinishReason(FinishKind.Failed, $"the update threw {e.GetType().Name}: {e.Message}", ByType: Run.Trainer.GetType().Name));
+            Finish(new FinishReason(FinishKind.Failed, $"the update threw {error.GetType().Name}: {error.Message}", ByType: Run.Trainer.GetType().Name));
             return;
         }
         EndUpdate(info);
-    }
-
-    /// <summary><see cref="UpdateNow"/> when the trainer is ready.</summary>
-    public void UpdateIfReady()
-    {
-        if (IsActive && Run.Trainer.ReadyToUpdate) UpdateNow();
     }
 
     /// <summary>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric (a mean per update).</summary>
@@ -285,6 +297,8 @@ public sealed class TrainingSession : IDisposable
     public void Poll()
     {
         if (!IsActive) return;
+        if (_runner.IsRunning) CompleteUpdate();
+        if (!IsActive) return;
         Context.Messages.Poll();
         var run = Run;
         if (_updating || run.LastPoll is { } last && run.Elapsed - last < PollInterval) return;
@@ -298,6 +312,7 @@ public sealed class TrainingSession : IDisposable
         ArgumentNullException.ThrowIfNull(reason);
         if (State is SessionState.Finished or SessionState.Failed || _finishing) return;
         _finishing = true;
+        WaitForUpdate();
         bool wasRunning = State == SessionState.Running;
         Options.Evaluation?.Cancel();
         StopListening();
@@ -321,7 +336,18 @@ public sealed class TrainingSession : IDisposable
     public void Dispose()
     {
         StopListening();
+        WaitForUpdate();
+        _runner.Dispose();
         _run?.Dispose();
+    }
+
+    /// <summary>A running update ends before the trainer is read or freed; its after-update steps are skipped.</summary>
+    void WaitForUpdate()
+    {
+        if (!_runner.IsRunning) return;
+        _runner.Wait();
+        _runner.TryComplete(out _, out _);
+        _updating = false;
     }
 
     // ---- Requests from callbacks ---------------------------------------------------------------------------------

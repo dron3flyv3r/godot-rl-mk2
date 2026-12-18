@@ -24,6 +24,7 @@ class Keys:
 	const TIME_SCALE := &"time_scale"
 	const TOTAL_STEPS := &"total_steps"
 	const RUNS_FOLDER := &"runs_folder"
+	const WORKER := &"worker"
 
 
 class Args:
@@ -45,6 +46,8 @@ var time_scale: Variant = null
 var total_steps: Variant = null
 ## Replaces the Academy's runs folder when not empty.
 var runs_folder := ""
+## Set when the process joins a learner: its worker arguments (WorkerArgsCodec's text). Empty otherwise.
+var worker := ""
 
 
 static func train(scene_: String) -> RLLaunchRequest:
@@ -92,6 +95,8 @@ func to_dict() -> Dictionary:
 		data[Keys.TOTAL_STEPS] = int(total_steps)
 	if not runs_folder.is_empty():
 		data[Keys.RUNS_FOLDER] = runs_folder
+	if not worker.is_empty():
+		data[Keys.WORKER] = worker
 	return data
 
 
@@ -109,6 +114,7 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	if data.has(Keys.TOTAL_STEPS):
 		request.total_steps = int(data[Keys.TOTAL_STEPS])
 	request.runs_folder = String(data.get(Keys.RUNS_FOLDER, ""))
+	request.worker = String(data.get(Keys.WORKER, ""))
 	return request
 
 

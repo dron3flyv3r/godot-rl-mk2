@@ -323,6 +323,7 @@ your game.
 | `codegen.diagnostic_described_twice` | Warning | Two declarations of one diagnostic code each carry a description, so they can disagree. | Keep the description on one declaration (the C# one when there is one) and remove it from the others. |
 | `codegen.duplicate_gd_kernel` | Error | Two GDScript kernels serve the same id. | Give each kernel its own id, or remove one. |
 | `codegen.duplicate_leaf` | Error | Two leaf templates make a class of the same name. | Rename the leaf in one of the templates. |
+| `codegen.duplicate_wire_id` | Error | Two protocol messages have the same id, so neither can be told apart on the wire. | Give one of the messages a free id (and raise WireProtocol.Version). |
 | `codegen.gd_kernel_without_id` | Warning | A GDScript kernel has no id() returning a literal, so it is not listed. | Add 'func id() -> StringName: return &"<id>"' to the kernel. |
 | `codegen.generated` | Info | Generate code wrote the files the message lists. | Nothing to fix. |
 | `codegen.leaf_keys_differ` | Error | The variants of a leaf template set different keys. | Give every '#leaf' line of the template the same keys. |
@@ -465,6 +466,7 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `launch.bad_request` | Error | The launch request names no mode; the scene trains instead. | Start training from the Train menu, which writes a full request. |
+| `launch.bad_worker_args` | Error | The process was started as a worker, but its worker arguments cannot be read, so it cannot join the learner. | Workers are started by the learner (RLMultiProcess); start training from the Train menu rather than by hand. |
 | `launch.duplicate_mode` | Error | Two launch modes use the same id; the second is ignored. | Give each launch mode (RLLaunchMode) its own id. |
 | `launch.ended_early` | Error | The training process ended before the run reported its end, usually because the game crashed or was closed. | Read the process output (the Output panel) for the error that stopped it, fix it, and train again. |
 | `launch.no_academy` | Error | The scene to train or check has no RLAcademy. | Add an RLAcademy node to the scene. |

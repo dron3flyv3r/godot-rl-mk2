@@ -69,6 +69,12 @@ public static class RL
     public static ProcessRole Role =>
         Engine.Singleton.HasMeta(RLContract.Meta.Role) ? (ProcessRole)Engine.Singleton.GetMeta(RLContract.Meta.Role).AsInt32() : ProcessRole.None;
 
+    /// <summary>
+    /// True in a process that only runs the scene for a learner (a worker or a calibration trial), for example to skip
+    /// audio or effects there.
+    /// </summary>
+    public static bool IsWorker => Role is ProcessRole.Worker or ProcessRole.Calibrate;
+
     /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed, see <see cref="StreamKey"/>).</summary>
     public static RandomNumberGenerator RngFor(Node node)
     {

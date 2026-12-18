@@ -4,6 +4,7 @@ using System.IO;
 using Godot;
 using GodotRL.Bridge;
 using GodotRL.Diagnostics;
+using GodotRL.Distributed;
 using GodotRL.Seeding;
 using GodotRL.Training;
 using GodotRL.Training.Session;
@@ -49,6 +50,7 @@ public partial class AcademyRunner : Node
     IDisposable? _speedScope;
     SessionSet? _sessions;
     ParamProviders? _providers;
+    IUpdateRoute _route = new LocalRoute();
 
     public AcademyRunner() => ProcessPhysicsPriority = -1;
 
@@ -73,6 +75,7 @@ public partial class AcademyRunner : Node
     {
         if (Engine.IsEditorHint()) return;
         _speedScope = _speed.Apply(_settings.TimeScale);
+        if (_route.Scene == SceneDrive.Idle) IdleTheGame();
         Stepper = new AgentStepper { Name = nameof(AgentStepper) };
         Stepper.Ticked += OnTicked;
         AddChild(Stepper);
@@ -91,12 +94,13 @@ public partial class AcademyRunner : Node
         bool changed = _registry.Scan(Root);
         _scanned = true;
         if (!changed) return;
-        foreach (var group in _registry.Groups)
-            if (_driven.Add(group))
-            {
-                Stepper.Drive(group);
-                group.TakeOver();
-            }
+        if (_route.Scene != SceneDrive.Idle)
+            foreach (var group in _registry.Groups)
+                if (_driven.Add(group))
+                {
+                    Stepper.Drive(group);
+                    group.TakeOver();
+                }
         StopDrivingGone();
         foreach (var agent in _registry.Departed) Stepper.Release(agent);
         if (_registry.Arrived.Count > 0) _sessions.Build(SessionSet.Plan(_registry.Arrived, _diagnostics), Stepper, _diagnostics);
@@ -177,10 +181,12 @@ public partial class AcademyRunner : Node
         var seeds = SeedSequence.Root(_settings.Seed);
         Engine.Singleton.SetMeta(RLContract.Meta.Seed, _settings.Seed);
         var modules = ModuleChildren();
-        var route = SessionSet.ResolveRoute(modules, _diagnostics);
+        var route = _route = SessionSet.ResolveRoute(modules,
+            new RouteSetup(_diagnostics, _launch.Mode, _launch.IsCheck, SceneOf(), _launch.WorkerArgs));
         Engine.Singleton.SetMeta(RLContract.Meta.Role, (int)route.Role);
         foreach (var module in modules)
         {
+            if (!module.Placement.RunsIn(route.Role)) continue;
             var setup = new RunSetup(seeds, route, _launch.IsCheck, _diagnostics.Under(module.Name),
                 [.. module.Behaviors], _runState.ForModule(module));
             int errors = ErrorCount(_diagnostics);
@@ -226,6 +232,21 @@ public partial class AcademyRunner : Node
         var kind = ErrorCount(_diagnostics) > 0 ? FinishKind.PreflightFailed : FinishKind.Completed;
         _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.CheckTicks} ticks", Name, nameof(AcademyRunner)));
         Report();
+    }
+
+    /// <summary>
+    /// A headless learner's scene: every node of the launched scene stops processing (bodies leave the physics world)
+    /// except the Academy, its runner and its modules, so no agent ticks and nothing is simulated; the sessions still
+    /// train on the workers' steps. Nodes outside the scene (the launcher, its link to the editor, autoloads) go on.
+    /// </summary>
+    void IdleTheGame()
+    {
+        foreach (var child in Academy.GetChildren())
+            if (child != this && child is not RLAcademyModule) child.ProcessMode = ProcessModeEnum.Disabled;
+        var scene = Academy.Owner ?? Academy;
+        for (Node path = Academy; path != scene && path.GetParent() is { } parent; path = parent)
+            foreach (var sibling in parent.GetChildren())
+                if (sibling != path) sibling.ProcessMode = ProcessModeEnum.Disabled;
     }
 
     List<RLAcademyModule> ModuleChildren()

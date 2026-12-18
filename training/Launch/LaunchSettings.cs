@@ -14,7 +14,7 @@ namespace GodotRL.Academy;
 /// unless the launch replaces the Academy's own.
 /// </summary>
 internal sealed record LaunchSettings(string Mode, bool BuildsSessions, bool WritesRun, int? CheckTicks, string Scene,
-    string? ResumeFrom, string? RunName, float? TimeScale, long? TotalSteps, string? RunsFolder)
+    string? ResumeFrom, string? RunName, float? TimeScale, long? TotalSteps, string? RunsFolder, string? WorkerArgs = null)
 {
     public const string TrainMode = "train";
     public static readonly DiagnosticCode BadLaunch = new("launch.bad_request", Severity.Error,
@@ -50,6 +50,7 @@ internal sealed record LaunchSettings(string Mode, bool BuildsSessions, bool Wri
             Text(RLContract.LaunchKeys.RunName) is { Length: > 0 } name ? name : null,
             Has(RLContract.LaunchKeys.TimeScale) ? Get(RLContract.LaunchKeys.TimeScale).AsSingle() : null,
             Has(RLContract.LaunchKeys.TotalSteps) ? Get(RLContract.LaunchKeys.TotalSteps).AsInt64() : null,
-            Text(RLContract.LaunchKeys.RunsFolder) is { Length: > 0 } runs ? runs : null);
+            Text(RLContract.LaunchKeys.RunsFolder) is { Length: > 0 } runs ? runs : null,
+            Text(RLContract.LaunchKeys.Worker) is { Length: > 0 } worker ? worker : null);
     }
 }

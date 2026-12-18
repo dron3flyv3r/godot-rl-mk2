@@ -1,0 +1,169 @@
+@tool
+class_name RLRunWorkers
+extends RLRunSection
+## The workers of a multi-process run (run.json and status section "workers"): the layout and where it came from, how
+## steps sync, the current round, one row per worker and, while calibrating, the trials. Empty (no rows) for a run in
+## one process. Written in C# by GodotRL.Distributed.Status.RunWorkers.
+
+
+class Keys:
+	const SECTION := "workers"
+	const WORKERS := "workers"
+	const COPIES := "copies"
+	const AGENTS := "agents"
+	const ORIGIN := "origin"
+	const CALIBRATED_AT := "calibrated_at"
+	const SPEEDUP := "speedup"
+	const CAPPED_AT := "capped_at"
+	const UNCAPPED_SPEEDUP := "uncapped_speedup"
+	const SYNC := "sync"
+	const MAX_LAG := "max_lag"
+	const ROUND := "round"
+	const FRAGMENTS_IN := "fragments_in"
+	const FRAGMENTS_EXPECTED := "fragments_expected"
+	const VERSION := "version"
+	const UPDATING := "updating"
+	const PREVIEW_PAUSED := "preview_paused"
+	const DROPPED := "dropped"
+	const REPRODUCIBLE := "reproducible"
+	const NOT_REPRODUCIBLE := "not_reproducible"
+	const ROWS := "rows"
+	const ID := "id"
+	const PHASE := "phase"
+	const STEPS_PER_SECOND := "steps_per_second"
+	const RESTARTS := "restarts"
+	const MAX_RESTARTS := "max_restarts"
+	const CALIBRATION := "calibration"
+	const TRIAL := "trial"
+	const TRIALS := "trials"
+	const ELAPSED := "elapsed"
+	const RESULTS := "results"
+	const MEASURING := "measuring"
+
+
+## Where the layout came from. Mirrors GodotRL.Distributed.Layout.LayoutOrigin.
+enum Origin { FIXED, AUTO }
+## How steps reach the learner. Mirrors GodotRL.Distributed.Sync.SyncKind.
+enum Sync { ROLLOUTS, STREAMED }
+## What a worker is doing. Mirrors GodotRL.Distributed.Messages.WorkerPhase.
+enum Phase { STARTING, COLLECTING, WAITING, STREAMING, EVALUATING, RESTARTING, GAVE_UP, STOPPED }
+
+
+## One worker's row.
+class Worker:
+	var id := 0
+	var phase := Phase.STARTING
+	var steps_per_second := 0.0
+	var version := 0
+	var restarts := 0
+	var max_restarts := 0
+
+
+## One measured layout of a calibration.
+class Trial:
+	var workers := 0
+	var copies := 0
+	var steps_per_second := 0.0
+	var speedup := 0.0
+
+
+## Null until the layout is known.
+var workers: Variant = null
+var copies: Variant = null
+var agents := 0
+var origin := Origin.FIXED
+## Unix seconds; null when the layout was not calibrated.
+var calibrated_at: Variant = null
+var speedup: Variant = null
+## Set when Auto stopped short because of the step floor: the workers it stopped at, and the next layout's speed-up.
+var capped_at: Variant = null
+var uncapped_speedup: Variant = null
+var sync := Sync.ROLLOUTS
+var max_lag := 0
+var round := 0
+var fragments_in := 0
+var fragments_expected := 0
+var version := 0
+var updating := false
+var preview_paused := false
+var dropped := 0
+var reproducible := true
+var not_reproducible := ""
+var rows: Array[Worker] = []
+## Set while calibrating.
+var calibrating := false
+var trial := 0
+var trials := 0
+var elapsed := 0.0
+var results: Array[Trial] = []
+## The layout being measured now: [workers, copies], or empty.
+var measuring: Array[int] = []
+
+
+func key() -> StringName:
+	return Keys.SECTION
+
+
+func read(data: Dictionary) -> void:
+	workers = whole_or_null(data.get(Keys.WORKERS))
+	copies = whole_or_null(data.get(Keys.COPIES))
+	agents = int(data.get(Keys.AGENTS, 0))
+	origin = Origin.get(text_of(data, Keys.ORIGIN, "fixed").to_upper(), Origin.FIXED)
+	calibrated_at = whole_or_null(data.get(Keys.CALIBRATED_AT))
+	speedup = number_or_null(data.get(Keys.SPEEDUP))
+	capped_at = whole_or_null(data.get(Keys.CAPPED_AT))
+	uncapped_speedup = number_or_null(data.get(Keys.UNCAPPED_SPEEDUP))
+	sync = Sync.get(text_of(data, Keys.SYNC, "rollouts").to_upper(), Sync.ROLLOUTS)
+	max_lag = int(data.get(Keys.MAX_LAG, 0))
+	round = int(data.get(Keys.ROUND, 0))
+	fragments_in = int(data.get(Keys.FRAGMENTS_IN, 0))
+	fragments_expected = int(data.get(Keys.FRAGMENTS_EXPECTED, 0))
+	version = int(data.get(Keys.VERSION, 0))
+	updating = bool(data.get(Keys.UPDATING, false))
+	preview_paused = bool(data.get(Keys.PREVIEW_PAUSED, false))
+	dropped = int(data.get(Keys.DROPPED, 0))
+	reproducible = bool(data.get(Keys.REPRODUCIBLE, true))
+	not_reproducible = text_of(data, Keys.NOT_REPRODUCIBLE)
+	rows.clear()
+	for row: Variant in data.get(Keys.ROWS, []):
+		if row is Dictionary:
+			rows.append(_worker(row))
+	_read_calibration(data.get(Keys.CALIBRATION))
+
+
+## True for a run with workers (a layout or rows); false for a run in one process.
+func has_workers() -> bool:
+	return workers != null or not rows.is_empty() or calibrating
+
+
+func _worker(data: Dictionary) -> Worker:
+	var worker := Worker.new()
+	worker.id = int(data.get(Keys.ID, 0))
+	worker.phase = Phase.get(text_of(data, Keys.PHASE, "starting").to_upper(), Phase.STARTING)
+	worker.steps_per_second = float(data.get(Keys.STEPS_PER_SECOND, 0.0))
+	worker.version = int(data.get(Keys.VERSION, 0))
+	worker.restarts = int(data.get(Keys.RESTARTS, 0))
+	worker.max_restarts = int(data.get(Keys.MAX_RESTARTS, 0))
+	return worker
+
+
+func _read_calibration(data: Variant) -> void:
+	calibrating = data is Dictionary
+	results.clear()
+	measuring.clear()
+	if not calibrating:
+		return
+	trial = int(data.get(Keys.TRIAL, 0))
+	trials = int(data.get(Keys.TRIALS, 0))
+	elapsed = float(data.get(Keys.ELAPSED, 0.0))
+	for result: Variant in data.get(Keys.RESULTS, []):
+		if result is Dictionary:
+			var measured := Trial.new()
+			measured.workers = int(result.get(Keys.WORKERS, 0))
+			measured.copies = int(result.get(Keys.COPIES, 0))
+			measured.steps_per_second = float(result.get(Keys.STEPS_PER_SECOND, 0.0))
+			measured.speedup = float(result.get(Keys.SPEEDUP, 0.0))
+			results.append(measured)
+	var now: Variant = data.get(Keys.MEASURING)
+	if now is Dictionary:
+		measuring = [int(now.get(Keys.WORKERS, 0)), int(now.get(Keys.COPIES, 0))]

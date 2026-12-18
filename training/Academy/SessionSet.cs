@@ -68,13 +68,14 @@ internal sealed class SessionSet : IDisposable
     /// The route of the run: the one module that answers <see cref="RLAcademyModule.CreateRoute"/>, else
     /// <see cref="LocalRoute"/>. Two answers are <c>training.exclusive_conflict</c> (the first is kept).
     /// </summary>
-    public static IUpdateRoute ResolveRoute(IEnumerable<RLAcademyModule> modules, DiagnosticList diagnostics)
+    public static IUpdateRoute ResolveRoute(IEnumerable<RLAcademyModule> modules, RouteSetup setup)
     {
+        var diagnostics = setup.Diagnostics;
         IUpdateRoute? route = null;
         string? by = null;
         foreach (var module in modules)
         {
-            if (module.CreateRoute(diagnostics) is not { } answer) continue;
+            if (module.CreateRoute(setup) is not { } answer) continue;
             if (route is null)
             {
                 route = answer;
@@ -215,6 +216,7 @@ internal sealed class SessionSet : IDisposable
             SaveCurriculum = false,
             Ranking = components.Ranking,
             Messages = Route.Messages,
+            UpdateRunner = Route.CreateUpdateRunner(),
         };
         var description = new RunDescription(plan.Name)
         {
@@ -235,7 +237,7 @@ internal sealed class SessionSet : IDisposable
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
 
         var session = new TrainingSession(context, factory, options, callbacks);
-        var built = new Built(session, session.Trainer is not null ? new SessionSink(session, first.Observation) : null);
+        var built = new Built(session, session.Trainer is not null ? SinkFor(session, first.Observation) : null);
         session.Ended += ended =>
         {
             Route.Close(ended);
@@ -252,6 +254,17 @@ internal sealed class SessionSet : IDisposable
         else session.Begin();
         return built;
     }
+
+    /// <summary>
+    /// Where the behavior's agents send their steps, by what this process's scene does: into the session (collect), to an
+    /// inference-only preview of the newest weights, or nowhere (idle: the agents are not ticked or claimed).
+    /// </summary>
+    IAgentSink? SinkFor(TrainingSession session, Observations.ObservationSpec observation) => Route.Scene switch
+    {
+        SceneDrive.Collect => new SessionSink(session, observation),
+        SceneDrive.Preview => new PreviewSink(session, observation),
+        _ => null,
+    };
 
     /// <summary>A resumed run's behavior folder resumes from its newest checkpoint; a new one (or one without checkpoints) starts afresh.</summary>
     RunFolder FolderOf(string path) =>
@@ -307,7 +320,7 @@ internal sealed class SessionSet : IDisposable
         "Fix the module's own errors, listed just before this one, then train again.");
 
     /// <summary>A behavior's session and its sink (none when the session could not build a trainer).</summary>
-    sealed record Built(TrainingSession Session, SessionSink? Sink)
+    sealed record Built(TrainingSession Session, IAgentSink? Sink)
     {
         Resource? _endedModel;
         bool _endedModelLoaded;

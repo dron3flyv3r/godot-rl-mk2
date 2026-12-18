@@ -37,4 +37,6 @@ public sealed record SessionOptions
     public IProgressRanking? Ranking { get; init; }
     /// <summary>Module traffic across processes; null = a local router (<see cref="ProcessRole.Local"/>).</summary>
     public ModuleRouter? Messages { get; init; }
+    /// <summary>Where the trainer's updates run; null = <see cref="InlineUpdateRunner"/>. One runner per session.</summary>
+    public IUpdateRunner? UpdateRunner { get; init; }
 }

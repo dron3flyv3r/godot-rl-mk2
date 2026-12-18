@@ -4,6 +4,7 @@ using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
+using GodotRL.Distributed.Sync;
 using GodotRL.Seeding;
 using GodotRL.State;
 using GodotRL.Training;
@@ -40,6 +41,11 @@ public sealed class RunSetup
     public IUpdateRoute Route { get; }
     /// <summary><c>Route.Role</c>.</summary>
     public ProcessRole Role => Route.Role;
+    /// <summary>
+    /// <c>Route.Synced</c>: publish values where training happens, watch them where the scene runs. They change only at a
+    /// version boundary, so every step is taken under one known set of values.
+    /// </summary>
+    public SyncedValues Synced => Route.Synced;
     /// <summary>True for the preflight setup; the real run's setup follows.</summary>
     public bool IsPreflight { get; }
     public DiagnosticList Diagnostics { get; }

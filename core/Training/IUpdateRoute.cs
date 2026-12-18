@@ -1,4 +1,5 @@
 using GodotRL.Distributed;
+using GodotRL.Distributed.Sync;
 
 namespace GodotRL.Training;
 
@@ -14,6 +15,12 @@ public interface IUpdateRoute
     ProcessRole Role { get; }
     /// <summary>Module traffic across processes; goes into every session's <c>SessionOptions.Messages</c>.</summary>
     ModuleRouter Messages { get; }
+    /// <summary>Values decided where training happens, read where the scene runs; modules reach it as <c>RunSetup.Synced</c>.</summary>
+    SyncedValues Synced { get; }
+    /// <summary>What this process's scene does: collect steps, preview the newest weights, or nothing.</summary>
+    SceneDrive Scene { get; }
+    /// <summary>A new runner for one session's updates (<c>SessionOptions.UpdateRunner</c>).</summary>
+    IUpdateRunner CreateUpdateRunner();
     /// <summary>A session was built (a learner attaches its channels for that behavior).</summary>
     void Open(TrainingSession session);
     /// <summary>Once per physics tick per active session, after every agent ticked.</summary>

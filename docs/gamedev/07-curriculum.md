@@ -40,7 +40,7 @@ Steps** 150. This game pays no reward for getting closer, so the agent is only r
 
 ### 1. See why the game needs lessons
 
-Make the training scene of the game with **Stop at Reward** 0.7 and train it. The reward starts below zero and stays
+Make the training scene of the game with an **RLStopAtReward** at **Reward** 0.7 and train it. The reward starts below zero and stays
 there: after 150 thousand steps, 74 updates, the mean episode reward is still about -0.16. The agent has learned to stand
 still, because that is the only thing that never touches the lava. -0.15 is what 150 decisions of the step penalty cost.
 It never reached the flag by chance often enough to learn that the flag pays.
@@ -150,8 +150,8 @@ has no goal; it runs until the training stops. The settings of a goal:
 The window starts empty in every lesson and must be full before the goal can be met, so a lesson lasts at least a window of
 episodes. Only episodes played with the lesson's final values count: while a ramp is still moving, nothing counts.
 
-The Academy's **Stop at Reward** counts only in the last lesson. A high reward in an easy lesson does not stop the
-training.
+An **RLStopAtReward** counts only in the last lesson. A high reward in an easy lesson does not stop the training,
+unless you turn on its **Any Lesson**.
 
 ### 6. Check and train
 

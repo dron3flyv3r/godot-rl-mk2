@@ -17,7 +17,7 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
         _ => RunStatus.Failed,
     };
 
-    /// <summary>"stopped by StopAtReward: reached reward 0.95 (target 0.9)".</summary>
+    /// <summary>"stopped by StopAtGoal: reached reward 0.95 (target 0.9)".</summary>
     public string Describe()
     {
         string what = Kind switch

@@ -13,12 +13,7 @@ const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/ed
 const SceneCensus := preload("res://addons/godot_rl/editor/inspectors/support/scene_census.gd")
 const ConfigChecks := preload("res://addons/godot_rl/editor/inspectors/support/config_checks.gd")
 const AgeText := preload("res://addons/godot_rl/editor/inspectors/support/age_text.gd")
-const PropertyEdit := preload("res://addons/godot_rl/editor/inspectors/support/property_edit.gd")
-const OptionalNumberRow := preload("res://addons/godot_rl/editor/ui/optional_number_row.gd")
 
-const STOP_AT_REWARD_ENABLED := &"stop_at_reward_enabled"
-const STOP_AT_REWARD := &"stop_at_reward"
-const STOP_AT_REWARD_CAPTION := "Stop At Reward"
 const MODULES_TITLE := "Modules"
 const SCENE_TITLE := "In this scene"
 const ADD_MODULE := "Add a module as a child node: Add Child Node › RLAcademyModule"
@@ -45,20 +40,6 @@ func order() -> int:
 
 func handles(object: Object) -> bool:
 	return object is RLAcademy
-
-
-## The switch and the value of "stop at reward" are one row, in the place of the switch's.
-func parse_property(object: Object, property: StringName, sink: InspectorSink) -> bool:
-	if property == STOP_AT_REWARD:
-		return true
-	if property != STOP_AT_REWARD_ENABLED:
-		return false
-	var row := OptionalNumberRow.new()
-	row.caption = STOP_AT_REWARD_CAPTION
-	row.apply = func(owner: Object, name: StringName, value: Variant) -> void: PropertyEdit.set_value(context, owner, name, value)
-	row.bind(object, STOP_AT_REWARD_ENABLED, STOP_AT_REWARD)
-	sink.add_property_editor(property, row)
-	return true
 
 
 func parse_end(object: Object, sink: InspectorSink) -> void:

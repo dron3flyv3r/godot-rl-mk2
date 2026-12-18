@@ -247,7 +247,8 @@ The built-in to copy is the smallest one that does the same job.
 | a value kind | a `ValueKind<T>` subclass (its GDScript twin: see above) | `Catalog<ValueKind>` | `Vector2Kind` | [4](04-observations-and-values.md) |
 | a sensor | a node that extends `RLSensor`, `RLSensor2D` or `RLSensor3D` (GDScript or C#) | the sensor protocol, below each agent | `RLRayCastSensor2D` | [4](04-observations-and-values.md) |
 | a step or observation transform | a `StepTransform` or `ObservationTransform` subclass, from a module or a config's `Transforms` | your code | `ObservationNormalizer` | this table |
-| a training callback | a `TrainingCallback` subclass | the session it is given to | `StopAtReward` | [5](05-training-loop.md) |
+| a training callback | a `TrainingCallback` subclass | the session it is given to | `CsvMetrics` | [5](05-training-loop.md) |
+| a stop condition | a `StopCondition` subclass, asked by a `StopWhen`; in a scene, an `RLStopCondition` node (or an `RLStopRule` script on an `RLStopByRule`) | the session; the Academy's children | `RewardReached`, `RLStopAtReward` | [5](05-training-loop.md#stop-conditions) |
 | a run section | a callback that is also an `IRunSection`, and an `RLRunSection` script that reads it | the session | `RunProgress`, `RLRunProgress` | [5](05-training-loop.md) |
 | a launch mode | an `RLLaunchMode` script | its `class_name` | `RLTrainMode` | [8](08-extending-the-editor.md) |
 | an Academy module | an `RLAcademyModule` subclass, as a child node of `RLAcademy` | the Academy's children | `RLCurriculumLearning` | [6](06-curriculum-and-modules.md) |
@@ -287,6 +288,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `AlgorithmSetup` | `GodotRL.Algorithms` |
 | `AlgorithmTrainer` | `GodotRL.Algorithms` |
 | `AlgorithmTraits` | `GodotRL.Algorithms` |
+| `AllOf` | `GodotRL.Training.Stopping` |
 | `BackwardContext` | `GodotRL.Tensors` |
 | `BuiltinHeads` | `GodotRL.Actions` |
 | `CallbackList` | `GodotRL.Training` |
@@ -378,6 +380,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `RLObservationWriter` | `GodotRL` |
 | `RLSensor2D` | `GodotRL` |
 | `Reduce` | `GodotRL.Keys` |
+| `RewardReached` | `GodotRL.Training.Stopping` |
 | `Rng` | `GodotRL.Seeding` |
 | `Rollout` | `GodotRL.Data` |
 | `RunFolder` | `GodotRL.Training.Session` |
@@ -397,7 +400,8 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `StepColumn` | `GodotRL.Keys` |
 | `StepLog` | `GodotRL.Data` |
 | `StepOutcome` | `GodotRL.Training` |
-| `StopAtReward` | `GodotRL.Training.Callbacks` |
+| `StopCondition` | `GodotRL.Training.Stopping` |
+| `StopWhen` | `GodotRL.Training.Stopping` |
 | `StoreSpec` | `GodotRL.Data` |
 | `Tensor` | `GodotRL.Tensors` |
 | `Tolerance` | `GodotRL.Testing` |

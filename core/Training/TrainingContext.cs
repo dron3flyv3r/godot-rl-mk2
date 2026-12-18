@@ -52,6 +52,9 @@ public sealed class TrainingContext
     /// <summary>Ends the run; <c>By</c> is the calling callback's label.</summary>
     public void Finish(FinishKind kind, string detail = "") =>
         _session.RequestFinish(new FinishReason(kind, detail, _current?.Label, _current?.Callback.GetType().Name));
+    /// <summary>As <see cref="Finish(FinishKind, string)"/>, with <c>ByType</c> naming what the callback acts for (a stop condition).</summary>
+    internal void Finish(FinishKind kind, string detail, string byType) =>
+        _session.RequestFinish(new FinishReason(kind, detail, _current?.Label, byType));
     public void RequestCheckpoint() => _session.RequestCheckpoint();
 
     internal bool IsLive => _session.IsActive;

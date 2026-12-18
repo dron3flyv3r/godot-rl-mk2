@@ -345,7 +345,7 @@ On the **Staircase** node the Inspector shows **Distances** (1, 2, 4, 6, 8), **S
 
 Start training the scene. The console line of each update names the lesson (`stage 1 of 5`). The agents' targets
 move farther out each lesson. In this example the first lesson passes in a couple of updates, and the run ends in
-lesson 5 when the mean reward reaches **Stop at Reward** (0.9).
+lesson 5 when the mean reward reaches its **RLStopAtReward** (0.9).
 
 The run folder's `run.json` holds a `curriculum` section and your `research.plateau` section. The Live page shows the
 lessons with the built-in lesson view, because the staircase is a curriculum like any other

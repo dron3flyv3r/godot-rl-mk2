@@ -38,6 +38,17 @@ public sealed class StateTree : IStateful
     /// <summary>A sub-tree, itself a part.</summary>
     public StateTree Child(string stableName) => Add(stableName, new StateTree());
 
+    /// <summary>True when every part is a sub-tree that saves nothing (a module with no state): such a tree writes nothing.</summary>
+    public bool SavesNothing
+    {
+        get
+        {
+            foreach (var (_, part, _) in _parts)
+                if (part is not StateTree { SavesNothing: true }) return false;
+            return true;
+        }
+    }
+
     /// <summary>Every part that merges across processes, with its path; walked once and cached.</summary>
     public IEnumerable<(string Path, ISyncedStatistic Statistic)> Synced
     {
@@ -69,7 +80,8 @@ public sealed class StateTree : IStateful
 
     /// <summary>
     /// Each part from its subtree. A missing subtree is <c>state.missing</c> (a warning for optional parts, which keep their
-    /// fresh state). The outermost tree of a read reports unread keys and throws once if anything was wrong.
+    /// fresh state), except a sub-tree that holds nothing to save (<see cref="SavesNothing"/>): it writes nothing, so
+    /// nothing is missing. The outermost tree of a read reports unread keys and throws once if anything was wrong.
     /// </summary>
     public void Load(StateReader r)
     {
@@ -80,6 +92,7 @@ public sealed class StateTree : IStateful
             {
                 if (!r.HasChild(name))
                 {
+                    if (part is StateTree { SavesNothing: true }) continue;
                     if (optional) r.Diagnostics.Warn(StateReader.Missing, r.PathOf(name), "Not in the saved state; it keeps its fresh state.");
                     else r.Diagnostics.Error(StateReader.Missing, r.PathOf(name), "Not in the saved state.");
                     continue;

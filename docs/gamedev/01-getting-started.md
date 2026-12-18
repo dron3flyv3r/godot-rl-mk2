@@ -19,8 +19,8 @@ Two scenes:
 ```text
 CoinChase (Node2D)                Training (RLAcademy)
 ├── Field (ColorRect)             ├── Arenas (RLArenaCopies)
-├── Coin (Node2D)                 └── Camera (Camera2D)
-│   └── Look (Sprite2D)
+├── Coin (Node2D)                 ├── Camera (Camera2D)
+│   └── Look (Sprite2D)           └── StopAtReward (RLStopAtReward)
 └── Player (CharacterBody2D)
     ├── Shape (CollisionShape2D)
     ├── Look (Sprite2D)
@@ -331,14 +331,15 @@ faster.
 2. In the Inspector, next to **Default Algorithm**, choose **New RLPpoConfig**. The algorithm is the method that turns
    rewards into a better policy, the part of the agent that picks its actions. PPO's defaults work well here.
 3. Set **Time Scale** to 16: the game runs 16 times faster while it trains.
-4. Tick **Stop at Reward** and set it to 1.3. Training stops once the last 100 episodes (**Progress Episodes**) average
-   a reward of 1.3. A perfect player earns a little under 1.5 on average.
-5. Add a child of type **RLArenaCopies** named `Arenas`. Set **Scene** to `coin_chase.tscn`, **Play Behavior** to
+4. Add a child of type **RLArenaCopies** named `Arenas`. Set **Scene** to `coin_chase.tscn`, **Play Behavior** to
    `coin_chaser.tres` and **Spacing** to 450. Keep **Copies** at 16. When the scene runs, it fills itself with 16 copies
    of the game, and all their agents train as one behavior.
-6. Add a **Camera2D** named `Camera` at **Position** (875, 875) with **Zoom** 0.35, so the window shows every copy.
+5. Add a **Camera2D** named `Camera` at **Position** (875, 875) with **Zoom** 0.35, so the window shows every copy.
+6. Add a child of type **RLStopAtReward** named `StopAtReward`, and set its **Reward** to 1.3. Training stops once the
+   last 100 episodes (the Academy's **Progress Episodes**) average a reward of 1.3. A perfect player earns a little under
+   1.5 on average. Without a stop condition, training runs until **Total Steps**.
 
-![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder, Stop at Reward](images/01-inspector-academy.png)
+![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder](images/01-inspector-academy.png)
 
 ### 6. Check the scene
 

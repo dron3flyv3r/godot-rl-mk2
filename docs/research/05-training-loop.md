@@ -115,11 +115,12 @@ algorithm). The [Overview](01-overview.md#2-train-in-plain-c) ran the same call 
 <!-- snippet: training_loop.run -->
 ```csharp
 var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 60_000,
-    callbacks: [new StopAtReward(7.5f)], seed: 3);
+    callbacks: [new StopWhen(new RewardReached(7.5f))], seed: 3);
 ```
 <!-- /snippet -->
 
-`StopAtReward` is a built-in callback. It ends the run once the mean reward of recent episodes reaches the target.
+`StopWhen` is a built-in callback that ends the run once its stop condition is met. Here the condition is
+`RewardReached`: the mean reward of recent episodes reaches the target ([stop conditions](#stop-conditions)).
 `TrainResult` holds the `Policy`, how the run `Finish`ed (`Kind`, `By`, `Detail`), the `Steps` taken and the last
 metric frame, `FinalMetrics`. A run with no `totalSteps` runs until a callback finishes it.
 
@@ -266,6 +267,45 @@ var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 200_000,
     callbacks: [watch], options: options, seed: 3);
 ```
 <!-- /snippet -->
+
+#### Stop conditions
+
+A callback that only ends runs can be shorter: a `StopCondition`. It answers one question, `Check`: the reason to end the
+run now, or `null` to go on. It reads the run through the same `TrainingContext`. The built-ins are `RewardReached` and
+`TimeElapsed`. `MinimumSteps` is met once the run has taken a number of steps:
+
+<!-- snippet: training_loop.minimum_steps -->
+```csharp
+/// <summary>Met once the session has taken <paramref name="steps"/> steps: in an <see cref="AllOf"/>, a floor under the other conditions.</summary>
+public sealed class MinimumSteps(long steps) : StopCondition
+{
+    public override string? Check(TrainingContext ctx) =>
+        ctx.Clock.Steps >= steps ? string.Create(CultureInfo.InvariantCulture, $"took at least {steps:N0} steps") : null;
+}
+```
+<!-- /snippet -->
+
+`StopWhen` is the callback that asks a condition, after every progress reading and about once a second. `AllOf` is met
+when every condition in it is met at the same check, and joins their reasons; `AnyOf` when any is. Groups nest. This run
+stops at the reward goal, but not before 30,000 steps:
+
+<!-- snippet: training_loop.stop_all -->
+```csharp
+var stop = new StopWhen(new AllOf(new RewardReached(7.5f), new MinimumSteps(30_000)));
+var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 100_000, callbacks: [stop], seed: 3);
+```
+<!-- /snippet -->
+
+`Finish.By` names the condition (`AllOf`), and `Finish.Detail` says why ("reached reward 7.89 (target 7.5) and took at
+least 30,000 steps"). A group asks every member at every check, so a condition may keep state between checks. Count
+with `ctx.Clock`, not with calls, since polls ask too. That state is not saved in a checkpoint; a condition whose state
+must survive a resume, or one that needs other hooks, is a callback like `PlateauWatch`.
+
+In a scene, conditions are Academy modules ([chapter 6](06-curriculum-and-modules.md)) placed under the `RLAcademy`:
+`RLStopAtReward`, `RLStopAfterTime`, the groups `RLStopWhenAll` and `RLStopWhenAny`, and `RLStopByRule`, which asks a
+GDScript `RLStopRule`. A node of your own extends `RLStopCondition`: it checks its settings in
+`ConfigureCondition(setup)` and returns a fresh condition from `CreateCondition()`, once per session. Neither is called
+while the node's `Enabled` is off. The run's `Finish.By` is then the node's name.
 
 ### 5. Record and read metrics
 

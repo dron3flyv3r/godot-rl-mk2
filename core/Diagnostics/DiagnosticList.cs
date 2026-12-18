@@ -36,8 +36,10 @@ public sealed class DiagnosticList
     public void Add(Diagnostic diagnostic) =>
         _items.Add(_prefix.Length == 0 ? diagnostic : diagnostic with { Path = Join(_prefix, diagnostic.Path) });
 
+    /// <summary>Adds every diagnostic of <paramref name="other"/>; a list (or a view of it) adds nothing to itself, which already holds them.</summary>
     public void AddRange(DiagnosticList other)
     {
+        if (ReferenceEquals(other._items, _items)) return;
         foreach (var d in other.All) Add(d);
     }
 

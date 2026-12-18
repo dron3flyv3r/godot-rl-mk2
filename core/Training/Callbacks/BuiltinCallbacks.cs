@@ -9,32 +9,6 @@ using GodotRL.Keys;
 
 namespace GodotRL.Training.Callbacks;
 
-/// <summary>Finishes with <see cref="FinishKind.StopCondition"/> once progress reaches the target (final stage only, by default).</summary>
-public sealed class StopAtReward(float target, bool anyStage = false) : TrainingCallback
-{
-    public float Target { get; } = target;
-    public bool AnyStage { get; } = anyStage;
-
-    public override void OnProgress(in ProgressReading progress, TrainingContext ctx)
-    {
-        if (progress.Reward < Target || (!AnyStage && !ctx.IsInFinalStage(progress.Stage))) return;
-        ctx.Finish(FinishKind.StopCondition,
-            string.Create(CultureInfo.InvariantCulture, $"reached reward {progress.Reward:0.###} (target {Target:0.###})"));
-    }
-}
-
-/// <summary>Finishes once the run's wall time passes the limit.</summary>
-public sealed class StopAfterTime(double minutes) : TrainingCallback
-{
-    public double Minutes { get; } = minutes;
-
-    public override void OnPoll(TrainingContext ctx)
-    {
-        if (ctx.Elapsed.TotalMinutes >= Minutes)
-            ctx.Finish(FinishKind.StopCondition, string.Create(CultureInfo.InvariantCulture, $"ran for {Minutes:0.##} minutes"));
-    }
-}
-
 /// <summary>Requests a checkpoint every n updates.</summary>
 public sealed class CheckpointEvery(int updates) : TrainingCallback
 {

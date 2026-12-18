@@ -234,7 +234,7 @@ func _on_episode_ended(summary: RLEpisodeSummary) -> void:
 
 Make the training scene as in [chapter 1](01-getting-started.md#5-make-the-training-scene): an **RLAcademy** with an **RLPpoConfig**, **Time Scale** 16, and an
 **RLArenaCopies** with **Scene** `lava_field.tscn`, **Play Behavior** `lava_runner.tres` (a behavior with **Decision
-Period** 4) and **Spacing** 450. Tick **Stop at Reward** and set it to 0.8. Click **Train**. The mean episode reward starts
+Period** 4) and **Spacing** 450, and an **RLStopAtReward** with **Reward** 0.8. Click **Train**. The mean episode reward starts
 near 0 and passes 0.8 within a minute (about 2 seconds without a window). A model trained like this reaches the goal in about
 85 to 90 of 100 episodes and ends in the lava in 5 to 10.
 

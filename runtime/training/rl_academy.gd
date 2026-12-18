@@ -1,8 +1,9 @@
 class_name RLAcademy
 extends Node
 ## Trains the behaviors of the agents in its scene: one training session per behavior, until total_steps
-## (or stop_at_reward, or stop_training()). Each session writes its run to runs_folder; when it ends, its
-## agents play the model it wrote. Children that are RLAcademyModule nodes add to training (a curriculum).
+## (or a stop condition child such as RLStopAtReward, or stop_training()). Each session writes its run to
+## runs_folder; when it ends, its agents play the model it wrote. Children that are RLAcademyModule nodes add
+## to training (a curriculum, stop conditions).
 ## Training runs in C#: the Academy makes the engine (AcademyRunner.cs) its first child when it enters
 ## the tree. Without .NET it reports academy.needs_dotnet once and does nothing; the agents play as
 ## their behaviors say.
@@ -38,10 +39,7 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 ## own (RLBehavior.override_algorithm).
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var default_algorithm: Resource
 @export_dir var runs_folder := "user://runs"
-## Stop a behavior's training once its recent episodes average stop_at_reward.
-@export var stop_at_reward_enabled := false
-@export var stop_at_reward := 0.0
-## How many recent episodes the progress reward (stop_at_reward, best model, update_finished) averages.
+## How many recent episodes the progress reward (RLStopAtReward, best model, update_finished) averages.
 @export_range(1, 10000, 1) var progress_episodes := 100
 ## Log one line per update.
 @export var print_progress := true

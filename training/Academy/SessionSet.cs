@@ -228,7 +228,6 @@ internal sealed class SessionSet : IDisposable
         callbacks.Add(description, nameof(RunDescription));
         callbacks.Add(progress, nameof(RunProgress));
         foreach (var (callback, label) in components.Callbacks) callbacks.Add(callback, label);
-        if (_settings.StopAtReward is { } target) callbacks.Add(new StopAtReward(target), nameof(StopAtReward));
         if (_settings.PrintProgress) callbacks.Add(new ConsoleProgress(), nameof(ConsoleProgress));
         if (_academyCallback is not null)
             callbacks.Add(_academyCallback(plan.Behavior.Resource, options.Folder?.Path ?? ""), nameof(AcademyRunner));

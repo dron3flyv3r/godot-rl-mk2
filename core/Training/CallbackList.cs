@@ -32,11 +32,11 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
     readonly List<(TrainingCallback Callback, string Label)> _items = new();
     Entry[][]? _byHook;
 
-    /// <summary>Label: "StopAtReward (RLStopAtReward)"; defaults to the type name.</summary>
+    /// <summary>Label: the module node's name ("StopAtGoal"); defaults to the callback's <see cref="TrainingCallback.Label"/>.</summary>
     public void Add(TrainingCallback callback, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        _items.Add((callback, label ?? callback.GetType().Name));
+        _items.Add((callback, label ?? callback.Label));
         _byHook = null;
     }
 

@@ -6,6 +6,9 @@ namespace GodotRL.Training;
 /// <summary>A hook into a session. Override only the hooks you need; others cost nothing.</summary>
 public abstract class TrainingCallback
 {
+    /// <summary>What the run's record calls this callback when it is added without a label (<c>Finish.By</c>): its type's name unless overridden.</summary>
+    public virtual string Label => GetType().Name;
+
     public virtual void OnTrainingStarted(TrainingContext ctx) { }
     /// <summary>The place to change knobs.</summary>
     public virtual void BeforeUpdate(TrainingContext ctx) { }

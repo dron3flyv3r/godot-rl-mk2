@@ -38,12 +38,11 @@ Its settings, as the Inspector shows them:
 | **Seed** | -1 | -1 picks a new random seed for every run. Any other number gives the same run on the same machine every time. |
 | **Default Algorithm** | empty | The algorithm every behavior trains with, unless it names its own (step 2). |
 | **Runs Folder** | `user://runs` | Where run folders are written (step 7). |
-| **Stop at Reward** | off | When ticked, training ends once the mean reward of the last **Progress Episodes** episodes reaches this number. |
-| **Progress Episodes** | 100 | How many recent episodes the mean reward, the best model and the reward goal are measured over. 1 to 10000. |
+| **Progress Episodes** | 100 | How many recent episodes the mean reward, the best model and **RLStopAtReward** are measured over. 1 to 10000. |
 | **Print Progress** | on | Prints one line per update. |
 | **Quit When Done** | Headless | **Never**, **Headless** or **Always**: whether the game quits when training ends. It quits only when the Academy's scene is the main scene (step 5). |
 
-![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder, Stop at Reward](images/01-inspector-academy.png)
+![The Inspector of an RLAcademy: Total Steps, Time Scale, Seed, Default Algorithm, Runs Folder](images/01-inspector-academy.png)
 
 Every run writes the seed it used in its run folder, and the **Runs** page shows it. To repeat a run, put that number in
 **Seed**. Two runs with different seeds never learn in quite the same way, so train with a few seeds before you decide that
@@ -53,7 +52,7 @@ The **mean reward** is the average reward the agents earned per episode ([episod
 
 Under the settings, the Inspector shows what the scene holds and whether it passed a check:
 
-![The Academy's Inspector below its settings: no modules, and the In this scene box with 16 agents, 1 behavior and Scene check passed (shown for a sample scene)](images/06-academy-in-this-scene.png)
+![The Academy's Inspector below its settings: the Modules box with RLStopAtReward covering all behaviors, and the In this scene box with 16 agents, 1 behavior and Scene check passed (shown for a sample scene)](images/06-academy-in-this-scene.png)
 
 **Time Scale** speeds up every scene that has an Academy, also when you only play it. Keep the Academy in training
 scenes and out of the scenes you play.
@@ -75,6 +74,49 @@ behavior, in **Train** mode and under the same name. Your game scene and its beh
 
 Nothing places a camera for the grid. Add a **Camera2D** (or **Camera3D**) that shows every copy, as in
 [Getting started](01-getting-started.md#5-make-the-training-scene).
+
+#### Stop conditions
+
+Training runs until **Total Steps**. To stop it sooner, add a stop condition node as a child of the Academy
+(**Add Child Node**, then type `RLStop`):
+
+| Node | Inspector labels | Stops training when |
+| --- | --- | --- |
+| **RLStopAtReward** | **Reward**, **Any Lesson** | The mean reward of the last **Progress Episodes** episodes reaches **Reward**. With a curriculum ([chapter 7](07-curriculum.md)), only the last lesson counts, unless **Any Lesson** is on. |
+| **RLStopAfterTime** | **Minutes** | The run has trained for this many minutes. |
+| **RLStopWhenAll** | | Every stop condition among its children is met at the same time. |
+| **RLStopWhenAny** | | Any stop condition among its children is met. Put one inside an **RLStopWhenAll** for an "either" part. |
+| **RLStopByRule** | **Rule** | Your own rule says so (below). |
+
+![The Inspector of an RLStopAtReward: Reward 1.3, Any Lesson off, Enabled on, and Behaviors with none ticked, so it covers all behaviors (shown for a sample scene)](images/06-stop-at-reward.png)
+
+With several stop conditions under the Academy, the first one met ends the run. Each one also has **Enabled**, on by
+default: untick it to keep the node in the scene without using it, for example to train one run past the goal. A
+stop condition inside a group that is off is left out of the group. Each one has **Behaviors** too: empty means every
+behavior, otherwise only the behaviors you tick. The **Runs** page shows which node stopped a run and why,
+for example `stopped by StopAtReward: reached reward 1.31 (target 1.3)`.
+
+For a rule of your own, write a script that extends **RLStopRule**, and set it as the **Rule** of an **RLStopByRule**
+(**Rule**, then **New** and your class). Training calls `_stop_reason` after every update. Return why training should
+stop, or `""` to go on. The `progress` it gets holds the run's `steps`, `updates`, `elapsed_seconds`, `reward`,
+`episodes`, `success_rate`, `lesson` and more. This rule stops once nearly every recent episode is a success:
+
+<!-- snippet: training.success_goal -->
+```gdscript
+class_name SuccessGoal
+extends RLStopRule
+## Stops training once nearly every recent episode is a success.
+
+@export_range(0.0, 1.0) var success_rate := 0.95
+@export var min_episodes := 50
+
+
+func _stop_reason(progress: RLTrainingProgress) -> String:
+	if progress.episodes < min_episodes or progress.success_rate < success_rate:
+		return ""
+	return "%d%% of the last %d episodes were a success" % [roundi(progress.success_rate * 100.0), progress.episodes]
+```
+<!-- /snippet -->
 
 ### 2. Choose the algorithm
 

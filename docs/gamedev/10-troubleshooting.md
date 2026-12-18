@@ -215,7 +215,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
 
 ### academy
 
@@ -630,6 +630,16 @@ your game.
 | `steps.ragged_unsupported` | Error | A step column of variable size was asked for; that is not supported yet. | Use fixed-size columns (in code that extends GodotRL). |
 | `steps.unknown_column` | Error | A step column was read that the step layout does not have. | Declare the column before reading it (in code that extends GodotRL). |
 | `steps.width_unresolved` | Error | A step column's width is missing or does not match its declared width. | Pass the column's width (at least 1) where it is declared (in code that extends GodotRL). |
+
+### stop
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `stop.bad_value` | Error | A stop condition's value cannot be used: its reward is not a number, or its minutes are not above 0. | Fix the value on the stop condition node in the Inspector. |
+| `stop.empty_group` | Error | A group of stop conditions (RLStopWhenAll or RLStopWhenAny) has no stop condition nodes as children. | Add stop condition nodes (RLStopAtReward, RLStopAfterTime…) as children of the group, or remove the group. |
+| `stop.member_behaviors_ignored` | Warning | A stop condition inside a group lists behaviors, but only the group's own behaviors count. | Clear the behaviors of the condition inside the group, and set them on the group instead. |
+| `stop.no_rule` | Error | An RLStopByRule node has no rule, or its rule is not a script that extends RLStopRule. | Set the node's Rule to a resource whose script extends RLStopRule. |
+| `stop.not_a_condition` | Warning | A group of stop conditions has a child that is not a stop condition; the group ignores it, and it does nothing there. | Move the node to be a child of the Academy, or remove it. |
 
 ### training
 

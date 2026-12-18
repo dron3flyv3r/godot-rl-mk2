@@ -20,17 +20,19 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
     static readonly int[] LocalPlayer = [0];
 
     readonly ModuleRouter _router;
-    readonly string _behavior;
+    readonly BehaviorHandle _behavior;
     readonly Action<EvaluationResult> _completed;
     readonly SortedDictionary<int, PendingEvaluation> _pending = new();
     readonly WireBuffer _buffer = new();
     readonly IDisposable _subscription;
 
-    /// <summary><paramref name="completed"/> gets each merged result (<c>TrainingSession.OnEvaluated</c>).</summary>
-    public EvaluationOnWorkers(ModuleRouter router, string behavior, Action<EvaluationResult> completed)
+    /// <summary>
+    /// <paramref name="behavior"/> is the session's handle in this run (<c>IUpdateRoute.HandleOf</c>);
+    /// <paramref name="completed"/> gets each merged result (<c>TrainingSession.OnEvaluated</c>).
+    /// </summary>
+    public EvaluationOnWorkers(ModuleRouter router, BehaviorHandle behavior, Action<EvaluationResult> completed)
     {
         ArgumentNullException.ThrowIfNull(router);
-        ArgumentNullException.ThrowIfNull(behavior);
         ArgumentNullException.ThrowIfNull(completed);
         if (router.Role == ProcessRole.Worker)
             throw new ArgumentException("A worker plays evaluations (EvaluationRequests); the learner asks for them.", nameof(router));
@@ -66,7 +68,7 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
 
     /// <summary>
     /// Drops workers that left the run from every pending evaluation (their episodes are not played), then completes what
-    /// it can. The learner calls it once per tick or poll; a report calls it too.
+    /// it can. The session calls it at each of its polls (<see cref="IEvaluationRunner.Poll"/>); a report calls it too.
     /// </summary>
     public void Poll()
     {

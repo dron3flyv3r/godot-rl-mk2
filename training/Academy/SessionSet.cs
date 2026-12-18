@@ -8,6 +8,7 @@ using GodotRL.Curriculum;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
+using GodotRL.Distributed.Evaluation;
 using GodotRL.MultiProcess.Calibration;
 using GodotRL.Training;
 using GodotRL.Training.Callbacks;
@@ -34,6 +35,7 @@ internal sealed class SessionSet : IDisposable
     readonly Func<Resource, string, TrainingCallback>? _academyCallback;
     readonly List<IAgent> _ending = new();
     readonly PreflightTiming? _timing;
+    EvaluationRequests? _evaluations;
     AgentStepper? _stepper;
     DiagnosticList? _diagnostics;
 
@@ -127,7 +129,8 @@ internal sealed class SessionSet : IDisposable
     {
         CurriculumDriver? curriculum = null;
         IProgressRanking? ranking = null;
-        string? curriculumBy = null, rankingBy = null;
+        EvaluationPlan? evaluation = null;
+        string? curriculumBy = null, rankingBy = null, evaluationBy = null;
         var callbacks = new List<(TrainingCallback, string)>();
         var transforms = new List<StepTransform>();
         foreach (var run in modules)
@@ -139,10 +142,11 @@ internal sealed class SessionSet : IDisposable
                     $"{module.Name} could not be set up (see its errors); behavior '{behavior}' does not train without it.");
             Take(setup.Curriculum, ref curriculum, ref curriculumBy, module.Name, "drive the curriculum", diagnostics);
             Take(setup.Ranking, ref ranking, ref rankingBy, module.Name, "rank models", diagnostics);
+            Take(setup.Evaluation, ref evaluation, ref evaluationBy, module.Name, "evaluate", diagnostics);
             if (module.CreateCallback() is { } callback) callbacks.Add((callback, module.Name));
             if (module.CreateTransform() is { } transform) transforms.Add(transform);
         }
-        return new SessionComponents(curriculum, ranking, callbacks, transforms);
+        return new SessionComponents(curriculum, ranking, callbacks, transforms) { Evaluation = evaluation };
     }
 
     /// <summary>Builds the sessions of plans not built yet and claims every planned agent for its session's sink.</summary>
@@ -182,8 +186,14 @@ internal sealed class SessionSet : IDisposable
 
     public void Dispose()
     {
-        foreach (var session in _sessions) session.Dispose();
+        foreach (var session in _sessions)
+        {
+            session.Dispose();
+            (session.Options.Evaluation as IDisposable)?.Dispose();
+        }
         _sessions.Clear();
+        _evaluations?.Dispose();
+        _evaluations = null;
         _byBehavior.Clear();
     }
 
@@ -225,6 +235,8 @@ internal sealed class SessionSet : IDisposable
             Messages = Route.Messages,
             UpdateRunner = Route.CreateUpdateRunner(),
         };
+        var evaluation = SessionEvaluation.Of(components.Evaluation);
+        if (evaluation is not null) options = evaluation.Into(options);
         var description = new RunDescription(plan.Name)
         {
             RunName = _settings.RunName,
@@ -257,6 +269,7 @@ internal sealed class SessionSet : IDisposable
             return built;
         }
         Route.Open(session);
+        evaluation?.Fill(session, Route);
         if (_settings.Preflight) session.BeginPreflight();
         else session.Begin();
         return built;
@@ -264,11 +277,12 @@ internal sealed class SessionSet : IDisposable
 
     /// <summary>
     /// Where the behavior's agents send their steps, by what this process's scene does: into the session (collect), to an
-    /// inference-only preview of the newest weights, or nowhere (idle: the agents are not ticked or claimed).
+    /// inference-only preview of the newest weights, or nowhere (idle: the agents are not ticked or claimed). Where the
+    /// scene collects, its sinks also play the evaluations asked of this process (one queue per process).
     /// </summary>
     IAgentSink? SinkFor(TrainingSession session, Observations.ObservationSpec observation) => Route.Scene switch
     {
-        SceneDrive.Collect => Timed(new SessionSink(session, observation)),
+        SceneDrive.Collect => Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages))),
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };

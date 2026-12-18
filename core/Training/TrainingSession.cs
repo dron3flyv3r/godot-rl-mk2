@@ -45,6 +45,7 @@ public sealed class TrainingSession : IDisposable
     readonly Func<ModelFile?> _exportModel;
     readonly Dictionary<string, string> _metadata = new(StringComparer.Ordinal);
     readonly IUpdateRunner _runner;
+    readonly List<EvaluationResult> _evaluatedDuringUpdate = new();
     SessionRun? _run;
     StageRef _stage = StageRef.None;
     StageRef? _stageDuringUpdate;
@@ -208,6 +209,7 @@ public sealed class TrainingSession : IDisposable
 
         if (candidate is { } reading) Progress(reading);
         if (!IsActive) return;
+        if (!TakeHeldEvaluations()) return;
 
         if (Options.TotalSteps is { } budget && info.TotalSteps >= budget)
             RequestFinish(new FinishReason(FinishKind.Completed, $"reached {budget:N0} steps"));
@@ -273,16 +275,33 @@ public sealed class TrainingSession : IDisposable
         if (Curriculum is not null && !Run.IsPreflight) Curriculum.OnMetric(metric, value, version);
     }
 
-    /// <summary>An evaluation's result is a progress reading; an empty one is a refusal, logged once.</summary>
+    /// <summary>
+    /// An evaluation's result is a progress reading; an empty one is a refusal, logged once. One that comes while an
+    /// update runs (a background update) is held until that update's after-update steps, so the kept best model is never
+    /// exported from a trainer that is being updated.
+    /// </summary>
     public void OnEvaluated(in EvaluationResult result)
     {
         if (!IsActive) return;
+        if (_updating)
+        {
+            _evaluatedDuringUpdate.Add(result);
+            return;
+        }
         if (result.Episodes == 0)
         {
             RLLog.WarnOnce(EvaluationRefused, "The evaluation runner played no episodes; progress comes from the next evaluation.", Behavior);
             return;
         }
         Progress(new ProgressReading(result.MeanReward, _stage, FromEvaluation: true));
+    }
+
+    /// <summary>The results held during the update, in the order they came; false if one ended the run.</summary>
+    bool TakeHeldEvaluations()
+    {
+        for (int i = 0; i < _evaluatedDuringUpdate.Count && IsActive; i++) OnEvaluated(_evaluatedDuringUpdate[i]);
+        _evaluatedDuringUpdate.Clear();
+        return IsActive;
     }
 
     public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused", Severity.Warning,
@@ -302,6 +321,8 @@ public sealed class TrainingSession : IDisposable
         if (_runner.IsRunning) CompleteUpdate();
         if (!IsActive) return;
         Context.Messages.Poll();
+        Options.Evaluation?.Poll();
+        if (!IsActive) return;
         var run = Run;
         if (_updating || run.LastPoll is { } last && run.Elapsed - last < PollInterval) return;
         run.LastPoll = run.Elapsed;

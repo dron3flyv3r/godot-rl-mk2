@@ -28,8 +28,11 @@ public sealed class EvaluationRequests : IDisposable
         _subscription = router.On(EvaluationChannels.Requests, message => _waiting.Add(EvaluationRequest.Read(message.Payload)));
     }
 
+    /// <summary>Whether any evaluation waits to be played (a sink's cheap check before it looks for its own).</summary>
+    public bool AnyWaiting => _waiting.Count > 0;
+
     /// <summary>Whether an evaluation of <paramref name="behavior"/> waits to be played.</summary>
-    public bool HasWaiting(string behavior)
+    public bool HasWaiting(BehaviorHandle behavior)
     {
         foreach (var request in _waiting)
             if (request.Behavior == behavior) return true;
@@ -40,7 +43,7 @@ public sealed class EvaluationRequests : IDisposable
     /// Begins the oldest waiting evaluation of <paramref name="behavior"/> whose weights are loaded (its version at most
     /// <paramref name="loadedVersion"/>); false when none is ready.
     /// </summary>
-    public bool TryBegin(string behavior, int loadedVersion, [NotNullWhen(true)] out EvaluationTally? tally)
+    public bool TryBegin(BehaviorHandle behavior, int loadedVersion, [NotNullWhen(true)] out EvaluationTally? tally)
     {
         for (int i = 0; i < _waiting.Count; i++)
         {

@@ -73,5 +73,9 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         Learner.Stop(reason, finished?.Describe() ?? "");
     }
 
+    /// <summary>The handle the learner gave the session's behavior when it opened (<see cref="ILearnerBehaviorHost.Handle"/>).</summary>
+    public BehaviorHandle? HandleOf(TrainingSession session) =>
+        _open.Contains(session) ? new BehaviorHandle(Learner.Host(session).Handle) : null;
+
     public void Dispose() => Learner.Dispose();
 }

@@ -25,6 +25,16 @@ public sealed class PolicyDecider : IDecider
         _mode = mode ?? ActMode.Deterministic;
     }
 
+    /// <summary>
+    /// The trainer's weights as they are now, exported into a decider of their own: it acts with them however the trainer
+    /// changes later, and records nothing (an evaluation, a preview).
+    /// </summary>
+    public static PolicyDecider Frozen(ITrainer trainer, ActMode? mode = null)
+    {
+        ArgumentNullException.ThrowIfNull(trainer);
+        return new PolicyDecider(Inference.Policy.From(trainer.Export(Models.ModelLevel.Final), new Diagnostics.DiagnosticList()), mode);
+    }
+
     public void Decide(DecisionBatch batch)
     {
         ArgumentNullException.ThrowIfNull(batch);

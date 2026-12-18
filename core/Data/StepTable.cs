@@ -205,6 +205,9 @@ public sealed class StepTable
 
     public ref T At<T>(StepColumn<T> column, int row) where T : unmanaged => ref Row(column, row)[0];
 
+    /// <summary>The bytes of the column at <paramref name="index"/> (in <see cref="StepSpec.Columns"/> order) for rows 0..Count-1; the wire copies them as they are.</summary>
+    internal Span<byte> ColumnBytes(int index) => _columns[index].AsSpan(0, _count * Spec.RowBytesAt(index));
+
     public void Clear() => _count = 0;
 
     /// <summary>

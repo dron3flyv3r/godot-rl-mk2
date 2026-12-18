@@ -1,0 +1,76 @@
+using System;
+using System.Threading;
+using GodotRL.Distributed;
+using GodotRL.Distributed.Launch;
+using GodotRL.Distributed.Sync;
+
+namespace GodotRL.Training;
+
+/// <summary>
+/// A worker process: its scene collects steps (<see cref="SceneDrive.Collect"/>), its sessions never update, and each
+/// session's steps go to the learner through its <see cref="WorkerBehaviorLink"/>. Opening a session waits for the
+/// learner's first weights, so the agents' first decision already uses them.
+/// <para>In a synchronous run a link that shipped its round waits here for the next grant, and the game does not move
+/// meanwhile: every round then starts from the state the last one left, whatever the learner's speed, which is what makes
+/// a fixed layout and seed reproducible. The wait keeps polling (heartbeats go on) and ends when the learner answers,
+/// stops the run or goes away.</para>
+/// <para>When the run is over for the worker (<see cref="ExitCode"/>), its sessions finish, so the launch mode can quit
+/// with that code.</para>
+/// </summary>
+public sealed class WorkerRoute : IUpdateRoute, IDisposable
+{
+    static readonly TimeSpan WaitStep = TimeSpan.FromMilliseconds(1);
+
+    public WorkerRoute(WorkerClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        if (client.Args.Role is not (ProcessRole.Worker or ProcessRole.Calibrate))
+            throw new ArgumentException($"A worker's role is Worker or Calibrate, not {client.Args.Role}.", nameof(client));
+        Client = client;
+    }
+
+    public WorkerClient Client { get; }
+    public ProcessRole Role => Client.Args.Role;
+    public ModuleRouter Messages => Client.Messages;
+    public SyncedValues Synced => Client.Synced;
+    public SceneDrive Scene => SceneDrive.Collect;
+    /// <summary>Set once the run is over for this worker (<see cref="WorkerExitCode"/>).</summary>
+    public int? ExitCode => Client.ExitCode;
+
+    /// <summary>A worker never updates; its sessions' runner is never started.</summary>
+    public IUpdateRunner CreateUpdateRunner() => new InlineUpdateRunner();
+
+    public void Open(TrainingSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        WaitForWeights(Client.Link(session));
+    }
+
+    public void Poll(TrainingSession session)
+    {
+        Client.Poll();
+        var link = Client.Link(session);
+        link.Poll();
+        WaitForWeights(link);
+        if (Client.ExitCode is { } code) session.Finish(ReasonFor(code));
+    }
+
+    public void Close(TrainingSession session) => Client.Unlink(session);
+
+    public void Dispose() => Client.Dispose();
+
+    void WaitForWeights(WorkerBehaviorLink link)
+    {
+        while (link.NeedsWeights && Client.ExitCode is null)
+        {
+            Client.Poll();
+            if (!link.TryStart()) Thread.Sleep(WaitStep);
+        }
+    }
+
+    FinishReason ReasonFor(int code) => code switch
+    {
+        WorkerExitCode.Stopped => new FinishReason(FinishKind.Completed, Client.ExitReason ?? "", ByType: nameof(WorkerRoute)),
+        _ => new FinishReason(FinishKind.Failed, Client.ExitReason ?? "", ByType: nameof(WorkerRoute)),
+    };
+}

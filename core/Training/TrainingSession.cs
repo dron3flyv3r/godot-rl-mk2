@@ -111,6 +111,8 @@ public sealed class TrainingSession : IDisposable
     internal StateTree StateTree => Run.State;
     /// <summary>The last update's frame (empty before the first update).</summary>
     internal MetricFrame LastFrame => Run.Frame;
+    /// <summary>The game metrics recorded since the last update (a worker ships and clears them with each fragment).</summary>
+    internal GameMetrics GameMetrics => Run.Game;
 
     SessionRun Run => _run ?? throw new InvalidOperationException("The session has no trainer: " + Finished?.Describe());
     CurriculumDriver? Curriculum => Options.Curriculum;

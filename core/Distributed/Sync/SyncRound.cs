@@ -3,24 +3,38 @@ using System.Collections.Generic;
 namespace GodotRL.Distributed.Sync;
 
 /// <summary>
-/// One round as the learner tracks it: the learner's version, the live workers it waits for, and the steps each sent.
-/// The learner owns and fills it; a <see cref="SyncStrategy"/> only reads it.
+/// One round as the learner tracks it: its number, the learner's version, the live workers it waits for, and the steps
+/// each sent. The learner owns and fills it; a <see cref="SyncStrategy"/> only reads it. Synchronous rounds are numbered
+/// from the version the run started at; a streamed run counts one round per update.
 /// </summary>
 public sealed class SyncRound
 {
     readonly SortedDictionary<int, int> _stepsByWorker = new();
+    readonly SortedSet<int> _expected = new();
 
     public int Round { get; internal set; }
     public int LearnerVersion { get; internal set; }
     public bool UpdateRunning { get; internal set; }
+    /// <summary>Whether the trainer's own store says an update may run now (its cadence, a replay store's warm-up).</summary>
+    public bool TrainerReady { get; internal set; }
     /// <summary>The live workers this round waits for, in id order.</summary>
     public IReadOnlyCollection<int> Expected => _expected;
     public IReadOnlyDictionary<int, int> StepsByWorker => _stepsByWorker;
     public int StepsIn { get; private set; }
 
-    readonly SortedSet<int> _expected = new();
-
     public bool HasFragmentFrom(int worker) => _stepsByWorker.ContainsKey(worker);
+
+    /// <summary>How many of the expected workers sent their fragment.</summary>
+    public int FragmentsIn
+    {
+        get
+        {
+            int count = 0;
+            foreach (int worker in _expected)
+                if (_stepsByWorker.ContainsKey(worker)) count++;
+            return count;
+        }
+    }
 
     internal void Expect(int worker) => _expected.Add(worker);
 
@@ -37,11 +51,22 @@ public sealed class SyncRound
         StepsIn += steps;
     }
 
+    /// <summary>The next round: nothing in yet; the same workers expected.</summary>
     internal void Next(int learnerVersion)
     {
         Round++;
         LearnerVersion = learnerVersion;
         _stepsByWorker.Clear();
+        StepsIn = 0;
+    }
+
+    /// <summary>Round <paramref name="round"/> begins: nothing in yet, and no worker expected until the learner says.</summary>
+    internal void Start(int round, int learnerVersion)
+    {
+        Round = round;
+        LearnerVersion = learnerVersion;
+        _stepsByWorker.Clear();
+        _expected.Clear();
         StepsIn = 0;
     }
 }

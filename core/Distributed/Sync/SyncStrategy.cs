@@ -1,11 +1,14 @@
+using GodotRL.Data;
 using GodotRL.Distributed.Layout;
 
 namespace GodotRL.Distributed.Sync;
 
 /// <summary>
-/// Seam: when the learner takes a worker's steps and when it updates. Built-ins: synchronous rollouts (on-policy; the
-/// default for <c>LearningMode.OnPolicy</c>) and streamed steps (off-policy). A researcher's own strategy (IMPALA-style
-/// lag correction) is a subclass, plus an <c>RLSyncStrategy</c> resource leaf when it needs Inspector settings.
+/// Seam: when the learner takes a worker's steps and when it updates. Built-ins: <see cref="SynchronousRollouts"/>
+/// (on-policy; the default for <see cref="LearningMode.OnPolicy"/>) and <see cref="StreamedSteps"/> (off-policy). A
+/// researcher's own strategy (IMPALA-style lag correction) is a subclass, plus an <c>RLSyncStrategy</c> resource leaf when
+/// it needs Inspector settings. The learner and every worker build the same strategy for a behavior: workers read
+/// <see cref="Kind"/> (wait at a round's end, or stream) and <see cref="PlanFragments"/> (how many steps to send).
 /// </summary>
 public abstract class SyncStrategy
 {
@@ -18,4 +21,8 @@ public abstract class SyncStrategy
     public abstract bool ReadyToUpdate(SyncRound round);
     /// <summary>How many steps each agent takes per round, for <paramref name="layout"/> and the trainer's update size.</summary>
     public abstract FragmentPlan PlanFragments(WorkerLayout layout, int agentsPerCopy, int stepsPerUpdate, int minStepsPerAgent);
+
+    /// <summary>The built-in for a store that learns this way: synchronous rollouts (lag 0) on-policy, streamed steps off-policy.</summary>
+    public static SyncStrategy For(LearningMode mode) =>
+        mode == LearningMode.OffPolicy ? new StreamedSteps() : new SynchronousRollouts();
 }

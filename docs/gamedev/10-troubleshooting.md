@@ -215,7 +215,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
 
 ### academy
 
@@ -498,6 +498,18 @@ your game.
 | `model.too_old` | Error | The model file was made by an older GodotRL whose format this one no longer reads. | Export the model again from its run (Use Model… on the Runs page), or train again. |
 | `model.truncated` | Error | The model file is cut short. | Export or copy the model again; the file was not written completely. |
 | `model.unreadable` | Error | The model file cannot be read. | Check that the file exists and is a model file, then pick it again. |
+
+### multiprocess
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `multiprocess.bad_fragment` | Error | A worker's steps could not be trained on (they do not fit the learner's trainer), so they were dropped. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
+| `multiprocess.learner_lost` | Error | A worker process lost its learner (it closed, crashed, or went silent), so the worker stops. | Look at the learner's own output for why it stopped; a worker never trains alone. |
+| `multiprocess.not_reproducible` | Warning | A synchronous multi-process run lost a worker, so a rerun with the same seed will not give the same model. | Nothing to fix for this run; for a reproducible run, find out why the worker stopped (its output is prefixed "worker n"). |
+| `multiprocess.preview_export_failed` | Warning | The learner's preview could not load the newest weights, so its agents keep acting with older ones; training is not affected. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
+| `multiprocess.unhandled_module_channel` | Warning | A module message arrived from another process on a channel no module here listens to, so it was dropped. | Usually harmless (the module that listens may run only where training happens, or only where the scene runs); if a module expects it, check that it runs in this process (its Placement). |
+| `multiprocess.worker_lost` | Error | A worker process was lost more often than its restarts allow, so it was given up; the run goes on with the others. | Read the worker's own output (prefixed "worker n") for why it stopped; raise RLMultiProcess.restarts if it only fails now and then. |
+| `multiprocess.worker_refused` | Error | A worker process was refused by the learner (another protocol or build, a wrong run token, or a behavior whose policy differs), so it does not take part in the run. | Build the project once more so the learner and its workers run the same code and scene; the message says what differs. |
 
 ### network
 

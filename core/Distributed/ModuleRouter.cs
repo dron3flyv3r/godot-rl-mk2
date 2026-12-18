@@ -1,55 +1,10 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
-using GodotRL.Discovery;
-using GodotRL.Keys;
-using GodotRL.State;
+using System.Text;
+using GodotRL.Diagnostics;
 
 namespace GodotRL.Distributed;
-
-/// <summary>A process's role. Mirrored as <c>RL.ProcessRole</c> (same values). The core runs <see cref="Local"/> only.</summary>
-[GdMirror("res://addons/godot_rl/runtime/rl.gd")]
-public enum ProcessRole : byte { None = 0, Local = 1, Learner = 2, Worker = 3, Calibrate = 4 }
-
-/// <summary>
-/// Seam: a connected message channel between processes (TCP, pipes, loopback for tests). A received message may be a
-/// slice of the channel's buffer, valid until the next <see cref="TryReceive"/>.
-/// </summary>
-public interface IMessageChannel : IDisposable
-{
-    void Send(ReadOnlySpan<byte> message);
-    bool TryReceive(out ReadOnlyMemory<byte> message);
-    /// <summary>False once either side closed the channel or a frame could not be read.</summary>
-    bool IsOpen => true;
-    /// <summary>Why the channel closed (a malformed frame, the other side left); null while open.</summary>
-    string? CloseReason => null;
-}
-
-/// <summary>Seam: accepts worker channels on the learner; never blocks.</summary>
-public interface IChannelListener : IDisposable
-{
-    /// <summary>Where workers connect: the endpoint asked for, with a free port filled in (<c>127.0.0.1:0</c> → <c>127.0.0.1:41873</c>).</summary>
-    string Endpoint { get; }
-    bool TryAccept(out IMessageChannel? channel);
-}
-
-/// <summary>Seam: opens channels (learner listens, worker connects). The endpoint's form belongs to the transport.</summary>
-public interface ITransport
-{
-    IChannelListener Listen(string endpoint);
-    IMessageChannel Connect(string endpoint);
-}
-
-/// <summary>
-/// Typed name of one module channel (<c>lab.selfplay/opponents</c>; extension ids carry a dotted owner).
-/// Declared once as <c>static readonly</c> beside the module that owns the traffic.
-/// </summary>
-public sealed class ModuleChannel : Key
-{
-    public ModuleChannel(string name, string? label = null) : base(name, label) { }
-}
-
-/// <summary>One message on a module channel: who sent it (0 = learner or local, n = worker n) and the payload.</summary>
-public readonly record struct ModuleMessage(ModuleChannel Channel, int From, ReadOnlyMemory<byte> Payload);
 
 /// <summary>
 /// Module traffic across processes. A <see cref="ProcessRole.Local"/> router has no other process, so what it sends
@@ -57,10 +12,16 @@ public readonly record struct ModuleMessage(ModuleChannel Channel, int From, Rea
 /// worker's router has its <c>upstream</c> channel to the learner; a learner's router has one attached channel per
 /// worker. Messages are delivered by <see cref="Poll"/>, never inside <see cref="Send"/>. Hosts pass the router in
 /// <c>SessionOptions.Messages</c>; modules reach it as <c>TrainingContext.Messages</c>.
-/// <para>On the wire a message is u16 channel-name length, the UTF-8 name, then the payload.</para>
+/// <para>On the wire a message is u16 channel-name length, the UTF-8 name, then the payload. Between processes the
+/// learner and worker carry each frame in a <c>Module</c> message. A frame from another process on a channel nobody
+/// here handles is <see cref="Unhandled"/> (once per channel), then dropped: modules may differ by placement.</para>
 /// </summary>
 public sealed class ModuleRouter
 {
+    public static readonly DiagnosticCode Unhandled = new("multiprocess.unhandled_module_channel", Severity.Warning,
+        "A module message arrived from another process on a channel no module here listens to, so it was dropped.",
+        "Usually harmless (the module that listens may run only where training happens, or only where the scene runs); if a module expects it, check that it runs in this process (its Placement).");
+
     readonly IMessageChannel? _upstream;
     readonly SortedDictionary<int, IMessageChannel> _workers = new();
     readonly Dictionary<string, (ModuleChannel Channel, List<Action<ModuleMessage>> Handlers)> _handlers = new(StringComparer.Ordinal);
@@ -147,16 +108,18 @@ public sealed class ModuleRouter
 
     public IReadOnlyList<int> Workers => _workerIds;
 
-    internal PolicySnapshot? Latest => null;
-
     void Receive(ReadOnlyMemory<byte> message, int from)
     {
         var span = message.Span;
         if (span.Length < 2) return;
-        int nameLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(span);
+        int nameLength = BinaryPrimitives.ReadUInt16LittleEndian(span);
         if (span.Length < 2 + nameLength) return;
-        string name = System.Text.Encoding.UTF8.GetString(span.Slice(2, nameLength));
-        if (!_handlers.TryGetValue(name, out var entry)) return;
+        string name = Encoding.UTF8.GetString(span.Slice(2, nameLength));
+        if (!_handlers.TryGetValue(name, out var entry) || entry.Handlers.Count == 0)
+        {
+            RLLog.WarnOnce(Unhandled, $"A module message on channel '{name}' from {(from == 0 ? "the learner" : $"worker {from}")} has no handler here; it is dropped.", name);
+            return;
+        }
         Deliver(new ModuleMessage(entry.Channel, from, message[(2 + nameLength)..]));
     }
 
@@ -168,10 +131,10 @@ public sealed class ModuleRouter
 
     static byte[] Frame(ModuleChannel channel, ReadOnlySpan<byte> payload)
     {
-        int nameLength = System.Text.Encoding.UTF8.GetByteCount(channel.Name);
+        int nameLength = Encoding.UTF8.GetByteCount(channel.Name);
         var frame = new byte[2 + nameLength + payload.Length];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(frame, (ushort)nameLength);
-        System.Text.Encoding.UTF8.GetBytes(channel.Name, frame.AsSpan(2));
+        BinaryPrimitives.WriteUInt16LittleEndian(frame, (ushort)nameLength);
+        Encoding.UTF8.GetBytes(channel.Name, frame.AsSpan(2));
         payload.CopyTo(frame.AsSpan(2 + nameLength));
         return frame;
     }

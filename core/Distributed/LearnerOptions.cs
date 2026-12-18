@@ -27,6 +27,10 @@ public sealed record LearnerOptions
     public Func<LearningMode, SyncStrategy>? Sync { get; init; }
     public TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(1);
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long a started worker may take to say <c>Hello</c> (a cold Godot start imports first) before it is lost.</summary>
+    public TimeSpan JoinTimeout { get; init; } = TimeSpan.FromMinutes(2);
+    /// <summary>The clock heartbeats and timeouts read; tests pass a fake one.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>Respawns per worker before it is given up.</summary>
     public int Restarts { get; init; } = 3;
     public int MaxFrameBytes { get; init; } = WireProtocol.MaxFrameBytes;

@@ -1,4 +1,5 @@
 using System;
+using GodotRL.Testing;
 
 namespace GodotRL.Distributed.Calibration;
 
@@ -29,6 +30,12 @@ public sealed record CalibrationSettings
     /// <summary>Whether the scene's sensors need rendering (<c>WorkerArgs.NeedsRendering</c>).</summary>
     public bool NeedsRendering { get; init; }
     public long Seed { get; init; }
+    /// <summary>Physics ticks a trial worker's isolation probe runs (<see cref="ICopyProbe"/>) before the trial measures.</summary>
+    public int IsolationTicks { get; init; } = 120;
+    /// <summary>The longest a trial worker waits for its isolation probe; a slower one is stopped and its trace is incomplete.</summary>
+    public TimeSpan IsolationTime { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How far two copy traces may differ and still count as the same (float noise).</summary>
+    public Tolerance IsolationTolerance { get; init; } = new(1e-5f, 1e-4f);
 
     /// <summary>The most workers a layout may have.</summary>
     public int MaxWorkers => Math.Max(1, Cores - 1);

@@ -159,6 +159,8 @@ const FIXES: Dictionary[StringName, String] = {
 	&"multiprocess.bad_fragment": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"multiprocess.bad_value": "Set the number named in the message to a value inside its range.",
 	&"multiprocess.calibration_failed": "Read the reason in the message (a trial worker did not start or exited); fix it and recalibrate from the Live page, or set the layout by hand on the RLMultiProcess node.",
+	&"multiprocess.copies_leak": "Keep each copy to itself: space the copies further apart (RLArenaCopies spacing), give each copy its own physics space (a SubViewport with its own World2D or World3D), and keep game state per copy instead of in static or autoload variables (use RL.rng_for for randomness). Or set Copies Per Worker to Fixed 1.",
+	&"multiprocess.isolation_inconclusive": "Make the game replay the same from its seed (randomness through RL.rng_for, no wall-clock time in game logic), then recalibrate; or, if the copies may touch, set Copies Per Worker to Fixed 1.",
 	&"multiprocess.learner_lost": "Look at the learner's own output for why it stopped; a worker never trains alone.",
 	&"multiprocess.no_layout": "Set Workers and Copies Per Worker to Fixed, or Recalibrate from the Train menu.",
 	&"multiprocess.no_replicator_copies": "Add an RLArenaCopies node, or set Copies Per Worker to 1.",

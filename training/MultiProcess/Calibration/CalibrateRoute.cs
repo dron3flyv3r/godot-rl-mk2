@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Academy;
+using GodotRL.Bridge;
 using GodotRL.Keys;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Calibration;
@@ -11,14 +13,17 @@ namespace GodotRL.MultiProcess.Calibration;
 
 /// <summary>
 /// The route of a calibration trial process (<see cref="ProcessRole.Calibrate"/>, started by the learner through a
-/// launcher): the scene runs and its agents act with the real policy, but nothing trains. Each tick it cuts the sessions'
+/// launcher): the scene runs and its agents act with the real policy, but nothing trains. First its isolation probe
+/// (<see cref="CopyProbe"/>, one <see cref="ProbeSink"/> around each session's sink) plays scripted actions for a few ticks
+/// and records copy 0; the trial measures only after it. Each tick it cuts the sessions'
 /// steps out the way a worker does (<see cref="ITrainer.TakeSteps"/>) and drops them, counts them and the agents, and hands
 /// the counts to its <see cref="TrialWorker"/>, which measures, reports and ends the trial. When the trial ends, the sessions
 /// finish and <see cref="ExitCode"/> says how the process should exit. <c>RLMultiProcess</c> answers
 /// <c>CreateRoute</c> with it when the process was launched with <see cref="ProcessRole.Calibrate"/> worker arguments.
 /// </summary>
-public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute
+public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute, IAgentSinkWrapper
 {
+    readonly CopyProbe _probe = new(worker.Settings);
     readonly List<TrainingSession> _sessions = new();
     readonly Dictionary<TrainingSession, HashSet<int>> _agents = new();
     long _steps;
@@ -45,9 +50,12 @@ public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute
         if (_ended || session.Trainer is not { } trainer) return;
         Discard(session, trainer);
         if (session != _sessions[0]) return;
-        worker.Poll(_steps, TotalAgents());
+        worker.Poll(_steps, TotalAgents(), _probe);
         if (worker.ExitCode is { } code) End(code);
     }
+
+    IAgentSink IAgentSinkWrapper.Wrap(TrainingSession session, IAgentSink sink, AgentStepper stepper) =>
+        new ProbeSink(sink, _probe, session, stepper);
 
     public void Close(TrainingSession session)
     {

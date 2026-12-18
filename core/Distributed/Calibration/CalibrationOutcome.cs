@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Diagnostics;
 using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Status;
 
@@ -7,13 +8,36 @@ namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
 /// What a calibration decided: the layout, its speed-up against one process, the trials behind it, and the floor cap
-/// (when the update size stopped the search, the speed-up the next layout up would have given). <see cref="Failure"/>
-/// is set when not even one process could be measured; the layout is then one process (<c>1 × 1</c>).
+/// (when the update size stopped the search, the speed-up the next layout up would have given), and what the copy-isolation
+/// check found (<see cref="Isolation"/>). <see cref="Failure"/> is set when not even one process could be measured; the
+/// layout is then one process (<c>1 × 1</c>).
 /// </summary>
 public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int AgentsPerCopy, IReadOnlyList<CalibrationTrial> Trials,
-    int? CappedAtWorkers, float UncappedSpeedup, bool CopiesLeak, DateTimeOffset CalibratedAt, string? Failure = null)
+    int? CappedAtWorkers, float UncappedSpeedup, IsolationVerdict Isolation, DateTimeOffset CalibratedAt, string? Failure = null)
 {
     public bool Succeeded => Failure is null;
+    /// <summary>The copies of one worker reach each other, so the layout keeps one copy per worker.</summary>
+    public bool CopiesLeak => Isolation.Leaks;
+
+    /// <summary>
+    /// Tells the user what the calibration could not do: <see cref="CalibratingLayoutSource.CalibrationFailed"/> when it
+    /// failed, <see cref="CopyIsolation.CopiesLeak"/> when copies leak (which ones, and how to keep them apart),
+    /// <see cref="CopyIsolation.Inconclusive"/> when the isolation check could not tell. <paramref name="where"/> is the
+    /// diagnostics path (the <c>RLMultiProcess</c> node).
+    /// </summary>
+    public void Report(DiagnosticList diagnostics, string where)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        if (Failure is not null)
+        {
+            diagnostics.Warn(CalibratingLayoutSource.CalibrationFailed, where, $"Calibration failed: {Failure}. Auto uses one worker with one copy.");
+            return;
+        }
+        if (Isolation.State == IsolationState.Leaks)
+            diagnostics.Warn(CopyIsolation.CopiesLeak, where, $"The game copies of one worker reach each other: {Isolation.Reason}. Auto uses one copy per worker ({Layout}).");
+        else if (Isolation.State == IsolationState.Inconclusive)
+            diagnostics.Info(CopyIsolation.Inconclusive, where, $"Calibration could not check that the game copies of one worker stay apart: {Isolation.Reason}. It kept {Layout}.");
+    }
 
     /// <summary>Shows the outcome in the run's workers section: the layout, where it came from, its speed-up and the cap.</summary>
     public void ApplyTo(LearnerStatus status)

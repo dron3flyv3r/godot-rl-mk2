@@ -11,6 +11,7 @@ const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
 
 ## How a session looks on the page: its state's colour.
 enum Tone { ACTIVE, PAUSED, DONE, FAILED }
@@ -122,7 +123,8 @@ static func summary(status: AcademyStatus, paused: bool) -> String:
 	var name := first.behavior if active.size() == 1 else OTHERS_FORMAT % [first.behavior, active.size() - 1]
 	var parts := PackedStringArray(["%s %s" % [name, ActiveWords.of(paused).to_lower()]])
 	var progress: RLRunProgress = first.section(RLRunProgress)
-	for part in [lesson(progress), percent(progress), "" if paused else speed(progress)]:
+	var workers := WorkerWords.count_text(first.section(RLRunWorkers))
+	for part in [lesson(progress), percent(progress), "" if paused else speed(progress), workers]:
 		if part != "" and part != UNKNOWN:
 			parts.append(part)
 	return SEPARATOR.join(parts)

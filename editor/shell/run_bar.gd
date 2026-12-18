@@ -23,6 +23,8 @@ var menu := MenuButton.new()
 var train := Button.new()
 var stop := Button.new()
 
+var _submenus: Array[PopupMenu] = []
+
 
 func _init(context_: RLEditorContext) -> void:
 	context = context_
@@ -70,21 +72,60 @@ func run_default() -> void:
 		problem_dialog.show_reason(entry.disabled_reason(context))
 
 
-## The menu's items now: one per entry, enabled when it can run, a separator between groups.
+## The menu's items now: one per listed entry, enabled when it can run, a separator between groups; an entry with choices
+## (RLSubmenuLauncherEntry) opens a submenu of radio and check items.
 func _fill_menu() -> void:
 	context.runs.refresh()
 	var popup := menu.get_popup()
 	popup.clear()
+	for submenu in _submenus:
+		popup.remove_child(submenu)
+		submenu.queue_free()
+	_submenus.clear()
+	var previous: RLLauncherEntry = null
 	for i in entries.size():
-		if i > 0 and entries[i].group() != entries[i - 1].group():
+		if not _is_listed(entries[i]):
+			continue
+		if previous != null and entries[i].group() != previous.group():
 			popup.add_separator()
+		previous = entries[i]
 		var detail := entries[i].detail(context)
-		popup.add_item(entries[i].title() if detail.is_empty() else "%s    %s" % [entries[i].title(), detail], i)
+		var text := entries[i].title() if detail.is_empty() else "%s    %s" % [entries[i].title(), detail]
+		if entries[i] is RLSubmenuLauncherEntry:
+			_add_submenu(popup, entries[i], i, text)
+		else:
+			popup.add_item(text, i)
+		var item := popup.get_item_index(i)
 		var enabled := entries[i].is_enabled(context)
-		popup.set_item_disabled(popup.get_item_index(i), not enabled)
-		popup.set_item_tooltip(popup.get_item_index(i), detail if enabled else entries[i].disabled_reason(context))
+		popup.set_item_disabled(item, not enabled)
+		popup.set_item_tooltip(item, detail if enabled else entries[i].disabled_reason(context))
 		if not entries[i].icon_name().is_empty():
-			popup.set_item_icon(popup.get_item_index(i), RLTheme.icon(self, entries[i].icon_name()))
+			popup.set_item_icon(item, RLTheme.icon(self, entries[i].icon_name()))
+
+
+func _is_listed(entry: RLLauncherEntry) -> bool:
+	return not entry is RLSubmenuLauncherEntry or (entry as RLSubmenuLauncherEntry).is_listed(context)
+
+
+func _add_submenu(popup: PopupMenu, entry: RLSubmenuLauncherEntry, id: int, text: String) -> void:
+	var submenu := PopupMenu.new()
+	submenu.name = &"GodotRLSubmenu%d" % id
+	popup.add_child(submenu)
+	_submenus.append(submenu)
+	var choices := entry.choices(context)
+	for i in choices.size():
+		var choice := choices[i]
+		if choice.separator_before:
+			submenu.add_separator()
+		var label := choice.label if choice.detail.is_empty() else "%s    %s" % [choice.label, choice.detail]
+		if choice.is_flag:
+			submenu.add_check_item(label, i)
+			submenu.set_item_checked(submenu.get_item_index(i), choice.selected)
+		else:
+			submenu.add_radio_check_item(label, i)
+			submenu.set_item_checked(submenu.get_item_index(i), choice.selected)
+	submenu.id_pressed.connect(func(index: int) -> void: entry.choose(context, index))
+	popup.add_submenu_node_item(text, submenu, id)
 
 
 func _on_entry_chosen(index: int) -> void:

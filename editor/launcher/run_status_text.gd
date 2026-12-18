@@ -13,12 +13,14 @@ const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd"
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
 
 const SEPARATOR := " · "
 ## A problem longer than this is cut in the chip (the tooltip keeps it all).
 const PROBLEM_CHARS := 48
 const STARTING := "Starting"
 const MODEL_SAVED := "model saved"
+const CALIBRATING := "Calibrating"
 
 
 ## The whole line: the head, then the figures.
@@ -42,11 +44,16 @@ static func head(launcher: LauncherStatus) -> String:
 	return ""
 
 
-## How far a training run got (lesson, steps per second while it is not paused, share done); empty in the other states.
+## How far a training run got (lesson, steps per second while it is not paused, share done, its workers: "6 workers",
+## "5/6 workers" while one restarts); while it calibrates, the trial it is on ("5 / 7"); empty in the other states.
 static func figures(launcher: LauncherStatus) -> String:
 	if launcher.state != LauncherStatus.LauncherState.TRAINING or _sessions(launcher).is_empty():
 		return ""
-	var progress: RLRunProgress = (_sessions(launcher)[0] as SessionStatus).section(RLRunProgress)
+	var first: SessionStatus = _sessions(launcher)[0]
+	var workers: RLRunWorkers = first.section(RLRunWorkers)
+	if workers.calibrating:
+		return WorkerWords.chip(workers)
+	var progress: RLRunProgress = first.section(RLRunProgress)
 	var parts := PackedStringArray()
 	if progress.lessons > 1 and progress.lesson != null:
 		parts.append("lesson %d/%d" % [int(progress.lesson) + 1, progress.lessons])
@@ -55,6 +62,8 @@ static func figures(launcher: LauncherStatus) -> String:
 	var done: Variant = progress.fraction_done()
 	if done != null:
 		parts.append("%d %%" % roundi(float(done) * 100.0))
+	if not WorkerWords.chip(workers).is_empty():
+		parts.append(WorkerWords.chip(workers))
 	return SEPARATOR.join(parts)
 
 
@@ -99,17 +108,26 @@ static func _sessions(launcher: LauncherStatus) -> Array:
 static func _spelled_out_head(launcher: LauncherStatus) -> String:
 	match launcher.state:
 		LauncherStatus.LauncherState.TRAINING:
+			if not _sessions(launcher).is_empty() and _is_calibrating(launcher):
+				return _joined(CALIBRATING, _behaviors(launcher))
 			return _joined(ActiveWords.of(launcher.paused), _behaviors(launcher))
 		LauncherStatus.LauncherState.FINISHED:
 			return _joined(_finished(launcher), MODEL_SAVED if _saved_a_model(launcher) else "")
 	return head(launcher)
 
 
-## The behavior that trains ("reach_discrete +1" with others); "Paused · " before it while the game is paused.
+## The behavior that trains ("reach_discrete +1" with others); "Paused · " before it while the game is paused;
+## "Calibrating · " before it while the workers' layout is measured.
 static func _training_head(launcher: LauncherStatus) -> String:
 	if _sessions(launcher).is_empty():
 		return STARTING
+	if _is_calibrating(launcher):
+		return _joined(CALIBRATING, _behaviors(launcher))
 	return _joined(ActiveWords.PAUSED, _behaviors(launcher)) if launcher.paused else _behaviors(launcher)
+
+
+static func _is_calibrating(launcher: LauncherStatus) -> bool:
+	return (_sessions(launcher)[0] as SessionStatus).section(RLRunWorkers).calibrating
 
 
 static func _behaviors(launcher: LauncherStatus) -> String:

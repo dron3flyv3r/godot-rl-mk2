@@ -7,6 +7,8 @@ extends RLLauncherEntry
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
+const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 
 const BUSY := "A game is already running. Stop it first."
 const NO_SCENE := "Open the scene to train, or pick one under Training scene."
@@ -29,3 +31,9 @@ func scene_label(context: RLEditorContext) -> String:
 	if context.training_scene.is_empty():
 		return "this scene"
 	return LaunchLabels.scene_name(context.training_scene)
+
+
+## What the entry adds to its detail about the processes a launch uses: the Workers pick ("Auto workers", "4 workers") for a
+## scene with an RLMultiProcess node, else empty.
+func workers_detail(context: RLEditorContext) -> String:
+	return WorkersChoice.of(context).detail() if WorkersScene.has_node(context) else ""

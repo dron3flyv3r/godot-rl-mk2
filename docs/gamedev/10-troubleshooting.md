@@ -215,7 +215,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
 
 ### academy
 
@@ -497,6 +497,12 @@ your game.
 | `model.too_old` | Error | The model file was made by an older GodotRL whose format this one no longer reads. | Export the model again from its run (Use Model… on the Runs page), or train again. |
 | `model.truncated` | Error | The model file is cut short. | Export or copy the model again; the file was not written completely. |
 | `model.unreadable` | Error | The model file cannot be read. | Check that the file exists and is a model file, then pick it again. |
+
+### multiprocess
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `multiprocess.provider_not_on_workers` | Warning | An Academy module draws episode parameters, but it runs only where training happens, so the workers' episodes draw none. | Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value. |
 
 ### network
 

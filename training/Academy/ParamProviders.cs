@@ -3,6 +3,7 @@ using Godot;
 using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
+using GodotRL.Distributed;
 using GodotRL.Training;
 
 namespace GodotRL.Academy;
@@ -11,9 +12,15 @@ namespace GodotRL.Academy;
 /// The run's per-episode draws: one provider per behavior (from the setups covering it), behind a single
 /// dispatching Callable in Engine meta (<c>RLContract.Meta.ParamProvider</c>) that GDScript agents call after their
 /// environment reset. An agent whose behavior no provider covers draws <see cref="ParamDraw.None"/>.
+/// <para>A provider draws where the scene runs, so on a learner a provider of a module placed only where training
+/// happens is <see cref="NotWhereSceneRuns"/>: the workers, which play every training episode, would draw nothing.</para>
 /// </summary>
 internal sealed class ParamProviders
 {
+    public static readonly DiagnosticCode NotWhereSceneRuns = new("multiprocess.provider_not_on_workers", Severity.Warning,
+        "An Academy module draws episode parameters, but it runs only where training happens, so the workers' episodes draw none.",
+        "Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value.");
+
     readonly IReadOnlyList<ModuleRun> _modules;
     readonly DiagnosticList _diagnostics;
     readonly Dictionary<string, ParamProvider?> _byBehavior = new();
@@ -36,12 +43,21 @@ internal sealed class ParamProviders
         }
     }
 
-    /// <summary>Puts the dispatching Callable in Engine meta when any provider exists.</summary>
+    /// <summary>Puts the dispatching Callable in Engine meta when any provider exists, and checks where each one draws.</summary>
     public void Install()
     {
         if (!Any) return;
+        CheckPlacement();
         _installed = Callable.From<Node, Node?, Godot.Collections.Dictionary>(Draw);
         Engine.Singleton.SetMeta(RLContract.Meta.ParamProvider, _installed);
+    }
+
+    void CheckPlacement()
+    {
+        foreach (var (module, setup) in _modules)
+            if (setup.ParamProvider is not null && setup.Role == ProcessRole.Learner && !module.Placement.RunsIn(ProcessRole.Worker))
+                _diagnostics.Warn(NotWhereSceneRuns, module.Name,
+                    $"{module.Name} draws episode parameters but is placed {module.Placement}, so it does not run on the workers and their episodes draw none.");
     }
 
     /// <summary>Removes the Callable, only when the slot still holds this run's.</summary>

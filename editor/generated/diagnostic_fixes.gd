@@ -155,6 +155,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"model.too_old": "Export the model again from its run (Use Model… on the Runs page), or train again.",
 	&"model.truncated": "Export or copy the model again; the file was not written completely.",
 	&"model.unreadable": "Check that the file exists and is a model file, then pick it again.",
+	&"multiprocess.provider_not_on_workers": "Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value.",
 	&"network.bad_node": "Give every node and input its own name, and read only observations the agent writes.",
 	&"network.bad_template": "Use settings of an installed layer type.",
 	&"network.missing_head": "Add an output for that head to the network graph.",

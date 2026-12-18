@@ -1,4 +1,5 @@
 using System;
+using GodotRL.Diagnostics;
 
 namespace GodotRL.Data;
 
@@ -9,6 +10,10 @@ namespace GodotRL.Data;
 /// </summary>
 public readonly record struct StepFloor
 {
+    public static readonly DiagnosticCode RaisesUpdate = new("training.floor_raises_update", Severity.Info,
+        "The step floor makes each update bigger than Steps per update: every agent gives an update at least the floor's steps.",
+        "Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed.");
+
     StepFloor(StepFloorMode mode, int steps)
     {
         Mode = mode;
@@ -23,6 +28,14 @@ public readonly record struct StepFloor
         ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
         return new StepFloor(StepFloorMode.Fixed, steps);
     }
+
+    /// <summary>The floor of a mode and a count (the Inspector's pair): the count is read for <see cref="StepFloorMode.Fixed"/> only.</summary>
+    public static StepFloor Of(StepFloorMode mode, int fixedSteps) => mode switch
+    {
+        StepFloorMode.Fixed => Fixed(fixedSteps),
+        StepFloorMode.Off => Off,
+        _ => Auto,
+    };
 
     public StepFloorMode Mode { get; }
     /// <summary>The count of a <see cref="StepFloorMode.Fixed"/> floor; 0 otherwise.</summary>

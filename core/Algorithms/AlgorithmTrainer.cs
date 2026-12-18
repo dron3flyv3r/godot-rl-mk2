@@ -5,6 +5,7 @@ using GodotRL.Config;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
+using GodotRL.Distributed;
 using GodotRL.Keys;
 using GodotRL.Models;
 using GodotRL.Policies;
@@ -17,12 +18,13 @@ namespace GodotRL.Algorithms;
 
 /// <summary>
 /// The <see cref="ITrainer"/> for every <see cref="Algorithm"/>. Reads only <see cref="AlgorithmConfig"/>'s base
-/// members, so a new algorithm needs no change here.
+/// members and the shared <see cref="OnPolicyConfig.Floor"/>, so a new algorithm needs no change here.
 /// <para>Build: policy from <c>config.Policy</c>, else <c>context.Network</c>, else <c>config.DefaultNetwork</c>
 /// (the source is kept for <see cref="AlgorithmSetup.PolicyCopy"/>); transforms = an <see cref="ObservationNormalizer"/>
 /// when <c>NormalizeObservations</c>, then <c>config.Transforms</c>, then <c>context.Transforms</c>; the algorithm
 /// through its <see cref="AlgorithmKind"/>; each transform's <c>Declare</c>; the step spec freezes; the store
-/// (<c>CreateStore</c>); then transforms get <c>Setup</c>. When <c>Policy.State.Size &gt; 0</c> the spec also holds
+/// (<c>CreateStore</c>, its <see cref="StoreSpec.MinStepsPerAgent"/> the config's floor resolved against the algorithm's
+/// <see cref="IStepFloor"/>); then transforms get <c>Setup</c>. When <c>Policy.State.Size &gt; 0</c> the spec also holds
 /// <c>Std.Columns.State</c> (the state the step was decided with) and <c>Std.Columns.MemoryReset</c> (1 on an
 /// episode's first step).</para>
 /// <para>One decision tick (<see cref="Decide"/>), in this order: 1 each <see cref="ObservationTransform"/>
@@ -35,6 +37,10 @@ namespace GodotRL.Algorithms;
 /// new rows (observation, action, mask, settings, stored heads, state, memory reset).</para>
 /// <para><see cref="EndSteps"/> runs steps 1 to 3 alone for terminated or truncated steps whose agents do not
 /// decide now (an agent waiting for its arena mates, or leaving): only <c>FinalObservation</c> is observed.</para>
+/// <para>The agents that decide are counted (<see cref="ActiveAgents"/>, until they leave) and passed to the store's
+/// <c>Ready</c>; a <see cref="Rollout"/> waits for every one of them × its floor. <see cref="Get{T}"/> offers the
+/// <see cref="ActiveAgents"/> (the learner sets their <see cref="ActiveAgents.Total"/>) and, over a rollout, the
+/// <see cref="IUpdateSize"/>.</para>
 /// <para>One update (<see cref="Update"/>), when <c>store.Ready(status)</c>: <c>Prepare(log)</c>, cut the log into
 /// the store, add waiting fragments, each transform's <c>OnUpdate</c> with the new steps, the algorithm's
 /// <c>Update</c>, <c>store.AfterUpdate()</c>. A worker runs <c>Prepare(log)</c> too, then cuts a fragment
@@ -75,6 +81,8 @@ public sealed class AlgorithmTrainer : ITrainer
     readonly DiagnosticList _diagnostics = new();
     readonly WaitingFragments _fragments;
     readonly StepTable _added;
+    readonly ActiveAgents _agents = new();
+    readonly RolloutUpdateSize? _updateSize;
 
     public AlgorithmTrainer(AlgorithmConfig config, TrainerContext context) : this(config, context, AlgorithmKind.For(config)) { }
 
@@ -119,7 +127,14 @@ public sealed class AlgorithmTrainer : ITrainer
         _transforms = TransformsOf(config, context);
         foreach (var transform in _transforms) transform.Declare(steps);
         steps.Freeze();
-        _store = State.Add("store", Algorithm.CreateStoreUntyped(new StoreSpec(steps, 1, rngs.Add("store", seeds.Spawn("store").Rng()))));
+        var floor = (config as OnPolicyConfig)?.Floor ?? StepFloor.Off;
+        var storeSpec = new StoreSpec(steps, 1, rngs.Add("store", seeds.Spawn("store").Rng()))
+        {
+            MinStepsPerAgent = floor.Resolve(Algorithm as IStepFloor),
+        };
+        _store = State.Add("store", Algorithm.CreateStoreUntyped(storeSpec));
+        if (_store is Rollout rollout)
+            _updateSize = new RolloutUpdateSize(rollout, _agents, floor.Mode, context.Behavior, Updates(context.Role));
         SetUpTransforms(steps, seeds.Spawn("transforms"));
         _observers = ObserversOf(_transforms);
 
@@ -130,6 +145,7 @@ public sealed class AlgorithmTrainer : ITrainer
         _added = new StepTable(steps, 64);
         _tick = new DecisionTick(_host, _log, Algorithm, _transforms, _observers, _counters, rngs.Add("act", seeds.Spawn("act").Rng()));
         State.Add("memory", _tick.Memory);
+        State.Add("agents", _agents, optional: true);
         State.Add("counters", _counters);
         _counters.Host = _host;
         _counters.Loaded = AfterLoad;
@@ -142,13 +158,14 @@ public sealed class AlgorithmTrainer : ITrainer
     public KnobSet Knobs { get; }
     public StateTree State { get; }
 
-    /// <summary><c>store.Ready(new StorageStatus(newSteps, store.Count, UpdateCount))</c>.</summary>
-    public bool ReadyToUpdate => _store.Ready(new StorageStatus(PendingSteps, _store.Count, UpdateCount));
+    /// <summary><c>store.Ready(new StorageStatus(newSteps, store.Count, UpdateCount) { Agents = active agents })</c>.</summary>
+    public bool ReadyToUpdate =>
+        _store.Ready(new StorageStatus(PendingSteps, _store.Count, UpdateCount) { Agents = _agents.Count });
     public long TotalSteps => _counters.TotalSteps;
     public int UpdateCount => _counters.Updates;
     /// <summary>Closed steps waiting for the next update: the log's and the added fragments'.</summary>
     public int PendingSteps => _log.ClosedCount + _fragments.Rows;
-    /// <summary>The store's cadence.</summary>
+    /// <summary>The store's cadence as set; a rollout may wait for more (<see cref="IUpdateSize.UsedPerUpdate"/>).</summary>
     public int StepsPerUpdate => _store.StepsPerUpdate;
     public PolicySignature Signature => PolicySignature.Of(Policy, PolicySettings);
 
@@ -161,7 +178,13 @@ public sealed class AlgorithmTrainer : ITrainer
     internal UpdateContext UpdateContext => _update;
     internal System.Collections.Generic.IReadOnlyList<StepTransform> Transforms => _transforms;
 
-    public void Decide(DecisionBatch batch) => _tick.Run(batch);
+    public void Decide(DecisionBatch batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        _tick.Run(batch);
+        _agents.Saw(batch.Rows.Column(Std.Columns.Agent));
+        _updateSize?.NoteWhenRaised();
+    }
 
     /// <summary>Steps 1 to 3 of a decision tick for ended steps only: observe the final observations, close, transform.</summary>
     public void EndSteps(DecisionBatch steps) => _tick.End(steps);
@@ -170,6 +193,7 @@ public sealed class AlgorithmTrainer : ITrainer
     {
         _log.Drop(agentId);
         _tick.Forget(agentId);
+        _agents.Left(agentId);
     }
 
     public UpdateInfo Update()
@@ -220,6 +244,7 @@ public sealed class AlgorithmTrainer : ITrainer
         steps.RequireSameLayout(_host.Steps);
         _fragments.Add(steps);
         _counters.TotalSteps += steps.Count;
+        _updateSize?.NoteWhenRaised();
     }
 
     /// <summary>After <see cref="State"/> loaded: the knobs' base values at the loaded clock (the last update's start).</summary>
@@ -255,8 +280,11 @@ public sealed class AlgorithmTrainer : ITrainer
 
     public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => Knobs.TryGet(knob);
 
-    /// <summary>The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it) or its algorithm.</summary>
-    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T;
+    /// <summary>
+    /// The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it), its algorithm
+    /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, or its <see cref="IUpdateSize"/> (over a rollout only).
+    /// </summary>
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T;
 
     public LossGroup? TryLossGroup(LossGroupKey key)
     {
@@ -274,6 +302,9 @@ public sealed class AlgorithmTrainer : ITrainer
     }
 
     public void Dispose() { }
+
+    /// <summary>Only a trainer that updates says when the floor raises its update size; a worker counts its own agents only.</summary>
+    static bool Updates(ProcessRole role) => role is not (ProcessRole.Worker or ProcessRole.Calibrate);
 
     /// <summary>A config loss term whose group the algorithm never declares would be dropped silently: refuse it.</summary>
     static void CheckLossTermGroups(AlgorithmConfig config, AlgorithmTraits traits, DiagnosticList diagnostics)

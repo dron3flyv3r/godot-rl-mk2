@@ -14,8 +14,6 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     [Export] public bool NormalizeObservations { get; set; } = true;
     /// <summary>Normalized observations are clipped to ± this.</summary>
     [Export(PropertyHint.Range, "0,100,0.1,or_greater")] public float ObservationClip { get; set; } = 10f;
-    /// <summary>Environment steps collected per update (all agents); one gradient step on all of them.</summary>
-    [Export(PropertyHint.Range, "1,8192,1,or_greater")] public int StepsPerUpdate { get; set; } = 80;
     /// <summary>Discount.</summary>
     [Export(PropertyHint.Range, "0,1,0.001")] public float Gamma { get; set; } = 0.99f;
     /// <summary>GAE lambda; 1 gives n-step returns.</summary>
@@ -26,6 +24,22 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public double EntropyCoef { get; set; } = 0.0;
     /// <summary>Standardize the rollout's advantages before the policy loss.</summary>
     [Export] public bool NormalizeAdvantages { get; set; } = false;
+    /// <summary>Environment steps collected per update, over all agents. With many agents an update may use more: see Step Floor.</summary>
+    [ExportGroup("Rollout")]
+    [Export(PropertyHint.Range, "1,65536,1,or_greater")] public int StepsPerUpdate { get; set; } = 80;
+    /// <summary>The fewest steps each agent gives an update. Auto: the algorithm's own (PPO from Gamma and Lambda, A2C 5). Off: Steps per update only. Fixed: Min Steps Per Agent.</summary>
+    [Export] public global::GodotRL.Data.StepFloorMode StepFloor
+    {
+        get => _stepFloor;
+        set
+        {
+            _stepFloor = value;
+            RefreshInspector(this);
+        }
+    }
+    global::GodotRL.Data.StepFloorMode _stepFloor = global::GodotRL.Data.StepFloorMode.Auto;
+    /// <summary>The fewest steps each agent gives an update when Step Floor is Fixed.</summary>
+    [Export(PropertyHint.Range, "1,256,1,or_greater")] public int MinStepsPerAgent { get; set; } = 64;
     /// <summary>Networks with memory train on chunks of this many consecutive steps of one agent.</summary>
     [ExportGroup("Memory")]
     [Export(PropertyHint.Range, "1,256,1,or_greater")] public int SequenceLength { get; set; } = 16;
@@ -36,11 +50,21 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     [ExportGroup("Schedules")]
     [Export] public RLSchedule? EntropyCoefSchedule { get; set; }
 
+    /// <summary>Hides each setting while the setting it is shown for holds another value.</summary>
+    public override void _ValidateProperty(global::Godot.Collections.Dictionary property)
+    {
+        base._ValidateProperty(property);
+        var name = property["name"].AsStringName();
+        if (name == PropertyName.MinStepsPerAgent && StepFloor != global::GodotRL.Data.StepFloorMode.Fixed) HideInInspector(property);
+    }
+
     protected override global::GodotRL.Algorithms.A2c.A2cConfig CreateCore(DiagnosticList diagnostics) => new()
     {
         NormalizeObservations = NormalizeObservations,
         ObservationClip = ObservationClip,
         StepsPerUpdate = StepsPerUpdate,
+        StepFloor = StepFloor,
+        MinStepsPerAgent = MinStepsPerAgent,
         Gamma = Gamma,
         Lambda = Lambda,
         ValueCoef = ValueCoef,

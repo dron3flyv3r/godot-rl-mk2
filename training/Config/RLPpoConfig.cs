@@ -14,9 +14,22 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     [Export] public bool NormalizeObservations { get; set; } = true;
     /// <summary>Normalized observations are clipped to ± this.</summary>
     [Export(PropertyHint.Range, "0,100,0.1,or_greater")] public float ObservationClip { get; set; } = 10f;
-    /// <summary>Environment steps collected per update (all agents).</summary>
+    /// <summary>Environment steps collected per update, over all agents. With many agents an update may use more: see Step Floor.</summary>
     [ExportGroup("Rollout")]
     [Export(PropertyHint.Range, "1,65536,1,or_greater")] public int StepsPerUpdate { get; set; } = 2048;
+    /// <summary>The fewest steps each agent gives an update. Auto: the algorithm's own (PPO from Gamma and Lambda, A2C 5). Off: Steps per update only. Fixed: Min Steps Per Agent.</summary>
+    [Export] public global::GodotRL.Data.StepFloorMode StepFloor
+    {
+        get => _stepFloor;
+        set
+        {
+            _stepFloor = value;
+            RefreshInspector(this);
+        }
+    }
+    global::GodotRL.Data.StepFloorMode _stepFloor = global::GodotRL.Data.StepFloorMode.Auto;
+    /// <summary>The fewest steps each agent gives an update when Step Floor is Fixed.</summary>
+    [Export(PropertyHint.Range, "1,256,1,or_greater")] public int MinStepsPerAgent { get; set; } = 64;
     /// <summary>Rows per minibatch.</summary>
     [Export(PropertyHint.Range, "1,8192,1,or_greater")] public int BatchSize { get; set; } = 64;
     /// <summary>Passes over the rollout per update.</summary>
@@ -49,11 +62,21 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     /// <summary>How Entropy Coef changes over the run; empty keeps it constant.</summary>
     [Export] public RLSchedule? EntropyCoefSchedule { get; set; }
 
+    /// <summary>Hides each setting while the setting it is shown for holds another value.</summary>
+    public override void _ValidateProperty(global::Godot.Collections.Dictionary property)
+    {
+        base._ValidateProperty(property);
+        var name = property["name"].AsStringName();
+        if (name == PropertyName.MinStepsPerAgent && StepFloor != global::GodotRL.Data.StepFloorMode.Fixed) HideInInspector(property);
+    }
+
     protected override global::GodotRL.Algorithms.Ppo.PpoConfig CreateCore(DiagnosticList diagnostics) => new()
     {
         NormalizeObservations = NormalizeObservations,
         ObservationClip = ObservationClip,
         StepsPerUpdate = StepsPerUpdate,
+        StepFloor = StepFloor,
+        MinStepsPerAgent = MinStepsPerAgent,
         BatchSize = BatchSize,
         Epochs = Epochs,
         Gamma = Gamma,

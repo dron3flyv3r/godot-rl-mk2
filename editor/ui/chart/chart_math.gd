@@ -152,7 +152,9 @@ static func steps_label(value: float) -> String:
 static func time_label(seconds: float) -> String:
 	var whole := maxi(roundi(seconds), 0)
 	if whole >= 3600:
+		@warning_ignore("integer_division")
 		return "%d:%02d:%02d" % [whole / 3600, (whole / 60) % 60, whole % 60]
+	@warning_ignore("integer_division")
 	return "%d:%02d" % [whole / 60, whole % 60]
 
 

@@ -87,8 +87,8 @@ static func _scene_of(launcher: LauncherStatus) -> String:
 	return LaunchLabels.scene_name(launcher.hello.scene) if launcher.hello != null else ""
 
 
-static func _joined(head: String, detail: String) -> String:
-	return head if detail.is_empty() else head + SEPARATOR + detail
+static func _joined(head_: String, detail: String) -> String:
+	return head_ if detail.is_empty() else head_ + SEPARATOR + detail
 
 
 static func _sessions(launcher: LauncherStatus) -> Array:

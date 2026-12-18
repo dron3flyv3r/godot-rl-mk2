@@ -9,6 +9,7 @@ extends RLEditorView
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
+@warning_ignore("unused_signal")
 signal runs_changed()
 
 

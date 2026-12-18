@@ -93,7 +93,7 @@ func _row_for(param: StringName, value: RLParamValue) -> Control:
 	remove.pressed.connect(func() -> void: _remove(param))
 	header.add_child(remove)
 	if value != null and field != null:
-		row.add_child(_fields_for(param, value, field))
+		row.add_child(_fields_for(value, field))
 	return row
 
 
@@ -107,10 +107,10 @@ func _kind_picker(param: StringName, value: RLParamValue) -> OptionButton:
 	return picker
 
 
-func _fields_for(param: StringName, value: RLParamValue, field: RLField) -> Control:
+func _fields_for(value: RLParamValue, field: RLField) -> Control:
 	var fields := ResourceFields.new()
 	fields.name = &"Fields"
-	fields.apply = func(owner: Object, property: StringName, next: Variant) -> void: apply.call(owner, property, next)
+	fields.apply = func(target: Object, property: StringName, next: Variant) -> void: apply.call(target, property, next)
 	fields.accepts = func(info: Dictionary) -> bool: return ParamValueWidgets.applies(value, field, info)
 	fields.custom_widget = func(info: Dictionary, current: Variant, set_value: Callable) -> Control:
 		return ParamValueWidgets.widget(value, field, info, current, set_value)

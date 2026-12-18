@@ -45,8 +45,4 @@ func files_text(models: Array[RunModel]) -> String:
 
 
 func _lesson_of(file: String) -> Variant:
-	var tail := RunFolder.MODEL_EXTENSION
-	if not file.begins_with(file_prefix()) or not file.ends_with(file_suffix() + tail):
-		return null
-	var digits := file.substr(file_prefix().length(), file.length() - file_prefix().length() - file_suffix().length() - tail.length())
-	return int(digits) if digits.is_valid_int() else null
+	return RunFolder.number_between(file, file_prefix(), file_suffix() + RunFolder.MODEL_EXTENSION)

@@ -50,9 +50,13 @@ var pause_sources := PackedStringArray()
 ## Source i's reward in the last step, by name; null when the source gave none this episode.
 func step_reward_of(source_name: String) -> Variant:
 	var i := source_names.find(source_name)
-	return source_step[i] if i >= 0 else null
+	if i < 0:
+		return null
+	return source_step[i]
 
 
 func value_of(observation_name: String) -> Variant:
 	var i := observation_names.find(observation_name)
-	return observation_raw[i] if i >= 0 else null
+	if i < 0:
+		return null
+	return observation_raw[i]

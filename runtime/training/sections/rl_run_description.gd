@@ -23,6 +23,7 @@ class Keys:
 var run_name := ""
 var behavior := ""
 var scene := ""
+@warning_ignore("shadowed_global_identifier")
 var seed: Variant = null
 ## When the run started (ISO 8601, UTC); empty when unknown.
 var started := ""

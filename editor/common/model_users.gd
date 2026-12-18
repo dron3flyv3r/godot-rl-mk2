@@ -92,4 +92,4 @@ static func _nodes_in(scene_path: String, holds: Callable) -> PackedStringArray:
 
 static func _node_label(state: SceneState, node: int) -> String:
 	var path := String(state.get_node_path(node))
-	return state.get_node_name(node) if path == "." else path.trim_prefix("./")
+	return String(state.get_node_name(node)) if path == "." else path.trim_prefix("./")

@@ -31,7 +31,9 @@ func x_at(i: int, axis: Axis) -> float:
 
 ## The newest value, or null before the first point.
 func last() -> Variant:
-	return values[values.size() - 1] if not values.is_empty() else null
+	if values.is_empty():
+		return null
+	return values[values.size() - 1]
 
 
 func append(step: int, time: float, value: float) -> void:

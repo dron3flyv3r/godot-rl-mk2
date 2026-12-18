@@ -11,7 +11,10 @@ static func of(seconds: int) -> String:
 	if seconds < MINUTE:
 		return "just now"
 	if seconds < HOUR:
+		@warning_ignore("integer_division")
 		return "%d min ago" % (seconds / MINUTE)
 	if seconds < DAY:
+		@warning_ignore("integer_division")
 		return "%d h ago" % (seconds / HOUR)
+	@warning_ignore("integer_division")
 	return "%d d ago" % (seconds / DAY)

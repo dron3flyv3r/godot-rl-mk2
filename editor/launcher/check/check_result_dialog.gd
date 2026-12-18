@@ -78,12 +78,12 @@ func _add_problem(diagnostic: RLDiagnostic) -> void:
 		_add_note(body, "Fix: %s" % fix)
 	var node := SceneNodeLocator.find(context, diagnostic)
 	if node != null:
-		var show := Button.new()
-		show.text = SHOW_AGENT if node.has_method(&"_rl_core") else SHOW_NODE
-		show.flat = true
-		show.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		show.pressed.connect(SceneNodeLocator.reveal.bind(context, node))
-		body.add_child(show)
+		var show_button := Button.new()
+		show_button.text = SHOW_AGENT if node.has_method(&"_rl_core") else SHOW_NODE
+		show_button.flat = true
+		show_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		show_button.pressed.connect(SceneNodeLocator.reveal.bind(context, node))
+		body.add_child(show_button)
 
 
 ## A line: its icon and its text; returns the box the text sits in, for notes under it.

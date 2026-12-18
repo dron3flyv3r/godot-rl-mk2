@@ -19,16 +19,16 @@ func lines(module: Node) -> Array[InfoBox.Line]:
 	var curriculum := module.get(Contract.CurriculumLearning.CURRICULUM) as RLCurriculum
 	if curriculum == null:
 		return [InfoBox.Line.of(NONE_SET, InfoBox.Tone.WARNING)]
-	var lines: Array[InfoBox.Line] = []
+	var result: Array[InfoBox.Line] = []
 	if curriculum.lessons.is_empty():
-		lines.append(InfoBox.Line.of(NO_LESSONS, InfoBox.Tone.DIM))
+		result.append(InfoBox.Line.of(NO_LESSONS, InfoBox.Tone.DIM))
 	else:
-		lines.append(InfoBox.Line.of("%d lessons: %s" % [curriculum.lessons.size(), " › ".join(_names(curriculum))], InfoBox.Tone.DIM))
+		result.append(InfoBox.Line.of("%d lessons: %s" % [curriculum.lessons.size(), " › ".join(_names(curriculum))], InfoBox.Tone.DIM))
 	if curriculum.param_set != null:
-		lines.append(InfoBox.Line.of("parameters from %s" % curriculum.param_set.resource_path.get_file(), InfoBox.Tone.DIM))
+		result.append(InfoBox.Line.of("parameters from %s" % curriculum.param_set.resource_path.get_file(), InfoBox.Tone.DIM))
 	for problem in CurriculumChecks.problems_of(curriculum):
-		lines.append(InfoBox.Line.of(problem.format(), InfoBox.Tone.ERROR if problem.severity == RLDiagnostic.Severity.ERROR else InfoBox.Tone.WARNING))
-	return lines
+		result.append(InfoBox.Line.of(problem.format(), InfoBox.Tone.ERROR if problem.severity == RLDiagnostic.Severity.ERROR else InfoBox.Tone.WARNING))
+	return result
 
 
 func _names(curriculum: RLCurriculum) -> PackedStringArray:

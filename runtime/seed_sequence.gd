@@ -15,8 +15,8 @@ const _FNV_PRIME := 1099511628211  # 0x100000001B3
 var state := 0
 
 
-static func root(seed: int) -> RefCounted:
-	return _made(_mix(seed))
+static func root(seed_: int) -> RefCounted:
+	return _made(_mix(seed_))
 
 
 func spawn(label: String) -> RefCounted:
@@ -56,7 +56,7 @@ static func _shift_right(value: int, bits: int) -> int:
 
 
 static func _fnv(label: String) -> int:
-	var hash := _FNV_OFFSET
+	var mixed := _FNV_OFFSET
 	for b in label.to_utf8_buffer():
-		hash = (hash ^ b) * _FNV_PRIME
-	return hash
+		mixed = (mixed ^ b) * _FNV_PRIME
+	return mixed

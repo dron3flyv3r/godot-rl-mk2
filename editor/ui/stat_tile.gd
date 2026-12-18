@@ -10,12 +10,12 @@ var _caption: Label
 var _value: MonoLabel
 
 
-func _init(caption := "") -> void:
+func _init(caption_ := "") -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
 	add_child(column)
 	_caption = Label.new()
-	_caption.text = caption
+	_caption.text = caption_
 	column.add_child(_caption)
 	_value = MonoLabel.new(HORIZONTAL_ALIGNMENT_LEFT)
 	column.add_child(_value)

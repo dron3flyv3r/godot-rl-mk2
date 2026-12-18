@@ -61,6 +61,7 @@ var _runtime := AgentRuntime.new(self)
 		_runtime.settings.components = value
 
 ## After _on_episode_ended(), with the same summary.
+@warning_ignore("unused_signal")
 signal episode_ended(summary: RLEpisodeSummary)
 
 

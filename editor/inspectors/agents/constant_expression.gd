@@ -63,13 +63,13 @@ static func _plain_strings(text: String) -> String:
 ## Whether `text` starts with a call of a static function of a script in reach (`RLMetric.game(...)`), the
 ## declaration of a key whatever it holds.
 func calls_a_script(text: String) -> bool:
-	var call := RegEx.create_from_string(r"^\s*(\w+)\.(\w+)\(").search(text)
-	if call == null:
+	var call_match := RegEx.create_from_string(r"^\s*(\w+)\.(\w+)\(").search(text)
+	if call_match == null:
 		return false
-	var known := _lookup(call.get_string(1))
+	var known := _lookup(call_match.get_string(1))
 	if known.is_empty() or not known[0] is Script:
 		return false
-	var method := call.get_string(2)
+	var method := call_match.get_string(2)
 	return (known[0] as Script).get_script_method_list().any(func(info: Dictionary) -> bool: return info["name"] == method)
 
 

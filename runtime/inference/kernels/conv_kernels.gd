@@ -50,13 +50,16 @@ class Geometry:
 
 	static func _output_length(input: int, kernel: int, stride: int, padding: StringName) -> int:
 		if padding == &"same":
+			@warning_ignore("integer_division")
 			return (input + stride - 1) / stride
+		@warning_ignore("integer_division")
 		return (input - kernel) / stride + 1
 
 
 	static func _pad_before(input: int, kernel: int, stride: int, output: int, padding: StringName) -> int:
 		if padding != &"same":
 			return 0
+		@warning_ignore("integer_division")
 		return maxi((output - 1) * stride + kernel - input, 0) / 2
 
 

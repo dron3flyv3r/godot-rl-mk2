@@ -4,7 +4,9 @@ extends RLParamValue
 ## A uniform draw between min and max, both included. A whole-number field (int, enum, bool) draws whole
 ## values: every one between the two equally often.
 
+@warning_ignore("shadowed_global_identifier")
 @export var min := 0.0
+@warning_ignore("shadowed_global_identifier")
 @export var max := 1.0
 ## For a Vector2 (x, y) or Vector3 field: each component is drawn on its own.
 @export var min_vector := Vector3.ZERO

@@ -63,12 +63,15 @@ func _describe(model_: RLModel) -> void:
 	origin_run = String(metadata.get(OriginKeys.RUN, _run_folder_name()))
 	origin_behavior = String(metadata.get(OriginKeys.BEHAVIOR, ""))
 	origin_scene = String(metadata.get(OriginKeys.SCENE, ""))
-	origin_steps = int(metadata[OriginKeys.STEPS]) if metadata.has(OriginKeys.STEPS) else null
-	origin_reward = float(metadata[OriginKeys.REWARD]) if metadata.has(OriginKeys.REWARD) else null
+	if metadata.has(OriginKeys.STEPS):
+		origin_steps = int(metadata[OriginKeys.STEPS])
+	if metadata.has(OriginKeys.REWARD):
+		origin_reward = float(metadata[OriginKeys.REWARD])
 	csharp_verified = metadata.get(OriginKeys.VERIFIED_BY, "") == OriginKeys.C_SHARP_RUNTIME
-	decision_period = header.training.decision_period if header.training != null else null
-	repeat_actions = header.training.repeat_actions if header.training != null else null
-	decisions_per_second = header.training.decisions_per_second() if header.training != null else null
+	if header.training != null:
+		decision_period = header.training.decision_period
+		repeat_actions = header.training.repeat_actions
+		decisions_per_second = header.training.decisions_per_second()
 	observation_size = header.observation_size
 	observation_names = header.observation_names
 	actions = header.branches()

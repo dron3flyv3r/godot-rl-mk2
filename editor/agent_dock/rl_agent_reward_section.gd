@@ -239,6 +239,7 @@ func _follow_graph(state: AgentState) -> void:
 
 
 func _drop_oldest_quarter() -> void:
+	@warning_ignore("integer_division")
 	var first := points.size() / 4
 	points.steps = points.steps.slice(first)
 	points.times = points.times.slice(first)

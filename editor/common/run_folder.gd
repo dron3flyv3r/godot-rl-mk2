@@ -135,7 +135,7 @@ func checkpoints() -> PackedStringArray:
 	var folder := of(CHECKPOINTS)
 	if DirAccess.dir_exists_absolute(folder):
 		for file in DirAccess.get_files_at(folder):
-			var update: Variant = _number_between(file, CHECKPOINT_PREFIX, CHECKPOINT_EXTENSION)
+			var update: Variant = number_between(file, CHECKPOINT_PREFIX, CHECKPOINT_EXTENSION)
 			if update != null:
 				by_update[update] = folder.path_join(file)
 	var updates_ := by_update.keys()
@@ -165,11 +165,14 @@ func run_path() -> String:
 	return path.get_base_dir()
 
 
-static func _number_between(file: String, prefix: String, suffix: String) -> Variant:
+## The whole number written between [param prefix] and [param suffix] in a file name, or null when there is none.
+static func number_between(file: String, prefix: String, suffix: String) -> Variant:
 	if not file.begins_with(prefix) or not file.ends_with(suffix):
 		return null
 	var digits := file.substr(prefix.length(), file.length() - prefix.length() - suffix.length())
-	return int(digits) if digits.is_valid_int() else null
+	if not digits.is_valid_int():
+		return null
+	return int(digits)
 
 
 ## A text value of run.json; JSON null (a value left unknown) reads as the fallback.

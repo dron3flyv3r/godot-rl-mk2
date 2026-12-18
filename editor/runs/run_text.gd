@@ -28,7 +28,9 @@ static func duration(seconds: float) -> String:
 	if whole < SECONDS_PER_MINUTE:
 		return "%d s" % whole
 	if whole < SECONDS_PER_HOUR:
+		@warning_ignore("integer_division")
 		return "%d m %02d s" % [whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE]
+	@warning_ignore("integer_division")
 	return "%d h %02d m" % [whole / SECONDS_PER_HOUR, whole % SECONDS_PER_HOUR / SECONDS_PER_MINUTE]
 
 

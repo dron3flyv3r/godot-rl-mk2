@@ -35,8 +35,8 @@ func _init(kind_: RLRunModelKind, group: ButtonGroup) -> void:
 func describe(run: RunFolder) -> void:
 	_models = kind.models_in(run.path)
 	picker.clear()
-	for model in _models:
-		picker.add_item(model.label())
+	for candidate in _models:
+		picker.add_item(candidate.label())
 	var detail := kind.choice_detail(run)
 	option.text = "%s   %s" % [kind.label(), detail] if not detail.is_empty() else kind.label()
 	explanation.text = kind.choice_explanation(run)

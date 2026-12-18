@@ -7,10 +7,13 @@ extends RefCounted
 ## RLEditorContext holds one, so no view duck-types the editor by method name.
 
 ## The Inspector shows another object.
+@warning_ignore("unused_signal")
 signal inspected_object_changed()
 ## The editor shows another scene (opened, switched to, or closed).
+@warning_ignore("unused_signal")
 signal edited_scene_changed()
 ## The editor finished scanning the project for files.
+@warning_ignore("unused_signal")
 signal scan_finished()
 
 

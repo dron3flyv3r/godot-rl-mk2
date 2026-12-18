@@ -172,8 +172,8 @@ func _made_widget(info: Dictionary, value: Variant) -> Control:
 		TYPE_STRING, TYPE_STRING_NAME:
 			var edit := LineEdit.new()
 			edit.text = String(value)
-			edit.text_submitted.connect(func(text: String) -> void: _change(property, text if info["type"] == TYPE_STRING else StringName(text)))
-			edit.focus_exited.connect(func() -> void: _change(property, edit.text if info["type"] == TYPE_STRING else StringName(edit.text)))
+			edit.text_submitted.connect(func(text: String) -> void: _change(property, _text_value(text, info["type"])))
+			edit.focus_exited.connect(func() -> void: _change(property, _text_value(edit.text, info["type"])))
 			return edit
 		TYPE_OBJECT when info["hint"] == PROPERTY_HINT_RESOURCE_TYPE:
 			return _kind_picker(info, value)
@@ -202,8 +202,22 @@ func _number_widget(info: Dictionary, value: Variant) -> Control:
 	box.allow_lesser = parts.has("or_less")
 	box.exp_edit = parts.has("exp")
 	box.set_value_no_signal(float(value) if whole else NumberField.shown_number(float(value)))
-	box.value_changed.connect(func(number: float) -> void: _change(property, int(round(number)) if whole else number))
+	box.value_changed.connect(func(number: float) -> void: _change(property, _number_value(number, whole)))
 	return box
+
+
+## A typed text as a property of [param type] holds it: a String, or else a StringName.
+static func _text_value(text: String, type: int) -> Variant:
+	if type == TYPE_STRING:
+		return text
+	return StringName(text)
+
+
+## A number as a property holds it: rounded to an int when the property is [param whole].
+static func _number_value(number: float, whole: bool) -> Variant:
+	if whole:
+		return roundi(number)
+	return number
 
 
 ## A field for a float with no step: shown in its shortest form, never rounded.
@@ -218,7 +232,9 @@ func _list_widget(info: Dictionary, value: Variant) -> Control:
 	var edit := LineEdit.new()
 	edit.text = _list_text(value)
 	var commit := func() -> void:
-		var numbers: Variant = PackedFloat64Array() if info["type"] == TYPE_PACKED_FLOAT64_ARRAY else PackedFloat32Array()
+		var numbers: Variant = PackedFloat32Array()
+		if info["type"] == TYPE_PACKED_FLOAT64_ARRAY:
+			numbers = PackedFloat64Array()
 		for part in edit.text.split(",", false):
 			if part.strip_edges().is_valid_float():
 				numbers.append(float(part))

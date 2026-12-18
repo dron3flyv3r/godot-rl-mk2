@@ -22,8 +22,12 @@ static func text_of(data: Dictionary, key_: String, fallback := "") -> String:
 
 
 static func whole_or_null(value: Variant) -> Variant:
-	return int(value) if value != null else null
+	if value == null:
+		return null
+	return int(value)
 
 
 static func number_or_null(value: Variant) -> Variant:
-	return float(value) if value != null else null
+	if value == null:
+		return null
+	return float(value)

@@ -16,15 +16,15 @@ var _label := Label.new()
 var _box: StyleBoxFlat
 
 
-func _init(text := "", emphasised_ := false) -> void:
+func _init(text_ := "", emphasised_ := false) -> void:
 	add_child(_label)
-	_label.text = text
+	_label.text = text_
 	emphasised = emphasised_
 
 
-func set_text(text: String) -> void:
-	if _label.text != text:
-		_label.text = text
+func set_text(text_: String) -> void:
+	if _label.text != text_:
+		_label.text = text_
 
 
 func text() -> String:

@@ -48,6 +48,7 @@ func _ready() -> void:
 		copy.name = "Arena%d" % i
 		if copy is Node2D:
 			var column := i % columns
+			@warning_ignore("integer_division")
 			var row := i / columns
 			copy.position = Vector2(column,row) * spacing
 		for agent in agents_in(copy):

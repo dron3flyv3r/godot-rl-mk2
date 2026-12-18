@@ -32,7 +32,7 @@ var _values := PackedFloat32Array()
 
 
 ## False (with diagnostics) when the model does not fit the agent.
-func bind(model_: RLModel, actions: RLSchema, observation_size: int, deterministic: bool, seed: int,
+func bind(model_: RLModel, actions: RLSchema, observation_size: int, deterministic: bool, seed_: int,
 		diagnostics: Array[RLDiagnostic]) -> bool:
 	model = model_
 	var path := model.resource_path if not model.resource_path.is_empty() else "model"
@@ -59,7 +59,7 @@ func bind(model_: RLModel, actions: RLSchema, observation_size: int, determinist
 			RLLog.warn_once(RANGE_RESCALED, "The model acts in %s..%s; values are rescaled to %s..%s."
 					% [branch.low, branch.high, field.low, field.high], "%s.%s" % [path, branch.name])
 		_fields.append(field)
-	agent = policy.new_agent(seed)
+	agent = policy.new_agent(seed_)
 	agent.deterministic = deterministic
 	_model_mask.resize(policy.layout.mask_size)
 	_values.resize(actions.size())

@@ -17,6 +17,7 @@ const BAD_MESSAGE := &"debug.bad_message"
 
 signal received(message: RLDebugMessage)
 ## The other end went away, or this end was closed: nothing more arrives.
+@warning_ignore("unused_signal")
 signal closed()
 
 

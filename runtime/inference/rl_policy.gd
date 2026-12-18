@@ -31,9 +31,9 @@ static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -
 
 
 ## A new agent of this policy with its own rng (seeded) and memory.
-func new_agent(seed: int) -> RLPolicyAgent:
+func new_agent(seed_: int) -> RLPolicyAgent:
 	var agent := RLPolicyAgent.new(self)
-	agent.rng.seed = seed
+	agent.rng.seed = seed_
 	return agent
 
 

@@ -34,6 +34,7 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 ## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it. -1 picks a new seed for every run;
 ## any other number gives the same run each time. The Runs page shows the seed a run used: set it here to repeat that run.
 ## A resumed run keeps the seed it started with.
+@warning_ignore("shadowed_global_identifier")
 @export var seed := AcademyContract.RANDOM_SEED
 ## The algorithm config (an RLAlgorithmConfig resource, C#) of every TRAIN behavior that does not override it with its
 ## own (RLBehavior.override_algorithm).
@@ -87,22 +88,22 @@ func _find_or_make_engine() -> Node:
 		RLLog.error_once(NEEDS_DOTNET, "Training needs the .NET build of Godot; the agents play as their behaviors say.",
 				str(get_path()))
 		return null
-	var engine: Node = null
+	var runner: Node = null
 	for child in get_children():
 		var script: Script = child.get_script()
 		if script != null and script.resource_path == AcademyContract.ENGINE_SCRIPT:
-			engine = child
-	var made := engine == null
+			runner = child
+	var made := runner == null
 	if made:
-		engine = load(AcademyContract.ENGINE_SCRIPT).new()
-		engine.name = &"AcademyRunner"
-	engine.connect(AcademyContract.UPDATE_FINISHED, _on_update_finished)
-	engine.connect(AcademyContract.TRAINING_FINISHED, _on_training_finished)
-	engine.connect(AcademyContract.LESSON_CHANGED, _on_lesson_changed)
+		runner = load(AcademyContract.ENGINE_SCRIPT).new()
+		runner.name = &"AcademyRunner"
+	runner.connect(AcademyContract.UPDATE_FINISHED, _on_update_finished)
+	runner.connect(AcademyContract.TRAINING_FINISHED, _on_training_finished)
+	runner.connect(AcademyContract.LESSON_CHANGED, _on_lesson_changed)
 	if made:
-		add_child(engine)
-		move_child(engine, 0)
-	return engine
+		add_child(runner)
+		move_child(runner, 0)
+	return runner
 
 
 func _on_update_finished(behavior: Resource, update: int, reward: float) -> void:

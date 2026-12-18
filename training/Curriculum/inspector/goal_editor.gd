@@ -38,8 +38,8 @@ func bind(goal_: RLLessonGoal) -> void:
 	goal.changed.connect(_on_goal_changed)
 	_shown_measure = goal.measure
 	fields = ResourceFields.new()
-	fields.apply = func(owner: Object, property: StringName, value: Variant) -> void:
-		apply.call(owner, property, value)
+	fields.apply = func(target: Object, property: StringName, value: Variant) -> void:
+		apply.call(target, property, value)
 		if property == MEASURE and goal.measure != _shown_measure:
 			bind(goal)
 	fields.accepts = _shows
@@ -94,7 +94,7 @@ func _threshold_box(current: float, set_value: Callable) -> Control:
 
 func _metric_picker(current: String, set_value: Callable) -> Control:
 	var picker := OptionButton.new()
-	var names := metrics_provider.call() if metrics_provider.is_valid() else PackedStringArray()
+	var names: PackedStringArray = metrics_provider.call() if metrics_provider.is_valid() else PackedStringArray()
 	if not current.is_empty() and not names.has(current):
 		names.append(current)
 	picker.add_item(NO_METRIC)

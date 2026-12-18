@@ -176,9 +176,9 @@ func _frame(section: RLLiveSection, context: RLEditorContext) -> Control:
 	var frame := VBoxContainer.new()
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL if section.place() == RLLiveSection.Place.MAIN else Control.SIZE_FILL
 	if not section.heading().is_empty():
-		var title := SectionHeader.new(section.heading())
-		title.icon_name = section.icon_name()
-		frame.add_child(title)
+		var section_header := SectionHeader.new(section.heading())
+		section_header.icon_name = section.icon_name()
+		frame.add_child(section_header)
 	var content := section.build(context)
 	content.size_flags_vertical = frame.size_flags_vertical
 	frame.add_child(content)

@@ -11,25 +11,25 @@ const ACTIONS_UNKNOWN := "actions: read when the game runs (this agent's actions
 
 
 static func lines(sends: AgentSends) -> Array[InfoBox.Line]:
-	var lines: Array[InfoBox.Line] = []
+	var result: Array[InfoBox.Line] = []
 	if sends.observations.is_empty():
-		lines.append(InfoBox.Line.of(NOTHING_DECLARED, InfoBox.Tone.DIM))
+		result.append(InfoBox.Line.of(NOTHING_DECLARED, InfoBox.Tone.DIM))
 	else:
-		lines.append(InfoBox.Line.of("obs: " + " · ".join(_observation_names(sends)), InfoBox.Tone.MONO))
+		result.append(InfoBox.Line.of("obs: " + " · ".join(_observation_names(sends)), InfoBox.Tone.MONO))
 		for observation in sends.observations:
 			if observation.has_range:
-				lines.append(InfoBox.Line.of("  %s %s" % [observation.name, observation.range_text()], InfoBox.Tone.DIM))
-	lines.append(_actions(sends))
+				result.append(InfoBox.Line.of("  %s %s" % [observation.name, observation.range_text()], InfoBox.Tone.DIM))
+	result.append(_actions(sends))
 	if not sends.reward_sources.is_empty():
-		lines.append(InfoBox.Line.of("rewards: " + ", ".join(sends.reward_sources), InfoBox.Tone.MONO))
+		result.append(InfoBox.Line.of("rewards: " + ", ".join(sends.reward_sources), InfoBox.Tone.MONO))
 	if not sends.metrics.is_empty():
-		lines.append(InfoBox.Line.of("metrics: " + ", ".join(sends.metrics), InfoBox.Tone.MONO))
+		result.append(InfoBox.Line.of("metrics: " + ", ".join(sends.metrics), InfoBox.Tone.MONO))
 	if not sends.sensors.is_empty():
-		lines.append(InfoBox.Line.of("sensors: " + ", ".join(sends.sensors), InfoBox.Tone.MONO))
+		result.append(InfoBox.Line.of("sensors: " + ", ".join(sends.sensors), InfoBox.Tone.MONO))
 	for problem in sends.problems:
-		lines.append(InfoBox.Line.of(problem, InfoBox.Tone.WARNING))
-	lines.append(InfoBox.Line.of("Read from %s; no setup needed." % sends.script_name, InfoBox.Tone.DIM))
-	return lines
+		result.append(InfoBox.Line.of(problem, InfoBox.Tone.WARNING))
+	result.append(InfoBox.Line.of("Read from %s; no setup needed." % sends.script_name, InfoBox.Tone.DIM))
+	return result
 
 
 static func _observation_names(sends: AgentSends) -> PackedStringArray:

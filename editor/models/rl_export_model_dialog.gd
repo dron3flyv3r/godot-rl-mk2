@@ -176,7 +176,7 @@ func _popup(initial: RunModel) -> void:
 	_fill_behaviors()
 	_style()
 	_refresh()
-	popup_centered(Vector2i(_fit(), 0))
+	popup_centered(Vector2i(ceili(_fit()), 0))
 
 
 func _fill_run(initial: RunModel) -> void:

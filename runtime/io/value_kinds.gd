@@ -28,11 +28,11 @@ class Kind:
 
 	## The value a curriculum entry means: `number` in the field's own units for a one-value kind,
 	## `vector`'s components for a wider one.
-	func from_number(number: float, vector: Vector3, field: RLField) -> Variant:
+	func from_number(number_: float, vector: Vector3, field: RLField) -> Variant:
 		var flat := PackedFloat32Array()
 		flat.resize(size())
 		if size() == 1:
-			flat[0] = number
+			flat[0] = number_
 		else:
 			for i in mini(size(), 3):
 				flat[i] = vector[i]
@@ -131,9 +131,9 @@ class Kind:
 					"%s: %s is not one of its choices." % [field.label, _describe(data)]))
 		return maxi(index, 0)
 
-	static func _index_of_label(field: RLField, label: String) -> int:
+	static func _index_of_label(field: RLField, label_: String) -> int:
 		for i in field.labels.size():
-			if field.labels[i].nocasecmp_to(label) == 0 or field.labels[i].replace(" ", "").to_snake_case() == label:
+			if field.labels[i].nocasecmp_to(label_) == 0 or field.labels[i].replace(" ", "").to_snake_case() == label_:
 				return i
 		return -1
 
@@ -192,8 +192,8 @@ class IntKind:
 	func encode(value: Variant, field: RLField, into: PackedFloat32Array, offset: int) -> void:
 		into[offset] = float(field.index_of_choice(int(value))) if field.space_discrete else float(value)
 
-	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
-		return roundi(number)
+	func from_number(number_: float, _vector: Vector3, _field: RLField) -> Variant:
+		return roundi(number_)
 
 	func decode(values: PackedFloat32Array, offset: int, field: RLField) -> Variant:
 		if not field.space_discrete:
@@ -213,8 +213,8 @@ class BoolKind:
 	func encode(value: Variant, _field: RLField, into: PackedFloat32Array, offset: int) -> void:
 		into[offset] = 1.0 if value else 0.0
 
-	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
-		return number >= 0.5
+	func from_number(number_: float, _vector: Vector3, _field: RLField) -> Variant:
+		return number_ >= 0.5
 
 	func decode(values: PackedFloat32Array, offset: int, _field: RLField) -> Variant:
 		return values[offset] >= 0.5
@@ -239,8 +239,8 @@ class EnumKind:
 		var index := field.choice_values.find(int(value)) if not field.choice_values.is_empty() else int(value)
 		into[offset] = float(maxi(index, 0))
 
-	func from_number(number: float, _vector: Vector3, _field: RLField) -> Variant:
-		return roundi(number)
+	func from_number(number_: float, _vector: Vector3, _field: RLField) -> Variant:
+		return roundi(number_)
 
 	func decode(values: PackedFloat32Array, offset: int, field: RLField) -> Variant:
 		var index := clampi(roundi(values[offset]), 0, maxi(field.choices - 1, 0))

@@ -16,8 +16,9 @@ func icon_name() -> StringName:
 	return &"Time"
 
 
-func detail(_context: RLEditorContext) -> String:
-	return "no window, fastest"
+func detail(context: RLEditorContext) -> String:
+	var workers := workers_detail(context)
+	return "no window, fastest" if workers.is_empty() else "no window, fastest · %s" % workers
 
 
 func activate(context: RLEditorContext) -> void:

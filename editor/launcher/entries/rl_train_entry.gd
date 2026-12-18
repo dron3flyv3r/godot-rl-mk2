@@ -17,7 +17,8 @@ func icon_name() -> StringName:
 
 
 func detail(context: RLEditorContext) -> String:
-	return "%s · single process" % scene_label(context)
+	var workers := workers_detail(context)
+	return "%s · %s" % [scene_label(context), "single process" if workers.is_empty() else workers]
 
 
 func activate(context: RLEditorContext) -> void:

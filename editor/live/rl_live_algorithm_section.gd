@@ -1,13 +1,18 @@
 @tool
 class_name RLLiveAlgorithmSection
 extends RLLiveSection
-## What the run trains with: the algorithm and the few settings that tell runs apart, as the algorithm summarises them.
+## What the run trains with: the algorithm and the few settings that tell runs apart, as the algorithm summarises them,
+## then the rows about the size of an update (UpdateSizeRows).
 
 const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
+const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
+const UpdateSizeRows := preload("res://addons/godot_rl/editor/live/update_size_rows.gd")
 
 const ALGORITHM := "Algorithm"
 
 var grid: ValueGrid
+## Says why the update is bigger than Steps per update, while the step floor made it so.
+var floor_note := InfoBox.new()
 var _summary_captions := PackedStringArray()
 
 
@@ -21,7 +26,10 @@ func order() -> int:
 
 func build(_context: RLEditorContext) -> Control:
 	grid = ValueGrid.new()
-	return grid
+	var column := VBoxContainer.new()
+	column.add_child(grid)
+	column.add_child(floor_note)
+	return column
 
 
 func is_relevant(run: LiveRun) -> bool:
@@ -37,3 +45,8 @@ func show_run(run: LiveRun) -> void:
 	grid.set_value(ALGORITHM, description.algorithm_label)
 	for caption in captions:
 		grid.set_value(caption, description.algorithm_summary[caption])
+	var size: RLRunUpdateSize = run.section(RLRunUpdateSize)
+	UpdateSizeRows.show_in(grid, size)
+	floor_note.visible = size.floor_raises_update()
+	if floor_note.visible:
+		floor_note.set_lines([InfoBox.Line.of(UpdateSizeRows.floor_note(size), InfoBox.Tone.DIM)])

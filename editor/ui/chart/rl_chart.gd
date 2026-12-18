@@ -5,7 +5,8 @@ extends Control
 ## with vertical markers (lesson changes) whose labels step down a line when they would overlap. The smoothing reaches a
 ## share of the view, not a number of points, so a run with thousands of episodes is as smooth as one with a few; the
 ## lines are thinned to the plot's pixel columns before they are drawn. Drag across it to zoom into that stretch,
-## double-click to see everything again; hovering shows each series' value at that x and the markers there. Everything it draws is
+## double-click to see everything again; in the STACKED mode the series add up (each line sits on the one before it and the space
+## between them is filled, for a total made of parts); hovering shows each series' value at that x and the markers there. Everything it draws is
 ## computed when the data, the view or the size changes (data_changed(), set_view(), ...), not per frame; colours and
 ## fonts come from the editor theme. Preloaded, no class_name.
 
@@ -21,12 +22,16 @@ signal hover_ended()
 ## The visible x range changed by a drag or a reset; `zoomed` is false when it shows everything again.
 signal view_changed(low: float, high: float, zoomed: bool)
 
+## How the series are placed against each other: LINES draws each on its own scale, STACKED adds each to the ones before it.
+enum Stacking { LINES, STACKED }
+
 ## The least drag, in pixels, that zooms (a shorter one is a click).
 const MIN_DRAG := 4.0
 const Y_TICKS := 4
 const X_TICKS := 4
 const RAW_ALPHA := 0.12
 const ZOOM_FILL_ALPHA := 0.12
+const STACK_ALPHA := 0.35
 ## A strip of fewer vertices than this has no triangle.
 const MIN_STRIP_VERTICES := 3
 ## A marker is under the pointer, for the tooltip, within this many pixels of it.
@@ -48,6 +53,10 @@ var show_raw := true:
 	set(value):
 		show_raw = value
 		data_changed()
+var stacking := Stacking.LINES:
+	set(value):
+		stacking = value
+		data_changed()
 ## Times the drawing was recomputed (tests: the chart does no work while nothing changes).
 var rebuilds := 0
 
@@ -61,6 +70,9 @@ var _smoothed: Array[PackedFloat32Array] = []
 var _raw_bands: Array[PackedVector2Array] = []
 var _raw_meshes: Array[ArrayMesh] = []
 var _smooth_points: Array[PackedVector2Array] = []
+## While stacked: each series' running total (its line) and the total of the series before it (its fill's lower edge), at its xs.
+var _stack_tops: Array[PackedFloat32Array] = []
+var _stack_bases: Array[PackedFloat32Array] = []
 ## Where each marker's label is drawn (in marker order); an empty rect when it is out of view or has no room.
 var _marker_labels: Array[Rect2] = []
 var _x_ticks := PackedFloat64Array()
@@ -240,8 +252,8 @@ func _draw() -> void:
 		if not _series[i].shown:
 			continue
 		var color := _series[i].color
-		if show_raw and _raw_bands[i].size() > 3:
-			draw_mesh(_raw_meshes[i], null, Transform2D.IDENTITY, Color(color, color.a * RAW_ALPHA))
+		if (show_raw or is_stacked()) and _raw_bands[i].size() > 3:
+			draw_mesh(_raw_meshes[i], null, Transform2D.IDENTITY, Color(color, color.a * (STACK_ALPHA if is_stacked() else RAW_ALPHA)))
 		if _smooth_points[i].size() > 1:
 			draw_polyline(_smooth_points[i], color, 2.0, true)
 	if _dragging and absf(_drag_to - _drag_from) >= MIN_DRAG:
@@ -271,7 +283,7 @@ func _draw_hover(font: Font, size_: int) -> void:
 	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), RLTheme.dim_text(self))
 	for i in _series.size():
 		if not is_nan(_hover_values[i]):
-			draw_circle(Vector2(x, _to_y(_hover_values[i])), 3.0, _series[i].color)
+			draw_circle(Vector2(x, _to_y(_hover_height(i))), 3.0, _series[i].color)
 	var lines := hover_lines()
 	var line := font.get_height(size_)
 	var width := 0.0
@@ -313,6 +325,17 @@ func _markers_at_hover() -> Array[ChartMarker]:
 	return found
 
 
+## Where series `index`'s point at the pointer sits on the y axis: its value, or its running total while stacked.
+func _hover_height(index: int) -> float:
+	if not is_stacked():
+		return _hover_values[index]
+	return _stack_tops[index][ChartMath.nearest(_xs[index], _hover_x)]
+
+
+func is_stacked() -> bool:
+	return stacking == Stacking.STACKED
+
+
 ## The colour of the n-th line under the series lines of the tooltip: a series' colour, then the markers'.
 func _shown_color(n: int) -> Color:
 	for i in _series.size():
@@ -333,12 +356,16 @@ func _layout() -> void:
 	_smoothed.resize(_series.size())
 	_raw_bands.resize(_series.size())
 	_smooth_points.resize(_series.size())
+	_stack_tops.resize(_series.size())
+	_stack_bases.resize(_series.size())
 	for i in _series.size():
 		_xs[i] = _x_values(_series[i].data)
 	_x_range = _view if _zoomed else _full_x_range()
 	var tau := ChartMath.time_constant(smoothing, _x_range.y - _x_range.x)
 	for i in _series.size():
 		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau)
+	if is_stacked():
+		_stack()
 	_y_range = _visible_y_range()
 	_label_axes()
 	var font := RLTheme.font(self)
@@ -350,10 +377,43 @@ func _layout() -> void:
 	_plot = Rect2(label_width + line * 0.5, line * 0.5, maxf(size.x - label_width - line * 0.5, 0.0), maxf(size.y - line * 2.0, 0.0))
 	_resize_meshes()
 	for i in _series.size():
-		_smooth_points[i] = ChartMath.column_means(_points(_xs[i], _smoothed[i]))
-		_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i]))) if show_raw else PackedVector2Array()
+		if is_stacked():
+			_smooth_points[i] = ChartMath.column_means(_points(_xs[i], _stack_tops[i]))
+			_raw_bands[i] = _stack_fill(i)
+		else:
+			_smooth_points[i] = ChartMath.column_means(_points(_xs[i], _smoothed[i]))
+			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i]))) if show_raw else PackedVector2Array()
 		_fill_mesh(_raw_meshes[i], _raw_bands[i])
 	_place_marker_labels(font, size_)
+
+
+## Adds the smoothed series up in order: each one's total, and the total of the shown ones before it at the same x.
+func _stack() -> void:
+	var below := -1
+	for i in _series.size():
+		var tops := PackedFloat32Array()
+		var bases := PackedFloat32Array()
+		tops.resize(_xs[i].size())
+		bases.resize(_xs[i].size())
+		if _series[i].shown:
+			for k in _xs[i].size():
+				var at := ChartMath.nearest(_xs[below], _xs[i][k]) if below >= 0 else -1
+				bases[k] = _stack_tops[below][at] if at >= 0 else 0.0
+				tops[k] = bases[k] + _smoothed[i][k]
+			below = i
+		_stack_tops[i] = tops
+		_stack_bases[i] = bases
+
+
+## The fill of stacked series `index`, between its line and the line under it, as a triangle strip.
+func _stack_fill(index: int) -> PackedVector2Array:
+	var upper := ChartMath.column_means(_points(_xs[index], _stack_tops[index]))
+	var lower := ChartMath.column_means(_points(_xs[index], _stack_bases[index]))
+	var strip := PackedVector2Array()
+	for k in mini(upper.size(), lower.size()):
+		strip.append(upper[k])
+		strip.append(lower[k])
+	return strip
 
 
 ## The ticks of both axes and their labels, all of one number format (decimals from the tick step).
@@ -468,14 +528,18 @@ func _visible_y_range() -> Vector2:
 		var values := _series[i].data.values if show_raw else _smoothed[i]
 		for j in _xs[i].size():
 			if _xs[i][j] >= _x_range.x and _xs[i][j] <= _x_range.y:
-				low = minf(low, minf(values[j], _smoothed[i][j]))
-				high = maxf(high, maxf(values[j], _smoothed[i][j]))
+				if is_stacked():
+					low = 0.0
+					high = maxf(high, _stack_tops[i][j])
+				else:
+					low = minf(low, minf(values[j], _smoothed[i][j]))
+					high = maxf(high, maxf(values[j], _smoothed[i][j]))
 	if low == INF:
 		return Vector2(0.0, 1.0)
 	if high - low < 1e-6:
 		return Vector2(low - 1.0, high + 1.0)
 	var pad := (high - low) * 0.05
-	return Vector2(low - pad, high + pad)
+	return Vector2(low if is_stacked() else low - pad, high + pad)
 
 
 func _points(xs: PackedFloat64Array, values: PackedFloat32Array) -> PackedVector2Array:

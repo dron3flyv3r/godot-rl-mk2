@@ -23,7 +23,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
     public static class Keys
     {
         public const string Section = RunWorkers.Section, Workers = "workers", Copies = "copies", Agents = "agents", Origin = "origin",
-            CalibratedAt = "calibrated_at", Speedup = "speedup", CappedAt = "capped_at", UncappedSpeedup = "uncapped_speedup",
+            CalibratedAt = "calibrated_at", Speedup = "speedup", CappedAt = "capped_at", UncappedSpeedup = "uncapped_speedup", NextWorkers = "next_workers",
             Sync = "sync", MaxLag = "max_lag", Round = "round", FragmentsIn = "fragments_in", FragmentsExpected = "fragments_expected",
             Version = "version", Updating = "updating", PreviewPaused = "preview_paused", Dropped = "dropped",
             Reproducible = "reproducible", NotReproducible = "not_reproducible", Rows = "rows", Id = "id", Phase = "phase",

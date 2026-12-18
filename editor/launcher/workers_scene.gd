@@ -3,7 +3,8 @@ extends RefCounted
 ## Whether the scene a launch trains has an RLMultiProcess node: the Train menu offers the Workers submenu only then. The
 ## edited scene is read from its nodes, another training scene from its saved file. Preloaded, no class_name.
 
-const NODE_CLASS := &"RLMultiProcess"
+## The node's class name, the one the Inspector section keeps (it mirrors GodotRL.MultiProcess.MultiProcessProperties.Class).
+const NODE_CLASS := RLMultiProcessInspector.Properties.CLASS
 
 
 ## True when the scene to train (the edited scene, or the one named under Training scene) has the node.

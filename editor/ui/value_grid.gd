@@ -55,6 +55,18 @@ func row_count() -> int:
 	return _rows.size()
 
 
+## Puts the rows named in `captions` first, in that order; captions without a row are skipped and other rows follow.
+func arrange(captions: Array) -> void:
+	var index := 0
+	for caption in captions:
+		var row: Array = _rows.get(caption, [])
+		if row.is_empty():
+			continue
+		move_child(row[0], index)
+		move_child(row[1], index + 1)
+		index += 2
+
+
 func remove_row(caption: String) -> void:
 	var row: Array = _rows.get(caption, [])
 	for label in row:

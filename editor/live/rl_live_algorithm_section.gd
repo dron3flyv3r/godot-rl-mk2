@@ -47,6 +47,7 @@ func show_run(run: LiveRun) -> void:
 		grid.set_value(caption, description.algorithm_summary[caption])
 	var size: RLRunUpdateSize = run.section(RLRunUpdateSize)
 	UpdateSizeRows.show_in(grid, size)
+	grid.arrange([ALGORITHM] + UpdateSizeRows.ORDER)
 	floor_note.visible = size.floor_raises_update()
 	if floor_note.visible:
 		floor_note.set_lines([InfoBox.Line.of(UpdateSizeRows.floor_note(size), InfoBox.Tone.DIM)])

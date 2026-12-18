@@ -172,7 +172,11 @@ static func floor_note(workers: RLRunWorkers, size: RLRunUpdateSize) -> String:
 				floori(float(size.steps_per_update) / float(size.floor))]
 	text += "."
 	if workers.uncapped_speedup != null and workers.speedup != null and float(workers.speedup) > 0.0:
-		text += " The next layout would run %.1f× faster." % (float(workers.uncapped_speedup) / float(workers.speedup))
+		var faster := float(workers.uncapped_speedup) / float(workers.speedup)
+		if workers.next_workers != null:
+			text += " %s would run %.1f× faster." % [_workers_word(int(workers.next_workers)), faster]
+		else:
+			text += " The next layout would run %.1f× faster." % faster
 	return text
 
 

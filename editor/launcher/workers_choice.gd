@@ -4,6 +4,8 @@ extends RefCounted
 ## process (as without the node), or a fixed count, and whether to measure the layout again first. It is the editor's
 ## state, kept on the editor context (of()); the node keeps its own setting. Preloaded, no class_name.
 
+const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
+
 signal changed()
 
 ## What the pick says.
@@ -58,11 +60,13 @@ func label() -> String:
 	return "Auto"
 
 
-## What the Train entries add to their detail: "Auto workers", "single process", "4 workers".
-func detail() -> String:
+## What the Train entries add to their detail: "Auto workers", "Auto 6 × 16" when `scene` has a measured layout, "single
+## process", "4 workers".
+func detail(scene := "") -> String:
 	match mode:
 		Mode.ONE_PROCESS:
 			return "single process"
 		Mode.FIXED:
 			return "%d workers" % count
-	return "Auto workers"
+	var measured := LayoutCache.find(scene)
+	return "Auto workers" if measured == null else "Auto " + measured.layout_text()

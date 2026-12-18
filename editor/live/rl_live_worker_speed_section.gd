@@ -1,18 +1,19 @@
 @tool
 class_name RLLiveWorkerSpeedSection
 extends RLLiveSection
-## The "Steps/s by worker" chart under the live charts: one line per worker, a point for every status the run reports (the
+## The "Steps/s by worker" chart under the live charts: one stacked line per worker, a point for every status the run reports (the
 ## workers' heartbeats reach the editor in it). The points are kept here while the page runs and start again with
 ## another run. Shown only for a run with workers that are not being calibrated.
 
 const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
+const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
 const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const TITLE := "Steps/s by worker"
-const HINT := "one line per worker · from the workers' heartbeats"
+const HINT := "stacked · from the workers' heartbeats"
 const METRIC_NAME := &"workers/steps_per_second"
 
 var card: ChartCard
@@ -49,6 +50,7 @@ func is_relevant(run: LiveRun) -> bool:
 func build(_context: RLEditorContext) -> Control:
 	card = ChartCard.new(METRIC_NAME, TITLE, HINT)
 	card.chart.axis = MetricSeries.Axis.TIME
+	card.chart.stacking = RLChart.Stacking.STACKED
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return card
 

@@ -502,7 +502,8 @@ your game.
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
-| `multiprocess.provider_not_on_workers` | Warning | An Academy module draws episode parameters, but it runs only where training happens, so the workers' episodes draw none. | Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value. |
+| `multiprocess.calibration_failed` | Warning | Calibration could not measure the machine, so Auto uses one worker with one copy. | Read the reason in the message (a trial worker did not start or exited); fix it and recalibrate from the Live page, or set the layout by hand on the RLMultiProcess node. |
+| `multiprocess.suggest_workers` | Info | Most of each step is spent in the game itself (physics and scripts) while this machine has idle cores, so training with more processes could collect steps faster. | Add an RLMultiProcess node under RLAcademy (Create Node). Workers is Auto: the first run measures a few layouts and keeps the fastest. Nothing changes until you add it. |
 
 ### network
 

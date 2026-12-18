@@ -7,6 +7,8 @@ using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
+using GodotRL.Distributed;
+using GodotRL.MultiProcess.Calibration;
 using GodotRL.Training;
 using GodotRL.Training.Callbacks;
 using GodotRL.Training.Session;
@@ -31,7 +33,9 @@ internal sealed class SessionSet : IDisposable
     readonly RunSettings _settings;
     readonly Func<Resource, string, TrainingCallback>? _academyCallback;
     readonly List<IAgent> _ending = new();
+    readonly PreflightTiming? _timing;
     AgentStepper? _stepper;
+    DiagnosticList? _diagnostics;
 
     public SessionSet(IUpdateRoute route, IReadOnlyList<ModuleRun> modules, RunSettings settings,
         Func<Resource, string, TrainingCallback>? academyCallback = null)
@@ -40,6 +44,7 @@ internal sealed class SessionSet : IDisposable
         _modules = modules;
         _settings = settings;
         _academyCallback = academyCallback;
+        _timing = settings.Preflight && route.Role == ProcessRole.Local ? new PreflightTiming() : null;
     }
 
     public IReadOnlyList<TrainingSession> Sessions => _sessions;
@@ -145,6 +150,7 @@ internal sealed class SessionSet : IDisposable
     public void Build(IReadOnlyList<BehaviorPlan> plans, AgentStepper stepper, DiagnosticList diagnostics)
     {
         _stepper = stepper;
+        _diagnostics = diagnostics;
         foreach (var plan in plans)
         {
             if (!_byBehavior.TryGetValue(plan.Behavior.Resource, out var built))
@@ -170,6 +176,7 @@ internal sealed class SessionSet : IDisposable
 
     public void Finish(FinishReason reason)
     {
+        if (_diagnostics is not null) _timing?.Report(_diagnostics);
         foreach (var session in _sessions) session.Finish(reason);
     }
 
@@ -261,10 +268,13 @@ internal sealed class SessionSet : IDisposable
     /// </summary>
     IAgentSink? SinkFor(TrainingSession session, Observations.ObservationSpec observation) => Route.Scene switch
     {
-        SceneDrive.Collect => new SessionSink(session, observation),
+        SceneDrive.Collect => Timed(new SessionSink(session, observation)),
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };
+
+    /// <summary>A scene check times its sink's decisions (<see cref="PreflightTiming"/>); a run does not.</summary>
+    IAgentSink Timed(IAgentSink sink) => _timing?.Wrap(sink) ?? sink;
 
     /// <summary>A resumed run's behavior folder resumes from its newest checkpoint; a new one (or one without checkpoints) starts afresh.</summary>
     RunFolder FolderOf(string path) =>

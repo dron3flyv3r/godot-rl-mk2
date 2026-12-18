@@ -155,6 +155,8 @@ const FIXES: Dictionary[StringName, String] = {
 	&"model.too_old": "Export the model again from its run (Use Model… on the Runs page), or train again.",
 	&"model.truncated": "Export or copy the model again; the file was not written completely.",
 	&"model.unreadable": "Check that the file exists and is a model file, then pick it again.",
+	&"multiprocess.calibration_failed": "Read the reason in the message (a trial worker did not start or exited); fix it and recalibrate from the Live page, or set the layout by hand on the RLMultiProcess node.",
+	&"multiprocess.suggest_workers": "Add an RLMultiProcess node under RLAcademy (Create Node). Workers is Auto: the first run measures a few layouts and keeps the fastest. Nothing changes until you add it.",
 	&"network.bad_node": "Give every node and input its own name, and read only observations the agent writes.",
 	&"network.bad_template": "Use settings of an installed layer type.",
 	&"network.missing_head": "Add an output for that head to the network graph.",

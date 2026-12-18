@@ -412,6 +412,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `TrainingLoop` | `GodotRL.Training` |
 | `TrainingSession` | `GodotRL.Training` |
 | `TruncatedSteps` | `GodotRL.Algorithms` |
+| `UpdateBudget` | `GodotRL.Distributed.Calibration` |
 | `UpdateContext` | `GodotRL.Algorithms` |
 | `UpdateInfo` | `GodotRL.Training` |
 | `ValueKind` | `GodotRL.Fields` |

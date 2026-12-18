@@ -215,7 +215,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
 
 ### academy
 
@@ -497,6 +497,13 @@ your game.
 | `model.too_old` | Error | The model file was made by an older GodotRL whose format this one no longer reads. | Export the model again from its run (Use Model… on the Runs page), or train again. |
 | `model.truncated` | Error | The model file is cut short. | Export or copy the model again; the file was not written completely. |
 | `model.unreadable` | Error | The model file cannot be read. | Check that the file exists and is a model file, then pick it again. |
+
+### multiprocess
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `multiprocess.calibration_failed` | Warning | Calibration could not measure the machine, so Auto uses one worker with one copy. | Read the reason in the message (a trial worker did not start or exited); fix it and recalibrate from the Live page, or set the layout by hand on the RLMultiProcess node. |
+| `multiprocess.suggest_workers` | Info | Most of each step is spent in the game itself (physics and scripts) while this machine has idle cores, so training with more processes could collect steps faster. | Add an RLMultiProcess node under RLAcademy (Create Node). Workers is Auto: the first run measures a few layouts and keeps the fastest. Nothing changes until you add it. |
 
 ### network
 

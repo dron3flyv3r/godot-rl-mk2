@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using GodotRL.Data;
 using GodotRL.Distributed.Layout;
 
 namespace GodotRL.Distributed.Calibration;
@@ -13,12 +15,32 @@ public readonly record struct CalibrationBudget(int StepsPerUpdate, int FloorPer
     public static CalibrationBudget Unbounded => new(int.MaxValue, 0, true);
 
     /// <summary>
-    /// Whether <paramref name="layout"/> keeps the update at Steps per update: its agents × the floor fit inside it, or larger
-    /// updates are allowed. One process is always allowed, since no layout can make it smaller.
+    /// The budget of several behaviors: a layout is allowed only when every one of them allows it. That is the budget whose
+    /// Steps per update holds the fewest agents at its floor (a behavior without a floor bounds nothing); none bounds:
+    /// <see cref="Unbounded"/>. The calibration counts every agent of a copy against each behavior, which can only keep a
+    /// behavior's update inside its budget.
+    /// </summary>
+    public static CalibrationBudget Strictest(IEnumerable<CalibrationBudget> budgets)
+    {
+        var strictest = Unbounded;
+        foreach (var budget in budgets)
+            if (budget.Bounds && (!strictest.Bounds || budget.AgentsAtMost < strictest.AgentsAtMost)) strictest = budget;
+        return strictest;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="layout"/> keeps the update at Steps per update: its agents at the floor fit inside it
+    /// (<see cref="StepFloor.UpdateSize"/>), or larger updates are allowed. One process is always allowed, since no layout can
+    /// make it smaller.
     /// </summary>
     public bool Allows(WorkerLayout layout, int agentsPerCopy)
     {
-        if (AllowLargerUpdates || FloorPerAgent <= 0 || layout == new WorkerLayout(1, 1)) return true;
-        return (long)layout.Agents(agentsPerCopy) * FloorPerAgent <= StepsPerUpdate;
+        if (!Bounds || layout == new WorkerLayout(1, 1)) return true;
+        return StepFloor.UpdateSize(StepsPerUpdate, layout.Agents(agentsPerCopy), FloorPerAgent) <= StepsPerUpdate;
     }
+
+    bool Bounds => !AllowLargerUpdates && FloorPerAgent > 0;
+
+    /// <summary>The most agents that fit at the floor.</summary>
+    long AgentsAtMost => StepsPerUpdate / FloorPerAgent;
 }

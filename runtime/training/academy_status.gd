@@ -2,7 +2,7 @@
 extends RefCounted
 ## A training run as its Academy reports it: the launch mode's id (RLLaunchMode.id()), physics ticks so far, whether
 ## every session ended, the engine speed, the run folder (empty when nothing is written), one SessionStatus per
-## behavior and the problems the run found. read(academy) asks the C# engine (METHOD) and reads its dictionary
+## behavior, the problems the run found and the process's exit code when the run decides it. read(academy) asks the C# engine (METHOD) and reads its dictionary
 ## (Keys, DiagnosticKeys). Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
@@ -21,6 +21,7 @@ class Keys:
 	const RUN_FOLDER := &"run_folder"
 	const SESSIONS := &"sessions"
 	const DIAGNOSTICS := &"diagnostics"
+	const EXIT_CODE := &"exit_code"
 
 
 class DiagnosticKeys:
@@ -39,6 +40,8 @@ var time_scale := 1.0
 var run_folder := ""
 var sessions: Array[SessionStatus] = []
 var diagnostics: Array[RLDiagnostic] = []
+## The code the process exits with when its run decides it (a worker of a multi-process run); null otherwise.
+var exit_code: Variant = null
 
 
 ## The Academy's status; null without its engine (no .NET).
@@ -61,6 +64,8 @@ static func from_dict(data: Dictionary) -> RefCounted:
 		status.sessions.append(SessionStatus.from_dict(session))
 	for problem in data.get(Keys.DIAGNOSTICS, []):
 		status.diagnostics.append(diagnostic_from_dict(problem))
+	if data.has(Keys.EXIT_CODE):
+		status.exit_code = int(data[Keys.EXIT_CODE])
 	return status
 
 

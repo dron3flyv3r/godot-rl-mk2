@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Messages;
@@ -59,8 +58,11 @@ public sealed class WorkerClient : IDisposable
 
     /// <summary>The build id its <c>Hello</c> carries; the learner refuses another than its own (<see cref="LearnerOptions.BuildId"/>).</summary>
     public string BuildId { get; init; } = "";
-    /// <summary>The strategy for a behavior whose store learns this way: the learner's own (<see cref="LearnerOptions.Sync"/>); null: the built-in.</summary>
-    public Func<LearningMode, SyncStrategy>? Sync { get; init; }
+    /// <summary>
+    /// This worker's side of a behavior's strategy, from the terms the learner sent; null: the built-in of their kind
+    /// (<see cref="SyncStrategy.Of"/>). A researcher's strategy that plans fragments its own way gives its workers its own here.
+    /// </summary>
+    public Func<SyncTerms, SyncStrategy>? Sync { get; init; }
     public TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(1);
     /// <summary>No word from the learner for this long (once welcomed) means it is gone: the worker exits with code 1.</summary>
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);
@@ -144,7 +146,7 @@ public sealed class WorkerClient : IDisposable
             Exit(WorkerExitCode.Refused, $"the learner refused behavior '{link.Session.Behavior}': {answer.Reason}");
             return;
         }
-        link.Accepted(answer.Handle);
+        link.Accepted(answer.Handle, Sync?.Invoke(answer.Sync) ?? SyncStrategy.Of(answer.Sync));
         _byHandle[answer.Handle] = link;
     }
 

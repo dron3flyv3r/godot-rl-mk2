@@ -1,12 +1,13 @@
 using Godot;
+using GodotRL.Data;
 using GodotRL.Distributed.Sync;
-using GodotRL.MultiProcess.Integration;
 
 namespace GodotRL;
 
 /// <summary>
 /// Streamed steps: workers send fragments as they take them and the learner trains on what arrives. The default for
-/// off-policy algorithms (SAC). Runs are not repeatable, because arrival order matters.
+/// off-policy algorithms (SAC), and set here it tunes theirs; on-policy behaviors keep their synchronous rollouts. Runs are
+/// not repeatable, because arrival order matters.
 /// </summary>
 [GlobalClass]
 public partial class RLStreamSteps : RLSyncStrategy
@@ -19,5 +20,7 @@ public partial class RLStreamSteps : RLSyncStrategy
     [Export(PropertyHint.Range, "0,4096,1,or_greater")]
     public int FragmentSteps { get; set; }
 
-    protected internal override SyncStrategy CreateStrategy() => BuiltInStrategies.Streamed(MaxPolicyLag, FragmentSteps);
+    protected internal override SyncStrategy CreateStrategy() => new StreamedSteps(MaxPolicyLag, FragmentSteps);
+
+    protected internal override bool Serves(LearningMode mode) => mode == LearningMode.OffPolicy;
 }

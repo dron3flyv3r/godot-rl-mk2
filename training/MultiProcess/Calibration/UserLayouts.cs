@@ -8,5 +8,5 @@ public static class UserLayouts
 {
     public const string Path = "user://godot_rl/layouts.json";
 
-    public static LayoutCache Open(CalibrationBudget budget) => new(ProjectSettings.GlobalizePath(Path), budget);
+    public static LayoutCache Open() => new(ProjectSettings.GlobalizePath(Path));
 }

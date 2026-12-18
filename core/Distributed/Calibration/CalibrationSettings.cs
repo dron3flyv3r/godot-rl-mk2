@@ -1,14 +1,21 @@
 using System;
+using GodotRL.Distributed.Layout;
 
 namespace GodotRL.Distributed.Calibration;
 
-/// <summary>How a calibration measures: the trial's time, the machine, the budget and where trial workers meet the learner.</summary>
+/// <summary>
+/// How a calibration measures: the trial's time, the machine, the budget, the numbers the node fixed (held in every
+/// trial) and where trial workers meet the learner.
+/// </summary>
 public sealed record CalibrationSettings
 {
     /// <summary>The machine's logical cores; the search stops at one fewer workers (the learner needs one).</summary>
     public int Cores { get; init; } = Environment.ProcessorCount;
+    /// <summary>The copies search's default ceiling.</summary>
+    public const int DefaultMaxCopiesPerWorker = 16;
+
     /// <summary>The most game copies one worker runs; 1 skips the copies search (a scene without an <c>RLEnvReplicator</c>).</summary>
-    public int MaxCopiesPerWorker { get; init; } = 16;
+    public int MaxCopiesPerWorker { get; init; } = DefaultMaxCopiesPerWorker;
     /// <summary>A layout is kept when it is at least this much faster than the best so far (0.05 = 5%).</summary>
     public float MinGain { get; init; } = 0.05f;
     public CalibrationBudget Budget { get; init; } = CalibrationBudget.Unbounded;
@@ -30,6 +37,18 @@ public sealed record CalibrationSettings
     public bool NeedsRendering { get; init; }
     public long Seed { get; init; }
 
+    /// <summary>Workers the node fixed while copies are left to calibration: every trial runs this many; null searches them.</summary>
+    public int? FixedWorkers { get; init; }
+    /// <summary>Copies the node fixed while workers are left to calibration: every trial runs this many; null searches them.</summary>
+    public int? FixedCopies { get; init; }
+
     /// <summary>The most workers a layout may have.</summary>
-    public int MaxWorkers => Math.Max(1, Cores - 1);
+    public int MaxWorkers => FixedWorkers ?? Math.Max(1, Cores - 1);
+
+    /// <summary>The first layout a search measures: one worker with one copy, or the fixed numbers.</summary>
+    public WorkerLayout First => new(FixedWorkers ?? 1, FixedCopies ?? 1);
+
+    /// <summary>Whether <paramref name="layout"/> keeps the fixed numbers (a cached layout measured without them is stale).</summary>
+    public bool Holds(WorkerLayout layout) =>
+        (FixedWorkers is not { } workers || workers == layout.Workers) && (FixedCopies is not { } copies || copies == layout.CopiesPerWorker);
 }

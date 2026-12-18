@@ -33,6 +33,11 @@ static func check(context: RLEditorContext, scene: String) -> bool:
 	return start(context, RLLaunchRequest.preflight(scene), true)
 
 
-## Starts `request`; false when it could not start.
+## Starts `request`, with the Train menu's Workers pick for a training launch (WorkersChoice, this launch only); false
+## when it could not start.
 static func start(context: RLEditorContext, request: RLLaunchRequest, headless: bool) -> bool:
-	return context.hub.start(request, headless)
+	var picked := context.workers_choice.apply_to(request)
+	var started := context.hub.start(request, headless)
+	if started and picked:
+		context.workers_choice.reset()
+	return started

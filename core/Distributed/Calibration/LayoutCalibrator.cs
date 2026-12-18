@@ -51,12 +51,15 @@ public sealed class LayoutCalibrator : IDisposable
     /// <summary>The decision, once a started calibration is done; null before and while it runs.</summary>
     public CalibrationOutcome? Outcome { get; private set; }
 
-    /// <summary>Starts a calibration (a running one is not restarted). Clears the last <see cref="Outcome"/>.</summary>
-    public void Start()
+    /// <summary>
+    /// Starts a calibration under <paramref name="budget"/> (the run's behaviors' update sizes; null: the settings' own). A
+    /// running one is not restarted. Clears the last <see cref="Outcome"/>.
+    /// </summary>
+    public void Start(CalibrationBudget? budget = null)
     {
         if (IsRunning) return;
         Outcome = null;
-        _search = new LayoutSearch(_settings);
+        _search = new LayoutSearch(budget is { } bound ? _settings with { Budget = bound } : _settings);
         _startedAt = _clock.GetTimestamp();
         _progress = _status.Calibration = new CalibrationStatus();
         BeginNextTrial();

@@ -1,15 +1,20 @@
 using System;
-using GodotRL.Distributed.Layout;
+using GodotRL.Distributed;
+using GodotRL.Distributed.Calibration;
+using GodotRL.Distributed.Launch;
+using GodotRL.Distributed.Status;
+using GodotRL.MultiProcess.Calibration;
 
 namespace GodotRL.MultiProcess.Integration;
 
 /// <summary>
-/// INTEGRATION POINT (stage 3): the layout source Auto uses, the calibrating one (cache first, measure when stale), built in
-/// <c>Calibration/</c>. It answers for every <see cref="LayoutKey"/> it is asked, so a null from it means no layout could be found.
+/// The layout source Auto uses: this machine's cached layouts (<see cref="UserLayouts"/>) first, else a calibration that
+/// starts trial workers with the run's own launcher and transport, fills the learner's status while it measures (the Live
+/// page's "Calibrating" view) and sends what trial workers print to the same place as the learner's workers.
 /// </summary>
 internal static class CalibratedLayouts
 {
-    /// <summary>The source for a run of <paramref name="scene"/>; <paramref name="allowLargerUpdates"/> is the node's setting of that name.</summary>
-    public static ILayoutSource For(string scene, bool allowLargerUpdates) =>
-        throw new NotImplementedException("Stage 3: return the calibrating ILayoutSource of the Calibration folder.");
+    public static CalibratingLayoutSource Create(ITransport transport, IWorkerLauncher launcher, CalibrationSettings settings,
+        LearnerStatus status, string buildId, Action<int, string> output, bool allowLargerUpdates) =>
+        new(UserLayouts.Open(), new LayoutCalibrator(transport, launcher, settings, status, buildId, output: output), allowLargerUpdates);
 }

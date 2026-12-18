@@ -83,7 +83,8 @@ public partial class AcademyRunner : Node
 
     /// <summary>
     /// Counts the tick and ends a preflight that ran its ticks; takes over every new agent group and builds sessions
-    /// for new agents, only when an agent or group came or went.
+    /// for new agents, only when an agent or group came or went. An idle scene's groups are taken over but never driven,
+    /// so their agents do not tick at all (not even on their own, at random).
     /// </summary>
     public override void _PhysicsProcess(double delta)
     {
@@ -94,26 +95,31 @@ public partial class AcademyRunner : Node
         bool changed = _registry.Scan(Root);
         _scanned = true;
         if (!changed) return;
-        if (_route.Scene != SceneDrive.Idle)
-            foreach (var group in _registry.Groups)
-                if (_driven.Add(group))
-                {
-                    Stepper.Drive(group);
-                    group.TakeOver();
-                }
+        foreach (var group in _registry.Groups)
+            if (_driven.Add(group))
+            {
+                if (_route.Scene != SceneDrive.Idle) Stepper.Drive(group);
+                group.TakeOver();
+            }
         StopDrivingGone();
         foreach (var agent in _registry.Departed) Stepper.Release(agent);
         if (_registry.Arrived.Count > 0) _sessions.Build(SessionSet.Plan(_registry.Arrived, _diagnostics), Stepper, _diagnostics);
+        else _sessions.CountClaimed();
         Report();
     }
 
-    /// <summary>Ends every running session (<see cref="FinishKind.StoppedByUser"/>: model, checkpoint, run.json) and restores the engine.</summary>
+    /// <summary>
+    /// Ends every running session (<see cref="FinishKind.StoppedByUser"/>: model, checkpoint, run.json), then the route (a
+    /// learner stops its workers and closes its listener), and restores the engine.
+    /// </summary>
     public override void _ExitTree()
     {
         if (Engine.IsEditorHint()) return;
         _sessions?.Finish(new FinishReason(FinishKind.StoppedByUser, "the Academy left the tree", Name, nameof(AcademyRunner)));
         _sessions?.Dispose();
         _sessions = null;
+        (_route as IDisposable)?.Dispose();
+        _route = new LocalRoute();
         _speedScope?.Dispose();
         _speedScope = null;
         _providers?.Remove();
@@ -149,10 +155,11 @@ public partial class AcademyRunner : Node
     /// <summary>
     /// A scene check once it ran its ticks; a launch that builds no sessions once stopped; training once stopped, once
     /// every session has ended, or, when the agents were scanned and no session could be built, once the run found an
-    /// error (nothing will train).
+    /// error (nothing will train). A route that decides its process's exit (a worker) finishes the run once it set the code.
     /// </summary>
     public bool IsFinished()
     {
+        if (ExitCode is not null) return true;
         if (_launch.IsCheck) return _preflightDone;
         if (!_launch.BuildsSessions) return _stopped;
         return _stopped || (_sessions is { Sessions.Count: > 0 } sessions ? !sessions.AnyActive : _scanned && ErrorCount(_diagnostics) > 0);
@@ -160,13 +167,19 @@ public partial class AcademyRunner : Node
 
     /// <summary>The run as GDScript reads it (<see cref="RLContract.AcademyStatusKeys"/>): mode, ticks, sessions, problems.</summary>
     public Godot.Collections.Dictionary Status() =>
-        StatusWriter.Academy(_launch, _ticks, IsFinished(), _settings.TimeScale, _runFolder, _sessions?.Reported ?? [], _diagnostics);
+        StatusWriter.Academy(_launch, _ticks, IsFinished(), _settings.TimeScale, _runFolder, _sessions?.Reported ?? [], _diagnostics, ExitCode);
+
+    /// <summary>The code the process exits with, when its route decides it (<see cref="IProcessExit"/>); null otherwise.</summary>
+    internal int? ExitCode => (_route as IProcessExit)?.ExitCode;
 
     /// <summary>The Academy (the parent): its parent's subtree holds the agents it trains.</summary>
     Node Academy => GetParent() ?? this;
     Node Root => Academy.GetParent() ?? Academy;
 
-    /// <summary>The route first (every module asked), then each module's <c>ConfigureRun</c>, then resumed state.</summary>
+    /// <summary>
+    /// The route first (every module asked), then each module's <c>ConfigureRun</c>, then resumed state. A worker or
+    /// calibration trial runs with the seed its learner gave it, so its game and its sampling differ from every other's.
+    /// </summary>
     void ConfigureRun()
     {
         if (_sessions is not null) return;
@@ -176,13 +189,14 @@ public partial class AcademyRunner : Node
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
         if (_launch.RunsFolder is { } runsFolder) _settings = _settings with { RunsFolder = runsFolder };
         if (_launch.WritesRun) ResumeFrom ??= _launch.ResumeFrom;
-        _settings = _settings with { Seed = SeedOfRun() };
+        var routeSetup = new RouteSetup(_diagnostics, _launch.Mode, _launch.IsCheck, SceneOf(), _launch.WorkerArgs, _launch.Workers,
+            _launch.Recalibrate);
+        _settings = _settings with { Seed = routeSetup.Worker?.Seed ?? SeedOfRun() };
         _runState.Seed = _settings.Seed;
         var seeds = SeedSequence.Root(_settings.Seed);
         Engine.Singleton.SetMeta(RLContract.Meta.Seed, _settings.Seed);
         var modules = ModuleChildren();
-        var route = _route = SessionSet.ResolveRoute(modules,
-            new RouteSetup(_diagnostics, _launch.Mode, _launch.IsCheck, SceneOf(), _launch.WorkerArgs));
+        var route = _route = SessionSet.ResolveRoute(modules, routeSetup);
         Engine.Singleton.SetMeta(RLContract.Meta.Role, (int)route.Role);
         foreach (var module in modules)
         {
@@ -197,7 +211,7 @@ public partial class AcademyRunner : Node
         _providers = new ParamProviders(_modules, _diagnostics);
         _providers.Install();
         _sessions = new SessionSet(route, _modules, RunSettingsFor(seeds),
-            (behavior, runFolder) => new AcademySignals(this, behavior, runFolder));
+            JoinsLearner ? null : (behavior, runFolder) => new AcademySignals(this, behavior, runFolder));
         Report();
     }
 
@@ -212,10 +226,16 @@ public partial class AcademyRunner : Node
     {
         _runFolder = WritesNothing || !_launch.WritesRun ? null
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
-        return new RunSettings(seeds, _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState,
+        return new RunSettings(seeds, JoinsLearner ? null : _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState,
             _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsCheck, _settings.Seed, _launch.RunName ?? "", SceneOf(),
             _settings.DefaultAlgorithm);
     }
+
+    /// <summary>
+    /// A worker or calibration trial: it runs until its learner stops it, never on a step budget of its own, and its
+    /// sessions raise none of the Academy's signals (the learner's report the training).
+    /// </summary>
+    bool JoinsLearner => _route.Role is ProcessRole.Worker or ProcessRole.Calibrate;
 
     /// <summary>The launched scene, else the scene the Academy was saved in (its own or its owner's file).</summary>
     string SceneOf()

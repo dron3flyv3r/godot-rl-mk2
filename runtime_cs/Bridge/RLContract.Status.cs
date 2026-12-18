@@ -21,13 +21,14 @@ internal static partial class RLContract
 
     /// <summary>
     /// The run: its launch mode's id, physics ticks so far, the scene check's length (a check only), whether it is
-    /// finished, the engine speed, the run folder (absent when nothing is written), the sessions and the problems.
+    /// finished, the engine speed, the run folder (absent when nothing is written), the sessions, the problems and, when the
+    /// run's route decides how the process exits (a worker), its exit code.
     /// </summary>
     [GdMirror(AcademyStatus.Script, Member = "Keys")]
     public static class AcademyStatusKeys
     {
         public static readonly StringName Mode = "mode", Ticks = "ticks", PreflightTicks = "preflight_ticks", Finished = "finished",
-            TimeScale = "time_scale", RunFolder = "run_folder", Sessions = "sessions", Diagnostics = "diagnostics";
+            TimeScale = "time_scale", RunFolder = "run_folder", Sessions = "sessions", Diagnostics = "diagnostics", ExitCode = "exit_code";
     }
 
     /// <summary>

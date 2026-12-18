@@ -6,6 +6,7 @@ using System.Threading;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
+using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Peers;
 using GodotRL.Distributed.Status;
@@ -20,7 +21,9 @@ namespace GodotRL.Distributed;
 /// The learner side of a multi-process run: listens for workers, checks each one's <c>Hello</c> and each behavior's
 /// <c>Spec</c>, takes their fragments by its sync strategy, updates, and sends weights and synced values back. Never
 /// blocks: <see cref="Poll"/> once per tick does all of it. Usable without a scene (over a <c>LoopbackTransport</c>).
-/// <para>With a launcher it starts workers 1..n at its first poll. A worker that stops answering (no heartbeat for
+/// <para>Its status, synced values and module messages exist from construction; its workers once it has a layout (given in
+/// <see cref="LearnerOptions.Layout"/>, or later through <see cref="Begin"/> when calibration finds it). With a launcher
+/// it starts workers 1..n at its first poll after that. A worker that stops answering (no heartbeat for
 /// <see cref="LearnerOptions.HeartbeatTimeout"/>), closes its channel, exits, or does not say <c>Hello</c> within
 /// <see cref="LearnerOptions.JoinTimeout"/> is lost: dropped from the round, started again with the same id and seed up to
 /// <see cref="LearnerOptions.Restarts"/> times, then given up. A refused worker (protocol, build, token, signature) is
@@ -45,7 +48,7 @@ public sealed class Learner : IDisposable
     static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(3);
 
     readonly IChannelListener _listener;
-    readonly WorkerSlot[] _slots;
+    WorkerSlot[] _slots = [];
     readonly List<WorkerPeer> _joining = new();
     readonly List<LearnerBehaviorHost> _hosts = new();
     readonly Dictionary<TrainingSession, LearnerBehaviorHost> _bySession = new();
@@ -68,17 +71,7 @@ public sealed class Learner : IDisposable
         Synced = new SyncedValues(ProcessRole.Learner);
         _beat = new Heartbeats(_clock, options.HeartbeatInterval, options.HeartbeatTimeout);
         _listener = transport.Listen(options.Endpoint);
-        var workerSeeds = SeedSequence.Root(options.Seed).Spawn("worker");
-        _slots = new WorkerSlot[options.Layout.Workers];
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            int id = i + 1;
-            var args = new WorkerArgs(_listener.Endpoint, options.Token, id, workerSeeds.Spawn(id).Seed, options.Layout.CopiesPerWorker, options.RunId);
-            _slots[i] = new WorkerSlot(args, options.Restarts);
-            Status.Workers.Add(_slots[i].State);
-        }
-        Status.Layout = options.Layout;
-        Synced.Publish(RunKeys.Layout, options.Layout);
+        if (options.Layout is { } layout) Begin(layout, LayoutOrigin.Fixed);
     }
 
     public LearnerOptions Options { get; }
@@ -90,6 +83,30 @@ public sealed class Learner : IDisposable
     public ModuleRouter Messages { get; }
     /// <summary>True once <see cref="Stop"/> ran: workers are told to stop and new ones are refused.</summary>
     public bool IsStopping => _stopping;
+    /// <summary>True once the layout is known (<see cref="Begin"/>); before, <see cref="Poll"/> starts no worker.</summary>
+    public bool HasLayout => Status.Layout is not null;
+
+    /// <summary>
+    /// The run's layout, once known (by hand: from <see cref="LearnerOptions.Layout"/> at construction; Auto: when
+    /// calibration found it): the worker slots, each with its seed, the layout in the status and as a synced value. The
+    /// workers start at the next <see cref="Poll"/>. The learner is the one owner of the status's layout and its origin.
+    /// </summary>
+    public void Begin(WorkerLayout layout, LayoutOrigin origin)
+    {
+        if (HasLayout) throw new InvalidOperationException($"The learner's layout is already {Status.Layout}.");
+        var workerSeeds = SeedSequence.Root(Options.Seed).Spawn("worker");
+        _slots = new WorkerSlot[layout.Workers];
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            int id = i + 1;
+            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, workerSeeds.Spawn(id).Seed, layout.CopiesPerWorker, Options.RunId);
+            _slots[i] = new WorkerSlot(args, Options.Restarts);
+            Status.Workers.Add(_slots[i].State);
+        }
+        Status.Layout = layout;
+        Status.Origin = origin;
+        Synced.Publish(RunKeys.Layout, layout);
+    }
 
     /// <summary>
     /// A line a worker process printed (its id, the line). Without a handler each line goes to the log as
@@ -119,7 +136,7 @@ public sealed class Learner : IDisposable
     /// <summary>Accepts workers, reads their messages, updates when the strategy says so, sends weights. Once per tick.</summary>
     public void Poll()
     {
-        if (_disposed) return;
+        if (_disposed || !HasLayout) return;
         if (!_started) Start();
         Accept();
         PollJoining();
@@ -444,7 +461,7 @@ public sealed class Learner : IDisposable
         Status.FragmentsIn = first.Round.FragmentsIn;
         Status.FragmentsExpected = first.Round.Expected.Count;
         Status.Version = first.Version;
-        if (first.Agents > 0) Status.Agents = first.Agents;
+        Status.Agents = first.Agents;
     }
 
     LearnerBehaviorHost? HostNamed(string behavior)

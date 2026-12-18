@@ -1,7 +1,10 @@
 namespace GodotRL.Distributed.Layout;
 
-/// <summary>Seam: the layout a run uses. Null means none is known for <paramref name="key"/>: calibrate first.</summary>
+/// <summary>
+/// Seam: the layout a run uses. The learner asks once per tick until it gets one, so a source may take its time (a
+/// calibration measures first): null means not known yet.
+/// </summary>
 public interface ILayoutSource
 {
-    WorkerLayout? Layout(LayoutKey key);
+    WorkerLayout? Layout(LayoutRequest request);
 }

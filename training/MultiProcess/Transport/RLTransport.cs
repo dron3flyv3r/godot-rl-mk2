@@ -15,4 +15,7 @@ public abstract partial class RLTransport : Resource
 
     /// <summary>Where the learner listens; a free port is filled in once it does.</summary>
     protected internal abstract string ListenEndpoint { get; }
+
+    /// <summary>Where a calibration trial listens while the learner already listens at <see cref="ListenEndpoint"/>.</summary>
+    protected internal virtual string TrialEndpoint => ListenEndpoint;
 }

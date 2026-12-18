@@ -17,20 +17,20 @@ namespace GodotRL.Training;
 /// <para>When the run is over for the worker (<see cref="ExitCode"/>), its sessions finish, so the launch mode can quit
 /// with that code.</para>
 /// </summary>
-public sealed class WorkerRoute : IUpdateRoute, IDisposable
+public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
 {
     static readonly TimeSpan WaitStep = TimeSpan.FromMilliseconds(1);
 
     public WorkerRoute(WorkerClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
-        if (client.Args.Role is not (ProcessRole.Worker or ProcessRole.Calibrate))
-            throw new ArgumentException($"A worker's role is Worker or Calibrate, not {client.Args.Role}.", nameof(client));
+        if (client.Args.Role != ProcessRole.Worker)
+            throw new ArgumentException($"A worker's role is Worker, not {client.Args.Role} (a calibration trial runs a CalibrateRoute).", nameof(client));
         Client = client;
     }
 
     public WorkerClient Client { get; }
-    public ProcessRole Role => Client.Args.Role;
+    public ProcessRole Role => ProcessRole.Worker;
     public ModuleRouter Messages => Client.Messages;
     public SyncedValues Synced => Client.Synced;
     public SceneDrive Scene => SceneDrive.Collect;

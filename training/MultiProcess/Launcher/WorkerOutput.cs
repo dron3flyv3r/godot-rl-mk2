@@ -1,37 +1,15 @@
-using System;
-using System.Collections.Generic;
-using GodotRL.Distributed.Launch;
+using Godot;
 
 namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>
-/// The lines the workers print, forwarded to one writer as <c>worker n: …</c> (the learner's own output reaches the editor's
-/// Output panel). Whoever owns the main thread calls <see cref="Pump"/> once per frame; a worker that ended is dropped on the first
-/// pump that finds nothing more to print.
+/// Where the lines a worker or calibration trial prints go: the learner's own output (which the editor's Output panel
+/// shows), prefixed <c>worker n:</c>. The learner (<c>Learner.WorkerOutput</c>) and the calibration (its trial host) are the
+/// only readers of a worker's pipes, and both write here.
 /// </summary>
-public sealed class WorkerOutput(Action<string> write)
+public static class WorkerOutput
 {
-    readonly object _lock = new();
-    readonly List<IWorkerProcess> _processes = new();
+    public static void Print(int worker, string line) => GD.Print(Line(worker, line));
 
-    public void Watch(IWorkerProcess process)
-    {
-        lock (_lock) _processes.Add(process);
-    }
-
-    public void Pump()
-    {
-        lock (_lock)
-            for (int i = _processes.Count - 1; i >= 0; i--)
-            {
-                var process = _processes[i];
-                bool printed = false;
-                while (process.TryReadLine(out string line))
-                {
-                    write($"worker {process.Worker}: {line}");
-                    printed = true;
-                }
-                if (!process.IsRunning && !printed) _processes.RemoveAt(i);
-            }
-    }
+    public static string Line(int worker, string line) => $"worker {worker}: {line}";
 }

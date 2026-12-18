@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Frames;
 using GodotRL.Distributed.Layout;
@@ -14,8 +15,8 @@ namespace GodotRL.Distributed;
 
 /// <summary>
 /// A worker's side of one behavior: sends its <c>Spec</c>, waits for the handle, loads each <c>Weights</c> into the
-/// session's trainer and ships its steps as fragments by the plan the strategy sets (the same strategy the learner
-/// uses). The trainer only decides and keeps steps here; it never updates.
+/// session's trainer and ships its steps as fragments by the plan the strategy sets (built from the terms the learner
+/// sent with the handle, so both sides use one strategy). The trainer only decides and keeps steps here; it never updates.
 /// <para>Synchronous rounds: each <c>Weights</c> is the grant of one round. The link loads it (an empty snapshot keeps the
 /// version it holds), applies pending synced values, collects its share of the update, ships it, and waits for the next
 /// grant (<see cref="NeedsWeights"/>) while the route holds the scene still, so every round starts from the state the
@@ -40,9 +41,7 @@ public sealed class WorkerBehaviorLink
         _client = client;
         Session = session;
         Request = request;
-        var trainer = session.Trainer ?? throw new ArgumentException("The session has no trainer.", nameof(session));
-        var mode = TrainerFacts.LearningOf(trainer);
-        Sync = client.Sync?.Invoke(mode) ?? SyncStrategy.For(mode);
+        if (session.Trainer is null) throw new ArgumentException("The session has no trainer.", nameof(session));
         session.Callbacks.Add(new EpisodeTap(_reports));
     }
 
@@ -51,7 +50,8 @@ public sealed class WorkerBehaviorLink
     public ushort? Handle { get; private set; }
     /// <summary>The newest policy version loaded; -1 before the first weights.</summary>
     public int Version { get; private set; } = -1;
-    public SyncStrategy Sync { get; }
+    /// <summary>The behavior's strategy on this worker; null until the learner accepted the <c>Spec</c> and sent its terms.</summary>
+    public SyncStrategy? Sync { get; private set; }
     public int FragmentsSent { get; private set; }
     public long StepsSent { get; private set; }
 
@@ -74,27 +74,33 @@ public sealed class WorkerBehaviorLink
 
     /// <summary>
     /// The steps of this worker's next fragment (fixed when its weights load, at the version boundary), by the strategy's plan for the run's layout (a synced value), the
-    /// trainer's update size and the agents it counts. A trainer that counts no agents is taken as one per game copy.
+    /// trainer's update size and the agents it counts (its active agents: on a worker, the agents its scene claimed for the
+    /// session). A trainer that counts no agents is taken as one per game copy.
     /// </summary>
     public int FragmentSteps()
     {
+        var sync = Sync ?? throw new InvalidOperationException("The learner has not accepted the behavior yet.");
         var (stepsPerUpdate, floor, agents) = TrainerFacts.UpdateSizeOf(Session.Trainer!);
         var layout = _client.Synced.TryGet(RunKeys.Layout, out var known) ? known : new WorkerLayout(1, _client.Args.Copies);
-        if (agents <= 0) return Sync.PlanFragments(layout, 1, stepsPerUpdate, floor).StepsOf(layout.CopiesPerWorker);
+        if (agents <= 0) return sync.PlanFragments(layout, 1, stepsPerUpdate, floor).StepsOf(layout.CopiesPerWorker);
         int perCopy = (agents + layout.CopiesPerWorker - 1) / layout.CopiesPerWorker;
-        return Sync.PlanFragments(layout, perCopy, stepsPerUpdate, floor).StepsOf(agents);
+        return sync.PlanFragments(layout, perCopy, stepsPerUpdate, floor).StepsOf(agents);
     }
 
     internal void SendSpec() =>
         _client.Send(new Spec(Request, Session.Behavior, SignatureBytes.Of(Session.Trainer!.Signature)));
 
-    internal void Accepted(ushort handle) => Handle = handle;
+    internal void Accepted(ushort handle, SyncStrategy sync)
+    {
+        Handle = handle;
+        Sync = sync;
+    }
 
     /// <summary>Kept until its round begins (synchronous), or as the newest to load (streamed).</summary>
     internal void Receive(in Weights weights)
     {
         if (IsClosed) return;
-        if (Sync.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty) _pending.Clear();
+        if (Sync?.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty) _pending.Clear();
         _pending.Enqueue(new PendingWeights(weights.Version, weights.Snapshot.ToArray(), weights.Statistics.ToArray()));
     }
 
@@ -138,7 +144,7 @@ public sealed class WorkerBehaviorLink
         Version = weights.Version;
         _client.Synced.ApplyPending();
         _target = Math.Max(1, FragmentSteps());
-        _state = Sync.Kind == SyncKind.Rollouts ? LinkState.Collecting : LinkState.Streaming;
+        _state = Sync!.Kind == SyncKind.Rollouts ? LinkState.Collecting : LinkState.Streaming;
         ReportDiagnostics();
     }
 
@@ -158,10 +164,11 @@ public sealed class WorkerBehaviorLink
         StepColumns.Write(_steps, steps);
         var deltas = SyncedStatistics.TakeDeltas(trainer.State);
         var reports = _reports.Take(Session.GameMetrics);
-        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, _steps.WrittenMemory, deltas, reports, ReadOnlyMemory<byte>.Empty));
+        int agents = trainer.Get<ActiveAgents>()?.Count ?? 0;
+        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, agents, _steps.WrittenMemory, deltas, reports, ReadOnlyMemory<byte>.Empty));
         FragmentsSent++;
         StepsSent += steps.Count;
-        if (Sync.Kind == SyncKind.Rollouts) _state = LinkState.Waiting;
+        if (Sync!.Kind == SyncKind.Rollouts) _state = LinkState.Waiting;
     }
 
     void ReportDiagnostics()

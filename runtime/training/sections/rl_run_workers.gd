@@ -16,6 +16,7 @@ class Keys:
 	const SPEEDUP := "speedup"
 	const CAPPED_AT := "capped_at"
 	const UNCAPPED_SPEEDUP := "uncapped_speedup"
+	const NEXT_WORKERS := "next_workers"
 	const SYNC := "sync"
 	const MAX_LAG := "max_lag"
 	const ROUND := "round"
@@ -75,9 +76,11 @@ var origin := Origin.FIXED
 ## Unix seconds; null when the layout was not calibrated.
 var calibrated_at: Variant = null
 var speedup: Variant = null
-## Set when Auto stopped short because of the step floor: the workers it stopped at, and the next layout's speed-up.
+## Set when Auto stopped short because of the step floor: the workers it stopped at, and the next layout's speed-up
+## and workers.
 var capped_at: Variant = null
 var uncapped_speedup: Variant = null
+var next_workers: Variant = null
 var sync := Sync.ROLLOUTS
 var max_lag := 0
 var round := 0
@@ -113,6 +116,7 @@ func read(data: Dictionary) -> void:
 	speedup = number_or_null(data.get(Keys.SPEEDUP))
 	capped_at = whole_or_null(data.get(Keys.CAPPED_AT))
 	uncapped_speedup = number_or_null(data.get(Keys.UNCAPPED_SPEEDUP))
+	next_workers = whole_or_null(data.get(Keys.NEXT_WORKERS))
 	sync = Sync.get(text_of(data, Keys.SYNC, "rollouts").to_upper(), Sync.ROLLOUTS)
 	max_lag = int(data.get(Keys.MAX_LAG, 0))
 	round = int(data.get(Keys.ROUND, 0))

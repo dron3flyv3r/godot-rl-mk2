@@ -21,6 +21,8 @@ public sealed class LearnerStatus
     public int? CappedAtWorkers { get; set; }
     /// <summary>With the cap: the speed-up the next layout up would have given.</summary>
     public float UncappedSpeedup { get; set; }
+    /// <summary>With the cap: the workers of that next layout up ("4 workers would run 1.8× faster").</summary>
+    public int? NextWorkers { get; set; }
 
     public SyncKind Sync { get; set; }
     public int MaxPolicyLag { get; set; }

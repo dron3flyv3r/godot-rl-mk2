@@ -5,7 +5,7 @@ extends RefCounted
 ## ticks of random actions, play it, or a project's own mode) and the scene. A request travels to the new process as
 ## command-line arguments (to_args(), from_args()) and reaches the Academy as a meta entry (META, Keys) that carries
 ## the mode's id and what it does, so the Academy needs no list of modes. Overrides (time scale, total steps, runs
-## folder) replace the Academy's own only when set.
+## folder, the Workers pick) replace the Academy's own only when set.
 
 ## Where the launcher leaves the request on the Academy.
 const META := &"_rl_launch"
@@ -25,6 +25,8 @@ class Keys:
 	const TOTAL_STEPS := &"total_steps"
 	const RUNS_FOLDER := &"runs_folder"
 	const WORKER := &"worker"
+	const WORKERS := &"workers"
+	const RECALIBRATE := &"recalibrate"
 
 
 class Args:
@@ -48,6 +50,11 @@ var total_steps: Variant = null
 var runs_folder := ""
 ## Set when the process joins a learner: its worker arguments (WorkerArgsCodec's text). Empty otherwise.
 var worker := ""
+## The Train menu's Workers pick for this launch, over the RLMultiProcess node's own layout: 0 for one process, a number
+## for that many worker processes; null keeps the node's.
+var workers: Variant = null
+## Measure the layout again before the run (the Train menu's "Recalibrate before the next run").
+var recalibrate := false
 
 
 static func train(scene_: String) -> RLLaunchRequest:
@@ -97,6 +104,10 @@ func to_dict() -> Dictionary:
 		data[Keys.RUNS_FOLDER] = runs_folder
 	if not worker.is_empty():
 		data[Keys.WORKER] = worker
+	if workers != null:
+		data[Keys.WORKERS] = int(workers)
+	if recalibrate:
+		data[Keys.RECALIBRATE] = true
 	return data
 
 
@@ -115,6 +126,9 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 		request.total_steps = int(data[Keys.TOTAL_STEPS])
 	request.runs_folder = String(data.get(Keys.RUNS_FOLDER, ""))
 	request.worker = String(data.get(Keys.WORKER, ""))
+	if data.has(Keys.WORKERS):
+		request.workers = int(data[Keys.WORKERS])
+	request.recalibrate = bool(data.get(Keys.RECALIBRATE, false))
 	return request
 
 

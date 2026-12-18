@@ -13,7 +13,4 @@ public static class MultiProcessCodes
         "Copies per worker is more than 1, but the scene has no RLArenaCopies node for the copies to multiply.",
         "Add an RLArenaCopies node, or set Copies Per Worker to 1.");
 
-    public static readonly DiagnosticCode NoLayout = new("multiprocess.no_layout", Severity.Warning,
-        "The layout Auto asked for was not measured, so the run uses one worker with one copy.",
-        "Set Workers and Copies Per Worker to Fixed, or Recalibrate from the Train menu.");
 }

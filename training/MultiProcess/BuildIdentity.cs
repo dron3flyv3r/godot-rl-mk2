@@ -1,7 +1,7 @@
 using System.Globalization;
 using GodotRL.Distributed.Wire;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>
 /// The first parts of the build id learner and workers must share: the protocol, the plugin version and the game assembly

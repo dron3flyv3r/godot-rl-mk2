@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using GodotRL.Distributed.Launch;
 
-namespace GodotRL.Training.MultiProcess.Launcher;
+namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>A worker as an operating-system process on this machine; its output is read on the process's own threads into a queue.</summary>
 public sealed class LocalWorkerProcess : IWorkerProcess

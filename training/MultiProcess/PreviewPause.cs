@@ -1,6 +1,6 @@
 using GodotRL.Training;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>
 /// <c>preview_during_update = PAUSE</c>, for one session: the learner's scene pauses in <see cref="BeforeUpdate"/> and

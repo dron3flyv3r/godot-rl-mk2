@@ -3,7 +3,7 @@ using GodotRL.Distributed;
 using GodotRL.Distributed.Launch;
 using GodotRL.Training;
 
-namespace GodotRL.Training.MultiProcess.Integration;
+namespace GodotRL.MultiProcess.Integration;
 
 /// <summary>
 /// INTEGRATION POINT (stage 3): the two routes the runtime builds (<c>LearnerRoute</c> around a <c>Learner</c>,

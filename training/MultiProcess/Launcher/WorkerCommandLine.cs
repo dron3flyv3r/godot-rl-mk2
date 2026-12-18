@@ -3,7 +3,7 @@ using Godot;
 using GodotRL.Bridge;
 using GodotRL.Distributed.Launch;
 
-namespace GodotRL.Training.MultiProcess.Launcher;
+namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>
 /// The command line of one worker process: engine arguments, the launcher scene, then a launch request in the worker mode

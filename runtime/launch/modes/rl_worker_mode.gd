@@ -6,7 +6,7 @@ extends RLLaunchMode
 ## worker arguments. Never started from a menu.
 
 
-## The mode's id, repeated by GodotRL.Training.MultiProcess.Launcher.WorkerLaunchMode.
+## The mode's id, repeated by GodotRL.MultiProcess.Launcher.WorkerLaunchMode.
 class Ids:
 	const WORKER := &"worker"
 

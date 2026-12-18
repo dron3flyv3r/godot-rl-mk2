@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>
 /// The scene's <c>RLArenaCopies</c> nodes (2D and 3D), found by what they offer rather than by class, and set to a copy

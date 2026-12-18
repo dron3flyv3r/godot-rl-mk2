@@ -1,7 +1,7 @@
 using System;
 using GodotRL.Distributed.Layout;
 
-namespace GodotRL.Training.MultiProcess.Integration;
+namespace GodotRL.MultiProcess.Integration;
 
 /// <summary>
 /// INTEGRATION POINT (stage 3): the layout source Auto uses, the calibrating one (cache first, measure when stale), built in

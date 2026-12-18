@@ -9,10 +9,10 @@ namespace GodotRL.Distributed.Calibration;
 /// <summary>
 /// The calibrated layouts of this machine, in a JSON file (<c>user://godot_rl/layouts.json</c> in a game), one entry per
 /// scene. An entry answers only for the exact <see cref="LayoutKey"/> it was measured for (scene, signature hash, cores,
-/// plugin version) and the same <see cref="UpdateBudget"/>: when any part changed it is stale, and <see cref="Find"/>
+/// plugin version) and the same <see cref="CalibrationBudget"/>: when any part changed it is stale, and <see cref="Find"/>
 /// returns nothing. A missing or unreadable file is an empty cache.
 /// </summary>
-public sealed class LayoutCache(string path, UpdateBudget budget) : ILayoutSource
+public sealed class LayoutCache(string path, CalibrationBudget budget) : ILayoutSource
 {
     const int Version = 1;
     const string Entries = "entries", Scene = "scene", Signature = "signature", Cores = "cores", Plugin = "plugin", Workers = "workers",
@@ -72,7 +72,7 @@ public sealed class LayoutCache(string path, UpdateBudget budget) : ILayoutSourc
     {
         var key = new LayoutKey(e.GetProperty(Scene).GetString()!, e.GetProperty(Signature).GetString()!, e.GetProperty(Cores).GetInt32(), e.GetProperty(Plugin).GetString()!);
         var budget = e.GetProperty(Budget);
-        var stored = new UpdateBudget(budget.GetProperty(StepsPerUpdate).GetInt32(), budget.GetProperty(Floor).GetInt32(), budget.GetProperty(AllowLarger).GetBoolean());
+        var stored = new CalibrationBudget(budget.GetProperty(StepsPerUpdate).GetInt32(), budget.GetProperty(Floor).GetInt32(), budget.GetProperty(AllowLarger).GetBoolean());
         var trials = new List<CalibrationTrial>();
         foreach (var trial in e.GetProperty(Trials).EnumerateArray())
             trials.Add(new CalibrationTrial(new WorkerLayout(trial.GetProperty(Workers).GetInt32(), trial.GetProperty(Copies).GetInt32()),
@@ -141,5 +141,5 @@ public sealed class LayoutCache(string path, UpdateBudget budget) : ILayoutSourc
         json.WriteEndObject();
     }
 
-    readonly record struct Entry(LayoutKey Key, UpdateBudget Budget, CalibrationOutcome Outcome);
+    readonly record struct Entry(LayoutKey Key, CalibrationBudget Budget, CalibrationOutcome Outcome);
 }

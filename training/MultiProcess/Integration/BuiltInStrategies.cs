@@ -1,7 +1,7 @@
 using System;
 using GodotRL.Distributed.Sync;
 
-namespace GodotRL.Training.MultiProcess.Integration;
+namespace GodotRL.MultiProcess.Integration;
 
 /// <summary>
 /// INTEGRATION POINT (stage 3): the core's two built-in sync strategies (<c>SynchronousRollouts</c>, <c>StreamedSteps</c>,

@@ -7,10 +7,10 @@ namespace GodotRL.Distributed.Calibration;
 /// and whether a larger update is allowed (<c>RLMultiProcess.allow_larger_updates</c>). Part of what a cached layout is
 /// valid for, since another budget can allow another layout.
 /// </summary>
-public readonly record struct UpdateBudget(int StepsPerUpdate, int FloorPerAgent, bool AllowLargerUpdates)
+public readonly record struct CalibrationBudget(int StepsPerUpdate, int FloorPerAgent, bool AllowLargerUpdates)
 {
     /// <summary>No bound: any layout is allowed.</summary>
-    public static UpdateBudget Unbounded => new(int.MaxValue, 0, true);
+    public static CalibrationBudget Unbounded => new(int.MaxValue, 0, true);
 
     /// <summary>
     /// Whether <paramref name="layout"/> keeps the update at Steps per update: its agents × the floor fit inside it, or larger

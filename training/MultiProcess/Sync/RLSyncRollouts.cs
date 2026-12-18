@@ -1,6 +1,6 @@
 using Godot;
 using GodotRL.Distributed.Sync;
-using GodotRL.Training.MultiProcess.Integration;
+using GodotRL.MultiProcess.Integration;
 
 namespace GodotRL;
 

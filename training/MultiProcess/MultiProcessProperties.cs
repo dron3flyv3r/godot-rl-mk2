@@ -1,7 +1,7 @@
 using Godot;
 using GodotRL.Discovery;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>The names the Inspector's Layout block reads from an <c>RLMultiProcess</c> node, which GDScript repeats.</summary>
 [GdMirror("res://addons/godot_rl/training/MultiProcess/inspector/rl_multi_process_inspector.gd", Member = "Properties")]

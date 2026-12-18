@@ -1,7 +1,7 @@
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Layout;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>
 /// What the node's Workers and Copies Per Worker settings say about the layout: each number fixed, or left to the layout

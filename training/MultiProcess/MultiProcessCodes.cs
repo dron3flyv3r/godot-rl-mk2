@@ -1,6 +1,6 @@
 using GodotRL.Diagnostics;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>Problems <c>RLMultiProcess</c> finds in its own settings and in the scene it spreads.</summary>
 public static class MultiProcessCodes

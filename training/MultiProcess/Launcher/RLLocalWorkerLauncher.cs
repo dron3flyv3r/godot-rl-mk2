@@ -1,6 +1,6 @@
 using Godot;
 using GodotRL.Distributed.Launch;
-using GodotRL.Training.MultiProcess.Launcher;
+using GodotRL.MultiProcess.Launcher;
 
 namespace GodotRL;
 

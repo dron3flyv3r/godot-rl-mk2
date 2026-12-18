@@ -14,7 +14,7 @@ const LAGGED := "Policy lag 1: workers collect the next rollout while the learne
 const PAUSES := "Preview During Update is Pause: the window freezes while an update runs."
 
 
-## The names of the node's properties, repeated by GodotRL.Training.MultiProcess.MultiProcessProperties.
+## The names of the node's properties, repeated by GodotRL.MultiProcess.MultiProcessProperties.
 class Properties:
 	const CLASS := &"RLMultiProcess"
 	const WORKERS := &"Workers"

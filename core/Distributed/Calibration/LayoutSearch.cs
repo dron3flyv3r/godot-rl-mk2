@@ -10,7 +10,7 @@ namespace GodotRL.Distributed.Calibration;
 /// cores minus one) while the speed rises by at least <see cref="CalibrationSettings.MinGain"/>, then doubles the copies
 /// per worker the same way. The first trial with more than one copy decides isolation: copies that leak end the copies
 /// search and keep one copy per worker. A layout whose agents × the step floor would raise the update past Steps per
-/// update is not chosen (<see cref="UpdateBudget.Allows"/>); the first such layout is measured once, so the outcome can
+/// update is not chosen (<see cref="CalibrationBudget.Allows"/>); the first such layout is measured once, so the outcome can
 /// say how much faster it would have been.
 /// </summary>
 public sealed class LayoutSearch

@@ -11,7 +11,7 @@ public sealed record CalibrationSettings
     public int MaxCopiesPerWorker { get; init; } = 16;
     /// <summary>A layout is kept when it is at least this much faster than the best so far (0.05 = 5%).</summary>
     public float MinGain { get; init; } = 0.05f;
-    public UpdateBudget Budget { get; init; } = UpdateBudget.Unbounded;
+    public CalibrationBudget Budget { get; init; } = CalibrationBudget.Unbounded;
     /// <summary>Time a trial's workers take steps before they are measured.</summary>
     public TimeSpan Warmup { get; init; } = TimeSpan.FromSeconds(1.5);
     /// <summary>Time a trial's workers are measured for.</summary>

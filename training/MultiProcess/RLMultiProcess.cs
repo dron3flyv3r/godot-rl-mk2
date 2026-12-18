@@ -7,9 +7,9 @@ using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Status;
 using GodotRL.Training;
-using GodotRL.Training.MultiProcess;
-using GodotRL.Training.MultiProcess.Integration;
-using GodotRL.Training.MultiProcess.Launcher;
+using GodotRL.MultiProcess;
+using GodotRL.MultiProcess.Integration;
+using GodotRL.MultiProcess.Launcher;
 
 namespace GodotRL;
 

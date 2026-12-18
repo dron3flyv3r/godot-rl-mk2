@@ -2,7 +2,7 @@ using System;
 using Godot;
 using GodotRL.Distributed.Status;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>
 /// Pauses the learner's scene while any session's update runs (sessions update independently; the scene resumes when the

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Status;
 
-namespace GodotRL.Training.MultiProcess;
+namespace GodotRL.MultiProcess;
 
 /// <summary>Turns changes in the workers' phases into "joined" and "lost" events, once each. Allocates only when an event happens.</summary>
 public sealed class WorkerWatch(Action<int> joined, Action<int, string> lost)

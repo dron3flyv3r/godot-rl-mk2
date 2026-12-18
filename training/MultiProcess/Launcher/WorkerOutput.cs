@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using GodotRL.Distributed.Launch;
 
-namespace GodotRL.Training.MultiProcess.Launcher;
+namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>
 /// The lines the workers print, forwarded to one writer as <c>worker n: …</c> (the learner's own output reaches the editor's

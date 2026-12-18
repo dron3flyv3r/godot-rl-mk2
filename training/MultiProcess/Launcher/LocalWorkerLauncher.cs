@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using GodotRL.Distributed.Launch;
 
-namespace GodotRL.Training.MultiProcess.Launcher;
+namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>
 /// Starts workers as headless Godot processes of this machine. It cannot start workers that render (no sensor needs one

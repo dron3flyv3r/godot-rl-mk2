@@ -4,10 +4,6 @@ Training collects experience by playing your game, and playing your game takes t
 a training run is spent waiting for the game. In this chapter you spread a run over the cores of your machine: you add
 one node, let GodotRL measure how to use the cores, start the run, and read how every part of it is doing.
 
-A **process** is one running copy of Godot. A normal run is one process. A run with more cores uses a **learner**, the
-process that learns and shows the game, and **workers**, headless processes that only run the game and send what happened
-to the learner. The learner then improves the policy and sends it back. Each round of that is one **update**.
-
 ## What you'll build
 
 You train the coin chase from [Getting started](01-getting-started.md) on more cores. The game scene is the coin chase
@@ -22,7 +18,7 @@ HeavyCoinChase (the coin chase)   Training (RLAcademy)
 ├── Field, Coin, Player           ├── Arenas (RLArenaCopies)
 │   └── Agent (RLAgent2D)         ├── Camera (Camera2D)
 └── GameLoad (Node)               ├── StopAtReward (RLStopAtReward)
-                                  ├── Workers (RLMultiProcess)
+                                  ├── MultiProcess (RLMultiProcess)
                                   ├── Evaluation (RLEvaluation)
                                   └── WorkerLog (Node)
 ```
@@ -38,6 +34,10 @@ You need the coin chase and its training scene from [Getting started](01-getting
 ## Steps
 
 ### 1. Find out whether more cores help
+
+A **process** is one running copy of Godot. A normal run is one process. A run with more cores uses a **learner**, the
+process that learns and shows the game, and **workers**, headless processes that only run the game and send what happened
+to the learner. The learner then improves the policy and sends it back. Each round of that is one **update**.
 
 More cores help when the game itself is what takes the time: physics, scripts, many bodies. Every worker runs its own
 copy of the game on its own core, so a heavy game runs several times at once. They do not help when:
@@ -79,7 +79,7 @@ next step.
 ### 2. Add the RLMultiProcess node
 
 1. Select the **Training** node (the Academy), and choose **Add Child Node**.
-2. Pick **RLMultiProcess** and name it `Workers`.
+2. Pick **RLMultiProcess** and name it `MultiProcess`.
 
 The node sits next to **StopAtReward**: it is one of the Academy's modules. Without it a run is one process, as before.
 Its settings, as the Inspector shows them (the Inspector may cut the long labels):
@@ -91,35 +91,38 @@ Its settings, as the Inspector shows them (the Inspector may cut the long labels
 | **Workers** | Auto | **Auto**: measuring picks how many workers (step 3). **Fixed**: you set the number. |
 | **Worker Count** | 4 | The number of workers of a **Fixed** run. 1 or more. Shown only when **Workers** is **Fixed**. |
 | **Copies Per Worker** | Auto | **Auto**: measuring picks how many copies of the game each worker runs. **Fixed**: you set it. Ignored without an **RLArenaCopies**. |
-| **Copy Count** | 1 | The copies of each worker of a **Fixed** run. It replaces the **Copies** of the **RLArenaCopies** in the workers. |
+| **Copy Count** | 1 | The copies of each worker of a **Fixed** run. It replaces the **Copies** of the **RLArenaCopies** in the workers. Shown only when **Copies Per Worker** is **Fixed**. |
 | **Sync** | empty | How the learner takes the workers' steps. Empty chooses for you: rounds that every worker finishes before the update (PPO, A2C), or a stream of steps (SAC). Step 7 uses it. |
 | **Restarts** | 3 | How often a worker that stops is started again before it is given up (step 8). |
-| **Preview During Update** | KeepRunning | What the learner's window does while an update runs (step 5). |
+| **Preview During Update** | Keep Running | What the learner's window does while an update runs (step 5). |
 | **Allow Larger Updates** | off | Lets **Auto** pick a layout that makes each update bigger than **Steps Per Update** (step 5). |
 
 Under **Advanced**, **Transport** and **Launcher** say how the learner and the workers talk and how workers start. The
 defaults use this machine only. Like every Academy module, the node also has a **Behaviors** list: empty means all
 behaviors.
 
-The **Layout** block under the settings says what the next run will use. Before any run it says "Auto workers × Auto
+The **Layout** block under the settings says what the last measurement picked. Before any run it says "Auto workers × Auto
 copies" and that **Auto** is measured by the first run. After a run it says what was measured, for example "16 workers × 2
-copies. Measured today 17:36 · 13.5× one process."
+copies. Measured today 17:36 · 13.5× one process." It does not follow every change: after you change the network,
+**Steps Per Update**, the step floor or the plugin version, it still shows the old layout while the next run measures
+again.
 
 The **WorkerLog** node of the example has a short script that prints a line when the node reports a worker. It is the
 only code of this chapter:
 
 <!-- snippet: more_cores.worker_log -->
 ```gdscript
-@export var workers: RLMultiProcess
+@export var multi_process: RLMultiProcess
 
 
 func _ready() -> void:
-	workers.WorkerJoined.connect(func(id: int) -> void: print("worker %d is in" % id))
-	workers.WorkerLost.connect(func(id: int, reason: String) -> void: print("worker %d was lost: %s" % [id, reason]))
+	multi_process.WorkerJoined.connect(func(id: int) -> void: print("worker %d is in" % id))
+	multi_process.WorkerLost.connect(func(id: int, reason: String) -> void: print("worker %d was lost: %s" % [id, reason]))
 ```
 <!-- /snippet -->
 
-Its **Workers** property is the node to listen to: pick the `Workers` node there in the Inspector. `WorkerJoined` fires when a worker connects or is started again, and `WorkerLost` when one is lost, with the reason.
+Its **Multi Process** property is the node to listen to: pick the `MultiProcess` node there in the Inspector.
+`WorkerJoined` fires when a worker connects or is started again, and `WorkerLost` when one is lost, with the reason.
 Step 8 shows when that happens. The script is optional: the node works without it.
 
 ### 3. Let Auto choose, or fix the layout
@@ -131,6 +134,10 @@ Worker** on **Auto**, GodotRL measures it. This is called **calibration**.
    copies, then fewer workers with more copies each. Each trial measures for about a second and reports its steps per second.
 2. The layout with the most steps per second wins. The trials never go past one worker fewer than the machine has cores.
 3. Training starts with that layout.
+
+Before it measures a layout with several copies, GodotRL plays scripted actions in one copy and checks that the other
+copies do not react. When copies affect each other, **Auto** never picks that layout. A healthy run says "Copies checked:
+they do not affect each other." in the **Workers** section of the **Live** page.
 
 Calibration takes about 20 to 30 seconds on the 28-core machine. In the example, the first run took about 30 seconds in
 all: about 25 for measuring and 5 to train. The **Live** page shows the trials while they run, and the last column says
@@ -149,7 +156,9 @@ layout is measured again when:
   (step 4). It measures again at the next run, and the switch goes back off.
 
 Two runs of the same scene can pick different layouts when two layouts are close in speed. In the example one run chose
-27 workers with 1 copy and another 16 workers with 2 copies.
+27 workers with 1 copy and another 16 workers with 2 copies. To repeat a run, press **Fix this layout** under the
+**Layout** block (it shows after a measured run): it keeps the layout that was measured, so later runs use it and never
+measure again.
 
 To hold a number yourself, set **Workers** to **Fixed** and **Worker Count** to the number, and the same for copies. A
 number you fix is held; calibration measures only the rest, and when you fix both it does not run at all. The **Live**
@@ -196,19 +205,22 @@ Open the **Live** page. A run with workers has a **Workers** section above **Alg
 
 From top to bottom:
 
-- **The layout**: "16 workers × 2 copies · 32 agents". Every copy of the game holds one agent. **Recalibrate** is the
+- **The layout**: "16 workers × 2 copies · 32 agents". In the example, every copy of the game holds one agent. **Recalibrate** is the
   same switch as in the Inspector, for the next run. The run that goes now keeps its layout.
 - **The origin**: "Auto · calibrated today 17:36 · synchronous". **Auto**, **Partly auto** (one number was fixed) or
   **Fixed**, when the layout was measured, and **synchronous** or **streaming** for the **Sync** setting.
+- **The update line**, only while the learner updates: "Updating to v26 · 2 s".
 - **The step floor note**, when it shows (below).
 - **One row per worker**: its number, its copies, its state, its steps per second and its **Policy**. The policy is a
   version: it grows by one with every update, so `v26` means the worker plays the policy after 26 updates. **Restarts**
   counts how often the worker was started again. The states are **Starting**, **Collecting**, **Sent · waiting** (it
-  finished its share and waits for the learner), **Streaming**, **Evaluating** (step 6), **Restarting**, **Gave up** and
+  finished its share and waits for the learner), **Waiting for v26** (the same, while the learner updates to that
+  version), **Streaming**, **Evaluating** (step 6), **Restarting**, **Gave up** and
   **Stopped**. After eight rows it says "… 8 more".
-- **The round**: "Round 10: 3 of 8 fragments in · learner idle" while workers send their shares, and "Updating to v26 ·
-  2 s" while the learner updates.
-- **Notes** and **Show Output** appear when something went wrong (step 8).
+- **The round**: "Round 10: 3 of 8 fragments in · learner idle" while workers send their shares (a **fragment** is one
+  worker's share of a round). While the learner updates, the update line above replaces it.
+- **Notes**: the copy check sentence of step 3, and what went wrong in a run that has trouble (step 8). **Show Output**
+  appears with the trouble.
 
 The workers wait for each other: a round ends when every worker has sent its share. A run is as fast as its slowest worker
 and its learner.
@@ -243,7 +255,7 @@ agents at most. 16 workers would run 1.1× faster." When you see this note:
 
 While the learner updates, its game window has nothing new to show. **Preview During Update** says what the window does:
 
-- **KeepRunning** (the default): the preview goes on playing with the policy from before the update.
+- **Keep Running** (the default): the preview goes on playing with the policy from before the update.
 - **Pause**: the window freezes while the update runs, and the round line says "preview paused".
 
 It does nothing without a window (**Train headless**).
@@ -262,15 +274,21 @@ under the Academy and name it `Evaluation`:
 | **Max Episode Steps** | 0 | 200 | Ends an episode that has lasted this many decisions. 0 is no cap. |
 | **Time Limit** | 0 | 0 | The seconds one process may spend on its share. 0 is no limit. |
 
-With workers the episodes are split among them, and the **Workers** section shows **Evaluating** while they play. The
-evaluation happens between two updates, so it delays that round a little.
+With workers the episodes are split among them, and the **Workers** section shows **Evaluating** while they play.
+
+An evaluation costs time. It happens between two updates, but it first waits for the training episodes that are running
+to end, and every worker waits for it. Each evaluation therefore costs about two episodes of time. A larger **Every**
+keeps the cost down: in the `crate_push_3d` sample, evaluating every 10 updates took 35 to 40 percent of the run's time,
+and every 20 updates keeps it small.
 
 An evaluation waits for its episodes to end. An agent that can play forever, for example a policy that stands still with no
 **Max Steps**, would stall it: set **Max Episode Steps** then. The coin chase ends every episode after 100 decisions, so
 the cap never fires here. A **Time Limit** also ends the wait, but it makes the result depend on how fast the machine is
 (step 7).
 
-The evaluation's reward is measured another way than the training reward, so a goal can sit nearer or further away.
+The evaluation's reward is measured another way than the training reward, so a goal can sit nearer or further away. The
+**Live** reward chart, the log line of each update and the run bar show the evaluation reward next to the training
+reward, so you see both numbers the goal compares.
 In the example the training episodes showed about 1.45 while the evaluations stayed near 1.26 at best, so the example's
 **StopAtReward** is 1.2 and not the 1.3 of chapter 1.
 
@@ -282,7 +300,7 @@ files.
 
 A run does not repeat when:
 
-- **Workers** or **Copies Per Worker** is **Auto**, because another calibration can pick another layout. Fix the layout
+- **Workers** or **Copies Per Worker** is **Auto**, because another calibration can pick another layout. Press **Fix this layout**
   after one measured run.
 - the evaluation has a **Time Limit**, because it ends at a time that depends on the machine.
 - **Sync** is a stream (**RLStreamSteps**), because the order in which steps arrive decides the result.
@@ -322,7 +340,7 @@ output when the learner went away; a worker never trains alone.
 ## What you see
 
 - The scene check suggests workers for the weighty game, and stays quiet when the scene has the node.
-- The **Workers** node's **Layout** block says what was measured, and **Recalibrate** measures again.
+- The **MultiProcess** node's **Layout** block says what was measured, and **Recalibrate** measures again.
 - The first run measures for about 25 seconds, and the next ones start at once.
 - The **Live** page has a **Workers** section with the layout, a row for each worker, the round, and a note when the step
   floor held **Auto** back.
@@ -331,8 +349,8 @@ output when the learner went away; a worker never trains alone.
 
 ## Next
 
-- [Troubleshooting](11-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
 - [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
+- [Troubleshooting](11-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
 - [Watching training](08-watching-training.md): the rest of the **Live** page and the **Runs** page.
 - [Multiple processes](../research/07-multiple-processes.md) in the research guide: how a run is split, modules on
   workers, your own sync strategy and worker launcher, and driving a learner and its workers from C#.

@@ -175,6 +175,8 @@ a time, train again and compare the charts ([Watching training](08-watching-trai
 | Inspector label | Default | What it does |
 | --- | --- | --- |
 | **Steps Per Update** | 2048 | How many steps all the agents together collect before one learning update. With 16 copies, 2048 steps are 128 per agent. A smaller number updates more often, from less data each time. |
+| **Step Floor** | Auto | The fewest steps every agent gives one update: **Auto**, **Off** or **Fixed** (below). |
+| **Min Steps Per Agent** | 64 | The floor of a **Fixed** step floor. Shown only when **Step Floor** is **Fixed**. |
 | **Batch Size** | 64 | How many steps one small learning pass reads. |
 | **Epochs** | 10 | How many times one update reads the same collected steps. More squeezes more out of the data, but can fit it too tightly. |
 
@@ -193,6 +195,23 @@ used only by networks with memory.
 
 Two settings sit above the groups. **Normalize Observations** (on) rescales each observation by what it has seen so
 far, and the model remembers the scaling. **Observation Clip** (10) caps the rescaled values.
+
+**The step floor.** One agent's steps run in a line, and a very short line teaches little: its end is judged by a guess of
+the reward still to come, not by real rewards. With few agents this never matters, because each gives many steps. With
+many agents each would give only a few, so PPO and A2C also ask for a minimum per agent, the **step floor**:
+
+- **Auto** (the default) takes the algorithm's own floor. For PPO it is `ceil(3 / (1 − Gamma × Lambda))`, kept between
+  8 and 256: 51 steps at the defaults, about three times how far one advantage looks ahead. A2C's is 5.
+- **Off** has no floor: **Steps Per Update** is always the size of an update.
+- **Fixed** uses **Min Steps Per Agent**.
+
+An update uses the larger of **Steps Per Update** and the number of agents times the floor. At the defaults that is 2,048
+steps up to 40 agents (2,048 ÷ 51); 96 agents give 4,896. The **Algorithm** section of the **Live** page shows it: **Steps
+per update** is your number, **Steps per agent** is what each agent gave (`85 · floor 51 (auto)`), and **Used per update**
+appears only while the floor made the update bigger, with a note that says how. To keep your own number, raise **Steps Per
+Update**, use fewer copies, or set **Step Floor** to **Off** or **Fixed**. SAC has no floor. The same note is the
+`training.floor_raises_update` message of [Troubleshooting](11-troubleshooting.md#training), and
+[Training on more cores](09-training-on-more-cores.md#the-step-floor) shows what the floor does to the layouts it can pick.
 
 On the coin chase, 1024 steps per update reached the reward goal in about 9,000 steps. The 2048 of chapter 1 needed
 about 12,000. Your game will differ.

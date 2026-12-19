@@ -258,8 +258,8 @@ The built-in to copy is the smallest one that does the same job.
 | a sync strategy | a `SyncStrategy` subclass; an `RLSyncStrategy` leaf for the Inspector | `SyncStrategy.Choose`; the resource's create menu | `SynchronousRollouts`, `RLSyncRollouts` | [7](07-multiple-processes.md) |
 | a worker launcher | an `IWorkerLauncher` and its `IWorkerProcess`; an `RLWorkerLauncher` leaf | `LearnerOptions.Launcher`; the resource's create menu | `LocalWorkerLauncher`, `RLLocalWorkerLauncher` | [7](07-multiple-processes.md) |
 | a transport | an `ITransport`, `IChannelListener` and `IMessageChannel`; an `RLTransport` leaf | the resource's create menu | `TcpTransport`, `RLTcpTransport` | this table |
-| a layout source | an `ILayoutSource`, given to a `LearnerRoute` (plain C# only) | the learner's route | `ChosenLayouts` | [7](07-multiple-processes.md#calibration) |
-| an evaluation runner | an `IEvaluationRunner`, made by an `EvaluationPlan.Runner` | `RunSetup.Evaluation` | `EvaluationOnWorkers` | [7](07-multiple-processes.md#evaluation) |
+| a layout source | an `ILayoutSource`, given to a `LearnerRoute` (plain C# only) | the learner's route | `ChosenLayouts` | [7](multiple-processes-reference.md#calibration) |
+| an evaluation runner | an `IEvaluationRunner`, made by an `EvaluationPlan.Runner` | `RunSetup.Evaluation` | `EvaluationOnWorkers` | [7](multiple-processes-reference.md#evaluation) |
 | a curriculum distribution | a `ParamDistributionKind` with its param (C#) and an `RLParamValue` script | `Catalog<ParamDistributionKind>` | range | this table |
 | a GDScript kernel | an `RLLayerKernel`, `RLRecurrentKernel` or `RLHeadKernel` script whose `id()` is the C# id | its `class_name` | the built-in kernels in `runtime/inference/` | [8](08-models-and-inference.md) |
 | an editor page, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLLivePage`, `RLTrainEntry`, `RLGenerateCodeAction` | [9](09-extending-the-editor.md) |

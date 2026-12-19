@@ -357,6 +357,7 @@ agents draw only the distances of the staircase, and the run ends at the goal.
 
 ## Next
 
+- [7. Multiple processes](07-multiple-processes.md): run a module on workers and train on more cores.
 - [8. Models and inference](08-models-and-inference.md): read and play the model the run wrote.
 - [9. Extending the editor](09-extending-the-editor.md): show the plateau section in the editor.
 - [5. The training loop](05-training-loop.md): the callback underneath the module.

@@ -38,7 +38,7 @@ outside tools are needed.
 5. Build the C# project with the **Build** button (the hammer at the top right of the editor).
 
 A game that only plays a trained model needs no .NET, also on the web.
-[Shipping a model](docs/gamedev/09-shipping-a-model.md#7-ship-to-any-platform-including-the-web) shows which parts to copy.
+[Shipping a model](docs/gamedev/10-shipping-a-model.md#7-ship-to-any-platform-including-the-web) shows which parts to copy.
 
 ## Learn
 

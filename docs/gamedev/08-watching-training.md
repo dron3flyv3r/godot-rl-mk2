@@ -75,7 +75,7 @@ From top to bottom:
   **Diagnostics**: the warnings the run raised.
 
 A healthy run shows a rising **Episode reward** and **Success rate**, and a **Failure rate** that falls. When the reward
-stays flat for a long time, see [Troubleshooting](10-troubleshooting.md).
+stays flat for a long time, see [Troubleshooting](11-troubleshooting.md).
 
 ### 3. Add a chart of your own
 
@@ -125,12 +125,12 @@ Hover over a chart to read its values.
 
 Its buttons:
 
-- **Export…** copies a model into your project ([Shipping a model](09-shipping-a-model.md)).
+- **Export…** copies a model into your project ([Shipping a model](10-shipping-a-model.md)).
 - **Use Model…** does the same and sets a behavior to play it.
 - **Resume** continues the run from its checkpoint. It needs a checkpoint and no other game running.
 - The **…** menu has **Show in file manager** and **Delete run…**.
 
-The **Models** page lists the models of your project and of your runs. [Shipping a model](09-shipping-a-model.md)
+The **Models** page lists the models of your project and of your runs. [Shipping a model](10-shipping-a-model.md)
 covers it.
 
 ### 5. Debug one agent in the Agent dock
@@ -184,6 +184,7 @@ The dock works for any game the editor plays or launches: your game with a train
 
 ## Next
 
-- [Shipping a model](09-shipping-a-model.md): export a model from the **Runs** page.
+- [Training on more cores](09-training-on-more-cores.md): the **Workers** section of the **Live** page.
+- [Shipping a model](10-shipping-a-model.md): export a model from the **Runs** page.
 - [Curriculum](07-curriculum.md): the dashed lines on the charts are lesson changes.
-- [Troubleshooting](10-troubleshooting.md): what a flat or noisy chart means.
+- [Troubleshooting](11-troubleshooting.md): what a flat or noisy chart means.

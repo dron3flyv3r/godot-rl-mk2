@@ -203,7 +203,7 @@ Set the behavior's **Mode** to **Heuristic** and run `runner.tscn`. The arrow ke
 A trained model remembers every action by its name, its kind and its size. An agent plays a model only when its fields
 match: the same names, the same kinds, the same sizes. If you rename `gait` or add a field, the model is refused
 (`binding.missing_branch`, `binding.branch_count`, `binding.branch_kind`) and you train again. A continuous range that
-changed only plays rescaled, with a warning (`binding.range_rescaled`). [Troubleshooting](10-troubleshooting.md#binding)
+changed only plays rescaled, with a warning (`binding.range_rescaled`). [Troubleshooting](11-troubleshooting.md#binding)
 explains each of these codes.
 
 ## What you see

@@ -95,7 +95,7 @@ var result = TrainingLoop.Evaluate(new CueEnv(count: 8), new PolicyDecider(polic
 ### 3. Play a model in GDScript
 
 The GDScript runtime is what runs in a build that has no .NET, such as a web export ([Shipping a
-model](../gamedev/09-shipping-a-model.md) shows the game's side). It reads the same file. It is
+model](../gamedev/10-shipping-a-model.md) shows the game's side). It reads the same file. It is
 written in GDScript with no native code, so it runs wherever Godot runs. Three classes make it:
 
 - `RLModel`: the file. `RLModel.load_file(path, problems)` returns `null` and fills `problems` (an array of

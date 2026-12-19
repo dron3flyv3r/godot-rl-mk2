@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Godot;
 using GodotRL.Actions;
 using GodotRL.Bridge;
 using GodotRL.Curriculum;
@@ -20,8 +19,7 @@ namespace GodotRL.Academy;
 /// steps, so the preview can never change the run). It exports again after each update, on the main thread and never
 /// while an update runs: during an update the agents keep acting with the weights before it. Before the first export
 /// their actions are zero. While the scene is paused for an update (<c>RLMultiProcess</c> Preview During Update = Pause)
-/// the agents skip deciding: nothing moves, so there is nothing to compute, and they carry on from where they were when
-/// the scene resumes.
+/// the stepper holds the agents, so they ask for no decision and carry on from where they were when the scene resumes.
 /// </summary>
 internal sealed class PreviewSink : IAgentSink
 {
@@ -65,11 +63,6 @@ internal sealed class PreviewSink : IAgentSink
 
     public void Decide(DecisionRows rows)
     {
-        if (_session.IsUpdating && SceneIsPaused())
-        {
-            rows.Actions.Clear();
-            return;
-        }
         Refresh();
         if (_decider is null)
         {
@@ -91,8 +84,6 @@ internal sealed class PreviewSink : IAgentSink
         _decider.Decide(_batch);
         table.Column(Std.Columns.Action).CopyTo(rows.Actions);
     }
-
-    static bool SceneIsPaused() => Engine.GetMainLoop() is SceneTree { Paused: true };
 
     /// <summary>A new export when the trainer holds a version the preview has not loaded and no update is running.</summary>
     void Refresh()

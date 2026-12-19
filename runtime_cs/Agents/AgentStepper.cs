@@ -117,7 +117,16 @@ internal sealed partial class AgentStepper : Node
             if (_claims[agent].State.Sink == sink) into.Add(agent);
     }
 
-    public override void _PhysicsProcess(double delta) => Tick();
+    /// <summary>
+    /// One tick, or none while the tree is paused: a stepper runs in a paused tree only when its Academy keeps polling (a
+    /// learner's preview paused for an update), and the scene is frozen then, so its agents are held where they are (no
+    /// step, no decision, no episode end) and carry on when it resumes. <see cref="Ticked"/> still fires.
+    /// </summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (GetTree().Paused) Ticked?.Invoke();
+        else Tick();
+    }
 
     /// <summary>One tick for every agent of every group.</summary>
     public void Tick()

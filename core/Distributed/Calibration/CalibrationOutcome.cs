@@ -8,7 +8,7 @@ namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
 /// What a calibration decided: the layout, its speed-up against one process, the trials behind it, and the floor cap
-/// (when the update size stopped the search, the workers of the next layout up and the speed-up it would have given), and
+/// (when the update size stopped the search, the next layout up and the speed-up it would have given), and
 /// what the copy-isolation check found (<see cref="Isolation"/>). <see cref="Failure"/> is set when not even one process
 /// could be measured; the layout is then one process (<c>1 × 1</c>).
 /// </summary>
@@ -16,8 +16,8 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
     int? CappedAtWorkers, float UncappedSpeedup, IsolationVerdict Isolation, DateTimeOffset CalibratedAt, string? Failure = null)
 {
     public bool Succeeded => Failure is null;
-    /// <summary>With the cap: the workers of the layout the cap stopped (the one <see cref="UncappedSpeedup"/> was measured with).</summary>
-    public int? NextWorkers { get; init; }
+    /// <summary>With the cap: the layout the cap stopped (the one <see cref="UncappedSpeedup"/> was measured with).</summary>
+    public WorkerLayout? NextLayout { get; init; }
 
     /// <summary>The copies of one worker reach each other, so the layout keeps one copy per worker.</summary>
     public bool CopiesLeak => Isolation.Leaks;
@@ -56,7 +56,7 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
         status.Speedup = Speedup;
         status.CappedAtWorkers = CappedAtWorkers;
         status.UncappedSpeedup = CappedAtWorkers is null ? 0f : UncappedSpeedup;
-        status.NextWorkers = CappedAtWorkers is null ? null : NextWorkers;
+        status.NextLayout = CappedAtWorkers is null ? null : NextLayout;
         status.Isolation = Isolation;
         status.Calibration = null;
     }

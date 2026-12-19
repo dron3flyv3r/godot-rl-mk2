@@ -85,7 +85,7 @@ public sealed class LayoutSearch
         var isolation = _leak ?? (_best.CopiesPerWorker > 1 ? _bestIsolation : IsolationVerdict.Unchecked);
         return new CalibrationOutcome(_best, speedup, _agentsPerCopy, _trials, capped ? _best.Workers : null, capped ? _uncappedSpeedup : 0f, isolation, at)
         {
-            NextWorkers = capped ? _blocked!.Value.Workers : null,
+            NextLayout = capped ? _blocked : null,
         };
     }
 

@@ -2,10 +2,12 @@
 class_name RLMultiProcessInspector
 extends RLInspectorSection
 ## Under an RLMultiProcess node's own settings: the Layout block, which says what the layout will be and what an empty Sync
-## means. Auto is measured by the first run and remembered per machine; a Fixed number is shown as set.
+## means. Auto is measured by the first run and remembered per machine; a Fixed number is shown as set. Under it,
+## Recalibrate, and Fix this layout once a layout was measured: it writes that layout into the node as Fixed numbers.
 
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
+const SceneLayout := preload("res://addons/godot_rl/editor/launcher/scene_layout.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
@@ -38,12 +40,17 @@ func handles(object: Object) -> bool:
 
 
 func parse_end(object: Object, sink: InspectorSink) -> void:
+	var measured := SceneLayout.measured(_scene_of(object), object)
 	var box := InfoBox.new(TITLE)
-	box.set_lines(lines_of(object))
+	box.set_lines(lines_of(object, measured))
 	var column := VBoxContainer.new()
 	column.add_child(box)
 	if context != null and _is_measured(object):
-		column.add_child(_recalibrate_button())
+		var buttons := HBoxContainer.new()
+		buttons.add_child(_recalibrate_button())
+		if measured != null:
+			buttons.add_child(_fix_button(object, measured))
+		column.add_child(buttons)
 	sink.add_control(column)
 
 
@@ -63,18 +70,25 @@ func _recalibrate_button() -> Button:
 	return button
 
 
+## Fix this layout: writes the measured layout into `node` (undoable).
+func _fix_button(node: Object, measured: LayoutCache.Entry) -> Button:
+	var button := Button.new()
+	button.text = MultiProcessNode.FIX_LAYOUT
+	button.tooltip_text = MultiProcessNode.FIX_LAYOUT_HINT
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(func() -> void: MultiProcessNode.fix_layout(context, node, measured.workers, measured.copies))
+	return button
+
+
 ## Whether a number of the layout is left to Auto, so a measurement decides it.
 func _is_measured(node: Object) -> bool:
 	return node.get(Properties.WORKERS) != LayoutChoice.FIXED or node.get(Properties.COPIES_PER_WORKER) != LayoutChoice.FIXED
 
 
-## The block's lines for `node`, from its settings.
-func lines_of(node: Object) -> Array[InfoBox.Line]:
-	var lines: Array[InfoBox.Line] = [InfoBox.Line.of(_layout_text(node), InfoBox.Tone.DIM)]
-	var workers_fixed: bool = node.get(Properties.WORKERS) == LayoutChoice.FIXED
-	var copies_fixed: bool = node.get(Properties.COPIES_PER_WORKER) == LayoutChoice.FIXED
-	if not (workers_fixed and copies_fixed):
-		var measured := LayoutCache.find(_scene_of(node), MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
+## The block's lines for `node`, from its settings and the layout this machine measured for them (`measured`, or null).
+func lines_of(node: Object, measured: LayoutCache.Entry = null) -> Array[InfoBox.Line]:
+	var lines: Array[InfoBox.Line] = [InfoBox.Line.of(_layout_text(node, measured), InfoBox.Tone.DIM)]
+	if _is_measured(node):
 		lines.append(InfoBox.Line.of(AUTO_LAYOUT if measured == null else measured.measured_text(), InfoBox.Tone.DIM))
 	var sync: Object = node.get(Properties.SYNC)
 	if sync == null:
@@ -92,8 +106,7 @@ func _scene_of(node: Object) -> String:
 	return tree.edited_scene_root.scene_file_path if tree != null and tree.edited_scene_root != null else ""
 
 
-func _layout_text(node: Object) -> String:
-	var measured := LayoutCache.find(_scene_of(node), MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
+func _layout_text(node: Object, measured: LayoutCache.Entry) -> String:
 	var workers := _amount(node, Properties.WORKERS, Properties.WORKER_COUNT)
 	var copies := _amount(node, Properties.COPIES_PER_WORKER, Properties.COPY_COUNT)
 	if measured != null:

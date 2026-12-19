@@ -1,7 +1,8 @@
 @tool
 extends VBoxContainer
 ## The middle of the Runs page: a bar (the behavior compared, how many runs are shown, Steps / Time, smoothing, the zoom
-## hint), the large Episode reward chart with a marker at every lesson change, and a grid of smaller charts, one for each
+## hint), the large Episode reward chart with a marker at every lesson change and, dotted beside each run's line, its
+## evaluation reward once the run evaluated (the reading a goal checks then), and a grid of smaller charts, one for each
 ## other metric any shown run has written (found in the metrics files, in the order of their groups: no chart is
 ## listed anywhere). Every chart shares the axis, the smoothing and the zoom. Preloaded, no class_name.
 
@@ -26,13 +27,16 @@ const SLIDER_WIDTH_LINES := 7.0
 const SMALL_CHART_COLUMNS := 2
 const ZOOM_HINT := "Drag to zoom · double-click resets"
 const BIG_HINT := "mean per episode, smoothed · dashed = lesson change"
+const BIG_HINT_EVALUATED := "mean per episode, smoothed · dotted = evaluation · dashed = lesson change"
+## A companion line's label after its run's name: "run_3 · evaluation".
+const COMPANION_LABEL := "%s · evaluation"
 
 var behavior_label := Label.new()
 var count_label := Label.new()
 var axis_choice := SegmentedControl.new()
 var smoothing_slider := HSlider.new()
 var smoothing_label := Label.new()
-var big := ChartCard.new(RLStd.Metrics.EPISODE_REWARD, "Episode reward", BIG_HINT)
+var big := ChartCard.new(RLStd.Metrics.EPISODE_REWARD, "Episode reward", BIG_HINT, RLStd.Metrics.EVAL_REWARD)
 ## Metric name -> the small chart of that metric.
 var cards := {}
 var grid := GridContainer.new()
@@ -66,7 +70,7 @@ func refresh() -> void:
 	var found := {}
 	for entry in shown:
 		for series in _series_of(entry):
-			if series.metric.name != RLStd.Metrics.EPISODE_REWARD:
+			if not big.charts(series.metric.name):
 				found[series.metric.name] = series.metric
 	var added := false
 	for metric_name in found:
@@ -91,7 +95,7 @@ func all_cards() -> Array[ChartCard]:
 
 
 func card_for(metric_name: StringName) -> ChartCard:
-	return big if metric_name == RLStd.Metrics.EPISODE_REWARD else cards.get(metric_name)
+	return big if big.charts(metric_name) else cards.get(metric_name)
 
 
 func _build_bar() -> Control:
@@ -172,12 +176,24 @@ func _adopt(card: ChartCard) -> void:
 	card.chart.view_changed.connect(_on_view_changed.bind(card))
 
 
+## The card's lines: one per shown run with its metric, then one dotted per shown run with its companion metric (after
+## them all, so a run's line keeps its index).
 func _update_card(card: ChartCard, shown: Array[RunEntry]) -> void:
 	var next: Array[ChartSeries] = []
 	for entry in shown:
 		var data := _data_of(entry, card.metric_name)
 		if data != null:
 			next.append(ChartSeries.of(entry.name(), RLTheme.run(self, entry.color_index), data))
+	var companions := 0
+	if not card.companion_name.is_empty():
+		for entry in shown:
+			var data := _data_of(entry, card.companion_name)
+			if data != null:
+				next.append(ChartSeries.of(COMPANION_LABEL % entry.name(), RLTheme.run(self, entry.color_index), data,
+						ChartSeries.Line.DOTTED))
+				companions += 1
+	if card == big:
+		card.header.hint = BIG_HINT_EVALUATED if companions > 0 else BIG_HINT
 	if _same_lines(card.series, next):
 		card.data_changed()
 	else:
@@ -189,7 +205,8 @@ static func _same_lines(current: Array[ChartSeries], next: Array[ChartSeries]) -
 	if current.size() != next.size():
 		return false
 	for i in current.size():
-		if current[i].data != next[i].data or current[i].color != next[i].color or current[i].label != next[i].label:
+		if current[i].data != next[i].data or current[i].color != next[i].color or current[i].label != next[i].label \
+				or current[i].line != next[i].line:
 			return false
 	return true
 

@@ -9,7 +9,7 @@ namespace GodotRL;
 
 /// <summary>
 /// <see cref="ShownWhenAttribute"/> on a hand-written node or resource (a generated config leaf emits its own rule): its
-/// <c>_ValidateProperty</c> calls <see cref="Apply"/>, which hides each export while the setting it is shown for holds
+/// <c>_ValidateProperty</c> calls <see cref="Apply"/> (every <c>RLAcademyModule</c> does in its base), which hides each export while the setting it is shown for holds
 /// another value, and the setting's setter calls <see cref="ConfigLeaves.RefreshInspector"/>. The rules of a type are read
 /// once, by reflection, and kept; an attribute that names no bool or enum property of the type, or a value of another type,
 /// throws at that first read.

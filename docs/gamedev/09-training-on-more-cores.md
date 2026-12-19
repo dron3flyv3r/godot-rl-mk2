@@ -94,7 +94,7 @@ Its settings, as the Inspector shows them (the Inspector may cut the long labels
 | **Copy Count** | 1 | The copies of each worker of a **Fixed** run. It replaces the **Copies** of the **RLArenaCopies** in the workers. |
 | **Sync** | empty | How the learner takes the workers' steps. Empty chooses for you: rounds that every worker finishes before the update (PPO, A2C), or a stream of steps (SAC). Step 7 uses it. |
 | **Restarts** | 3 | How often a worker that stops is started again before it is given up (step 8). |
-| **Preview During Update** | KeepRunning | What the learner's window does while an update runs (step 5). |
+| **Preview During Update** | Keep Running | What the learner's window does while an update runs (step 5). |
 | **Allow Larger Updates** | off | Lets **Auto** pick a layout that makes each update bigger than **Steps Per Update** (step 5). |
 
 Under **Advanced**, **Transport** and **Launcher** say how the learner and the workers talk and how workers start. The
@@ -154,7 +154,9 @@ Two runs of the same scene can pick different layouts when two layouts are close
 To hold a number yourself, set **Workers** to **Fixed** and **Worker Count** to the number, and the same for copies. A
 number you fix is held; calibration measures only the rest, and when you fix both it does not run at all. The **Live**
 page then says "Fixed" instead of "Auto". Use a fixed layout when you want runs that repeat exactly (step 7), or when you
-know your machine. The example with 4 workers of 4 copies took about 10 seconds.
+know your machine. The example with 4 workers of 4 copies took about 10 seconds. To keep the layout **Auto** chose, press
+**Fix this layout** under the **Layout** block or in the **Workers** section of the **Live** page: it sets both numbers
+to **Fixed** with that layout. **Undo** puts the earlier settings back.
 
 ### 4. Train with workers
 
@@ -230,8 +232,8 @@ note:
 ```
 
 Calibration keeps to the budget, so **Auto** stops short of a layout that would break it, and the **Workers** section says
-so: "Auto stopped at 16 workers. More agents would make each update bigger than Steps per update: 2,048 ÷ floor 51 = 40
-agents at most. 16 workers would run 1.1× faster." When you see this note:
+so: "Auto stopped at 16 × 2. More agents would make each update bigger than Steps per update: 2,048 ÷ floor 51 = 40
+agents at most. 16 × 4 would run 1.1× faster." When you see this note:
 
 - Raise **Steps per update** of the algorithm to make the update size your own number. A bigger update is slower to
   learn from, but it lets **Auto** use more agents.
@@ -271,6 +273,9 @@ the cap never fires here. A **Time Limit** also ends the wait, but it makes the 
 (step 7).
 
 The evaluation's reward is measured another way than the training reward, so a goal can sit nearer or further away.
+After the first evaluation the update line in the Output adds "eval 1.26" after the training reward, the **Reward**
+section of the **Live** page shows the **Evaluation reward**, the chip shows "eval 1.26", and the **Episode reward** chart
+draws it as a dotted line beside the training reward.
 In the example the training episodes showed about 1.45 while the evaluations stayed near 1.26 at best, so the example's
 **StopAtReward** is 1.2 and not the 1.3 of chapter 1.
 

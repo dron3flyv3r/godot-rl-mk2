@@ -62,11 +62,12 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     /// <summary>How Entropy Coef changes over the run; empty keeps it constant.</summary>
     [Export] public RLSchedule? EntropyCoefSchedule { get; set; }
 
-    /// <summary>Hides each setting while the setting it is shown for holds another value.</summary>
+    /// <summary>Spells out the values of each enum setting and hides each setting while the setting it is shown for holds another value.</summary>
     public override void _ValidateProperty(global::Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
         var name = property["name"].AsStringName();
+        if (name == PropertyName.StepFloor) SpellEnumNames(property);
         if (name == PropertyName.MinStepsPerAgent && StepFloor != global::GodotRL.Data.StepFloorMode.Fixed) HideInInspector(property);
     }
 

@@ -32,12 +32,12 @@ static func _inspect(config: Resource) -> Dictionary:
 		return {}
 	if _config_check == null:
 		_config_check = load(CONFIG_INSPECTION).new()
-	return _config_check.call(CHECK_CONFIG, _live_copy(config))
+	return _config_check.call(CHECK_CONFIG, live_copy(config))
 
 
 ## The editor loads a scene's non-@tool C# resources as placeholders, which the core cannot read; a fresh instance of the same
 ## script with the same values (nested resources too) can be.
-static func _live_copy(config: Resource) -> Resource:
+static func live_copy(config: Resource) -> Resource:
 	var script: Script = config.get_script()
 	if script == null:
 		return config
@@ -46,7 +46,7 @@ static func _live_copy(config: Resource) -> Resource:
 		if property["usage"] & PROPERTY_USAGE_STORAGE == 0 or property["name"] == &"script":
 			continue
 		var value: Variant = config.get(property["name"])
-		copy.set(property["name"], _live_copy(value) if value is Resource and value.get_script() != null else value)
+		copy.set(property["name"], live_copy(value) if value is Resource and value.get_script() != null else value)
 	return copy
 
 

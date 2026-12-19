@@ -7,7 +7,8 @@ extends Control
 ## lines are thinned to the plot's pixel columns before they are drawn. Drag across it to zoom into that stretch,
 ## double-click to see everything again; in the STACKED mode the series add up (each line sits on the one before it and the space
 ## between them is filled, for a total made of parts); hovering shows each series' value at that x and the markers there. Everything it draws is
-## computed when the data, the view or the size changes (data_changed(), set_view(), ...), not per frame; colours and
+## computed when the data, the view or the size changes (data_changed(), set_view(), ...), not per frame (a DOTTED series'
+## dots too); colours and
 ## fonts come from the editor theme. Preloaded, no class_name.
 
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
@@ -38,6 +39,9 @@ const MIN_STRIP_VERTICES := 3
 const MARKER_HOVER_REACH := 6.0
 ## The gap, in pixels, between a marker's line and its label.
 const MARKER_LABEL_GAP := 4.0
+## A DOTTED series' dots and the gaps between them, in pixels.
+const DOT := 2.0
+const DOT_GAP := 3.0
 
 var axis := MetricSeries.Axis.STEPS:
 	set(value):
@@ -70,6 +74,8 @@ var _smoothed: Array[PackedFloat32Array] = []
 var _raw_bands: Array[PackedVector2Array] = []
 var _raw_meshes: Array[ArrayMesh] = []
 var _smooth_points: Array[PackedVector2Array] = []
+## A DOTTED series' line as dots (start-end pairs); empty for a SOLID one.
+var _dots: Array[PackedVector2Array] = []
 ## While stacked: each series' running total (its line) and the total of the series before it (its fill's lower edge), at its xs.
 var _stack_tops: Array[PackedFloat32Array] = []
 var _stack_bases: Array[PackedFloat32Array] = []
@@ -254,7 +260,10 @@ func _draw() -> void:
 		var color := _series[i].color
 		if (show_raw or is_stacked()) and _raw_bands[i].size() > 3:
 			draw_mesh(_raw_meshes[i], null, Transform2D.IDENTITY, Color(color, color.a * (STACK_ALPHA if is_stacked() else RAW_ALPHA)))
-		if _smooth_points[i].size() > 1:
+		if _series[i].line == ChartSeries.Line.DOTTED:
+			if _dots[i].size() > 1:
+				draw_multiline(_dots[i], color, 2.0, true)
+		elif _smooth_points[i].size() > 1:
 			draw_polyline(_smooth_points[i], color, 2.0, true)
 	if _dragging and absf(_drag_to - _drag_from) >= MIN_DRAG:
 		var zoom := Rect2(minf(_drag_from, _drag_to), _plot.position.y, absf(_drag_to - _drag_from), _plot.size.y)
@@ -356,6 +365,7 @@ func _layout() -> void:
 	_smoothed.resize(_series.size())
 	_raw_bands.resize(_series.size())
 	_smooth_points.resize(_series.size())
+	_dots.resize(_series.size())
 	_stack_tops.resize(_series.size())
 	_stack_bases.resize(_series.size())
 	for i in _series.size():
@@ -384,6 +394,8 @@ func _layout() -> void:
 			_smooth_points[i] = ChartMath.column_means(_points(_xs[i], _smoothed[i]))
 			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i]))) if show_raw else PackedVector2Array()
 		_fill_mesh(_raw_meshes[i], _raw_bands[i])
+		var dotted := _series[i].line == ChartSeries.Line.DOTTED
+		_dots[i] = ChartMath.dashes(_smooth_points[i], DOT, DOT_GAP) if dotted else PackedVector2Array()
 	_place_marker_labels(font, size_)
 
 

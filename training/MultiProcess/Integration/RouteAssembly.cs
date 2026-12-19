@@ -27,8 +27,11 @@ internal static class RouteAssembly
         return new LearnerRoute(learner, scene, layouts);
     }
 
-    /// <summary>The route of a process that joins the learner named in <paramref name="args"/>: a worker, or a calibration trial.</summary>
-    public static IUpdateRoute Worker(ITransport transport, WorkerArgs args, ICopyIsolationCheck? isolation) => args.Role == ProcessRole.Calibrate
-        ? new CalibrateRoute(new TrialWorker(transport, args, BuildIdentity.Current, new CalibrationSettings(), isolation))
+    /// <summary>
+    /// The route of a process that joins the learner named in <paramref name="args"/>: a worker, or a calibration trial
+    /// (which runs its own copy-isolation probe before it measures).
+    /// </summary>
+    public static IUpdateRoute Worker(ITransport transport, WorkerArgs args) => args.Role == ProcessRole.Calibrate
+        ? new CalibrateRoute(new TrialWorker(transport, args, BuildIdentity.Current, new CalibrationSettings()))
         : new WorkerRoute(new WorkerClient(transport, args) { BuildId = BuildIdentity.Current });
 }

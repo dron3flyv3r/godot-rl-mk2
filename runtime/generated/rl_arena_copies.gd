@@ -31,6 +31,8 @@ const AGENT_BEHAVIOR := &"behavior"
 
 ## The behavior every copy's agents learn as; made in _ready().
 var training_behavior: RLBehavior
+## The copies _ready() built, by index.
+var _copies: Array[Node] = []
 
 
 ## A value whose override flag is off is read-only in the Inspector (RLInherit).
@@ -55,6 +57,20 @@ func _ready() -> void:
 			if _plays(agent.get(AGENT_BEHAVIOR), play_behavior):
 				agent.set(AGENT_BEHAVIOR, training_behavior)
 		add_child(copy)
+		_copies.append(copy)
+
+
+## The arena copies protocol (Contract.ArenaCopies): C# finds copies nodes by this method and reaches them through
+## GodotRL.MultiProcess.ArenaCopiesNode.
+func _rl_arena_copies() -> void:
+	pass
+
+
+## The root of copy `index` (named Arena<index>) once _ready() built the copies; null otherwise.
+func copy_at(index: int) -> Node:
+	if index < 0 or index >= _copies.size():
+		return null
+	return _copies[index]
 
 
 ## A copy of `play` that trains under the same name. With `override_algorithm_` it trains `algorithm_`; without, it keeps

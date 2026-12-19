@@ -5,10 +5,10 @@ namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
 /// What one trial worker measured, sent once in a <see cref="Fragment"/> extension block (<see cref="Key"/>): its speed
-/// over the measuring time, the agents it runs in all its copies, its copies, and the isolation verdict (only when it ran
-/// more than one copy).
+/// over the measuring time, the agents it runs in all its copies, its copies, and the copy trace of its isolation probe
+/// (only from <see cref="IsolationJudge.TracedWorker"/>; the learner judges it, the worker cannot alone).
 /// </summary>
-public readonly record struct TrialReport(float StepsPerSecond, int Agents, int Copies, bool IsolationLeak, string IsolationReason)
+public readonly record struct TrialReport(float StepsPerSecond, int Agents, int Copies, CopyTrace? Trace)
 {
     public static readonly FragmentBlockKey Key = new("calibration/trial");
 
@@ -17,13 +17,14 @@ public readonly record struct TrialReport(float StepsPerSecond, int Agents, int 
         buffer.WriteF32(StepsPerSecond);
         buffer.WriteI32(Agents);
         buffer.WriteI32(Copies);
-        buffer.WriteBool(IsolationLeak);
-        buffer.WriteString(IsolationReason);
+        buffer.WriteBool(Trace is not null);
+        Trace?.Write(buffer);
     }
 
     public static TrialReport Read(ref WireReader reader)
     {
-        var report = new TrialReport(reader.ReadF32(), reader.ReadI32(), reader.ReadI32(), reader.ReadBool(), reader.ReadString());
+        var report = new TrialReport(reader.ReadF32(), reader.ReadI32(), reader.ReadI32(), null);
+        if (reader.ReadBool()) report = report with { Trace = CopyTrace.Read(ref reader) };
         reader.ExpectEnd();
         return report;
     }

@@ -300,7 +300,7 @@ internal sealed class SessionSet : IDisposable
     /// </summary>
     IAgentSink? SinkFor(TrainingSession session, Observations.ObservationSpec observation) => Route.Scene switch
     {
-        SceneDrive.Collect => Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages))),
+        SceneDrive.Collect => Wrapped(session, Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages)))),
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };
@@ -314,6 +314,10 @@ internal sealed class SessionSet : IDisposable
             if (run.Module is RLMultiProcess) return true;
         return false;
     }
+
+    /// <summary>The route's own sink around the session's, when it has one (<see cref="IAgentSinkWrapper"/>).</summary>
+    IAgentSink Wrapped(TrainingSession session, IAgentSink sink) =>
+        Route is IAgentSinkWrapper wrapper && _stepper is { } stepper ? wrapper.Wrap(session, sink, stepper) : sink;
 
     /// <summary>A scene check times its sink's decisions (<see cref="PreflightTiming"/>); a run does not.</summary>
     IAgentSink Timed(IAgentSink sink) => _timing?.Wrap(sink) ?? sink;

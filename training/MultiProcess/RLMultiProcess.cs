@@ -104,7 +104,7 @@ public partial class RLMultiProcess : RLAcademyModule
     protected internal override IUpdateRoute? CreateRoute(RouteSetup setup)
     {
         if (setup.IsCheck) return null;
-        if (setup.Worker is { } worker) return RouteAssembly.Worker(TransportSetting.CreateTransport(), JoinWithCopies(worker), isolation: null);
+        if (setup.Worker is { } worker) return RouteAssembly.Worker(TransportSetting.CreateTransport(), JoinWithCopies(worker));
         if (setup.LaunchMode != Academy.LaunchSettings.TrainMode || !SettingsAreValid(setup)) return null;
         if (ChoicesFor(setup) is not { } choices) return null;
         var route = CreateLearnerRoute(setup, choices);

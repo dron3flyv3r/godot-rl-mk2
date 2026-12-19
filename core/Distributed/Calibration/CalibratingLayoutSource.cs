@@ -8,8 +8,9 @@ namespace GodotRL.Distributed.Calibration;
 /// The Auto layout: the cached one when it is valid for the request, else a calibration (the first Auto run, a stale cache,
 /// or a <see cref="Recalibrate"/> request). <see cref="Layout"/> returns null while it measures and drives it, so a host
 /// that asks once per tick until it gets a layout (the learner's route) needs nothing else. A successful calibration is
-/// cached; a failed one gives one process (<c>1 × 1</c>), is not cached, says why in <see cref="Failure"/> and reports
-/// <see cref="CalibrationFailed"/> once. <paramref name="allowLargerUpdates"/> (<c>RLMultiProcess.allow_larger_updates</c>)
+/// cached; a failed one gives one process (<c>1 × 1</c>), is not cached and says why in <see cref="Failure"/>. Each
+/// measured outcome is reported once (<see cref="CalibrationOutcome.Report"/>: <see cref="CalibrationFailed"/>, or what
+/// the copy-isolation check found). <paramref name="allowLargerUpdates"/> (<c>RLMultiProcess.allow_larger_updates</c>)
 /// lets it pick a layout that raises an update past its behaviors' Steps per update. Disposing it ends a calibration that
 /// still runs (its trial workers are stopped).
 /// </summary>
@@ -58,8 +59,9 @@ public sealed class CalibratingLayoutSource(LayoutCache cache, LayoutCalibrator 
         var measured = _calibrating.Value;
         _calibrating = null;
         if (outcome.Succeeded) cache.Store(measured.Key, measured.Budget, outcome);
-        else RLLog.Report(new Diagnostic(Severity.Warning, CalibrationFailed, measured.Key.Scene,
-            $"Calibration failed ({outcome.Failure}); the run uses one worker with one copy."));
+        var findings = new DiagnosticList();
+        outcome.Report(findings, measured.Key.Scene);
+        foreach (var finding in findings.All) RLLog.Report(finding);
         return (Outcome = outcome).Layout;
     }
 }

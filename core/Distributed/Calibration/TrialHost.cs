@@ -149,7 +149,7 @@ public sealed class TrialHost : IDisposable
         foreach (var peer in _peers)
             if (peer.Worker > 0 && !_reports.ContainsKey(peer.Worker) && peer.Heartbeats.IsSilent)
                 return $"trial worker {peer.Worker} sent nothing for {_settings.HeartbeatTimeout.TotalSeconds:0} s";
-        var deadline = _settings.JoinTimeout + _settings.Warmup + _settings.Measure + _settings.ReportGrace;
+        var deadline = _settings.JoinTimeout + _settings.IsolationTime + _settings.Warmup + _settings.Measure + _settings.ReportGrace;
         return _clock.GetElapsedTime(_startedAt) > deadline ? $"the trial did not report within {deadline.TotalSeconds:0} s" : null;
     }
 
@@ -165,14 +165,13 @@ public sealed class TrialHost : IDisposable
     {
         float steps = 0f;
         int agents = 0;
-        bool leak = false;
         foreach (var report in _reports.Values)
         {
             steps += report.StepsPerSecond;
             agents = Math.Max(agents, report.Agents);
-            leak |= report.IsolationLeak;
         }
-        return new TrialResult(_layout, steps, Math.Max(1, agents / _layout.CopiesPerWorker), leak, null);
+        var trace = _reports.TryGetValue(IsolationJudge.TracedWorker, out var traced) ? traced.Trace : null;
+        return new TrialResult(_layout, steps, Math.Max(1, agents / _layout.CopiesPerWorker), trace, null);
     }
 
     void Drain()

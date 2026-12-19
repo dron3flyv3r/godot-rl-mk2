@@ -78,6 +78,17 @@ class Arena:
 	const RESET_INDEX := &"reset_index"
 
 
+## Members of the arena copies nodes (RLArenaCopies, RLArenaCopies3D, from runtime/env/arena_copies_leaf.gd.template)
+## C# calls (GodotRL.MultiProcess.ArenaCopiesNode).
+class ArenaCopies:
+	## The protocol method every copies node has; C# finds the nodes by it.
+	const PROTOCOL := &"_rl_arena_copies"
+	## The copy count _ready() builds (a worker sets its layout's count before).
+	const COPIES := &"copies"
+	## copy_at(index) -> Node: the root of copy `index` once the copies are built, else null.
+	const COPY_AT := &"copy_at"
+
+
 ## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> the
 ## field's flat values, a PackedFloat32Array its value kind decodes).
 class ParamDraw:

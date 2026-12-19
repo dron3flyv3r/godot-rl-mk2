@@ -17,7 +17,8 @@ public sealed class LayoutCache(string path)
     const int Version = 1;
     const string Entries = "entries", Scene = "scene", Signature = "signature", Cores = "cores", Plugin = "plugin", Workers = "workers",
         Copies = "copies", Speedup = "speedup", AgentsPerCopy = "agents_per_copy", CappedAt = "capped_at", Uncapped = "uncapped_speedup",
-        NextWorkers = "next_workers", CopiesLeak = "copies_leak", At = "calibrated_at", Budget = "budget", StepsPerUpdate = "steps_per_update", Floor = "floor",
+        NextWorkers = "next_workers", Isolation = "isolation", IsolationReason = "isolation_reason", At = "calibrated_at", Budget = "budget",
+        StepsPerUpdate = "steps_per_update", Floor = "floor",
         AllowLarger = "allow_larger", Trials = "trials", StepsPerSecond = "steps_per_second";
 
     public string Path { get; } = path;
@@ -78,12 +79,19 @@ public sealed class LayoutCache(string path)
         int? capped = e.TryGetProperty(CappedAt, out var cap) ? cap.GetInt32() : null;
         var outcome = new CalibrationOutcome(new WorkerLayout(e.GetProperty(Workers).GetInt32(), e.GetProperty(Copies).GetInt32()),
             e.GetProperty(Speedup).GetSingle(), e.GetProperty(AgentsPerCopy).GetInt32(), trials, capped,
-            e.TryGetProperty(Uncapped, out var uncapped) ? uncapped.GetSingle() : 0f, e.GetProperty(CopiesLeak).GetBoolean(),
+            e.TryGetProperty(Uncapped, out var uncapped) ? uncapped.GetSingle() : 0f, ReadIsolation(e),
             DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(At).GetInt64()))
         {
             NextWorkers = e.TryGetProperty(NextWorkers, out var next) ? next.GetInt32() : null,
         };
         return new Entry(key, stored, outcome);
+    }
+
+    static IsolationVerdict ReadIsolation(JsonElement e)
+    {
+        var state = Enum.Parse<IsolationState>(e.GetProperty(Isolation).GetString()!);
+        if (!Enum.IsDefined(state)) throw new FormatException($"{state} is not an isolation state.");
+        return new IsolationVerdict(state, e.TryGetProperty(IsolationReason, out var reason) ? reason.GetString() ?? "" : "");
     }
 
     void Write(List<Entry> entries)
@@ -122,7 +130,8 @@ public sealed class LayoutCache(string path)
             json.WriteNumber(Uncapped, outcome.UncappedSpeedup);
         }
         if (outcome.NextWorkers is { } nextWorkers) json.WriteNumber(NextWorkers, nextWorkers);
-        json.WriteBoolean(CopiesLeak, outcome.CopiesLeak);
+        json.WriteString(Isolation, outcome.Isolation.State.ToString());
+        if (!string.IsNullOrEmpty(outcome.Isolation.Reason)) json.WriteString(IsolationReason, outcome.Isolation.Reason);
         json.WriteNumber(At, outcome.CalibratedAt.ToUnixTimeSeconds());
         json.WriteStartObject(Budget);
         json.WriteNumber(StepsPerUpdate, budget.StepsPerUpdate);

@@ -6,8 +6,9 @@ using GodotRL.Distributed.Status;
 namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
-/// Runs a calibration: asks the <see cref="LayoutSearch"/> for a layout, measures it with a <see cref="TrialHost"/>, gives
-/// the search the measurement, and repeats until it is done. While it runs it keeps <see cref="LearnerStatus.Calibration"/>
+/// Runs a calibration: asks the <see cref="LayoutSearch"/> for a layout, measures it with a <see cref="TrialHost"/>, has the
+/// <see cref="IsolationJudge"/> give it its isolation verdict, gives the search the measurement, and repeats until it is
+/// done. While it runs it keeps <see cref="LearnerStatus.Calibration"/>
 /// current (trial, trials at most, elapsed, results, the layout being measured), so the Live page shows it. Never blocks:
 /// <see cref="Poll"/> once per tick. Usable without a scene (over a <c>LoopbackTransport</c> with a launcher that starts
 /// <see cref="TrialWorker"/>s in the same process).
@@ -23,6 +24,7 @@ public sealed class LayoutCalibrator : IDisposable
     readonly TimeProvider _clock;
     readonly Action<int, string>? _output;
     LayoutSearch? _search;
+    IsolationJudge? _judge;
     TrialHost? _trial;
     CalibrationStatus? _progress;
     long _startedAt;
@@ -59,7 +61,9 @@ public sealed class LayoutCalibrator : IDisposable
     {
         if (IsRunning) return;
         Outcome = null;
-        _search = new LayoutSearch(budget is { } bound ? _settings with { Budget = bound } : _settings);
+        var settings = budget is { } bound ? _settings with { Budget = bound } : _settings;
+        _search = new LayoutSearch(settings);
+        _judge = new IsolationJudge(settings);
         _startedAt = _clock.GetTimestamp();
         _progress = _status.Calibration = new CalibrationStatus();
         BeginNextTrial();
@@ -75,7 +79,7 @@ public sealed class LayoutCalibrator : IDisposable
         var result = _trial.Result;
         _trial.Dispose();
         _trial = null;
-        search.Report(result);
+        search.Report(_judge!.Judge(result));
         ShowResults(search, progress);
         BeginNextTrial();
     }

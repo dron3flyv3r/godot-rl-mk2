@@ -4,28 +4,27 @@ using Godot;
 namespace GodotRL.MultiProcess;
 
 /// <summary>
-/// The scene's <c>RLArenaCopies</c> nodes (2D and 3D), found by what they offer rather than by class, and set to a copy
-/// count before their <c>_ready</c> builds the copies. A worker runs the copies its layout says, whatever the scene holds.
+/// The scene's arena copies nodes (<c>RLArenaCopies</c> and <c>RLArenaCopies3D</c>, reached through
+/// <see cref="ArenaCopiesNode"/>), set to a copy count before their <c>_ready</c> builds the copies. A worker runs the
+/// copies its layout says, whatever the scene holds.
 /// </summary>
 public static class ArenaCopies
 {
-    static readonly StringName MakesTrainingCopy = "training_copy_of", Count = "copies";
-
-    public static IReadOnlyList<Node> In(Node root)
+    public static IReadOnlyList<ArenaCopiesNode> In(Node root)
     {
-        var found = new List<Node>();
+        var found = new List<ArenaCopiesNode>();
         Collect(root, found);
         return found;
     }
 
     public static void Set(Node root, int copies)
     {
-        foreach (var node in In(root)) node.Set(Count, copies);
+        foreach (var node in In(root)) node.Copies = copies;
     }
 
-    static void Collect(Node node, List<Node> found)
+    static void Collect(Node node, List<ArenaCopiesNode> found)
     {
-        if (node.HasMethod(MakesTrainingCopy) && node.Get(Count).VariantType == Variant.Type.Int) found.Add(node);
+        if (ArenaCopiesNode.Of(node) is { } copies) found.Add(copies);
         foreach (var child in node.GetChildren()) Collect(child, found);
     }
 }

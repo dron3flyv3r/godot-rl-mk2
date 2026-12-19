@@ -15,7 +15,8 @@ namespace GodotRL.Training.Session;
 /// u8 1  u16 id  i64 step  f64 wall  f32 value                                  value
 /// </code>
 /// A new file defines every <see cref="Std.Metrics"/> key in declaration order; other metrics are defined when first
-/// written. Episode reward and length are written per episode, so the frame's copies of them are skipped.
+/// written. Episode reward and length are written per episode, so the frame's copies of them are skipped; an
+/// evaluation's mean reward and length are written when its result arrives (<see cref="OnEvaluated"/>).
 /// Reopening a run appends after the last complete record (a partial one from a crash is cut).
 /// </summary>
 public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposable
@@ -41,6 +42,16 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
         long step = ctx.Clock.Steps;
         Write(Std.Metrics.EpisodeReward, step, episode.Reward);
         Write(Std.Metrics.EpisodeLength, step, episode.Length);
+    }
+
+    /// <summary>An evaluation's result, at the step count it arrived at; an evaluation that played no episodes writes nothing.</summary>
+    public void OnEvaluated(in EvaluationResult result, TrainingContext ctx)
+    {
+        if (ctx.IsPreflight || result.Episodes == 0) return;
+        long step = ctx.Clock.Steps;
+        Write(Std.Metrics.EvalReward, step, result.MeanReward);
+        Write(Std.Metrics.EvalLength, step, result.MeanLength);
+        _stream?.Flush();
     }
 
     public override void OnMetrics(MetricFrame frame, TrainingContext ctx)

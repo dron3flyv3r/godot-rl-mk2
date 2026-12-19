@@ -280,9 +280,9 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
-    /// An evaluation's result is a progress reading; an empty one is a refusal, logged once. One that comes while an
-    /// update runs (a background update) is held until that update's after-update steps, so the kept best model is never
-    /// exported from a trainer that is being updated.
+    /// An evaluation's result is a progress reading and goes into the metrics file (<c>eval/reward</c>, <c>eval/length</c>);
+    /// an empty one is a refusal, logged once. One that comes while an update runs (a background update) is held until that
+    /// update's after-update steps, so the kept best model is never exported from a trainer that is being updated.
     /// </summary>
     public void OnEvaluated(in EvaluationResult result)
     {
@@ -302,6 +302,7 @@ public sealed class TrainingSession : IDisposable
             _toldCapped = true;
             RLLog.Info($"An evaluation of '{Behavior}' ended {result.Truncated} of its {result.Episodes} episodes at the cap on the RLEvaluation node; their reward counts as far as they got. Later evaluations are not reported again.");
         }
+        Run.Metrics?.OnEvaluated(result, Context);
         Progress(new ProgressReading(result.MeanReward, _stage, FromEvaluation: true));
     }
 

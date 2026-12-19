@@ -1,8 +1,8 @@
 @tool
 class_name RLLiveWorkersSection
 extends RLLiveSection
-## The workers of a multi-process run: the layout and where it came from, a row per worker (state, steps per second, policy
-## version, restarts), the round or the learner's update, what Auto's step floor held back, what a restart dropped and a
+## The workers of a multi-process run: the layout and where it came from, a row per worker (copies, state, steps per second,
+## policy version, restarts), the round or the learner's update, what Auto's step floor held back, what a restart dropped and a
 ## worker that gave up. While the layout is measured it shows the trials so far instead. Shown only for a run with workers;
 ## everything it says is worded by WorkerWords from the run's RLRunWorkers.
 
@@ -23,6 +23,9 @@ const ALLOW_LARGER_HINT := "Selects the RLMultiProcess node: turn Allow Larger U
 const NO_NODE_HINT := "The open scene is not the one that trains, so its RLMultiProcess node cannot be selected."
 const BEST := "best so far"
 const MEASURING := "measuring…"
+const SHOW_OUTPUT := "Show Output"
+const SHOW_OUTPUT_HINT := "Opens the editor's Output panel, where the worker's last lines are printed as \"worker n: …\"."
+const NO_OUTPUT_HINT := "This editor has no Output panel to open: look for the \"worker n: …\" lines in the Output panel."
 
 var layout_label := Label.new()
 var recalibrate_button := Button.new()
@@ -32,10 +35,11 @@ var trials := TextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 proces
 var trials_note := Label.new()
 var floor_box := InfoBox.new()
 var allow_larger_button := Button.new()
-var table := TextTable.new(PackedStringArray(["#", "State", "Steps/s", "Policy", "Restarts"]), [0, 2, 3, 4])
+var table := TextTable.new(PackedStringArray(["#", "Copies", "State", "Steps/s", "Policy", "Restarts"]), [0, 1, 3, 4, 5])
 var more_label := Label.new()
 var round_label := Label.new()
 var notes_box := InfoBox.new()
+var show_output_button := Button.new()
 
 var _context: RLEditorContext
 var _choice: RefCounted
@@ -88,6 +92,10 @@ func build(context: RLEditorContext) -> Control:
 	round_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(round_label)
 	column.add_child(notes_box)
+	show_output_button.text = SHOW_OUTPUT
+	show_output_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	show_output_button.pressed.connect(_show_output)
+	column.add_child(show_output_button)
 	_sync_recalibrate()
 	return column
 
@@ -164,7 +172,7 @@ func _show_table(workers: RLRunWorkers) -> void:
 		return
 	var rows: Array[TextTable.Row] = []
 	for row in workers.rows.slice(0, MAX_ROWS):
-		rows.append(TextTable.Row.of(PackedStringArray([str(row.id), WorkerWords.phase(row, workers),
+		rows.append(TextTable.Row.of(PackedStringArray([str(row.id), WorkerWords.copies(row), WorkerWords.phase(row, workers),
 				WorkerWords.steps_per_second(row), WorkerWords.policy(row), WorkerWords.restarts(row)]), _tone_of(row)))
 	table.set_rows(rows)
 	_text(more_label, "… %d more" % (workers.rows.size() - MAX_ROWS))
@@ -183,6 +191,9 @@ func _show_notes(workers: RLRunWorkers) -> void:
 	var reproducible := WorkerWords.not_reproducible(workers)
 	if not reproducible.is_empty():
 		lines.append(InfoBox.Line.of(reproducible, InfoBox.Tone.WARNING))
+	var isolation := WorkerWords.isolation(workers)
+	if not isolation.is_empty():
+		lines.append(InfoBox.Line.of(isolation, InfoBox.Tone.WARNING if workers.isolation == RLRunWorkers.Isolation.LEAKS else InfoBox.Tone.DIM))
 	var gave_up := WorkerWords.gave_up(workers)
 	for worker in gave_up:
 		lines.append(InfoBox.Line.of(WorkerWords.gave_up_line(worker), InfoBox.Tone.ERROR))
@@ -190,6 +201,9 @@ func _show_notes(workers: RLRunWorkers) -> void:
 		lines.append(InfoBox.Line.of(WorkerWords.gave_up_detail(workers), InfoBox.Tone.DIM))
 	notes_box.visible = not lines.is_empty()
 	notes_box.set_lines(lines)
+	show_output_button.visible = not gave_up.is_empty()
+	show_output_button.disabled = not _context.has_output_panel()
+	show_output_button.tooltip_text = SHOW_OUTPUT_HINT if _context.has_output_panel() else NO_OUTPUT_HINT
 
 
 func _tone_of(row: RLRunWorkers.Worker) -> TextTable.Tone:
@@ -207,6 +221,10 @@ func _select_node() -> void:
 	var node := WorkersScene.find_in_edited(_context)
 	if node != null:
 		_context.edit_node(node)
+
+
+func _show_output() -> void:
+	_context.show_output()
 
 
 func _sync_recalibrate() -> void:

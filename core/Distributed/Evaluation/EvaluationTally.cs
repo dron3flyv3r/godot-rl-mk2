@@ -15,6 +15,8 @@ public sealed class EvaluationTally
 
     public EvaluationRequest Request { get; }
     public int Episodes { get; private set; }
+    /// <summary>How many of <see cref="Episodes"/> the cap ended (<see cref="AddTruncated"/>).</summary>
+    public int Truncated { get; private set; }
     public bool IsDone => Episodes >= Request.Episodes;
 
     /// <summary>Counts one ended episode; true once the share has ended (later episodes are not counted).</summary>
@@ -27,5 +29,16 @@ public sealed class EvaluationTally
         return IsDone;
     }
 
-    public EvaluationReport ToReport() => new(Request.Behavior, Request.PolicyVersion, Episodes, _rewardSum, _lengthSum);
+    /// <summary>Counts an episode the cap ended, with the reward and decisions it had; true once the share has ended.</summary>
+    public bool AddTruncated(float reward, int length)
+    {
+        if (IsDone) return true;
+        Episodes++;
+        Truncated++;
+        _rewardSum += reward;
+        _lengthSum += length;
+        return IsDone;
+    }
+
+    public EvaluationReport ToReport() => new(Request.Behavior, Request.PolicyVersion, Episodes, _rewardSum, _lengthSum, Truncated);
 }

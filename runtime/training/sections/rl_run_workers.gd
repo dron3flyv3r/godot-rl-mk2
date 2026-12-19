@@ -40,12 +40,18 @@ class Keys:
 	const ELAPSED := "elapsed"
 	const RESULTS := "results"
 	const MEASURING := "measuring"
+	const UPDATE_SECONDS := "update_seconds"
+	const ISOLATION := "isolation"
+	const ISOLATION_REASON := "isolation_reason"
 
 
 ## Where the layout came from. Mirrors GodotRL.Distributed.Layout.LayoutOrigin.
 enum Origin { FIXED, AUTO }
 ## How steps reach the learner. Mirrors GodotRL.Distributed.Sync.SyncKind.
 enum Sync { ROLLOUTS, STREAMED }
+## Whether the copies of a worker leave each other alone, as the calibration checked it. Mirrors the states of
+## GodotRL.Distributed.Calibration.IsolationVerdict.
+enum Isolation { UNCHECKED, ISOLATED, LEAKS, INCONCLUSIVE }
 ## What a worker is doing. Mirrors GodotRL.Distributed.Messages.WorkerPhase.
 enum Phase { STARTING, COLLECTING, WAITING, STREAMING, EVALUATING, RESTARTING, GAVE_UP, STOPPED }
 
@@ -53,6 +59,7 @@ enum Phase { STARTING, COLLECTING, WAITING, STREAMING, EVALUATING, RESTARTING, G
 ## One worker's row.
 class Worker:
 	var id := 0
+	var copies := 0
 	var phase := Phase.STARTING
 	var steps_per_second := 0.0
 	var version := 0
@@ -88,9 +95,14 @@ var fragments_in := 0
 var fragments_expected := 0
 var version := 0
 var updating := false
+## While an update runs: seconds it has taken so far; null otherwise.
+var update_seconds: Variant = null
 var preview_paused := false
 var dropped := 0
 var reproducible := true
+var isolation := Isolation.UNCHECKED
+## Why the check found leaks or could not decide; empty otherwise.
+var isolation_reason := ""
 var not_reproducible := ""
 var rows: Array[Worker] = []
 ## Set while calibrating.
@@ -124,10 +136,13 @@ func read(data: Dictionary) -> void:
 	fragments_expected = int(data.get(Keys.FRAGMENTS_EXPECTED, 0))
 	version = int(data.get(Keys.VERSION, 0))
 	updating = bool(data.get(Keys.UPDATING, false))
+	update_seconds = number_or_null(data.get(Keys.UPDATE_SECONDS))
 	preview_paused = bool(data.get(Keys.PREVIEW_PAUSED, false))
 	dropped = int(data.get(Keys.DROPPED, 0))
 	reproducible = bool(data.get(Keys.REPRODUCIBLE, true))
 	not_reproducible = text_of(data, Keys.NOT_REPRODUCIBLE)
+	isolation = Isolation.get(text_of(data, Keys.ISOLATION, "unchecked").to_upper(), Isolation.UNCHECKED)
+	isolation_reason = text_of(data, Keys.ISOLATION_REASON)
 	rows.clear()
 	for row: Variant in data.get(Keys.ROWS, []):
 		if row is Dictionary:
@@ -143,6 +158,7 @@ func has_workers() -> bool:
 func _worker(data: Dictionary) -> Worker:
 	var worker := Worker.new()
 	worker.id = int(data.get(Keys.ID, 0))
+	worker.copies = int(data.get(Keys.COPIES, 0))
 	worker.phase = Phase.get(text_of(data, Keys.PHASE, "starting").to_upper(), Phase.STARTING)
 	worker.steps_per_second = float(data.get(Keys.STEPS_PER_SECOND, 0.0))
 	worker.version = int(data.get(Keys.VERSION, 0))

@@ -23,6 +23,8 @@ class Keys:
 	const COPIES := "copies"
 	const SPEEDUP := "speedup"
 	const CALIBRATED_AT := "calibrated_at"
+	const ISOLATION := "isolation"
+	const ISOLATION_REASON := "isolation_reason"
 
 
 ## One scene's measured layout.
@@ -33,6 +35,9 @@ class Entry:
 	var speedup := 0.0
 	## Unix seconds.
 	var calibrated_at := 0
+	## What the copy check found when this was measured, and why when it found leaks or could not decide.
+	var isolation := RLRunWorkers.Isolation.UNCHECKED
+	var isolation_reason := ""
 
 
 	## "6 × 16".
@@ -48,8 +53,10 @@ class Entry:
 
 	## "Measured today 14:02 · 4.1× one process."
 	func measured_text(now_unix := Time.get_unix_time_from_system()) -> String:
-		return "Measured %s%s%s one process." % [WorkerWords.calibrated(calibrated_at, now_unix), WorkerWords.SEPARATOR,
+		var text := "Measured %s%s%s one process." % [WorkerWords.calibrated(calibrated_at, now_unix), WorkerWords.SEPARATOR,
 				WorkerWords.speedup(speedup)]
+		var checked := WorkerWords.isolation_words(isolation, isolation_reason)
+		return text if checked.is_empty() else text + " " + checked
 
 
 ## The entry for `scene` (a res:// path) measured on this machine's core count, or null when there is none.
@@ -71,4 +78,6 @@ static func _entry(data: Dictionary) -> Entry:
 	entry.copies = int(data.get(Keys.COPIES, 0))
 	entry.speedup = float(data.get(Keys.SPEEDUP, 0.0))
 	entry.calibrated_at = int(data.get(Keys.CALIBRATED_AT, 0))
+	entry.isolation = RLRunWorkers.Isolation.get(str(data.get(Keys.ISOLATION, "unchecked")).to_upper(), RLRunWorkers.Isolation.UNCHECKED)
+	entry.isolation_reason = str(data.get(Keys.ISOLATION_REASON, ""))
 	return entry

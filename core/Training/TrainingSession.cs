@@ -46,6 +46,7 @@ public sealed class TrainingSession : IDisposable
     readonly Dictionary<string, string> _metadata = new(StringComparer.Ordinal);
     readonly IUpdateRunner _runner;
     readonly List<EvaluationResult> _evaluatedDuringUpdate = new();
+    bool _toldCapped;
     SessionRun? _run;
     StageRef _stage = StageRef.None;
     StageRef? _stageDuringUpdate;
@@ -292,6 +293,11 @@ public sealed class TrainingSession : IDisposable
         {
             RLLog.WarnOnce(EvaluationRefused, "The evaluation runner played no episodes; progress comes from the next evaluation.", Behavior);
             return;
+        }
+        if (result.Truncated > 0 && !_toldCapped)
+        {
+            _toldCapped = true;
+            RLLog.Info($"An evaluation of '{Behavior}' ended {result.Truncated} of its {result.Episodes} episodes at the cap on the RLEvaluation node; their reward counts as far as they got. Later evaluations are not reported again.");
         }
         Progress(new ProgressReading(result.MeanReward, _stage, FromEvaluation: true));
     }

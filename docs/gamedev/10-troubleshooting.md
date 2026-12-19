@@ -404,7 +404,7 @@ your game.
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
-| `evaluation.bad_value` | Error | An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1). | Set Every and Episodes on the RLEvaluation node to 1 or more. |
+| `evaluation.bad_value` | Error | An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1, or a negative cap). | Set Every and Episodes on the RLEvaluation node to 1 or more, and the cap to 0 or more. |
 | `evaluation.export_failed` | Warning | An evaluation could not freeze the newest weights into a policy of its own, so it played no episodes and gave no progress. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 
 ### export

@@ -140,15 +140,16 @@ public partial class RLMultiProcess : RLAcademyModule
 
     /// <summary>
     /// The layout this launch asks for: the Train menu's pick when it made one (no workers: one process, so no route; a
-    /// number: that many workers, with the node's fixed copies or one), else the node's own settings.
+    /// number: that many workers, with the node's copies, so Auto copies are calibrated for them), else the node's own
+    /// settings. Auto copies in a scene without an <c>RLArenaCopies</c> are one: there is nothing to calibrate.
     /// </summary>
     LayoutChoices? ChoicesFor(RouteSetup setup)
     {
-        int? fixedCopies = CopiesPerWorker == RLLayoutChoice.Fixed ? CopyCount : null;
+        int? fixedCopies = CopiesPerWorker == RLLayoutChoice.Fixed ? CopyCount : HasArenaCopies ? null : 1;
         return setup.Workers switch
         {
             0 => null,
-            { } workers => new LayoutChoices(workers, fixedCopies ?? 1),
+            { } workers => new LayoutChoices(workers, fixedCopies),
             null => new LayoutChoices(Workers == RLLayoutChoice.Fixed ? WorkerCount : null, fixedCopies),
         };
     }
@@ -156,9 +157,9 @@ public partial class RLMultiProcess : RLAcademyModule
     LearnerRoute CreateLearnerRoute(RouteSetup setup, LayoutChoices choices)
     {
         var diagnostics = setup.Diagnostics.Under(Name);
-        bool hasCopies = SceneRoot is { } root && ArenaCopies.In(root).Count > 0;
+        bool hasCopies = HasArenaCopies;
         if (choices.CopiesPerWorker > 1 && !hasCopies)
-            diagnostics.Warn(MultiProcessCodes.NoReplicatorCopies, nameof(CopyCount), $"Copies per worker is {choices.CopiesPerWorker}, but the scene has no RLArenaCopies.");
+            diagnostics.Warn(MultiProcessCodes.NoArenaCopies, nameof(CopyCount), $"Copies per worker is {choices.CopiesPerWorker}, but the scene has no RLArenaCopies.");
         var context = new WorkerLaunchContext(setup.Scene, ProjectSettings.GlobalizePath("res://"), Engine.PhysicsTicksPerSecond);
         var launcher = (Launcher ?? new RLLocalWorkerLauncher()).CreateLauncher(context);
         var transport = TransportSetting;
@@ -186,7 +187,7 @@ public partial class RLMultiProcess : RLAcademyModule
             Seed = seed,
         };
         var auto = CalibratedLayouts.Create(transport.CreateTransport(), launcher, settings, learner.Status, BuildIdentity.Current,
-            WorkerOutput.Print, AllowLargerUpdates);
+            WorkerOutput.Print, AllowLargerUpdates, Name);
         if (setup.Recalibrate) auto.Recalibrate();
         return RouteAssembly.Learner(learner, new ChosenLayouts(choices, auto));
     }
@@ -199,4 +200,6 @@ public partial class RLMultiProcess : RLAcademyModule
     }
 
     Node? SceneRoot => GetParent()?.GetParent();
+
+    bool HasArenaCopies => SceneRoot is { } root && ArenaCopies.In(root).Count > 0;
 }

@@ -70,6 +70,14 @@ internal sealed class SessionRun : IStateful, IDisposable
         Speed.Resume();
     }
 
+    /// <summary>The run's wall time and speed window count from now; the time before a resume stays.</summary>
+    public void RestartClocks()
+    {
+        _wall.Restart();
+        LastPoll = null;
+        Speed.Sample(Trainer.TotalSteps);
+    }
+
     public void AddEpisode(in EpisodeSummary episode, bool countsForProgress)
     {
         Recent.Add(episode);

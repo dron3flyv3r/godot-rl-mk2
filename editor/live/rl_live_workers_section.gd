@@ -23,6 +23,7 @@ const ALLOW_LARGER_HINT := "Selects the RLMultiProcess node: turn Allow Larger U
 const NO_NODE_HINT := "The open scene is not the one that trains, so its RLMultiProcess node cannot be selected."
 const BEST := "best so far"
 const MEASURING := "measuring…"
+const FAILED := "failed"
 
 var layout_label := Label.new()
 var recalibrate_button := Button.new()
@@ -133,6 +134,10 @@ func _show_trials(workers: RLRunWorkers) -> void:
 	for i in workers.results.size():
 		var result := workers.results[i]
 		var layout := WorkerWords.trial_layout(result.workers, result.copies)
+		if not result.failure.is_empty():
+			rows.append(TextTable.Row.of(PackedStringArray([layout + WorkerWords.SEPARATOR + FAILED, WorkerWords.NONE, ""]),
+					TextTable.Tone.WARNING))
+			continue
 		if i == best:
 			layout += WorkerWords.SEPARATOR + BEST
 		rows.append(TextTable.Row.of(PackedStringArray([layout, WorkerWords.rate(result.steps_per_second),

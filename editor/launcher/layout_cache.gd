@@ -7,22 +7,39 @@ extends RefCounted
 
 const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
 
-## Where the file is. Mirrors GodotRL.MultiProcess.Calibration.UserLayouts.Path.
+## Where the file is. Mirrors GodotRL.Distributed.Calibration.LayoutCache.Format.
 const PATH := "user://godot_rl/layouts.json"
-## The file's version this reads. Mirrors LayoutCache.Version.
-const VERSION := 1
+## The file's version this reads.
+const VERSION := 2
 
 
-## The keys of the file. Mirror GodotRL.Distributed.Calibration.LayoutCache.
+## The names in the file. Mirror GodotRL.Distributed.Calibration.LayoutCache.Keys.
 class Keys:
 	const VERSION := "version"
 	const ENTRIES := "entries"
 	const SCENE := "scene"
+	const SIGNATURE := "signature"
 	const CORES := "cores"
+	const PLUGIN := "plugin"
 	const WORKERS := "workers"
 	const COPIES := "copies"
 	const SPEEDUP := "speedup"
+	const AGENTS_PER_COPY := "agents_per_copy"
+	const CAPPED_AT := "capped_at"
+	const UNCAPPED_SPEEDUP := "uncapped_speedup"
+	const NEXT_WORKERS := "next_workers"
+	const ISOLATION := "isolation"
+	const ISOLATION_REASON := "isolation_reason"
 	const CALIBRATED_AT := "calibrated_at"
+	const BUDGET := "budget"
+	const STEPS_PER_UPDATE := "steps_per_update"
+	const FLOOR := "floor"
+	const ALLOW_LARGER := "allow_larger"
+	const TRIALS := "trials"
+	const STEPS_PER_SECOND := "steps_per_second"
+	const FAILURE := "failure"
+	const FIXED_WORKERS := "fixed_workers"
+	const FIXED_COPIES := "fixed_copies"
 
 
 ## One scene's measured layout.
@@ -33,6 +50,9 @@ class Entry:
 	var speedup := 0.0
 	## Unix seconds.
 	var calibrated_at := 0
+	## What the copy-isolation check found for these copies, and why (empty when it needs no reason).
+	var isolation := RLRunWorkers.Isolation.UNCHECKED
+	var isolation_reason := ""
 
 
 	## "6 × 16".
@@ -52,17 +72,23 @@ class Entry:
 				WorkerWords.speedup(speedup)]
 
 
-## The entry for `scene` (a res:// path) measured on this machine's core count, or null when there is none.
+## The entry for `scene` (a res:// path) measured on this machine's core count, or null when there is none. One measured
+## with calibrated workers comes first; an entry measured for a worker count picked by hand only when there is no other.
 static func find(scene: String, path := PATH, cores := OS.get_processor_count()) -> Entry:
 	if scene.is_empty() or not FileAccess.file_exists(path):
 		return null
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary or int(data.get(Keys.VERSION, 0)) != VERSION:
 		return null
+	var picked: Entry = null
 	for item: Variant in data.get(Keys.ENTRIES, []):
-		if item is Dictionary and item.get(Keys.SCENE, "") == scene and int(item.get(Keys.CORES, 0)) == cores:
+		if not item is Dictionary or item.get(Keys.SCENE, "") != scene or int(item.get(Keys.CORES, 0)) != cores:
+			continue
+		if not item.has(Keys.FIXED_WORKERS):
 			return _entry(item)
-	return null
+		if picked == null:
+			picked = _entry(item)
+	return picked
 
 
 static func _entry(data: Dictionary) -> Entry:
@@ -71,4 +97,6 @@ static func _entry(data: Dictionary) -> Entry:
 	entry.copies = int(data.get(Keys.COPIES, 0))
 	entry.speedup = float(data.get(Keys.SPEEDUP, 0.0))
 	entry.calibrated_at = int(data.get(Keys.CALIBRATED_AT, 0))
+	entry.isolation = RLRunWorkers.Isolation.get(str(data.get(Keys.ISOLATION, "unchecked")).to_upper(), RLRunWorkers.Isolation.UNCHECKED)
+	entry.isolation_reason = str(data.get(Keys.ISOLATION_REASON, ""))
 	return entry

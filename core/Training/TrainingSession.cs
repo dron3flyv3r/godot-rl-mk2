@@ -104,6 +104,9 @@ public sealed class TrainingSession : IDisposable
     internal TrainerContext TrainerContext => _trainerContext;
     internal bool IsPreflight => _run?.IsPreflight ?? false;
     internal TimeSpan Elapsed => _run?.Elapsed ?? TimeSpan.Zero;
+
+    /// <summary>Starts the wall clock and the speed window again from now (a learner that waited for its layout).</summary>
+    internal void RestartClocks() => _run?.RestartClocks();
     internal TrainingClock Clock => new(Trainer?.TotalSteps ?? 0, Options.TotalSteps, Trainer?.UpdateCount ?? 0);
     internal EpisodeWindow ProgressWindow => Run.Progress;
     internal ProgressReading? LastProgress => _run?.LastProgress;

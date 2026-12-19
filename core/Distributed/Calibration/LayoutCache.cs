@@ -2,51 +2,92 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using GodotRL.Discovery;
 using GodotRL.Distributed.Layout;
+using GodotRL.Training.Session;
 
 namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
-/// The calibrated layouts of this machine, in a JSON file (<c>user://godot_rl/layouts.json</c> in a game), one entry per
-/// scene. An entry answers only for the exact <see cref="LayoutKey"/> it was measured for (scene, signature hash, cores,
-/// plugin version) and the same <see cref="CalibrationBudget"/>: when any part changed it is stale, and <see cref="Find"/>
-/// returns nothing. A missing or unreadable file is an empty cache.
+/// The calibrated layouts of this machine, in a JSON file (<see cref="Format.Path"/> in a game), one entry per scene and
+/// <see cref="FixedNumbers"/>. An entry answers only for the exact <see cref="LayoutKey"/> it was measured for (scene,
+/// signature hash, cores, plugin version), the same <see cref="CalibrationBudget"/> and the same numbers held by hand:
+/// when any part changed it is stale, and <see cref="Find"/> returns nothing. A missing or unreadable file, or one of another <see cref="Format.Version"/>, is an empty cache. The
+/// editor reads the same file (<c>layout_cache.gd</c>, which mirrors <see cref="Keys"/> and <see cref="Format"/>).
 /// </summary>
 public sealed class LayoutCache(string path)
 {
-    const int Version = 1;
-    const string Entries = "entries", Scene = "scene", Signature = "signature", Cores = "cores", Plugin = "plugin", Workers = "workers",
-        Copies = "copies", Speedup = "speedup", AgentsPerCopy = "agents_per_copy", CappedAt = "capped_at", Uncapped = "uncapped_speedup",
-        NextWorkers = "next_workers", Isolation = "isolation", IsolationReason = "isolation_reason", At = "calibrated_at", Budget = "budget",
-        StepsPerUpdate = "steps_per_update", Floor = "floor",
-        AllowLarger = "allow_larger", Trials = "trials", StepsPerSecond = "steps_per_second";
+    /// <summary>The file's version and where a game keeps it.</summary>
+    [GdMirror("res://addons/godot_rl/editor/launcher/layout_cache.gd", Member = "")]
+    public static class Format
+    {
+        public const int Version = 2;
+        public const string Path = "user://godot_rl/layouts.json";
+    }
+
+    /// <summary>The names in the file: the root, an entry, its budget and its trials.</summary>
+    [GdMirror("res://addons/godot_rl/editor/launcher/layout_cache.gd", Member = "Keys")]
+    public static class Keys
+    {
+        public const string Version = "version";
+        public const string Entries = "entries";
+        public const string Scene = "scene";
+        public const string Signature = "signature";
+        public const string Cores = "cores";
+        public const string Plugin = "plugin";
+        public const string Workers = "workers";
+        public const string Copies = "copies";
+        public const string Speedup = "speedup";
+        public const string AgentsPerCopy = "agents_per_copy";
+        public const string CappedAt = "capped_at";
+        public const string UncappedSpeedup = "uncapped_speedup";
+        public const string NextWorkers = "next_workers";
+        public const string Isolation = "isolation";
+        public const string IsolationReason = "isolation_reason";
+        public const string CalibratedAt = "calibrated_at";
+        public const string Budget = "budget";
+        public const string StepsPerUpdate = "steps_per_update";
+        public const string Floor = "floor";
+        public const string AllowLarger = "allow_larger";
+        public const string Trials = "trials";
+        public const string StepsPerSecond = "steps_per_second";
+        public const string Failure = "failure";
+        public const string FixedWorkers = "fixed_workers";
+        public const string FixedCopies = "fixed_copies";
+    }
 
     public string Path { get; } = path;
 
-    /// <summary>The outcome measured for exactly <paramref name="key"/> under <paramref name="budget"/>; null when none or stale.</summary>
-    public CalibrationOutcome? Find(LayoutKey key, CalibrationBudget budget)
+    /// <summary>
+    /// The outcome measured for exactly <paramref name="key"/> under <paramref name="budget"/>, holding
+    /// <paramref name="fixedNumbers"/>; null when none or stale.
+    /// </summary>
+    public CalibrationOutcome? Find(LayoutKey key, CalibrationBudget budget, FixedNumbers fixedNumbers = default)
     {
         foreach (var entry in Read())
-            if (entry.Key == key && entry.Budget == budget) return entry.Outcome;
+            if (entry.Key == key && entry.Budget == budget && entry.Fixed == fixedNumbers) return entry.Outcome;
         return null;
     }
 
-    /// <summary>Keeps <paramref name="outcome"/>, measured for <paramref name="key"/> under <paramref name="budget"/>, replacing the scene's older entry.</summary>
-    public void Store(LayoutKey key, CalibrationBudget budget, CalibrationOutcome outcome)
+    /// <summary>
+    /// Keeps <paramref name="outcome"/>, measured for <paramref name="key"/> under <paramref name="budget"/> holding
+    /// <paramref name="fixedNumbers"/>, replacing the scene's older entry for the same numbers.
+    /// </summary>
+    public void Store(LayoutKey key, CalibrationBudget budget, FixedNumbers fixedNumbers, CalibrationOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         if (!outcome.Succeeded) throw new ArgumentException("A failed calibration is not cached.", nameof(outcome));
         var entries = Read();
-        entries.RemoveAll(entry => entry.Key.Scene == key.Scene);
-        entries.Add(new Entry(key, budget, outcome));
+        entries.RemoveAll(entry => entry.Key.Scene == key.Scene && entry.Fixed == fixedNumbers);
+        entries.Add(new Entry(key, budget, fixedNumbers, outcome));
         Write(entries);
     }
 
-    /// <summary>Drops the scene's entry (a Recalibrate request).</summary>
-    public void Forget(string scene)
+    /// <summary>Drops the scene's entry for <paramref name="fixedNumbers"/> (a Recalibrate request, or a stale entry).</summary>
+    public void Forget(string scene, FixedNumbers fixedNumbers = default)
     {
         var entries = Read();
-        if (entries.RemoveAll(entry => entry.Key.Scene == scene) > 0) Write(entries);
+        if (entries.RemoveAll(entry => entry.Key.Scene == scene && entry.Fixed == fixedNumbers) > 0) Write(entries);
     }
 
     List<Entry> Read()
@@ -57,8 +98,8 @@ public sealed class LayoutCache(string path)
         {
             using var document = JsonDocument.Parse(File.ReadAllBytes(Path));
             var root = document.RootElement;
-            if (root.GetProperty("version").GetInt32() != Version) return entries;
-            foreach (var element in root.GetProperty(Entries).EnumerateArray()) entries.Add(ReadEntry(element));
+            if (root.GetProperty(Keys.Version).GetInt32() != Format.Version) return entries;
+            foreach (var element in root.GetProperty(Keys.Entries).EnumerateArray()) entries.Add(ReadEntry(element));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -69,30 +110,39 @@ public sealed class LayoutCache(string path)
 
     static Entry ReadEntry(JsonElement e)
     {
-        var key = new LayoutKey(e.GetProperty(Scene).GetString()!, e.GetProperty(Signature).GetString()!, e.GetProperty(Cores).GetInt32(), e.GetProperty(Plugin).GetString()!);
-        var budget = e.GetProperty(Budget);
-        var stored = new CalibrationBudget(budget.GetProperty(StepsPerUpdate).GetInt32(), budget.GetProperty(Floor).GetInt32(), budget.GetProperty(AllowLarger).GetBoolean());
+        var key = new LayoutKey(e.GetProperty(Keys.Scene).GetString()!, e.GetProperty(Keys.Signature).GetString()!, e.GetProperty(Keys.Cores).GetInt32(), e.GetProperty(Keys.Plugin).GetString()!);
+        var budget = e.GetProperty(Keys.Budget);
+        var stored = new CalibrationBudget(budget.GetProperty(Keys.StepsPerUpdate).GetInt32(), budget.GetProperty(Keys.Floor).GetInt32(), budget.GetProperty(Keys.AllowLarger).GetBoolean());
         var trials = new List<CalibrationTrial>();
-        foreach (var trial in e.GetProperty(Trials).EnumerateArray())
-            trials.Add(new CalibrationTrial(new WorkerLayout(trial.GetProperty(Workers).GetInt32(), trial.GetProperty(Copies).GetInt32()),
-                trial.GetProperty(StepsPerSecond).GetSingle(), trial.GetProperty(Speedup).GetSingle()));
-        int? capped = e.TryGetProperty(CappedAt, out var cap) ? cap.GetInt32() : null;
-        var outcome = new CalibrationOutcome(new WorkerLayout(e.GetProperty(Workers).GetInt32(), e.GetProperty(Copies).GetInt32()),
-            e.GetProperty(Speedup).GetSingle(), e.GetProperty(AgentsPerCopy).GetInt32(), trials, capped,
-            e.TryGetProperty(Uncapped, out var uncapped) ? uncapped.GetSingle() : 0f, ReadIsolation(e),
-            DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(At).GetInt64()))
+        foreach (var trial in e.GetProperty(Keys.Trials).EnumerateArray()) trials.Add(ReadTrial(trial));
+        var outcome = new CalibrationOutcome(new WorkerLayout(e.GetProperty(Keys.Workers).GetInt32(), e.GetProperty(Keys.Copies).GetInt32()),
+            e.GetProperty(Keys.Speedup).GetSingle(), e.GetProperty(Keys.AgentsPerCopy).GetInt32(), trials, WholeOrNull(e, Keys.CappedAt),
+            e.TryGetProperty(Keys.UncappedSpeedup, out var uncapped) ? uncapped.GetSingle() : 0f, ReadIsolation(e),
+            DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(Keys.CalibratedAt).GetInt64()))
         {
-            NextWorkers = e.TryGetProperty(NextWorkers, out var next) ? next.GetInt32() : null,
+            NextWorkers = WholeOrNull(e, Keys.NextWorkers),
         };
-        return new Entry(key, stored, outcome);
+        var fixedNumbers = new FixedNumbers(WholeOrNull(e, Keys.FixedWorkers), WholeOrNull(e, Keys.FixedCopies));
+        return new Entry(key, stored, fixedNumbers, outcome);
     }
 
-    static IsolationVerdict ReadIsolation(JsonElement e)
+    static int? WholeOrNull(JsonElement e, string name) => e.TryGetProperty(name, out var value) ? value.GetInt32() : null;
+
+    static IsolationVerdict ReadIsolation(JsonElement e) =>
+        new(StateOf(e.GetProperty(Keys.Isolation).GetString()!), e.TryGetProperty(Keys.IsolationReason, out var reason) ? reason.GetString() ?? "" : "");
+
+    /// <summary>The state written as <paramref name="id"/> (<see cref="RunFolder.IdOf"/>: <c>inconclusive</c>).</summary>
+    static IsolationState StateOf(string id)
     {
-        var state = Enum.Parse<IsolationState>(e.GetProperty(Isolation).GetString()!);
-        if (!Enum.IsDefined(state)) throw new FormatException($"{state} is not an isolation state.");
-        return new IsolationVerdict(state, e.TryGetProperty(IsolationReason, out var reason) ? reason.GetString() ?? "" : "");
+        foreach (var state in Enum.GetValues<IsolationState>())
+            if (RunFolder.IdOf(state) == id) return state;
+        throw new FormatException($"'{id}' is not an isolation state.");
     }
+
+    static CalibrationTrial ReadTrial(JsonElement trial) => new(
+        new WorkerLayout(trial.GetProperty(Keys.Workers).GetInt32(), trial.GetProperty(Keys.Copies).GetInt32()),
+        trial.GetProperty(Keys.StepsPerSecond).GetSingle(), trial.GetProperty(Keys.Speedup).GetSingle(),
+        trial.TryGetProperty(Keys.Failure, out var failure) ? failure.GetString() : null);
 
     void Write(List<Entry> entries)
     {
@@ -103,8 +153,8 @@ public sealed class LayoutCache(string path)
         using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
             json.WriteStartObject();
-            json.WriteNumber("version", Version);
-            json.WriteStartArray(Entries);
+            json.WriteNumber(Keys.Version, Format.Version);
+            json.WriteStartArray(Keys.Entries);
             foreach (var entry in entries) WriteEntry(json, entry);
             json.WriteEndArray();
             json.WriteEndObject();
@@ -116,41 +166,44 @@ public sealed class LayoutCache(string path)
     {
         var (key, budget, outcome) = (entry.Key, entry.Budget, entry.Outcome);
         json.WriteStartObject();
-        json.WriteString(Scene, key.Scene);
-        json.WriteString(Signature, key.SignatureHash);
-        json.WriteNumber(Cores, key.Cores);
-        json.WriteString(Plugin, key.PluginVersion);
-        json.WriteNumber(Workers, outcome.Layout.Workers);
-        json.WriteNumber(Copies, outcome.Layout.CopiesPerWorker);
-        json.WriteNumber(Speedup, outcome.Speedup);
-        json.WriteNumber(AgentsPerCopy, outcome.AgentsPerCopy);
+        json.WriteString(Keys.Scene, key.Scene);
+        json.WriteString(Keys.Signature, key.SignatureHash);
+        json.WriteNumber(Keys.Cores, key.Cores);
+        json.WriteString(Keys.Plugin, key.PluginVersion);
+        if (entry.Fixed.Workers is { } fixedWorkers) json.WriteNumber(Keys.FixedWorkers, fixedWorkers);
+        if (entry.Fixed.Copies is { } fixedCopies) json.WriteNumber(Keys.FixedCopies, fixedCopies);
+        json.WriteNumber(Keys.Workers, outcome.Layout.Workers);
+        json.WriteNumber(Keys.Copies, outcome.Layout.CopiesPerWorker);
+        json.WriteNumber(Keys.Speedup, outcome.Speedup);
+        json.WriteNumber(Keys.AgentsPerCopy, outcome.AgentsPerCopy);
         if (outcome.CappedAtWorkers is { } capped)
         {
-            json.WriteNumber(CappedAt, capped);
-            json.WriteNumber(Uncapped, outcome.UncappedSpeedup);
+            json.WriteNumber(Keys.CappedAt, capped);
+            json.WriteNumber(Keys.UncappedSpeedup, outcome.UncappedSpeedup);
         }
-        if (outcome.NextWorkers is { } nextWorkers) json.WriteNumber(NextWorkers, nextWorkers);
-        json.WriteString(Isolation, outcome.Isolation.State.ToString());
-        if (!string.IsNullOrEmpty(outcome.Isolation.Reason)) json.WriteString(IsolationReason, outcome.Isolation.Reason);
-        json.WriteNumber(At, outcome.CalibratedAt.ToUnixTimeSeconds());
-        json.WriteStartObject(Budget);
-        json.WriteNumber(StepsPerUpdate, budget.StepsPerUpdate);
-        json.WriteNumber(Floor, budget.FloorPerAgent);
-        json.WriteBoolean(AllowLarger, budget.AllowLargerUpdates);
+        if (outcome.NextWorkers is { } nextWorkers) json.WriteNumber(Keys.NextWorkers, nextWorkers);
+        json.WriteString(Keys.Isolation, RunFolder.IdOf(outcome.Isolation.State));
+        if (!string.IsNullOrEmpty(outcome.Isolation.Reason)) json.WriteString(Keys.IsolationReason, outcome.Isolation.Reason);
+        json.WriteNumber(Keys.CalibratedAt, outcome.CalibratedAt.ToUnixTimeSeconds());
+        json.WriteStartObject(Keys.Budget);
+        json.WriteNumber(Keys.StepsPerUpdate, budget.StepsPerUpdate);
+        json.WriteNumber(Keys.Floor, budget.FloorPerAgent);
+        json.WriteBoolean(Keys.AllowLarger, budget.AllowLargerUpdates);
         json.WriteEndObject();
-        json.WriteStartArray(Trials);
+        json.WriteStartArray(Keys.Trials);
         foreach (var trial in outcome.Trials)
         {
             json.WriteStartObject();
-            json.WriteNumber(Workers, trial.Layout.Workers);
-            json.WriteNumber(Copies, trial.Layout.CopiesPerWorker);
-            json.WriteNumber(StepsPerSecond, trial.StepsPerSecond);
-            json.WriteNumber(Speedup, trial.Speedup);
+            json.WriteNumber(Keys.Workers, trial.Layout.Workers);
+            json.WriteNumber(Keys.Copies, trial.Layout.CopiesPerWorker);
+            json.WriteNumber(Keys.StepsPerSecond, trial.StepsPerSecond);
+            json.WriteNumber(Keys.Speedup, trial.Speedup);
+            if (trial.Failure is { } failure) json.WriteString(Keys.Failure, failure);
             json.WriteEndObject();
         }
         json.WriteEndArray();
         json.WriteEndObject();
     }
 
-    readonly record struct Entry(LayoutKey Key, CalibrationBudget Budget, CalibrationOutcome Outcome);
+    readonly record struct Entry(LayoutKey Key, CalibrationBudget Budget, FixedNumbers Fixed, CalibrationOutcome Outcome);
 }

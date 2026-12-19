@@ -6,12 +6,12 @@ using GodotRL.Distributed.Status;
 namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
-/// Runs a calibration: asks the <see cref="LayoutSearch"/> for a layout, measures it with a <see cref="TrialHost"/>, has the
-/// <see cref="IsolationJudge"/> give it its isolation verdict, gives the search the measurement, and repeats until it is
-/// done. While it runs it keeps <see cref="LearnerStatus.Calibration"/>
-/// current (trial, trials at most, elapsed, results, the layout being measured), so the Live page shows it. Never blocks:
-/// <see cref="Poll"/> once per tick. Usable without a scene (over a <c>LoopbackTransport</c> with a launcher that starts
-/// <see cref="TrialWorker"/>s in the same process).
+/// Runs a calibration: asks the <see cref="LayoutSearch"/> for a layout, measures it with a <see cref="TrialHost"/> (whose
+/// workers run the isolation probe only when the <see cref="IsolationJudge"/> <see cref="IsolationJudge.Probes"/> it), has
+/// the judge give it its isolation verdict, gives the search the measurement, and repeats until it is done. While it runs
+/// it keeps <see cref="LearnerStatus.Calibration"/> current (trial, trials at most, elapsed, results, the layout being
+/// measured), so the Live page shows it. Never blocks: <see cref="Poll"/> once per tick. Usable without a scene (over a
+/// <c>LoopbackTransport</c> with a launcher that starts <see cref="TrialWorker"/>s in the same process).
 /// </summary>
 public sealed class LayoutCalibrator : IDisposable
 {
@@ -23,6 +23,7 @@ public sealed class LayoutCalibrator : IDisposable
     readonly Func<string> _newToken;
     readonly TimeProvider _clock;
     readonly Action<int, string>? _output;
+    CalibrationSettings _running;
     LayoutSearch? _search;
     IsolationJudge? _judge;
     TrialHost? _trial;
@@ -39,7 +40,7 @@ public sealed class LayoutCalibrator : IDisposable
         ArgumentNullException.ThrowIfNull(status);
         _transport = transport;
         _launcher = launcher;
-        _settings = settings;
+        _settings = _running = settings;
         _status = status;
         _buildId = buildId;
         _newToken = newToken ?? (() => Guid.NewGuid().ToString("N"));
@@ -61,9 +62,9 @@ public sealed class LayoutCalibrator : IDisposable
     {
         if (IsRunning) return;
         Outcome = null;
-        var settings = budget is { } bound ? _settings with { Budget = bound } : _settings;
-        _search = new LayoutSearch(settings);
-        _judge = new IsolationJudge(settings);
+        _running = budget is { } bound ? _settings with { Budget = bound } : _settings;
+        _search = new LayoutSearch(_running);
+        _judge = new IsolationJudge(_running);
         _startedAt = _clock.GetTimestamp();
         _progress = _status.Calibration = new CalibrationStatus();
         BeginNextTrial();
@@ -94,9 +95,10 @@ public sealed class LayoutCalibrator : IDisposable
             progress.Trial = search.Trials.Count + 1;
             progress.Trials = search.TrialsAtMost;
             progress.Measuring = layout;
+            var trial = _judge!.Probes(layout) ? _running : _running with { IsolationTicks = 0 };
             try
             {
-                _trial = new TrialHost(layout, _transport, _launcher, _settings, _buildId, _newToken(), $"calibration-{++_runs}", _clock, _output);
+                _trial = new TrialHost(layout, _transport, _launcher, trial, _buildId, _newToken(), $"calibration-{++_runs}", _clock, _output);
                 return;
             }
             catch (Exception e) when (e is not OutOfMemoryException)
@@ -123,9 +125,17 @@ public sealed class LayoutCalibrator : IDisposable
         _progress = null;
     }
 
-    public void Dispose()
+    /// <summary>Ends a running calibration without an outcome (its trial workers are stopped); a later <see cref="Start"/> begins anew.</summary>
+    public void Cancel()
     {
         _trial?.Dispose();
         _trial = null;
+        _search = null;
+        _judge = null;
+        if (_progress is null) return;
+        _progress = null;
+        _status.Calibration = null;
     }
+
+    public void Dispose() => Cancel();
 }

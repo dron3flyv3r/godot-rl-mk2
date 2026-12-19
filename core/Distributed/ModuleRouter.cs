@@ -96,14 +96,20 @@ public sealed class ModuleRouter
         else if (Role != ProcessRole.Worker) _local.Enqueue(new ModuleMessage(channel, 0, payload.ToArray()));
     }
 
-    /// <summary>Delivers received module messages to handlers (the host calls it once per tick).</summary>
+    /// <summary>
+    /// Delivers received module messages to handlers (the host calls it once per tick). A handler may detach workers (a
+    /// stop condition that ends the run does), so each worker is looked up again before every read.
+    /// </summary>
     public void Poll()
     {
         while (_local.TryDequeue(out var message)) Deliver(message);
         if (_upstream is not null)
             while (_upstream.TryReceive(out var received)) Receive(received, from: 0);
-        foreach (int id in _workerIds)
-            while (_workers[id].TryReceive(out var received)) Receive(received, from: id);
+        for (int i = 0; i < _workerIds.Count; i++)
+        {
+            int id = _workerIds[i];
+            while (_workers.TryGetValue(id, out var channel) && channel.TryReceive(out var received)) Receive(received, from: id);
+        }
     }
 
     public IReadOnlyList<int> Workers => _workerIds;

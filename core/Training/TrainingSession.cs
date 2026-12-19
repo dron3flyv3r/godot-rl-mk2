@@ -64,7 +64,7 @@ public sealed class TrainingSession : IDisposable
         _factory = factory;
         Options = options;
         Callbacks = callbacks;
-        _runner = options.UpdateRunner ?? new InlineUpdateRunner();
+        _runner = options.UpdateRunner ?? DefaultRunner(context.Role);
         Context = new TrainingContext(this);
         _onStageChanged = OnStageChanged;
         _exportModel = ExportModel;
@@ -157,10 +157,10 @@ public sealed class TrainingSession : IDisposable
         Callbacks.TrainingStarted(Context);
     }
 
-    /// <summary>BeforeUpdate callbacks; false if the run ended.</summary>
+    /// <summary>BeforeUpdate callbacks; false if the run ended, or if its updates run in another process (a worker's).</summary>
     public bool TryBeginUpdate()
     {
-        if (!IsActive) return false;
+        if (!IsActive || !_runner.UpdatesLocally) return false;
         Callbacks.BeforeUpdate(Context);
         if (!IsActive) return false;
         Run.Speed.Pause();
@@ -237,10 +237,13 @@ public sealed class TrainingSession : IDisposable
         CompleteUpdate();
     }
 
-    /// <summary><see cref="UpdateNow"/> when the trainer is ready and no update is running.</summary>
+    /// <summary>
+    /// <see cref="UpdateNow"/> when the trainer is ready, no update is running and the session updates in this process (its
+    /// runner's <see cref="IUpdateRunner.UpdatesLocally"/>: never on a worker, whose learner updates).
+    /// </summary>
     public void UpdateIfReady()
     {
-        if (IsActive && !_updating && Run.Trainer.ReadyToUpdate) UpdateNow();
+        if (IsActive && _runner.UpdatesLocally && !_updating && Run.Trainer.ReadyToUpdate) UpdateNow();
     }
 
     /// <summary>An update is running on the session's runner (a background update between its start and its end).</summary>
@@ -439,6 +442,12 @@ public sealed class TrainingSession : IDisposable
             return null;
         }
     }
+
+    /// <summary>
+    /// The runner of a session built without one: inline, or none at all for a role that joins a learner (its learner
+    /// updates), so a worker's session never updates locally even when its route's runner was not passed.
+    /// </summary>
+    static IUpdateRunner DefaultRunner(ProcessRole role) => role.JoinsLearner() ? new RemoteUpdateRunner() : new InlineUpdateRunner();
 
     /// <summary>
     /// A session that writes a run folder describes its run and its progress in run.json, whoever drives it; a caller's own

@@ -55,7 +55,8 @@ internal sealed class ParamProviders
     void CheckPlacement()
     {
         foreach (var (module, setup) in _modules)
-            if (setup.ParamProvider is not null && setup.Role == ProcessRole.Learner && !module.Placement.RunsIn(ProcessRole.Worker))
+            if (setup.ParamProvider is not null && setup.Role == ProcessRole.Learner
+                && module.Placement.PresenceIn(ProcessRole.Worker, SceneDrive.Collect) == ModulePresence.Absent)
                 _diagnostics.Warn(NotWhereSceneRuns, module.Name,
                     $"{module.Name} draws episode parameters but is placed {module.Placement}, so it does not run on the workers and their episodes draw none.");
     }

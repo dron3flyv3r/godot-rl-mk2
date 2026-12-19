@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using GodotRL.Diagnostics;
 using GodotRL.Testing;
@@ -66,7 +67,8 @@ public static class CopyIsolation
             int at = tolerance.FirstMismatch(actual.Decision(decision), expected.Decision(decision));
             if (at >= 0)
                 return new CopyDivergence(expected.Copies, expected.Agent, decision,
-                    $"{(at == 0 ? "reward" : "observation")} {actual.Decision(decision)[at]:G6} instead of {expected.Decision(decision)[at]:G6}");
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"{(at == 0 ? "reward" : "observation")} {actual.Decision(decision)[at]:G6} instead of {expected.Decision(decision)[at]:G6}"));
         }
         if (expected.Decisions != actual.Decisions)
             return new CopyDivergence(expected.Copies, expected.Agent, shared,

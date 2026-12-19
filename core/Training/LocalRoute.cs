@@ -6,7 +6,8 @@ namespace GodotRL.Training;
 
 /// <summary>
 /// One process: <c>session.UpdateIfReady()</c> each tick, inline; module traffic comes back to this process's handlers;
-/// synced values take effect every tick (the boundary of one process). Sessions are numbered in the order they open
+/// synced values take effect every tick (the boundary of one process), and once more when a session ends, so a value
+/// published by its last update still reaches the watchers. Sessions are numbered in the order they open
 /// (<see cref="HandleOf"/>), so module messages name a behavior as they do between processes.
 /// </summary>
 public sealed class LocalRoute : IUpdateRoute
@@ -29,7 +30,7 @@ public sealed class LocalRoute : IUpdateRoute
         session.UpdateIfReady();
     }
 
-    public void Close(TrainingSession session) { }
+    public void Close(TrainingSession session) => Synced.ApplyPending();
 
     public BehaviorHandle? HandleOf(TrainingSession session) => _handles.TryGetValue(session, out var handle) ? handle : null;
 }

@@ -122,9 +122,10 @@ internal sealed class SessionSet : IDisposable
     }
 
     /// <summary>
-    /// What the modules covering the behavior named <paramref name="behavior"/> give its session. A component set by two of them is
-    /// <c>training.exclusive_conflict</c> (the first is kept); a covering module whose setup failed is
-    /// <c>training.module_failed</c>.
+    /// What the modules covering the behavior named <paramref name="behavior"/> give its session. Only modules whose session
+    /// parts join this process's sessions count (<see cref="ModuleRun.JoinsSessions"/>: not a <c>Scene</c> module on a
+    /// learner). A component set by two of them is <c>training.exclusive_conflict</c> (the first is kept); a covering module
+    /// whose setup failed is <c>training.module_failed</c>.
     /// </summary>
     public static SessionComponents ComponentsFor(string behavior, IReadOnlyList<ModuleRun> modules, DiagnosticList diagnostics)
     {
@@ -137,7 +138,7 @@ internal sealed class SessionSet : IDisposable
         foreach (var run in modules)
         {
             var (module, setup) = run;
-            if (!setup.Covers(behavior)) continue;
+            if (!run.JoinsSessions || !setup.Covers(behavior)) continue;
             if (run.Failed)
                 diagnostics.Error(ModuleFailed, module.Name,
                     $"{module.Name} could not be set up (see its errors); behavior '{behavior}' does not train without it.");

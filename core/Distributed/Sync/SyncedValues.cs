@@ -9,7 +9,10 @@ namespace GodotRL.Distributed.Sync;
 /// Values decided where training happens (local or learner) and read where the scene runs (local, workers, the learner's
 /// preview). A value changes only at a version boundary, <see cref="ApplyPending"/>: published or received values wait
 /// until then, and watchers run there, so every fragment is made under one known set of values. In one process the
-/// boundary is every tick; a learner applies before it sends the next weights, a worker when it receives them.
+/// boundary is every tick; a learner applies before it sends the next weights, a worker when it receives them. The end
+/// of a run is a boundary too: a learner applies and sends once more before its <c>Stop</c>, a worker applies when that
+/// <c>Stop</c> arrives, and one process applies when a session ends, so a value published after the last update is
+/// never lost.
 /// <para>The everyday level is <see cref="Publish{T}"/>, <see cref="Watch{T}"/> and <see cref="TryGet{T}"/>; the wire level
 /// (<see cref="WriteAll"/>, <see cref="ReadAll"/>, <see cref="Receive"/>, <see cref="TakeChanges"/>) is what the routes use.
 /// A value received before its key is used here is kept as bytes and decoded on first use.</para>

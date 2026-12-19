@@ -17,5 +17,5 @@ internal sealed class LearnerPeer(WorkerClient client, ITransport transport, Wor
     public override void On(in Module message) => client.OnModule(message);
 
     protected override void Welcomed(in Welcome message) => client.OnWelcome(message);
-    protected override void Exited(int code, string reason) => client.OnExit();
+    protected override void Exited(int code, string reason) => client.OnExit(code);
 }

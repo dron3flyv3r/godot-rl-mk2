@@ -130,6 +130,16 @@ public sealed class Learner : IDisposable
     /// </summary>
     public event Action<int, string>? WorkerOutput;
 
+    /// <summary>
+    /// The layout's workers on their first start (never lost, not given up), whether they joined yet or not: a synchronous
+    /// run's rounds wait for each of them to join, so its first rounds are cut the same way however late a worker starts.
+    /// </summary>
+    internal IEnumerable<int> FirstStartWorkers()
+    {
+        foreach (var slot in _slots)
+            if (slot.Restarts == 0 && !slot.IsGone) yield return slot.Id;
+    }
+
     /// <summary>The arguments worker <paramref name="worker"/> is started with (a launcher of one's own, a test's in-process worker).</summary>
     public WorkerArgs ArgsOf(int worker) =>
         SlotOf(worker)?.Args ?? throw new ArgumentOutOfRangeException(nameof(worker), $"Workers are 1..{_slots.Length}.");
@@ -350,6 +360,7 @@ public sealed class Learner : IDisposable
     void Lose(WorkerSlot slot, string reason)
     {
         if (slot.Peer is not null) Disconnect(slot, reason);
+        else DropFromRounds(slot, reason);
         int? exitCode = _processes.Of(slot.Id)?.ExitCode;
         _processes.End(slot.Id);
         if (_stopping)
@@ -373,16 +384,25 @@ public sealed class Learner : IDisposable
         Launch(slot);
     }
 
-    /// <summary>Closes the worker's channel and drops it from every behavior; a synchronous round that waited for it stops being reproducible.</summary>
+    /// <summary>Closes the worker's channel and drops it from every behavior (<see cref="DropFromRounds"/>).</summary>
     void Disconnect(WorkerSlot slot, string reason)
     {
         var peer = slot.Peer!;
         slot.Peer = null;
         Messages.Detach(slot.Id);
+        DropFromRounds(slot, reason);
+        peer.Close(reason);
+    }
+
+    /// <summary>
+    /// The worker leaves every behavior's round, also one it had yet to join; a synchronous round that waited for it stops
+    /// being reproducible.
+    /// </summary>
+    void DropFromRounds(WorkerSlot slot, string reason)
+    {
         foreach (var host in _hosts)
             if (host.Drop(slot.Id) && host.Sync.Kind == SyncKind.Rollouts && !_stopping)
                 MarkNotReproducible($"worker {slot.Id} was lost during round {host.Round.Round} of '{host.Behavior}' ({reason})");
-        peer.Close(reason);
     }
 
     void CheckResumedLayout()

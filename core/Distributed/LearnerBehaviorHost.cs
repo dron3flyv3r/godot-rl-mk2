@@ -19,7 +19,8 @@ namespace GodotRL.Distributed;
 /// never touches the trainer while an update runs: fragments that arrive meanwhile wait for the next round.
 /// <para>Links are kept in worker-id order, so a round's fragments are trained on in that order.</para>
 /// <para>Synchronous rounds (<see cref="SyncKind.Rollouts"/>): round <c>r</c> is collected with version
-/// <c>max(start, r − lag)</c>. Each <see cref="Weights"/> a worker gets is its grant for one round (an empty snapshot:
+/// <c>max(start, r − lag)</c>. Rounds wait for every worker of the layout on its first start until it joins (or is lost),
+/// so the first rounds hold the same workers however late one starts. Each <see cref="Weights"/> a worker gets is its grant for one round (an empty snapshot:
 /// the version it holds), so it collects exactly the rounds the learner waits for. A round is trained once every worker
 /// it expects sent its fragment: deltas, steps and scene reports are merged in worker-id order, never arrival order.
 /// An on-policy round is always one update (the fragment plan sizes it). An off-policy store keeps a round's steps and
@@ -37,6 +38,9 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     readonly Queue<ReceivedFragment> _streamed = new();
     readonly List<ReceivedFragment> _fed = new();
     readonly List<ReceivedFragment> _inUpdate = new();
+    /// <summary>Workers on their first start that have not joined this behavior yet: every round expects them.</summary>
+    readonly List<int> _awaited = new();
+    bool _awaitedKnown;
     readonly DiagnosticList _diagnostics = new();
     readonly PolicyWeights _weights;
     ITrainer? _trainer;
@@ -108,6 +112,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         while (at < _links.Count && _links[at].Worker < peer.Worker) at++;
         _links.Insert(at, link);
         peer.Link(Handle, this);
+        _awaited.Remove(peer.Worker);
         if (IsRollouts) Grant(link);
         else
         {
@@ -145,6 +150,11 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     /// <summary>A worker was lost: its fragments that were not trained on go, and the round no longer waits for it. True when the round was waiting for it.</summary>
     public bool Drop(int worker)
     {
+        if (_awaited.Remove(worker))
+        {
+            Round.Drop(worker);
+            return true;
+        }
         if (LinkOf(worker) is not { } link) return false;
         _links.Remove(link);
         while (link.Waiting.TryDequeue(out var waiting)) Recycle(waiting);
@@ -163,7 +173,10 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         return expected;
     }
 
-    /// <summary>The run starts at the trainer's version (a resumed run's update count): the first rounds are granted with it.</summary>
+    /// <summary>
+    /// The run starts at the trainer's version (a resumed run's update count): the first rounds are granted with it. Once
+    /// the layout is known, synchronous rounds await its workers (<see cref="AwaitFirstJoins"/>).
+    /// </summary>
     void EnsureStarted()
     {
         if (!ReferenceEquals(Session.Trainer, _trainer))
@@ -173,11 +186,29 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             _pool = new ReusePool<ReceivedFragment>(() => new ReceivedFragment(spec));
             _layout = StepColumns.LayoutBytes(spec);
         }
-        if (_started) return;
-        _started = true;
-        _startVersion = Version = Trainer.UpdateCount;
-        Round.Start(Version, Version);
-        _granted = Version + Lag;
+        if (!_started)
+        {
+            _started = true;
+            _startVersion = Version = Trainer.UpdateCount;
+            Round.Start(Version, Version);
+            _granted = Version + Lag;
+        }
+        AwaitFirstJoins();
+    }
+
+    /// <summary>The layout's workers on their first start that have not joined yet are awaited, once the layout is known.</summary>
+    void AwaitFirstJoins()
+    {
+        if (_awaitedKnown || !IsRollouts || !_learner.HasLayout) return;
+        _awaitedKnown = true;
+        foreach (int worker in _learner.FirstStartWorkers())
+            if (LinkOf(worker) is null) _awaited.Add(worker);
+        ExpectAwaited();
+    }
+
+    void ExpectAwaited()
+    {
+        foreach (int worker in _awaited) Round.Expect(worker);
     }
 
     /// <summary>True when the signatures differ (the problems say how).</summary>
@@ -234,6 +265,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         Round.Start(Round.Round + 1, Version);
         foreach (var link in _links)
             if (link.FirstRound >= 0 && link.FirstRound <= Round.Round) Round.Expect(link.Worker);
+        ExpectAwaited();
         if (Learning == LearningMode.OffPolicy && !Trainer.ReadyToUpdate) GrantWithoutUpdate();
         else Update();
     }

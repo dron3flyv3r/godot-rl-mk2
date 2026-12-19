@@ -7,4 +7,8 @@ namespace GodotRL.Academy;
 
 /// <summary>What the modules give one behavior's session.</summary>
 internal sealed record SessionComponents(CurriculumDriver? Curriculum, IProgressRanking? Ranking,
-    IReadOnlyList<(TrainingCallback Callback, string Label)> Callbacks, IReadOnlyList<StepTransform> Transforms);
+    IReadOnlyList<(TrainingCallback Callback, string Label)> Callbacks, IReadOnlyList<StepTransform> Transforms)
+{
+    /// <summary>How the session evaluates; null: progress from training episodes.</summary>
+    public EvaluationPlan? Evaluation { get; init; }
+}

@@ -57,14 +57,26 @@ public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
 
     public void Close(TrainingSession session) => Client.Unlink(session);
 
+    /// <summary>The handle the learner answered the session's <c>Spec</c> with; null before it did.</summary>
+    public BehaviorHandle? HandleOf(TrainingSession session) =>
+        Client.Link(session).Handle is { } handle ? new BehaviorHandle(handle) : null;
+
+    /// <summary>The version of the newest weights the session's link loaded (-1 before the first).</summary>
+    public int PolicyVersionOf(TrainingSession session) => Client.Link(session).Version;
+
     public void Dispose() => Client.Dispose();
 
+    /// <summary>
+    /// Holds the scene until the link has its weights. Once they load (the version boundary), the module messages that came
+    /// before them are delivered, so what the learner asked at that boundary (an evaluation) is known before any agent acts.
+    /// </summary>
     void WaitForWeights(WorkerBehaviorLink link)
     {
         while (link.NeedsWeights && Client.ExitCode is null)
         {
             Client.Poll();
-            if (!link.TryStart()) Thread.Sleep(WaitStep);
+            if (link.TryStart()) Client.Messages.Poll();
+            else Thread.Sleep(WaitStep);
         }
     }
 

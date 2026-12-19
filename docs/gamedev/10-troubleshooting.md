@@ -215,7 +215,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
 
 ### academy
 
@@ -399,6 +399,13 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `device.missing_op` | Error | The compute device has no kernel for an operation, and the operation has no fallback. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
+
+### evaluation
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `evaluation.bad_value` | Error | An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1). | Set Every and Episodes on the RLEvaluation node to 1 or more. |
+| `evaluation.export_failed` | Warning | An evaluation could not freeze the newest weights into a policy of its own, so it played no episodes and gave no progress. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 
 ### export
 

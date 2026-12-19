@@ -27,4 +27,12 @@ public interface IUpdateRoute
     void Poll(TrainingSession session);
     /// <summary>The session ended.</summary>
     void Close(TrainingSession session);
+    /// <summary>
+    /// How this run's processes name the session's behavior in module messages (an evaluation's requests and reports);
+    /// null while not known (a worker before the learner accepted its <c>Spec</c>), or on a route that does not
+    /// address behaviors.
+    /// </summary>
+    BehaviorHandle? HandleOf(TrainingSession session) => null;
+    /// <summary>The policy version the session's agents act with in this process: a worker's newest loaded weights.</summary>
+    int PolicyVersionOf(TrainingSession session) => session.Trainer?.UpdateCount ?? -1;
 }

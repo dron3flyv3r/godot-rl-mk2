@@ -69,6 +69,11 @@ public sealed class RunSetup
     public CurriculumDriver? Curriculum { get; set; }
     /// <summary>Goes into <c>SessionOptions.Ranking</c> of this setup's behaviors' sessions.</summary>
     public IProgressRanking? Ranking { get; set; }
+    /// <summary>
+    /// How this setup's behaviors' sessions evaluate (<c>SessionOptions.EvaluateEvery</c>, <c>EvaluationEpisodes</c> and
+    /// <c>Evaluation</c>); null: progress comes from training episodes.
+    /// </summary>
+    public EvaluationPlan? Evaluation { get; set; }
 
     /// <summary>The provider registered here; null when none.</summary>
     internal ParamProvider? ParamProvider { get; private set; }

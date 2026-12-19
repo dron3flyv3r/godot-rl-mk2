@@ -10,8 +10,9 @@ namespace GodotRL.Distributed.Status;
 
 /// <summary>
 /// The <c>workers</c> section of a multi-process run (run.json and the live status), from a <see cref="LearnerStatus"/>:
-/// the layout and where it came from, how steps sync, the current round, every worker's row and, while calibrating, the
-/// trials. Read in GDScript by <c>rl_run_workers.gd</c>; a value that is unknown is left out.
+/// the layout and where it came from, what the copy-isolation check found, how steps sync, the current round, every
+/// worker's row and, while calibrating, the trials (a failed one with its reason). Read in GDScript by
+/// <c>rl_run_workers.gd</c>; a value that is unknown is left out.
 /// </summary>
 public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSection
 {
@@ -29,6 +30,9 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
             Reproducible = "reproducible", NotReproducible = "not_reproducible", Rows = "rows", Id = "id", Phase = "phase",
             StepsPerSecond = "steps_per_second", Restarts = "restarts", MaxRestarts = "max_restarts", Calibration = "calibration",
             Trial = "trial", Trials = "trials", Elapsed = "elapsed", Results = "results", Measuring = "measuring";
+        public const string Isolation = "isolation";
+        public const string IsolationReason = "isolation_reason";
+        public const string Failure = "failure";
     }
 
     public RunSectionKey Key => SectionKey;
@@ -50,6 +54,8 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
             json.WriteNumber(Keys.UncappedSpeedup, status.UncappedSpeedup);
             if (status.NextWorkers is { } next) json.WriteNumber(Keys.NextWorkers, next);
         }
+        json.WriteString(Keys.Isolation, RunFolder.IdOf(status.Isolation.State));
+        if (status.Isolation.Reason.Length > 0) json.WriteString(Keys.IsolationReason, status.Isolation.Reason);
         json.WriteString(Keys.Sync, RunFolder.IdOf(status.Sync));
         json.WriteNumber(Keys.MaxLag, status.MaxPolicyLag);
         json.WriteNumber(Keys.Round, status.Round);
@@ -91,6 +97,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
             json.WriteNumber(Keys.Copies, trial.Layout.CopiesPerWorker);
             json.WriteNumber(Keys.StepsPerSecond, trial.StepsPerSecond);
             json.WriteNumber(Keys.Speedup, trial.Speedup);
+            if (trial.Failure is { } failure) json.WriteString(Keys.Failure, failure);
             json.WriteEndObject();
         }
         json.WriteEndArray();

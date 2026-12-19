@@ -40,10 +40,16 @@ class Keys:
 	const ELAPSED := "elapsed"
 	const RESULTS := "results"
 	const MEASURING := "measuring"
+	const ISOLATION := "isolation"
+	const ISOLATION_REASON := "isolation_reason"
+	const FAILURE := "failure"
 
 
-## Where the layout came from. Mirrors GodotRL.Distributed.Layout.LayoutOrigin.
-enum Origin { FIXED, AUTO }
+## Where the layout came from: by hand, calibrated, or one number by hand and the other calibrated. Mirrors
+## GodotRL.Distributed.Layout.LayoutOrigin.
+enum Origin { FIXED, AUTO, MIXED }
+## What the copy-isolation check found for the layout's copies. Mirrors GodotRL.Distributed.Calibration.IsolationState.
+enum Isolation { UNCHECKED, ISOLATED, LEAKS, INCONCLUSIVE }
 ## How steps reach the learner. Mirrors GodotRL.Distributed.Sync.SyncKind.
 enum Sync { ROLLOUTS, STREAMED }
 ## What a worker is doing. Mirrors GodotRL.Distributed.Messages.WorkerPhase.
@@ -60,12 +66,13 @@ class Worker:
 	var max_restarts := 0
 
 
-## One measured layout of a calibration.
+## One measured layout of a calibration; a failed one has its reason in `failure` and no speed.
 class Trial:
 	var workers := 0
 	var copies := 0
 	var steps_per_second := 0.0
 	var speedup := 0.0
+	var failure := ""
 
 
 ## Null until the layout is known.
@@ -81,6 +88,9 @@ var speedup: Variant = null
 var capped_at: Variant = null
 var uncapped_speedup: Variant = null
 var next_workers: Variant = null
+## The copy-isolation verdict of the calibrated layout, and why (empty when it needs no reason).
+var isolation := Isolation.UNCHECKED
+var isolation_reason := ""
 var sync := Sync.ROLLOUTS
 var max_lag := 0
 var round := 0
@@ -117,6 +127,8 @@ func read(data: Dictionary) -> void:
 	capped_at = whole_or_null(data.get(Keys.CAPPED_AT))
 	uncapped_speedup = number_or_null(data.get(Keys.UNCAPPED_SPEEDUP))
 	next_workers = whole_or_null(data.get(Keys.NEXT_WORKERS))
+	isolation = Isolation.get(text_of(data, Keys.ISOLATION, "unchecked").to_upper(), Isolation.UNCHECKED)
+	isolation_reason = text_of(data, Keys.ISOLATION_REASON)
 	sync = Sync.get(text_of(data, Keys.SYNC, "rollouts").to_upper(), Sync.ROLLOUTS)
 	max_lag = int(data.get(Keys.MAX_LAG, 0))
 	round = int(data.get(Keys.ROUND, 0))
@@ -167,6 +179,7 @@ func _read_calibration(data: Variant) -> void:
 			measured.copies = int(result.get(Keys.COPIES, 0))
 			measured.steps_per_second = float(result.get(Keys.STEPS_PER_SECOND, 0.0))
 			measured.speedup = float(result.get(Keys.SPEEDUP, 0.0))
+			measured.failure = text_of(result, Keys.FAILURE)
 			results.append(measured)
 	var now: Variant = data.get(Keys.MEASURING)
 	if now is Dictionary:

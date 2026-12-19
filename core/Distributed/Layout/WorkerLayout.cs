@@ -2,7 +2,7 @@ using System;
 
 namespace GodotRL.Distributed.Layout;
 
-/// <summary>How a run spreads: worker processes, and game copies in each (an <c>RLEnvReplicator</c>'s count on workers).</summary>
+/// <summary>How a run spreads: worker processes, and game copies in each (an <c>RLArenaCopies</c> node's count on workers).</summary>
 public readonly record struct WorkerLayout
 {
     public WorkerLayout(int workers, int copiesPerWorker)

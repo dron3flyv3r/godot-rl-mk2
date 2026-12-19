@@ -15,15 +15,17 @@ namespace GodotRL.MultiProcess.Calibration;
 /// The route of a calibration trial process (<see cref="ProcessRole.Calibrate"/>, started by the learner through a
 /// launcher): the scene runs and its agents act with the real policy, but nothing trains. First its isolation probe
 /// (<see cref="CopyProbe"/>, one <see cref="ProbeSink"/> around each session's sink) plays scripted actions for a few ticks
-/// and records copy 0; the trial measures only after it. Each tick it cuts the sessions' steps out the way a worker does
-/// (<see cref="ITrainer.TakeSteps"/>) and drops them, counts them, and hands the count and the sessions' active agents
-/// (<see cref="ActiveAgents"/>) to its <see cref="TrialWorker"/>, which measures, reports and ends the trial. When the
-/// trial ends, the sessions finish and <see cref="ExitCode"/> says how the process should exit. <c>RLMultiProcess</c>
-/// answers <c>CreateRoute</c> with it when the process was launched with <see cref="ProcessRole.Calibrate"/> worker arguments.
+/// and records copy 0; the trial measures only after it. A trial whose terms ask for no probe ticks
+/// (<see cref="CalibrationSettings.IsolationTicks"/> 0) runs none and measures from the welcome. Each tick it cuts the
+/// sessions' steps out the way a worker does (<see cref="ITrainer.TakeSteps"/>) and drops them, counts them, and hands
+/// the count and the sessions' active agents (<see cref="ActiveAgents"/>) to its <see cref="TrialWorker"/>, which
+/// measures, reports and ends the trial. When the trial ends, the sessions finish and <see cref="ExitCode"/> says how the
+/// process should exit. <c>RLMultiProcess</c> answers <c>CreateRoute</c> with it when the process was launched with
+/// <see cref="ProcessRole.Calibrate"/> worker arguments.
 /// </summary>
 public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute, IProcessExit, IAgentSinkWrapper, IDisposable
 {
-    readonly CopyProbe _probe = new(worker.Settings);
+    readonly CopyProbe? _probe = worker.Settings.IsolationTicks > 0 ? new(worker.Settings) : null;
     readonly List<TrainingSession> _sessions = new();
     long _steps;
     bool _ended;
@@ -50,7 +52,7 @@ public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute, IProcessE
     }
 
     IAgentSink IAgentSinkWrapper.Wrap(TrainingSession session, IAgentSink sink, AgentStepper stepper) =>
-        new ProbeSink(sink, _probe, session, stepper);
+        _probe is { } probe ? new ProbeSink(sink, probe, session, stepper) : sink;
 
     public void Close(TrainingSession session) => _sessions.Remove(session);
 

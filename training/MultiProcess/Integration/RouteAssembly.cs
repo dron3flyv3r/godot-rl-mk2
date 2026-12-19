@@ -29,9 +29,10 @@ internal static class RouteAssembly
 
     /// <summary>
     /// The route of a process that joins the learner named in <paramref name="args"/>: a worker, or a calibration trial
-    /// (which runs its own copy-isolation probe before it measures).
+    /// (which measures by the learner's <see cref="WorkerArgs.Trial"/> terms and runs its copy-isolation probe first when
+    /// they ask for one).
     /// </summary>
     public static IUpdateRoute Worker(ITransport transport, WorkerArgs args) => args.Role == ProcessRole.Calibrate
-        ? new CalibrateRoute(new TrialWorker(transport, args, BuildIdentity.Current, new CalibrationSettings()))
+        ? new CalibrateRoute(new TrialWorker(transport, args, BuildIdentity.Current, CalibrationSettings.ForTrial(args)))
         : new WorkerRoute(new WorkerClient(transport, args) { BuildId = BuildIdentity.Current });
 }

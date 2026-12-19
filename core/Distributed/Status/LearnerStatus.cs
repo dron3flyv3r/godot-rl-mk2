@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Distributed.Calibration;
 using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Sync;
 
@@ -23,6 +24,8 @@ public sealed class LearnerStatus
     public float UncappedSpeedup { get; set; }
     /// <summary>With the cap: the workers of that next layout up ("4 workers would run 1.8× faster").</summary>
     public int? NextWorkers { get; set; }
+    /// <summary>What the copy-isolation check found for the calibrated layout; unchecked for a layout set by hand.</summary>
+    public IsolationVerdict Isolation { get; set; } = IsolationVerdict.Unchecked;
 
     public SyncKind Sync { get; set; }
     public int MaxPolicyLag { get; set; }

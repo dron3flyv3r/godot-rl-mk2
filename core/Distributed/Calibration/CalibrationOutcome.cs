@@ -24,9 +24,10 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
 
     /// <summary>
     /// Tells the user what the calibration could not do: <see cref="CalibratingLayoutSource.CalibrationFailed"/> when it
-    /// failed, <see cref="CopyIsolation.CopiesLeak"/> when copies leak (which ones, and how to keep them apart),
+    /// failed, <see cref="CalibratingLayoutSource.TrialFailed"/> once for the trials that failed (each layout with its
+    /// reason), <see cref="CopyIsolation.CopiesLeak"/> when copies leak (which ones, and how to keep them apart),
     /// <see cref="CopyIsolation.Inconclusive"/> when the isolation check could not tell. <paramref name="where"/> is the
-    /// diagnostics path (the <c>RLMultiProcess</c> node).
+    /// diagnostics path (the <c>RLMultiProcess</c> node). A cached outcome reports the same as when it was measured.
     /// </summary>
     public void Report(DiagnosticList diagnostics, string where)
     {
@@ -36,6 +37,8 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
             diagnostics.Warn(CalibratingLayoutSource.CalibrationFailed, where, $"Calibration failed: {Failure}. Auto uses one worker with one copy.");
             return;
         }
+        if (FailedTrials() is { } failed)
+            diagnostics.Info(CalibratingLayoutSource.TrialFailed, where, $"Calibration could not measure {failed}, so it skipped that layout and chose {Layout}.");
         if (Isolation.State == IsolationState.Leaks)
             diagnostics.Warn(CopyIsolation.CopiesLeak, where, $"The game copies of one worker reach each other: {Isolation.Reason}. Auto uses one copy per worker ({Layout}).");
         else if (Isolation.State == IsolationState.Inconclusive)
@@ -43,8 +46,8 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
     }
 
     /// <summary>
-    /// Shows the outcome in the run's workers section: when it was measured, its speed-up and the cap. The layout itself
-    /// is the learner's to show, once it begins with it (<c>Learner.Begin</c>).
+    /// Shows the outcome in the run's workers section: when it was measured, its speed-up, the cap and the isolation
+    /// verdict. The layout itself is the learner's to show, once it begins with it (<c>Learner.Begin</c>).
     /// </summary>
     public void ApplyTo(LearnerStatus status)
     {
@@ -54,6 +57,16 @@ public sealed record CalibrationOutcome(WorkerLayout Layout, float Speedup, int 
         status.CappedAtWorkers = CappedAtWorkers;
         status.UncappedSpeedup = CappedAtWorkers is null ? 0f : UncappedSpeedup;
         status.NextWorkers = CappedAtWorkers is null ? null : NextWorkers;
+        status.Isolation = Isolation;
         status.Calibration = null;
+    }
+
+    /// <summary>"8 × 1 (trial worker 3 exited …)" for each failed trial, joined; null when none failed.</summary>
+    string? FailedTrials()
+    {
+        List<string>? failed = null;
+        foreach (var trial in Trials)
+            if (trial.Failure is { } reason) (failed ??= new()).Add($"{trial.Layout} ({reason})");
+        return failed is null ? null : string.Join("; ", failed);
     }
 }

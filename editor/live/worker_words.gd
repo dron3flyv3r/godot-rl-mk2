@@ -107,11 +107,12 @@ static func layout(workers: RLRunWorkers) -> String:
 	return text + (SEPARATOR + "%d agents" % agents if agents > 0 else "")
 
 
-## "Auto · calibrated today 14:02 · synchronous", "Fixed · synchronous", "Auto · streaming · max lag 4 versions".
+## "Auto · calibrated today 14:02 · synchronous", "Fixed · synchronous", "Auto · streaming · max lag 4 versions", and
+## "Partly auto · calibrated …" when one number was set by hand.
 static func origin(workers: RLRunWorkers, now_unix := Time.get_unix_time_from_system()) -> String:
 	var parts := PackedStringArray()
-	if workers.origin == RLRunWorkers.Origin.AUTO:
-		parts.append("Auto")
+	if workers.origin != RLRunWorkers.Origin.FIXED:
+		parts.append("Auto" if workers.origin == RLRunWorkers.Origin.AUTO else "Partly auto")
 		if workers.calibrated_at != null:
 			parts.append("calibrated " + calibrated(int(workers.calibrated_at), now_unix))
 	else:

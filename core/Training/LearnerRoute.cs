@@ -18,8 +18,10 @@ namespace GodotRL.Training;
 /// with a window) or is never ticked (<see cref="SceneDrive.Idle"/>, headless). Every session reports the
 /// <see cref="RunWorkers"/> section. When the last session ends, the workers are told to stop.
 /// <para>A learner without a layout (Auto) gets it here: once its sessions are built, each tick asks the layout source
-/// for the layout of their behaviors (the key from their policy signatures, the budget from their update sizes) until it
-/// answers, then begins the learner with it (<see cref="Learner.Begin"/>), which starts the workers.</para>
+/// for the layout of their behaviors (the key from their policy signatures, the budget from their update sizes; made
+/// again when a session opens before the layout is known) until it answers, then begins the learner with it
+/// (<see cref="Learner.Begin"/>, with the source's <see cref="ILayoutSource.Origin"/>), which starts the workers. The
+/// sessions' clocks start again then, so the first update's speed and the elapsed time leave the calibration out.</para>
 /// <para>The session's <c>BeforeUpdate</c> callbacks run on the main thread when an update starts, and its after-update
 /// steps (<c>AfterUpdate</c>, metrics, files) at the poll that sees it ended; only <c>Trainer.Update</c> runs on the
 /// update thread.</para>
@@ -59,6 +61,7 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         session.Sections.Describe(new RunWorkers(Learner.Status), problems);
         foreach (var problem in problems.All) RLLog.Report(problem);
         _open.Add(session);
+        _request = null;
     }
 
     /// <summary>The learner polls once per tick: at the first active session's poll (after its layout is known).</summary>
@@ -97,12 +100,13 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         Learner.Dispose();
     }
 
-    /// <summary>Asks the source for the open sessions' layout (the request is made once); true once the learner began with it.</summary>
+    /// <summary>Asks the source for the open sessions' layout (the request is made again after a session opened); true once the learner began with it.</summary>
     bool TryBegin()
     {
         _request ??= RequestOf(_open, Learner.Options.Scene);
         if (_layouts!.Layout(_request.Value) is not { } layout) return false;
-        Learner.Begin(layout, LayoutOrigin.Auto);
+        Learner.Begin(layout, _layouts.Origin);
+        foreach (var open in _open) open.RestartClocks();
         return true;
     }
 

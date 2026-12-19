@@ -11,9 +11,10 @@ namespace GodotRL.Distributed.Calibration;
 
 /// <summary>
 /// The learner side of one trial: listens, starts the layout's workers as <see cref="ProcessRole.Calibrate"/> processes
-/// through the launcher, welcomes each one that says a valid <c>Hello</c>, collects their <see cref="TrialReport"/>s and
-/// adds up their speeds. Admission is the shared <c>AdmissionGate</c> the learner uses, and it beats every welcomed worker
-/// as the learner does. Ends the trial when every worker reported, or fails it when one is refused, cannot join, goes
+/// through the launcher, admits each one that says a valid <c>Hello</c> and welcomes them all at once when the last one
+/// joined (so their probes and measuring windows line up, and a slow start does not overlap another worker's
+/// measurement), collects their <see cref="TrialReport"/>s and adds up their speeds. Admission is the shared
+/// <c>AdmissionGate</c> the learner uses, and it beats every admitted worker as the learner does. Ends the trial when every worker reported, or fails it when one is refused, cannot join, goes
 /// quiet or exits first. Afterwards it stops the workers and waits (up to <see cref="CalibrationSettings.ExitGrace"/>,
 /// then kills) so the next trial starts on a quiet machine. Never blocks: <see cref="Poll"/> once per tick.
 /// </summary>
@@ -39,6 +40,7 @@ public sealed class TrialHost : IDisposable
     readonly long _startedAt;
     long _drainStartedAt;
     Stage _stage = Stage.Running;
+    bool _welcomed;
     string? _failure;
 
     public TrialHost(WorkerLayout layout, ITransport transport, IWorkerLauncher launcher, CalibrationSettings settings, string buildId,
@@ -62,7 +64,7 @@ public sealed class TrialHost : IDisposable
             for (int worker = 1; worker <= layout.Workers; worker++)
             {
                 var args = new WorkerArgs(_listener.Endpoint, token, worker, settings.Seed + worker, layout.CopiesPerWorker, runId,
-                    settings.NeedsRendering, ProcessRole.Calibrate);
+                    settings.NeedsRendering, ProcessRole.Calibrate) { Trial = settings.Terms };
                 _processes[worker] = launcher.Launch(args);
             }
         }
@@ -147,7 +149,7 @@ public sealed class TrialHost : IDisposable
         if (joined < _layout.Workers && _clock.GetElapsedTime(_startedAt) > _settings.JoinTimeout)
             return $"{_layout.Workers - joined} of {_layout.Workers} trial workers did not join within {_settings.JoinTimeout.TotalSeconds:0} s{RecentOutput()}";
         foreach (var peer in _peers)
-            if (peer.Worker > 0 && !_reports.ContainsKey(peer.Worker) && peer.Heartbeats.IsSilent)
+            if (_welcomed && peer.Worker > 0 && !_reports.ContainsKey(peer.Worker) && peer.Heartbeats.IsSilent)
                 return $"trial worker {peer.Worker} sent nothing for {_settings.HeartbeatTimeout.TotalSeconds:0} s";
         var deadline = _settings.JoinTimeout + _settings.IsolationTime + _settings.Warmup + _settings.Measure + _settings.ReportGrace;
         return _clock.GetElapsedTime(_startedAt) > deadline ? $"the trial did not report within {deadline.TotalSeconds:0} s" : null;
@@ -236,7 +238,7 @@ public sealed class TrialHost : IDisposable
                 return;
             }
             Worker = message.Worker;
-            host.Welcome(this);
+            host.WelcomeOnceAllJoined();
         }
 
         public override void On(in Heartbeat message) { }
@@ -256,6 +258,19 @@ public sealed class TrialHost : IDisposable
         return null;
     }
 
-    void Welcome(Peer peer) =>
-        peer.Channel.Send(new Welcome(_runId, _settings.Seed + peer.Worker, _layout.CopiesPerWorker, default), _buffer);
+    /// <summary>Welcomes every worker in the same tick, once the last one said its <c>Hello</c>; until then they hear only beats.</summary>
+    void WelcomeOnceAllJoined()
+    {
+        int joined = 0;
+        foreach (var peer in _peers)
+            if (peer.Worker > 0) joined++;
+        if (joined < _layout.Workers) return;
+        _welcomed = true;
+        foreach (var peer in _peers)
+        {
+            if (peer.Worker == 0) continue;
+            peer.Heartbeats.Heard();
+            peer.Channel.Send(new Welcome(_runId, _settings.Seed + peer.Worker, _layout.CopiesPerWorker, default), _buffer);
+        }
+    }
 }

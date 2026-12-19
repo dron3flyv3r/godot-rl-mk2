@@ -22,6 +22,7 @@ public sealed class TrialWorker : IDisposable
     readonly CalibrationSettings _settings;
     readonly ClientLink _link;
     readonly long _startedAt;
+    double _welcomedAt = double.NaN;
     bool _reported;
 
     public TrialWorker(ITransport transport, WorkerArgs args, string buildId, CalibrationSettings settings, TimeProvider? clock = null)
@@ -51,16 +52,18 @@ public sealed class TrialWorker : IDisposable
     /// Once per tick: reads the host's messages, measures, heartbeats, reports. <paramref name="totalSteps"/> are the steps
     /// taken in every session so far, <paramref name="agents"/> the agents it runs in all its copies. While
     /// <paramref name="probe"/> runs nothing is measured; one that runs past <see cref="CalibrationSettings.IsolationTime"/>
-    /// is stopped.
+    /// from the welcome is stopped (a slow start does not eat into the probe's time). Without a probe (the trial runs none)
+    /// it measures from the welcome.
     /// </summary>
     public void Poll(long totalSteps, int agents, ICopyProbe? probe = null)
     {
         _link.Receive();
         if (_link.ExitCode is not null || !_link.IsWelcomed) return;
         double now = _clock.GetElapsedTime(_startedAt).TotalSeconds;
+        if (double.IsNaN(_welcomedAt)) _welcomedAt = now;
         if (probe is { IsDone: false })
         {
-            if (_clock.GetElapsedTime(_startedAt) > _settings.IsolationTime) probe.Stop();
+            if (now - _welcomedAt > _settings.IsolationTime.TotalSeconds) probe.Stop();
             HeartbeatIfDue(totalSteps, now);
             return;
         }

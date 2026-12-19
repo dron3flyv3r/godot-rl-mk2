@@ -7,13 +7,16 @@ namespace GodotRL.Distributed.Launch;
 
 /// <summary>
 /// <see cref="WorkerArgs"/> as one command-line-safe string: <c>v1;endpoint=…;token=…;worker=3;…</c>, each value
-/// percent-encoded. Reading checks the version, every field and its range; a bad string throws <see cref="FormatException"/>.
+/// percent-encoded. A calibration trial's <see cref="WorkerArgs.Trial"/> terms follow as whole milliseconds and ticks (all of
+/// them or none). Reading checks the version, every field and its range; a bad string throws <see cref="FormatException"/>.
 /// </summary>
 public static class WorkerArgsCodec
 {
     const string Version = "v1";
     const string Endpoint = "endpoint", Token = "token", Worker = "worker", Seed = "seed", Copies = "copies", Run = "run",
         Render = "render", Role = "role";
+    const string Warmup = "warmup_ms", Measure = "measure_ms", ProbeTicks = "probe_ticks", ProbeTime = "probe_ms", Beat = "beat_ms",
+        Silence = "silence_ms";
 
     public static string Encode(WorkerArgs args)
     {
@@ -27,6 +30,7 @@ public static class WorkerArgsCodec
         Add(b, Run, args.RunId);
         Add(b, Render, args.NeedsRendering ? "1" : "0");
         Add(b, Role, ((int)args.Role).ToString(CultureInfo.InvariantCulture));
+        if (args.Trial is { } trial) AddTrial(b, trial);
         return b.ToString();
     }
 
@@ -44,6 +48,8 @@ public static class WorkerArgsCodec
         }
         var role = (ProcessRole)Whole(values, Role, 0, byte.MaxValue);
         if (role is not (ProcessRole.Worker or ProcessRole.Calibrate)) throw new FormatException($"A worker's role is Worker or Calibrate, not {role}.");
+        var trial = values.ContainsKey(Warmup) ? ReadTrial(values) : null;
+        if (trial is not null && role != ProcessRole.Calibrate) throw new FormatException("Only a calibration trial's arguments carry trial terms.");
         return new WorkerArgs(
             Text(values, Endpoint),
             Text(values, Token),
@@ -52,8 +58,30 @@ public static class WorkerArgsCodec
             (int)Whole(values, Copies, 1, int.MaxValue),
             Text(values, Run),
             Whole(values, Render, 0, 1) == 1,
-            role);
+            role) { Trial = trial };
     }
+
+    static void AddTrial(StringBuilder b, TrialTerms trial)
+    {
+        Add(b, Warmup, Milliseconds(trial.Warmup));
+        Add(b, Measure, Milliseconds(trial.Measure));
+        Add(b, ProbeTicks, trial.IsolationTicks.ToString(CultureInfo.InvariantCulture));
+        Add(b, ProbeTime, Milliseconds(trial.IsolationTime));
+        Add(b, Beat, Milliseconds(trial.HeartbeatInterval));
+        Add(b, Silence, Milliseconds(trial.HeartbeatTimeout));
+    }
+
+    static TrialTerms ReadTrial(Dictionary<string, string> values) => new(
+        Time(values, Warmup),
+        Time(values, Measure),
+        (int)Whole(values, ProbeTicks, 0, int.MaxValue),
+        Time(values, ProbeTime),
+        TimeSpan.FromMilliseconds(Whole(values, Beat, 1, int.MaxValue)),
+        TimeSpan.FromMilliseconds(Whole(values, Silence, 1, int.MaxValue)));
+
+    static string Milliseconds(TimeSpan time) => ((long)Math.Round(time.TotalMilliseconds)).ToString(CultureInfo.InvariantCulture);
+
+    static TimeSpan Time(Dictionary<string, string> values, string name) => TimeSpan.FromMilliseconds(Whole(values, name, 0, int.MaxValue));
 
     static void Add(StringBuilder b, string name, string value) => b.Append(';').Append(name).Append('=').Append(Uri.EscapeDataString(value));
 

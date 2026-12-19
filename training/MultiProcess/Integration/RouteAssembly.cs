@@ -1,8 +1,11 @@
+using System;
 using Godot;
+using GodotRL.Data;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Calibration;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Layout;
+using GodotRL.Distributed.Sync;
 using GodotRL.MultiProcess.Calibration;
 using GodotRL.MultiProcess.Launcher;
 using GodotRL.Training;
@@ -17,22 +20,23 @@ namespace GodotRL.MultiProcess.Integration;
 internal static class RouteAssembly
 {
     /// <summary>
-    /// The learner's route: its scene previews with a window and idles headless; <paramref name="layouts"/> gives the layout
-    /// when <paramref name="learner"/> has none yet (Auto). Every line its workers print goes to <see cref="WorkerOutput"/>.
+    /// The learner's route: its scene previews where its window can draw and idles where it cannot (headless, or rendering
+    /// turned off); <paramref name="layouts"/> gives the layout when <paramref name="learner"/> has none yet (Auto). Every
+    /// line its workers print goes to <see cref="WorkerOutput"/>.
     /// </summary>
     public static LearnerRoute Learner(Learner learner, ILayoutSource? layouts)
     {
         learner.WorkerOutput += WorkerOutput.Print;
-        var scene = DisplayServer.GetName() == "headless" ? SceneDrive.Idle : SceneDrive.Preview;
+        var scene = DisplayServer.WindowCanDraw() ? SceneDrive.Preview : SceneDrive.Idle;
         return new LearnerRoute(learner, scene, layouts);
     }
 
     /// <summary>
-    /// The route of a process that joins the learner named in <paramref name="args"/>: a worker, or a calibration trial
-    /// (which measures by the learner's <see cref="WorkerArgs.Trial"/> terms and runs its copy-isolation probe first when
-    /// they ask for one).
+    /// The route of a process that joins the learner named in <paramref name="args"/>: a worker, which chooses each
+    /// behavior's sync strategy by <paramref name="sync"/> as the learner did, or a calibration trial (which measures by
+    /// the learner's <see cref="WorkerArgs.Trial"/> terms and runs its copy-isolation probe first when they ask for one).
     /// </summary>
-    public static IUpdateRoute Worker(ITransport transport, WorkerArgs args) => args.Role == ProcessRole.Calibrate
+    public static IUpdateRoute Worker(ITransport transport, WorkerArgs args, Func<LearningMode, SyncStrategy>? sync) => args.Role == ProcessRole.Calibrate
         ? new CalibrateRoute(new TrialWorker(transport, args, BuildIdentity.Current, CalibrationSettings.ForTrial(args)))
-        : new WorkerRoute(new WorkerClient(transport, args) { BuildId = BuildIdentity.Current });
+        : new WorkerRoute(new WorkerClient(transport, args) { BuildId = BuildIdentity.Current, Sync = sync });
 }

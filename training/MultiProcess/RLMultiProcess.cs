@@ -3,6 +3,7 @@ using Godot;
 using GodotRL.Academy;
 using GodotRL.Bridge;
 using GodotRL.Config;
+using GodotRL.Data;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Calibration;
 using GodotRL.Distributed.Launch;
@@ -21,6 +22,9 @@ namespace GodotRL;
 /// the node, a scene check still runs in one process, and a worker or calibration trial process (started by the learner) joins
 /// the learner it names. The Train menu's Workers pick replaces the node's own layout for one launch (one process, a number
 /// of workers, recalibrate). Without the node a run is one process, as always.
+/// <para>A scene whose sensors read rendered pixels (<c>[RequiresRendering]</c>) asks the launcher for rendering workers;
+/// a launcher that cannot start them reports <c>multiprocess.needs_rendering</c> and the run stays in one process. A
+/// resumed run that spreads another way than the run it resumes is marked not reproducible.</para>
 /// </summary>
 [Tool]
 [GlobalClass]
@@ -31,8 +35,12 @@ public partial class RLMultiProcess : RLAcademyModule
     /// <summary>A worker was lost: it is being started again, or gave up after its restarts.</summary>
     [Signal] public delegate void WorkerLostEventHandler(int id, string reason);
 
+    /// <summary>The learner's layout in the node's run state (<see cref="LearnerLayoutState"/>).</summary>
+    const string LayoutState = "layout";
+
     RLLayoutChoice _workers;
     RLLayoutChoice _copiesPerWorker;
+    Learner? _learner;
     LearnerStatus? _status;
     PreviewPauseGate? _gate;
     WorkerWatch? _watch;
@@ -73,7 +81,8 @@ public partial class RLMultiProcess : RLAcademyModule
 
     /// <summary>
     /// How the learner takes steps; empty chooses by each behavior's algorithm (on-policy: synchronous rollouts, off-policy:
-    /// streamed steps). A set strategy is used for the behaviors it serves; the others keep their algorithm's.
+    /// streamed steps). A set strategy is used for the behaviors it serves (synchronous rollouts: every behavior, so an
+    /// off-policy one repeats exactly too; streamed steps: off-policy ones); the others keep their algorithm's.
     /// </summary>
     [Export] public RLSyncStrategy? Sync { get; set; }
 
@@ -94,6 +103,8 @@ public partial class RLMultiProcess : RLAcademyModule
     /// <summary>How workers are started; empty starts headless Godot processes on this machine.</summary>
     [Export] public RLWorkerLauncher? Launcher { get; set; }
 
+    protected internal override bool SpreadsOverProcesses => true;
+
     public override void _ValidateProperty(Godot.Collections.Dictionary property) => ShownWhenRules.Apply(this, property);
 
     public override void _Process(double delta)
@@ -104,10 +115,20 @@ public partial class RLMultiProcess : RLAcademyModule
     protected internal override IUpdateRoute? CreateRoute(RouteSetup setup)
     {
         if (setup.IsCheck) return null;
-        if (setup.Worker is { } worker) return RouteAssembly.Worker(TransportSetting.CreateTransport(), JoinWithCopies(worker));
+        if (setup.Worker is { } worker) return RouteAssembly.Worker(TransportSetting.CreateTransport(), JoinWithCopies(worker), SyncChooser);
         if (setup.LaunchMode != Academy.LaunchSettings.TrainMode || !SettingsAreValid(setup)) return null;
         if (ChoicesFor(setup) is not { } choices) return null;
-        var route = CreateLearnerRoute(setup, choices);
+        var context = new WorkerLaunchContext(setup.Scene, ProjectSettings.GlobalizePath("res://"), Engine.PhysicsTicksPerSecond);
+        var launcher = (Launcher ?? new RLLocalWorkerLauncher()).CreateLauncher(context);
+        bool needsRendering = SceneRoot is { } scene && RenderingSensors.In(scene);
+        if (needsRendering && !launcher.CanRender)
+        {
+            setup.Diagnostics.Under(Name).Warn(MultiProcessCodes.NeedsRendering, nameof(Launcher),
+                "A sensor in the scene needs rendering and this launcher starts headless workers only; the run trains in one process.");
+            return null;
+        }
+        var route = CreateLearnerRoute(setup, choices, launcher, needsRendering);
+        _learner = route.Learner;
         _status = route.Learner.Status;
         _gate = new PreviewPauseGate(() => GetTree(), _status);
         _watch = new WorkerWatch(id => EmitSignal(SignalName.WorkerJoined, id), (id, reason) => EmitSignal(SignalName.WorkerLost, id, reason));
@@ -116,10 +137,19 @@ public partial class RLMultiProcess : RLAcademyModule
         return route;
     }
 
+    /// <summary>On the learner: its layout goes into the run's state, so a resumed run knows whether it still spreads the same way.</summary>
+    protected internal override void ConfigureRun(RunSetup setup)
+    {
+        if (setup.Role == ProcessRole.Learner && _learner is { } learner) setup.State.Add(LayoutState, new LearnerLayoutState(learner), optional: true);
+    }
+
     protected internal override TrainingCallback? CreateCallback() =>
         _gate is { } gate && PreviewDuringUpdate == RLPreviewDuringUpdate.Pause ? new PreviewPause(gate) : null;
 
     RLTransport TransportSetting => Transport ?? new RLTcpTransport();
+
+    /// <summary>The rule both the learner and its workers choose each behavior's strategy by (the same scene, so the same node); null: the built-ins.</summary>
+    Func<LearningMode, SyncStrategy>? SyncChooser => Sync is { } sync ? sync.For : null;
 
     /// <summary>The worker's arguments, and its scene's copy count set to what its layout says (before the copies are built).</summary>
     WorkerArgs JoinWithCopies(WorkerArgs worker)
@@ -134,7 +164,9 @@ public partial class RLMultiProcess : RLAcademyModule
         if (WorkerCount < 1) diagnostics.Error(MultiProcessCodes.BadValue, nameof(WorkerCount), $"Worker count is {WorkerCount}; use 1 or more.");
         if (CopyCount < 1) diagnostics.Error(MultiProcessCodes.BadValue, nameof(CopyCount), $"Copy count is {CopyCount}; use 1 or more.");
         if (Restarts < 0) diagnostics.Error(MultiProcessCodes.BadValue, nameof(Restarts), $"Restarts is {Restarts}; use 0 or more.");
-        if (setup.Workers is < 0) diagnostics.Error(MultiProcessCodes.BadValue, "", $"The launch asks for {setup.Workers} workers; use 0 (one process) or more.");
+        if (setup.Workers is < 0)
+            diagnostics.Error(MultiProcessCodes.BadValue, $"{RLContract.Launch.Meta}.{RLContract.LaunchKeys.Workers}",
+                $"The launch asks for {setup.Workers} workers; use 0 (one process) or more.");
         return !diagnostics.HasErrors;
     }
 
@@ -154,14 +186,12 @@ public partial class RLMultiProcess : RLAcademyModule
         };
     }
 
-    LearnerRoute CreateLearnerRoute(RouteSetup setup, LayoutChoices choices)
+    LearnerRoute CreateLearnerRoute(RouteSetup setup, LayoutChoices choices, IWorkerLauncher launcher, bool needsRendering)
     {
         var diagnostics = setup.Diagnostics.Under(Name);
         bool hasCopies = HasArenaCopies;
         if (choices.CopiesPerWorker > 1 && !hasCopies)
             diagnostics.Warn(MultiProcessCodes.NoArenaCopies, nameof(CopyCount), $"Copies per worker is {choices.CopiesPerWorker}, but the scene has no RLArenaCopies.");
-        var context = new WorkerLaunchContext(setup.Scene, ProjectSettings.GlobalizePath("res://"), Engine.PhysicsTicksPerSecond);
-        var launcher = (Launcher ?? new RLLocalWorkerLauncher()).CreateLauncher(context);
         var transport = TransportSetting;
         long seed = Engine.Singleton.HasMeta(RLContract.Meta.Seed) ? Engine.Singleton.GetMeta(RLContract.Meta.Seed).AsInt64() : 0;
         var learner = new Learner(transport.CreateTransport(), new LearnerOptions
@@ -171,7 +201,8 @@ public partial class RLMultiProcess : RLAcademyModule
             BuildId = BuildIdentity.Current,
             Layout = choices.Fixed,
             Launcher = launcher,
-            Sync = Sync is { } sync ? mode => sync.Serves(mode) ? sync.CreateStrategy() : SyncStrategy.For(mode) : null,
+            NeedsRendering = needsRendering,
+            Sync = SyncChooser,
             Restarts = Restarts,
             RunId = Guid.NewGuid().ToString("N"),
             Seed = seed,
@@ -184,6 +215,7 @@ public partial class RLMultiProcess : RLAcademyModule
             MaxCopiesPerWorker = hasCopies ? CalibrationSettings.DefaultMaxCopiesPerWorker : 1,
             FixedWorkers = choices.Workers,
             FixedCopies = choices.CopiesPerWorker,
+            NeedsRendering = needsRendering,
             Seed = seed,
         };
         var auto = CalibratedLayouts.Create(transport.CreateTransport(), launcher, settings, learner.Status, BuildIdentity.Current,

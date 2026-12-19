@@ -1,31 +1,46 @@
+using System;
 using GodotRL.Data;
+using GodotRL.Distributed.Wire;
 
 namespace GodotRL.Distributed.Frames;
 
 /// <summary>
 /// One worker's fragment as the learner keeps it until it is trained on: the worker, the learner's round it belongs to,
-/// the policy version it was taken with, the agents the worker runs of this behavior, its steps (a pooled table) and its
-/// statistic deltas and scene reports (copied, since a received message is valid during its dispatch only).
+/// the policy version it was taken with, the agents the worker runs of this behavior, its steps (read into a table of the
+/// behavior's layout) and its statistic deltas and scene reports (copied, since a received message is valid during its
+/// dispatch only). Reused through a <see cref="ReusePool{T}"/>: its table and buffers keep their grown storage, so a
+/// steady stream of fragments allocates nothing.
 /// </summary>
 internal sealed class ReceivedFragment
 {
-    public ReceivedFragment(int worker, int round, int version, int agents, StepTable steps, byte[] deltas, byte[] reports)
+    readonly WireBuffer _deltas = new();
+    readonly WireBuffer _reports = new();
+
+    public ReceivedFragment(StepSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        Steps = new StepTable(spec, 64);
+    }
+
+    public int Worker { get; private set; }
+    public int Round { get; private set; }
+    public int Version { get; private set; }
+    /// <summary>The worker's active agents of this behavior when it sent the fragment (its trainer's <see cref="ActiveAgents"/>).</summary>
+    public int Agents { get; private set; }
+    public StepTable Steps { get; }
+    public ReadOnlyMemory<byte> Deltas => _deltas.WrittenMemory;
+    public ReadOnlyMemory<byte> Reports => _reports.WrittenMemory;
+
+    /// <summary>The facts of a received fragment and copies of its blobs; its steps are read into <see cref="Steps"/> apart.</summary>
+    public void Fill(int worker, int round, int version, int agents, ReadOnlySpan<byte> deltas, ReadOnlySpan<byte> reports)
     {
         Worker = worker;
         Round = round;
         Version = version;
         Agents = agents;
-        Steps = steps;
-        Deltas = deltas;
-        Reports = reports;
+        _deltas.Clear();
+        _deltas.WriteRaw(deltas);
+        _reports.Clear();
+        _reports.WriteRaw(reports);
     }
-
-    public int Worker { get; }
-    public int Round { get; }
-    public int Version { get; }
-    /// <summary>The worker's active agents of this behavior when it sent the fragment (its trainer's <see cref="ActiveAgents"/>).</summary>
-    public int Agents { get; }
-    public StepTable Steps { get; }
-    public byte[] Deltas { get; }
-    public byte[] Reports { get; }
 }

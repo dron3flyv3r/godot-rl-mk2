@@ -1,13 +1,13 @@
 using Godot;
-using GodotRL.Data;
 using GodotRL.Distributed.Sync;
 
 namespace GodotRL;
 
 /// <summary>
-/// Synchronous rollouts: every worker sends its share of one rollout, the learner updates, then sends the new weights. The
-/// default for on-policy algorithms (PPO, A2C), and set here it tunes theirs; with a fixed seed and layout the run repeats
-/// exactly. Off-policy behaviors keep streaming.
+/// Synchronous rollouts: every worker sends its share of one round, the learner trains on the round, then sends the
+/// weights of the next. The default for on-policy algorithms (PPO, A2C); set here it serves every behavior, off-policy
+/// ones (SAC) too: the learner waits for each round's steps, then updates as the algorithm's store says (a replay store
+/// warms up first), so with a fixed seed and layout the run repeats exactly.
 /// </summary>
 [GlobalClass]
 public partial class RLSyncRollouts : RLSyncStrategy
@@ -20,6 +20,4 @@ public partial class RLSyncRollouts : RLSyncStrategy
     public int PolicyLag { get; set; }
 
     protected internal override SyncStrategy CreateStrategy() => new SynchronousRollouts(PolicyLag);
-
-    protected internal override bool Serves(LearningMode mode) => mode == LearningMode.OnPolicy;
 }

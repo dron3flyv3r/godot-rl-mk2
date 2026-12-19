@@ -29,6 +29,7 @@ namespace GodotRL.Training;
 public sealed class LearnerRoute : IUpdateRoute, IDisposable
 {
     readonly List<TrainingSession> _open = new();
+    readonly List<TrainingSession> _closed = new();
     readonly ILayoutSource? _layouts;
     LayoutRequest? _request;
 
@@ -75,10 +76,15 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         }
     }
 
-    /// <summary>The last session to end stops the workers, by why it ended (and a calibration that still runs).</summary>
+    /// <summary>
+    /// The last session to end stops the workers, by why it ended (and a calibration that still runs); then every ended
+    /// session's run.json is written once more, so its workers section shows them stopped rather than mid-round.
+    /// </summary>
     public void Close(TrainingSession session)
     {
-        if (!_open.Remove(session) || _open.Count > 0) return;
+        if (!_open.Remove(session)) return;
+        _closed.Add(session);
+        if (_open.Count > 0) return;
         (_layouts as IDisposable)?.Dispose();
         var finished = session.Finished;
         var reason = finished?.Status switch
@@ -88,6 +94,7 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
             _ => StopReason.Finished,
         };
         Learner.Stop(reason, finished?.Describe() ?? "");
+        foreach (var ended in _closed) ended.RewriteRunJson();
     }
 
     /// <summary>The handle the learner gave the session's behavior when it opened (<see cref="ILearnerBehaviorHost.Handle"/>).</summary>

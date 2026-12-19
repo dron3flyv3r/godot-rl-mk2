@@ -47,7 +47,7 @@ public static class WorkerArgsCodec
             values[parts[i][..eq]] = Uri.UnescapeDataString(parts[i][(eq + 1)..]);
         }
         var role = (ProcessRole)Whole(values, Role, 0, byte.MaxValue);
-        if (role is not (ProcessRole.Worker or ProcessRole.Calibrate)) throw new FormatException($"A worker's role is Worker or Calibrate, not {role}.");
+        if (!role.JoinsLearner()) throw new FormatException($"A worker's role is Worker or Calibrate, not {role}.");
         var trial = values.ContainsKey(Warmup) ? ReadTrial(values) : null;
         if (trial is not null && role != ProcessRole.Calibrate) throw new FormatException("Only a calibration trial's arguments carry trial terms.");
         return new WorkerArgs(

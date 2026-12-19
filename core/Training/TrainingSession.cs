@@ -357,6 +357,15 @@ public sealed class TrainingSession : IDisposable
 
     public event Action<TrainingSession>? Ended;
 
+    /// <summary>
+    /// Writes run.json again with the end the session recorded, for a section that changed after it ended (a learner's
+    /// workers, which stop after its last session ended). Nothing for a preflight or a session that has not ended.
+    /// </summary>
+    public void RewriteRunJson()
+    {
+        if (Finished is { } finished && !IsPreflight) Options.Folder?.WriteRunJson(finished.Status, finished);
+    }
+
     void RaiseEnded() => Ended?.Invoke(this);
 
     public void Dispose()

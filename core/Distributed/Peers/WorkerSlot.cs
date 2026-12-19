@@ -5,8 +5,9 @@ using GodotRL.Distributed.Status;
 namespace GodotRL.Distributed.Peers;
 
 /// <summary>
-/// One worker id for the whole run, as the learner keeps it: the arguments it is (re)started with, its process and
-/// channel while it has them, its restarts and what its heartbeat last said.
+/// One worker id for the whole run, as the learner keeps it: the arguments it is (re)started with, when its process was
+/// started (the process itself is in the learner's <see cref="WorkerProcesses"/>), its channel while it has one, its
+/// restarts and what its heartbeat last said.
 /// </summary>
 internal sealed class WorkerSlot
 {
@@ -19,7 +20,6 @@ internal sealed class WorkerSlot
     public WorkerArgs Args { get; }
     public int Id => Args.Worker;
     public int MaxRestarts { get; }
-    public IWorkerProcess? Process { get; set; }
     /// <summary>Set while it is welcomed and connected.</summary>
     public WorkerPeer? Peer { get; set; }
     /// <summary>When its process was started (a timestamp of the learner's clock); null before.</summary>

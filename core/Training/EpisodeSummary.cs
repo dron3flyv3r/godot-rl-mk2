@@ -7,11 +7,18 @@ namespace GodotRL.Training;
 
 /// <summary>
 /// The record every producer makes and every consumer reads unchanged. <see cref="Sources"/> is valid during
-/// the call only. Workers ship summaries to the learner with <see cref="Write"/>/<see cref="Read"/>.
+/// the call only. Workers ship summaries to the learner with <see cref="Write"/>/<see cref="Read"/>; the learner tags
+/// each with the <see cref="Worker"/> it came from.
 /// </summary>
 public readonly record struct EpisodeSummary(int Agent, float Reward, int Length, EpisodeResult Result,
     StageRef Stage, TableVersion TableVersion, ReadOnlyMemory<SourceTotal> Sources)
 {
+    /// <summary>
+    /// The worker process whose agent played the episode (its id, from 1); 0 when it was played in this process. A
+    /// worker's <see cref="Agent"/> ids are its own, so a worker and an agent together name the agent in a run.
+    /// </summary>
+    public int Worker { get; init; }
+
     const string Counts = "counts";
     const string RewardKey = "reward";
     const string SourceNames = "source_names";

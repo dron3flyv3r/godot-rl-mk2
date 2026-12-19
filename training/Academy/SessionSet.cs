@@ -34,6 +34,7 @@ internal sealed class SessionSet : IDisposable
     readonly RunSettings _settings;
     readonly Func<Resource, string, TrainingCallback>? _academyCallback;
     readonly List<IAgent> _ending = new();
+    readonly List<IAgent> _claimed = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
     AgentStepper? _stepper;
@@ -179,9 +180,9 @@ internal sealed class SessionSet : IDisposable
         foreach (var built in _byBehavior.Values)
         {
             if (built.Sink is null || built.Session.Trainer?.Get<ActiveAgents>() is not { } active) continue;
-            _ending.Clear();
-            _stepper.AgentsOf(built.Sink, _ending);
-            active.Total = _ending.Count;
+            _claimed.Clear();
+            _stepper.AgentsOf(built.Sink, _claimed);
+            active.Total = _claimed.Count;
         }
     }
 
@@ -305,13 +306,13 @@ internal sealed class SessionSet : IDisposable
         _ => null,
     };
 
-    bool CountsClaimed => Route.Role is ProcessRole.Worker or ProcessRole.Calibrate;
+    bool CountsClaimed => Route.Role.JoinsLearner();
 
     /// <summary>A run with a module that spreads it over processes needs no advice to add one.</summary>
     static bool Spreads(IReadOnlyList<ModuleRun> modules)
     {
         foreach (var run in modules)
-            if (run.Module is RLMultiProcess) return true;
+            if (run.Module.SpreadsOverProcesses) return true;
         return false;
     }
 

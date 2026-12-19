@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Messages;
@@ -16,7 +15,8 @@ namespace GodotRL.Distributed.Calibration;
 /// measurement), collects their <see cref="TrialReport"/>s and adds up their speeds. Admission is the shared
 /// <c>AdmissionGate</c> the learner uses, and it beats every admitted worker as the learner does. Ends the trial when every worker reported, or fails it when one is refused, cannot join, goes
 /// quiet or exits first. Afterwards it stops the workers and waits (up to <see cref="CalibrationSettings.ExitGrace"/>,
-/// then kills) so the next trial starts on a quiet machine. Never blocks: <see cref="Poll"/> once per tick.
+/// then kills) so the next trial starts on a quiet machine; its processes are kept as the learner keeps its own
+/// (<c>WorkerProcesses</c>). Never blocks: <see cref="Poll"/> once per tick.
 /// </summary>
 public sealed class TrialHost : IDisposable
 {
@@ -30,15 +30,12 @@ public sealed class TrialHost : IDisposable
     readonly AdmissionGate _gate;
     readonly Heartbeats _beat;
     readonly string _runId;
-    readonly Action<int, string>? _output;
     readonly IChannelListener _listener;
     readonly List<Peer> _peers = new();
-    readonly Dictionary<int, IWorkerProcess> _processes = new();
+    readonly WorkerProcesses _processes;
     readonly Dictionary<int, TrialReport> _reports = new();
-    readonly Queue<string> _recentOutput = new();
     readonly WireBuffer _buffer = new();
     readonly long _startedAt;
-    long _drainStartedAt;
     Stage _stage = Stage.Running;
     bool _welcomed;
     string? _failure;
@@ -54,8 +51,8 @@ public sealed class TrialHost : IDisposable
         _settings = settings;
         _gate = new AdmissionGate(token, buildId);
         _runId = runId;
-        _output = output;
         _clock = clock ?? TimeProvider.System;
+        _processes = new WorkerProcesses(launcher, output ?? ((_, _) => { }), _clock, KeptOutputLines);
         _beat = Beats();
         _startedAt = _clock.GetTimestamp();
         _listener = transport.Listen(settings.Endpoint);
@@ -65,7 +62,7 @@ public sealed class TrialHost : IDisposable
             {
                 var args = new WorkerArgs(_listener.Endpoint, token, worker, settings.Seed + worker, layout.CopiesPerWorker, runId,
                     settings.NeedsRendering, ProcessRole.Calibrate) { Trial = settings.Terms };
-                _processes[worker] = launcher.Launch(args);
+                _processes.Launch(args);
             }
         }
         catch
@@ -84,7 +81,7 @@ public sealed class TrialHost : IDisposable
     public void Poll()
     {
         if (_stage == Stage.Done) return;
-        DrainOutput();
+        _processes.Forward();
         if (_stage == Stage.Running) Run();
         else Drain();
     }
@@ -137,8 +134,8 @@ public sealed class TrialHost : IDisposable
     string? FindProblem()
     {
         if (_failure is not null) return _failure;
-        foreach (var (worker, process) in _processes)
-            if (!process.IsRunning && !_reports.ContainsKey(worker))
+        for (int worker = 1; worker <= _layout.Workers; worker++)
+            if (_processes.Of(worker) is { IsRunning: false } process && !_reports.ContainsKey(worker))
                 return $"trial worker {worker} exited with code {process.ExitCode?.ToString() ?? "?"} before it reported{RecentOutput()}";
         foreach (var peer in _peers)
             if (!peer.Channel.IsOpen && !_reports.ContainsKey(peer.Worker))
@@ -160,7 +157,6 @@ public sealed class TrialHost : IDisposable
         Result = _failure is not null ? TrialResult.Failing(_layout, _failure) : Combine();
         foreach (var peer in _peers) peer.Channel.Send(new Stop(StopReason.Calibrated, ""), _buffer);
         _stage = Stage.Draining;
-        _drainStartedAt = _clock.GetTimestamp();
     }
 
     TrialResult Combine()
@@ -178,44 +174,18 @@ public sealed class TrialHost : IDisposable
 
     void Drain()
     {
-        bool anyRunning = false;
-        foreach (var process in _processes.Values)
-            anyRunning |= process.IsRunning;
-        if (anyRunning && _clock.GetElapsedTime(_drainStartedAt) <= _settings.ExitGrace) return;
+        if (!_processes.Settled(_settings.ExitGrace)) return;
         Dispose();
-        _stage = Stage.Done;
     }
 
-    void DrainOutput()
-    {
-        foreach (var (worker, process) in _processes)
-            while (process.TryReadLine(out string line))
-            {
-                _output?.Invoke(worker, line);
-                if (_recentOutput.Count == KeptOutputLines) _recentOutput.Dequeue();
-                _recentOutput.Enqueue($"worker {worker}: {line}");
-            }
-    }
-
-    string RecentOutput()
-    {
-        if (_recentOutput.Count == 0) return "";
-        var text = new StringBuilder(" (last output: ");
-        text.AppendJoin(" | ", _recentOutput).Append(')');
-        return text.ToString();
-    }
+    string RecentOutput() => _processes.RecentOutput();
 
     public void Dispose()
     {
         foreach (var peer in _peers) peer.Channel.Dispose();
         _peers.Clear();
         _listener.Dispose();
-        foreach (var process in _processes.Values)
-        {
-            if (process.IsRunning) process.Kill();
-            process.Dispose();
-        }
-        _processes.Clear();
+        _processes.Dispose();
         _stage = Stage.Done;
     }
 

@@ -32,6 +32,17 @@ public interface ITrainer : IDecider, IDisposable
     StateTree State { get; }
     void Load(PolicySnapshot snapshot);
     StepTable TakeSteps();
+    /// <summary>
+    /// <see cref="TakeSteps"/> into a table the caller keeps (its count is set), so a worker that ships steps every round
+    /// allocates nothing; by default it copies a new table's rows.
+    /// </summary>
+    void TakeSteps(StepTable into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        var taken = TakeSteps();
+        into.Clear();
+        into.Append(taken);
+    }
     void AddSteps(StepTable steps);
     int PendingSteps { get; }
     int StepsPerUpdate { get; }

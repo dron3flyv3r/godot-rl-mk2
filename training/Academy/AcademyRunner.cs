@@ -242,7 +242,7 @@ public partial class AcademyRunner : Node
     /// A worker or calibration trial: it runs until its learner stops it, never on a step budget of its own, and its
     /// sessions raise none of the Academy's signals (the learner's report the training).
     /// </summary>
-    bool JoinsLearner => _route.Role is ProcessRole.Worker or ProcessRole.Calibrate;
+    bool JoinsLearner => _route.Role.JoinsLearner();
 
     /// <summary>The launched scene, else the scene the Academy was saved in (its own or its owner's file).</summary>
     string SceneOf()

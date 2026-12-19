@@ -40,8 +40,8 @@ internal sealed class SceneReports
         return bytes;
     }
 
-    /// <summary>Each episode, then each metric of <paramref name="blob"/>, into <paramref name="session"/>.</summary>
-    public static void Replay(ReadOnlyMemory<byte> blob, TrainingSession session, DiagnosticList diagnostics)
+    /// <summary>Each episode (tagged with <paramref name="worker"/>, where it was played), then each metric of <paramref name="blob"/>, into <paramref name="session"/>.</summary>
+    public static void Replay(ReadOnlyMemory<byte> blob, int worker, TrainingSession session, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (blob.IsEmpty) return;
@@ -49,7 +49,7 @@ internal sealed class SceneReports
         long count = reader.Long(Count);
         var episodes = reader.Child(Episodes);
         for (long i = 0; i < count; i++)
-            session.OnEpisodeEnded(EpisodeSummary.Read(episodes.Child(i.ToString(CultureInfo.InvariantCulture))));
+            session.OnEpisodeEnded(EpisodeSummary.Read(episodes.Child(i.ToString(CultureInfo.InvariantCulture))) with { Worker = worker });
         var metrics = new GameMetrics();
         metrics.Read(reader.Child(Metrics));
         for (int i = 0; i < metrics.Count; i++)

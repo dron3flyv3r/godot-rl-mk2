@@ -12,6 +12,8 @@ internal static partial class RLContract
         internal const string Script = "res://addons/godot_rl/runtime/launch/launch_request.gd";
 
         public static readonly StringName Meta = "_rl_launch";
+        /// <summary>The script's static <c>worker_args(scene, worker)</c>: a worker's request as command-line arguments.</summary>
+        public static readonly StringName WorkerArgs = "worker_args";
     }
 
     /// <summary>

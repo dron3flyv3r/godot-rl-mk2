@@ -30,7 +30,7 @@ CoinChase (Node2D)                Training (RLAcademy)
 ## Before you start
 
 You need the .NET build of Godot 4.8. Training runs in C#. A trained model also plays in the standard build and on the
-web ([Shipping a model](09-shipping-a-model.md)).
+web ([Shipping a model](10-shipping-a-model.md)).
 
 1. Copy the `addons/godot_rl` folder into your project's `addons` folder.
 2. Turn the plugin on: **Project > Project Settings > Plugins**, tick **GodotRL**. A **GodotRL** tab appears at the top
@@ -352,7 +352,7 @@ A passed check lists the agents, the behavior with its algorithm, observations a
 
 ![A passed scene check (shown for a sample scene with 16 agents)](images/01-check-scene.png)
 
-If a line has a warning or an error, the dialog says how to fix it. [Troubleshooting](10-troubleshooting.md) lists the
+If a line has a warning or an error, the dialog says how to fix it. [Troubleshooting](11-troubleshooting.md) lists the
 common ones.
 
 ### 7. Train

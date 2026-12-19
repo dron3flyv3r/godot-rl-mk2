@@ -1,4 +1,4 @@
-# 9. Shipping a model
+# 10. Shipping a model
 
 A trained agent is a file. Your game loads it and plays it, with no training, no Academy and no .NET. This chapter
 shows how to get the file out of a run, put it into your game, switch between models, and ship the result, also to
@@ -44,7 +44,7 @@ a resource of type `RLModel`. You can then pick it in the Inspector wherever a *
 2. Click **Export…** to copy a model into the project, or **Use Model…** to also set a behavior to play it. Both open the
    same dialog. ([Getting started](01-getting-started.md) did this once.)
 
-![The Export run dialog: Which model, Add it to the project, Use it for behavior, Afterwards in the Inspector, and Also save the whole run (shown for a sample game)](images/09-export-dialog.png)
+![The Export run dialog: Which model, Add it to the project, Use it for behavior, Afterwards in the Inspector, and Also save the whole run (shown for a sample game)](images/10-export-dialog.png)
 
 The dialog asks, from top to bottom:
 
@@ -126,7 +126,7 @@ func play_downloaded(path: String) -> bool:
 ```
 <!-- /snippet -->
 
-A file that is no model gives [`model.bad_magic`](10-troubleshooting.md#model), and a missing file `model.unreadable`. A model written by a newer
+A file that is no model gives [`model.bad_magic`](11-troubleshooting.md#model), and a missing file `model.unreadable`. A model written by a newer
 GodotRL gives `model.too_new`. The problems are logged, and the model in use stays. Use `load_file` for files outside
 your project. For a model that is in your project, use the **Model** property or `load()`.
 
@@ -159,7 +159,7 @@ The **Models** page of the **GodotRL** tab shows the same. Choose a model in the
 **Trained at**, **Decision period** and **Repeat actions**. Its **Used by** card lists the behavior files and scenes that
 hold it, and marks a behavior that decides at another period in the warning colour.
 
-![The Models page: Origin, Runs on, Used by, Observations it expects, Actions it chooses and Decision rate for a model of a run (shown for a sample game)](images/09-models-page.png)
+![The Models page: Origin, Runs on, Used by, Observations it expects, Actions it chooses and Decision rate for a model of a run (shown for a sample game)](images/10-models-page.png)
 
 The other cards of the page:
 
@@ -214,6 +214,6 @@ with the **Web** preset, and the exported pack plays the model and reaches the c
 
 ## Next
 
-- [Troubleshooting](10-troubleshooting.md): what `model.too_new`, `model.decision_period_differs` and the other model
+- [Troubleshooting](11-troubleshooting.md): what `model.too_new`, `model.decision_period_differs` and the other model
   messages mean.
 - [Training](06-training.md): train a better model, and choose which one to ship.

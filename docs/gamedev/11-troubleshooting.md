@@ -1,4 +1,4 @@
-# 10. Troubleshooting
+# 11. Troubleshooting
 
 When something is wrong, GodotRL tells you in a message that ends with a code in square brackets, such as
 `[behavior.no_algorithm]`. This chapter shows where those messages appear and how to act on them. It then helps with
@@ -134,6 +134,8 @@ steps the run makes per second. To raise it:
 - **Raise Time Scale.** The Academy's **Time Scale** runs physics that many times faster while it trains (up to 100).
 - **Add copies.** More copies of the game under an **RLArenaCopies** (its **Copies**) give more experience per tick
   ([Training](06-training.md#copies-of-the-game)).
+- **Use more cores.** When **Check scene** shows `multiprocess.suggest_workers`, most of each step is spent in the game
+  and cores sit idle: add an **RLMultiProcess** node ([Training on more cores](09-training-on-more-cores.md)).
 - **Keep the scene light.** Training runs your game's physics and scripts at every tick: heavy work in
   `_physics_process()` slows it as much as it slows the game.
 

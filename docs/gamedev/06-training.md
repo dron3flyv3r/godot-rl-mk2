@@ -162,7 +162,7 @@ SAC on the coin game does not start, because `move` is a choice. The scene check
 failed: the trainer could not be built: actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
 ```
 
-Give the coin game PPO or A2C. [Troubleshooting](10-troubleshooting.md#training) lists this and the other messages of a
+Give the coin game PPO or A2C. [Troubleshooting](11-troubleshooting.md#training) lists this and the other messages of a
 run that cannot start.
 
 ### 3. Tune the main numbers
@@ -366,7 +366,7 @@ user://runs/20261217_134539/
 
 A run that uses a curriculum also holds a model per lesson ([Curriculum](07-curriculum.md)). The **Runs** page of the
 **GodotRL** tab lists every run and opens its charts ([Watching training](08-watching-training.md)). To use a model in
-your game, see [Shipping a model](09-shipping-a-model.md).
+your game, see [Shipping a model](10-shipping-a-model.md).
 
 A run ends as **finished** (the budget or the goal was reached), **stopped** (you stopped it) or **failed**. A run that
 still says **running** but has written nothing for two minutes is shown as interrupted.
@@ -383,6 +383,7 @@ still says **running** but has written nothing for two minutes is shown as inter
 
 - [Curriculum](07-curriculum.md): teach a hard task in easy lessons first.
 - [Watching training](08-watching-training.md): read the charts and debug an agent while it plays.
-- [Shipping a model](09-shipping-a-model.md): put the trained model in your game.
+- [Training on more cores](09-training-on-more-cores.md): when your game is heavy, train with worker processes.
+- [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
 - [The training loop](../research/05-training-loop.md) in the research guide: drive training from C# code instead of a
   scene.

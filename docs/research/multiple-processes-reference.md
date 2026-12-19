@@ -80,12 +80,15 @@ TrainingSession Session(IUpdateRoute route, long runSeed, long? totalSteps, para
 ```
 <!-- /snippet -->
 
-`TrainingLoop.Step` asks the session's update route whether the trainer may update. A `WorkerRoute` always says no, so a
-worker never updates, however large its share; only the learner's route lets its trainer learn.
+After each step `TrainingLoop.Step` lets the session update when its trainer is ready, and the session asks the update
+runner its route made (`IUpdateRoute.CreateUpdateRunner`) whether updates run in this process. A `WorkerRoute` makes a
+`RemoteUpdateRunner`, whose `UpdatesLocally` is false, so a worker never updates, however large its share; it ships the
+steps instead. A session built with no runner gets a `RemoteUpdateRunner` too when its role joins a learner.
 
 With 2 workers of 2 copies each, `FixedHorizonRollouts(32)` and a budget of 512 steps, the run makes 4 updates of 128
 steps in well under a second. Every worker watched the update clock change to 1, 2 and 3, each at the start of the
-round collected with that version, and answered a round trip.
+round collected with that version, and to 4 when the learner stopped it: the end of a run is a version boundary too.
+Every worker answered a round trip.
 
 ## The wire
 

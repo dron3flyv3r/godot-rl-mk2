@@ -97,13 +97,17 @@ An Academy module says where it runs with `Placement`, a `ModulePlacement`:
 | Placement | Runs in | Built-in examples |
 |---|---|---|
 | `Training` (the default) | one process, the learner | stop conditions such as `RLStopAtReward`, `RLEvaluation` |
-| `Scene` | the processes that run the game: the workers and the learner's preview window, not the learner's trainer | none built in: a module that only shapes the game |
+| `Scene` | where steps are collected (one process, the workers), and only its scene side on a learner whose window previews | none built in: a module that only shapes the game |
 | `Everywhere` | every process, the learner's trainer too | `RLCurriculumLearning` |
 
-`Scene` and `Everywhere` differ in one place: the learner's trainer. A `Scene` module is configured where the game
-runs, and its callback is never created on the learner, so it cannot see the learner's updates. An `Everywhere` module
-also gets its callback there. In one process every placement runs, so a module written for workers runs unchanged without
-them. A module that is not placed in a process is neither configured nor asked for a callback there.
+`Scene` and `Everywhere` differ only on the learner. On a learner whose window previews, a `Scene` module is configured,
+so its parameter provider and its synced watches keep the preview playing as the workers do, but its callback, its step
+transform and the curriculum, ranking and evaluation of its `RunSetup` do not join the learner's sessions, so it cannot
+see the learner's updates. On a headless learner a `Scene` module is absent. An `Everywhere` module joins the learner's
+sessions too. `ModulePlacements.PresenceIn` is the one rule: it answers `Full`, `SceneSide` or `Absent` (a
+`ModulePresence`) for a placement in a process. In one process every placement runs in full, so a module written for
+workers runs unchanged without them. A module absent from a process is neither configured nor asked for a callback
+there.
 
 A **synced value** is a value decided where training happens and read where the scene runs. Its name is a
 `SyncedKey<T>` (namespace `GodotRL.Distributed.Sync`), declared once beside the module, with the codec that carries it
@@ -162,11 +166,14 @@ public partial class UpdateClockModule : RLAcademyModule
 `RunSetup.Synced` is the route's `SyncedValues`. A value changes only at a **version boundary**: the learner applies
 what was published once an update has ended, sends it to every worker just before the weights of the next round, and
 each worker applies it when it loads those weights, before any agent acts. So every step of a round is taken under one
-known set of values. In one process the boundary is every tick. A worker that joins late, or is started again, gets
+known set of values. In one process the boundary is every tick. The end of a run is a boundary too: a value published
+by the last update reaches every worker the learner stops, and the watchers of one process when its session ends. A
+worker that lost its learner or was refused applies nothing more. A worker that joins late, or is started again, gets
 every value in its welcome. Publishing on a worker throws.
 
 In the coin chase's training scene without workers (`train_with_clock.tscn`), a run of 3 updates ends with
-**Updates** at 2: the count of the last update is published, but the run ends before another boundary applies it.
+**Updates** at 2. The `UpdateBudget` module comes before the clock in the scene, its callback ends the run in the third
+update's `AfterUpdate`, and the callbacks after it are not called, so the third count is never published.
 
 ### 2. Send messages of your own
 

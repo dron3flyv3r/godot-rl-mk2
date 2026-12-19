@@ -46,6 +46,7 @@ public partial class AcademyRunner : Node
     bool _preflightDone;
     bool _stopped;
     bool _scanned;
+    bool _gameStopped;
     int _reported;
     IDisposable? _speedScope;
     SessionSet? _sessions;
@@ -84,11 +85,17 @@ public partial class AcademyRunner : Node
     /// <summary>
     /// Counts the tick and ends a preflight that ran its ticks; takes over every new agent group and builds sessions
     /// for new agents, only when an agent or group came or went. An idle scene's groups are taken over but never driven,
-    /// so their agents do not tick at all (not even on their own, at random).
+    /// so their agents do not tick at all (not even on their own, at random). Once the route decided the process's exit
+    /// code, the game stops (<see cref="StopTheGame"/>).
     /// </summary>
     public override void _PhysicsProcess(double delta)
     {
         if (Stepper is null || _sessions is null) return;
+        if (ExitCode is not null)
+        {
+            StopTheGame();
+            return;
+        }
         _ticks++;
         if (!_launch.BuildsSessions) return;
         if (_launch.CheckTicks is { } checkTicks && !_preflightDone && _ticks >= checkTicks) FinishPreflight();
@@ -252,6 +259,19 @@ public partial class AcademyRunner : Node
         var kind = ErrorCount(_diagnostics) > 0 ? FinishKind.PreflightFailed : FinishKind.Completed;
         _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.CheckTicks} ticks", Name, nameof(AcademyRunner)));
         Report();
+    }
+
+    /// <summary>
+    /// A process whose run is over for its route (a worker or calibration trial that the learner stopped) quits within a
+    /// few frames: until then nothing of its game moves and the stepper no longer ticks, so the agents of its ended
+    /// sessions do not go on acting on their own (at random, in TRAIN mode).
+    /// </summary>
+    void StopTheGame()
+    {
+        if (_gameStopped) return;
+        _gameStopped = true;
+        IdleTheGame();
+        Stepper!.ProcessMode = ProcessModeEnum.Disabled;
     }
 
     /// <summary>

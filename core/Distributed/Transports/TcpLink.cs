@@ -20,14 +20,14 @@ public sealed class TcpLink : IByteLink
 
     public bool IsOpen => !_closed && _socket.Connected;
 
+    /// <summary>
+    /// Takes what has arrived; 0 when nothing has. A readable socket is read even when nothing seemed to be there a moment
+    /// before (bytes can arrive between the two checks), so only a receive of 0 bytes, the end of the stream, closes the link.
+    /// </summary>
     public int Read(Span<byte> into)
     {
         if (_closed) return 0;
-        if (_socket.Available == 0)
-        {
-            if (_socket.Poll(0, SelectMode.SelectRead)) _closed = true;
-            return 0;
-        }
+        if (_socket.Available == 0 && !_socket.Poll(0, SelectMode.SelectRead)) return 0;
         int read = _socket.Receive(into, SocketFlags.None);
         if (read == 0) _closed = true;
         return read;

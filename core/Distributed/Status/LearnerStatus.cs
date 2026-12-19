@@ -22,8 +22,8 @@ public sealed class LearnerStatus
     public int? CappedAtWorkers { get; set; }
     /// <summary>With the cap: the speed-up the next layout up would have given.</summary>
     public float UncappedSpeedup { get; set; }
-    /// <summary>With the cap: the workers of that next layout up ("4 workers would run 1.8× faster").</summary>
-    public int? NextWorkers { get; set; }
+    /// <summary>With the cap: that next layout up ("16 × 4 would run 1.8× faster").</summary>
+    public WorkerLayout? NextLayout { get; set; }
     /// <summary>What the copy-isolation check found for the calibrated layout; unchecked for a layout set by hand.</summary>
     public IsolationVerdict Isolation { get; set; } = IsolationVerdict.Unchecked;
 

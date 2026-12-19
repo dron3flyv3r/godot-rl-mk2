@@ -46,4 +46,15 @@ public abstract partial class RLAcademyModule : Node
     protected internal virtual TrainingCallback? CreateCallback() => null;
     /// <summary>Once per session of the module's behaviors.</summary>
     protected internal virtual StepTransform? CreateTransform() => null;
+
+    /// <summary>
+    /// Every module's exports as the Inspector shows them: enum values spelled out (<see cref="ConfigLeaves.SpellEnumNames"/>)
+    /// and each <c>[ShownWhen]</c> export hidden while its setting holds another value (<see cref="ShownWhenRules"/>). A
+    /// module that overrides this calls the base first.
+    /// </summary>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        ConfigLeaves.SpellEnumNames(property);
+        ShownWhenRules.Apply(this, property);
+    }
 }

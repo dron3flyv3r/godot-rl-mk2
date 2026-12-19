@@ -21,7 +21,7 @@ public sealed class LayoutCache(string path)
     [GdMirror("res://addons/godot_rl/editor/launcher/layout_cache.gd", Member = "")]
     public static class Format
     {
-        public const int Version = 2;
+        public const int Version = 3;
         public const string Path = "user://godot_rl/layouts.json";
     }
 
@@ -42,6 +42,7 @@ public sealed class LayoutCache(string path)
         public const string CappedAt = "capped_at";
         public const string UncappedSpeedup = "uncapped_speedup";
         public const string NextWorkers = "next_workers";
+        public const string NextCopies = "next_copies";
         public const string Isolation = "isolation";
         public const string IsolationReason = "isolation_reason";
         public const string CalibratedAt = "calibrated_at";
@@ -120,7 +121,9 @@ public sealed class LayoutCache(string path)
             e.TryGetProperty(Keys.UncappedSpeedup, out var uncapped) ? uncapped.GetSingle() : 0f, ReadIsolation(e),
             DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(Keys.CalibratedAt).GetInt64()))
         {
-            NextWorkers = WholeOrNull(e, Keys.NextWorkers),
+            NextLayout = WholeOrNull(e, Keys.NextWorkers) is { } nextWorkers && WholeOrNull(e, Keys.NextCopies) is { } nextCopies
+                ? new WorkerLayout(nextWorkers, nextCopies)
+                : null,
         };
         var fixedNumbers = new FixedNumbers(WholeOrNull(e, Keys.FixedWorkers), WholeOrNull(e, Keys.FixedCopies));
         return new Entry(key, stored, fixedNumbers, outcome);
@@ -181,7 +184,11 @@ public sealed class LayoutCache(string path)
             json.WriteNumber(Keys.CappedAt, capped);
             json.WriteNumber(Keys.UncappedSpeedup, outcome.UncappedSpeedup);
         }
-        if (outcome.NextWorkers is { } nextWorkers) json.WriteNumber(Keys.NextWorkers, nextWorkers);
+        if (outcome.NextLayout is { } next)
+        {
+            json.WriteNumber(Keys.NextWorkers, next.Workers);
+            json.WriteNumber(Keys.NextCopies, next.CopiesPerWorker);
+        }
         json.WriteString(Keys.Isolation, RunFolder.IdOf(outcome.Isolation.State));
         if (!string.IsNullOrEmpty(outcome.Isolation.Reason)) json.WriteString(Keys.IsolationReason, outcome.Isolation.Reason);
         json.WriteNumber(Keys.CalibratedAt, outcome.CalibratedAt.ToUnixTimeSeconds());

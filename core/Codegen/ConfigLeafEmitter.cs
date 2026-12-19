@@ -16,7 +16,8 @@ namespace GodotRL.Codegen;
 /// before an optional value, a <c>…Schedule</c> slot per schedule, one resource export per slot (holding the kind the
 /// config holds by default), and <c>CreateCore</c>, which builds the config from the exports. An entry marked
 /// <see cref="ShownWhenAttribute"/> is hidden in <c>_ValidateProperty</c> while its setting holds another value; that
-/// setting's export refreshes the Inspector when it changes.
+/// setting's export refreshes the Inspector when it changes. An enum export has its values spelled out there too
+/// (<c>ConfigLeaves.SpellEnumNames</c>: "KeepRunning" reads "Keep Running").
 /// </summary>
 public sealed class ConfigLeafEmitter : CodegenEmitter
 {
@@ -106,7 +107,8 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
             }
         }
 
-        if (conditions.Count > 0) AppendValidateProperty(b, conditions);
+        var enums = exports.Where(e => e.Entry.Kind == HyperKind.Enum).ToList();
+        if (conditions.Count > 0 || enums.Count > 0) AppendValidateProperty(b, conditions, enums);
 
         b.Append('\n');
         b.Append("    protected override ").Append(TypeName(kind.ConfigType)).Append(" CreateCore(DiagnosticList diagnostics) => new()\n");
@@ -157,15 +159,20 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         return conditions;
     }
 
-    /// <summary><c>_ValidateProperty</c>: each conditional export (and its <c>Use…</c> toggle) is hidden while its setting holds another value.</summary>
-    static void AppendValidateProperty(StringBuilder b, List<ShownCondition> conditions)
+    /// <summary>
+    /// <c>_ValidateProperty</c>: each enum export's values spelled out, and each conditional export (and its <c>Use…</c>
+    /// toggle) hidden while its setting holds another value.
+    /// </summary>
+    static void AppendValidateProperty(StringBuilder b, List<ShownCondition> conditions, List<Export> enums)
     {
         b.Append('\n');
-        b.Append("    /// <summary>Hides each setting while the setting it is shown for holds another value.</summary>\n");
+        b.Append("    /// <summary>Spells out the values of each enum setting and hides each setting while the setting it is shown for holds another value.</summary>\n");
         b.Append("    public override void _ValidateProperty(global::Godot.Collections.Dictionary property)\n");
         b.Append("    {\n");
         b.Append("        base._ValidateProperty(property);\n");
         b.Append("        var name = property[\"name\"].AsStringName();\n");
+        foreach (var e in enums)
+            b.Append("        if (name == PropertyName.").Append(e.Name).Append(") SpellEnumNames(property);\n");
         foreach (var c in conditions)
         {
             var names = c.Shown.Entry.IsOptional ? new[] { "Use" + c.Shown.Name, c.Shown.Name } : new[] { c.Shown.Name };

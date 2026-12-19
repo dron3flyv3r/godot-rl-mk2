@@ -9,5 +9,5 @@ public static class MultiProcessProperties
 {
     public static readonly StringName Class = "RLMultiProcess", Workers = "Workers", WorkerCount = "WorkerCount",
         CopiesPerWorker = "CopiesPerWorker", CopyCount = "CopyCount", Sync = "Sync", PreviewDuringUpdate = "PreviewDuringUpdate",
-        PolicyLag = "PolicyLag";
+        PolicyLag = "PolicyLag", AllowLargerUpdates = "AllowLargerUpdates";
 }

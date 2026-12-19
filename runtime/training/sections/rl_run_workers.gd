@@ -17,6 +17,7 @@ class Keys:
 	const CAPPED_AT := "capped_at"
 	const UNCAPPED_SPEEDUP := "uncapped_speedup"
 	const NEXT_WORKERS := "next_workers"
+	const NEXT_COPIES := "next_copies"
 	const SYNC := "sync"
 	const MAX_LAG := "max_lag"
 	const ROUND := "round"
@@ -85,11 +86,12 @@ var origin := Origin.FIXED
 ## Unix seconds; null when the layout was not calibrated.
 var calibrated_at: Variant = null
 var speedup: Variant = null
-## Set when Auto stopped short because of the step floor: the workers it stopped at, and the next layout's speed-up
-## and workers.
+## Set when Auto stopped short because of the step floor: the workers it stopped at, and the next layout's speed-up,
+## workers and copies.
 var capped_at: Variant = null
 var uncapped_speedup: Variant = null
 var next_workers: Variant = null
+var next_copies: Variant = null
 ## The copy-isolation verdict of the calibrated layout, and why (empty when it needs no reason).
 var isolation := Isolation.UNCHECKED
 var isolation_reason := ""
@@ -131,6 +133,7 @@ func read(data: Dictionary) -> void:
 	capped_at = whole_or_null(data.get(Keys.CAPPED_AT))
 	uncapped_speedup = number_or_null(data.get(Keys.UNCAPPED_SPEEDUP))
 	next_workers = whole_or_null(data.get(Keys.NEXT_WORKERS))
+	next_copies = whole_or_null(data.get(Keys.NEXT_COPIES))
 	isolation = Isolation.get(text_of(data, Keys.ISOLATION, "unchecked").to_upper(), Isolation.UNCHECKED)
 	isolation_reason = text_of(data, Keys.ISOLATION_REASON)
 	sync = Sync.get(text_of(data, Keys.SYNC, "rollouts").to_upper(), Sync.ROLLOUTS)

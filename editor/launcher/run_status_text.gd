@@ -44,8 +44,9 @@ static func head(launcher: LauncherStatus) -> String:
 	return ""
 
 
-## How far a training run got (lesson, steps per second while it is not paused, share done, its workers: "6 workers",
-## "5/6 workers" while one restarts); while it calibrates, the trial it is on ("5 / 7"); empty in the other states.
+## How far a training run got (lesson, the last evaluation's reward once it evaluated: "eval 1.84", steps per second while
+## it is not paused, share done, its workers: "6 workers", "5/6 workers" while one restarts); while it calibrates, the
+## trial it is on ("5 / 7"); empty in the other states.
 static func figures(launcher: LauncherStatus) -> String:
 	if launcher.state != LauncherStatus.LauncherState.TRAINING or _sessions(launcher).is_empty():
 		return ""
@@ -57,6 +58,8 @@ static func figures(launcher: LauncherStatus) -> String:
 	var parts := PackedStringArray()
 	if progress.lessons > 1 and progress.lesson != null:
 		parts.append("lesson %d/%d" % [int(progress.lesson) + 1, progress.lessons])
+	if progress.evaluation_reward != null:
+		parts.append("eval %s" % ChartMath.value_label(float(progress.evaluation_reward)))
 	if progress.steps_per_second != null and not launcher.paused:
 		parts.append("%s sps" % ChartMath.steps_label(float(progress.steps_per_second)))
 	var done: Variant = progress.fraction_done()

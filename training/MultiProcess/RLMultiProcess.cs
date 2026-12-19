@@ -105,8 +105,6 @@ public partial class RLMultiProcess : RLAcademyModule
 
     protected internal override bool SpreadsOverProcesses => true;
 
-    public override void _ValidateProperty(Godot.Collections.Dictionary property) => ShownWhenRules.Apply(this, property);
-
     public override void _Process(double delta)
     {
         if (_status is not null) _watch?.Update(_status.Workers);

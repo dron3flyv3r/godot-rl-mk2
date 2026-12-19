@@ -2,15 +2,18 @@
 extends RefCounted
 ## What this machine has measured for a scene: the calibrated layout RLMultiProcess keeps in user://godot_rl/layouts.json
 ## (written by GodotRL.Distributed.Calibration.LayoutCache). The editor reads it only to word the Train menu and the Inspector
-## ("6 × 16 · calibrated 14:02", "measured today, 4.1× one process"), so it matches an entry by scene and core count and leaves the
-## signature hash and the budget to the run, which measures again when they changed. Preloaded, no class_name.
+## ("6 × 16 · calibrated 14:02", "measured today, 4.1× one process"), so it matches an entry by what it can know before a
+## run: the scene, the core count, the plugin version, the numbers held by hand and the parts of the update budget it can
+## tell (Budget). The signature hash of the behaviors is left to the run, which measures again when it changed.
+## Preloaded, no class_name.
 
 const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
+const PluginInfo := preload("res://addons/godot_rl/editor/common/plugin_info.gd")
 
 ## Where the file is. Mirrors GodotRL.Distributed.Calibration.LayoutCache.Format.
 const PATH := "user://godot_rl/layouts.json"
 ## The file's version this reads.
-const VERSION := 2
+const VERSION := 3
 
 
 ## The names in the file. Mirror GodotRL.Distributed.Calibration.LayoutCache.Keys.
@@ -28,6 +31,7 @@ class Keys:
 	const CAPPED_AT := "capped_at"
 	const UNCAPPED_SPEEDUP := "uncapped_speedup"
 	const NEXT_WORKERS := "next_workers"
+	const NEXT_COPIES := "next_copies"
 	const ISOLATION := "isolation"
 	const ISOLATION_REASON := "isolation_reason"
 	const CALIBRATED_AT := "calibrated_at"
@@ -40,6 +44,35 @@ class Keys:
 	const FAILURE := "failure"
 	const FIXED_WORKERS := "fixed_workers"
 	const FIXED_COPIES := "fixed_copies"
+
+
+## The update budget an entry must have been measured under, as far as the editor can tell: each part is null when it
+## cannot (an Auto step floor is the algorithm's own number, known only once a run built its trainer).
+class Budget:
+	var steps_per_update: Variant = null
+	var floor_per_agent: Variant = null
+	var allow_larger: Variant = null
+
+
+	## The parts named in `known` (under Keys.STEPS_PER_UPDATE, Keys.FLOOR, Keys.ALLOW_LARGER); a missing one stays unknown.
+	static func of(known: Dictionary) -> Budget:
+		var budget := Budget.new()
+		budget.steps_per_update = known.get(Keys.STEPS_PER_UPDATE)
+		budget.floor_per_agent = known.get(Keys.FLOOR)
+		budget.allow_larger = known.get(Keys.ALLOW_LARGER)
+		return budget
+
+
+	## True when the entry's stored budget agrees with every part known here.
+	func matches(stored: Variant) -> bool:
+		if not stored is Dictionary:
+			return false
+		return _agrees(steps_per_update, stored.get(Keys.STEPS_PER_UPDATE)) and _agrees(floor_per_agent, stored.get(Keys.FLOOR)) \
+				and (allow_larger == null or bool(stored.get(Keys.ALLOW_LARGER, false)) == bool(allow_larger))
+
+
+	static func _agrees(known: Variant, stored: Variant) -> bool:
+		return known == null or (stored != null and int(stored) == int(known))
 
 
 ## One scene's measured layout.
@@ -74,19 +107,24 @@ class Entry:
 		return text if checked.is_empty() else text + " " + checked
 
 
-## The entry for `scene` (a res:// path) measured on this machine's core count while the same numbers were held as
-## `fixed_workers` and `fixed_copies` (0 for a number left to calibration, as a node's Auto), or null when there is none:
-## a layout measured with other numbers held is not the one the next run would use.
-static func find(scene: String, fixed_workers := 0, fixed_copies := 0, path := PATH, cores := OS.get_processor_count()) -> Entry:
+## The entry for `scene` (a res:// path) measured on this machine's core count by this plugin version, while the same
+## numbers were held as `fixed_workers` and `fixed_copies` (0 for a number left to calibration, as a node's Auto) and under
+## `budget` (null: not compared), or null when there is none: a layout measured otherwise is not the one the next run
+## would use.
+static func find(scene: String, fixed_workers := 0, fixed_copies := 0, budget: Budget = null, path := PATH,
+		cores := OS.get_processor_count(), plugin := PluginInfo.VERSION) -> Entry:
 	if scene.is_empty() or not FileAccess.file_exists(path):
 		return null
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary or int(data.get(Keys.VERSION, 0)) != VERSION:
 		return null
 	for item: Variant in data.get(Keys.ENTRIES, []):
-		if not item is Dictionary or item.get(Keys.SCENE, "") != scene or int(item.get(Keys.CORES, 0)) != cores:
+		if not item is Dictionary or item.get(Keys.SCENE, "") != scene or int(item.get(Keys.CORES, 0)) != cores \
+				or str(item.get(Keys.PLUGIN, "")) != plugin:
 			continue
-		if int(item.get(Keys.FIXED_WORKERS, 0)) == fixed_workers and int(item.get(Keys.FIXED_COPIES, 0)) == fixed_copies:
+		if int(item.get(Keys.FIXED_WORKERS, 0)) != fixed_workers or int(item.get(Keys.FIXED_COPIES, 0)) != fixed_copies:
+			continue
+		if budget == null or budget.matches(item.get(Keys.BUDGET)):
 			return _entry(item)
 	return null
 

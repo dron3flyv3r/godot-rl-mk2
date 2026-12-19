@@ -45,8 +45,9 @@ public sealed class AnnealKnob<T>(Knob<T> knob, Schedule schedule) : TrainingCal
 
 /// <summary>
 /// The one-line update log on <see cref="Diagnostics.RLLog"/>:
-/// <c>"reacher" update 12: 24,576 of 500,000 steps (4.9%), reward 0.82 over 40 episodes, 3,412 steps/s, update 0.41 s, stage 2 of 4</c>.
-/// The reward is the mean of the current stage's recent episodes (<c>ctx.Episodes</c>).
+/// <c>"reacher" update 12: 24,576 of 500,000 steps (4.9%), reward 0.82 over 40 episodes, eval 0.91, 3,412 steps/s, update 0.41 s, stage 2 of 4</c>.
+/// The reward is the mean of the current stage's recent episodes (<c>ctx.Episodes</c>); <c>eval</c> is the last evaluation's
+/// mean reward, once one ended (the reading a goal checks when the run evaluates).
 /// </summary>
 public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
 {
@@ -70,6 +71,7 @@ public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
         line.Append(episodes.Count > 0
             ? string.Create(culture, $", reward {episodes.MeanReward:0.###} over {episodes.Count} episodes")
             : ", no episodes yet");
+        if (ctx.LastProgress is { FromEvaluation: true } evaluated) line.Append(culture, $", eval {evaluated.Reward:0.###}");
         if (frame.TryGet(Std.Metrics.StepsPerSecond, out float speed)) line.Append(culture, $", {speed:N0} steps/s");
         if (frame.TryGet(Std.Metrics.UpdateSeconds, out float seconds)) line.Append(culture, $", update {seconds:0.00} s");
         if (ctx.StageCount > 0) line.Append(culture, $", stage {ctx.Stage.Index + 1} of {ctx.StageCount}");

@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 ## The numbers behind a chart: exponential smoothing over x, thinning a line to the screen's pixel columns, a band of
-## the raw values, round tick positions, axis labels, and the nearest point to an x. Preloaded, no class_name.
+## the raw values, a line cut into dots, round tick positions, axis labels, and the nearest point to an x. Preloaded, no class_name.
 
 const MIN_BAND_HEIGHT := 1.0
 ## A band's columns are this many pixels wide: narrower, a column of values that happen to lie close pinches the band
@@ -82,6 +82,27 @@ static func column_means(points: PackedVector2Array) -> PackedVector2Array:
 
 
 ## The distance between ticks: 1, 2 or 5 times a power of ten, about `count` of them between low and high.
+## `points` as a dotted line: pieces `dash` pixels long with `gap` pixels between them, measured along the whole line
+## (so the dots keep their rhythm across the line's many short segments), as start-end pairs for draw_multiline().
+static func dashes(points: PackedVector2Array, dash: float, gap: float) -> PackedVector2Array:
+	var pairs := PackedVector2Array()
+	var period := dash + gap
+	var along := 0.0
+	for i in range(1, points.size()):
+		var from := points[i - 1]
+		var length := from.distance_to(points[i])
+		var walked := 0.0
+		while walked < length:
+			var phase := fmod(along + walked, period)
+			var piece := minf((dash - phase) if phase < dash else (period - phase), length - walked)
+			if phase < dash:
+				pairs.append(from.lerp(points[i], walked / length))
+				pairs.append(from.lerp(points[i], (walked + piece) / length))
+			walked += piece
+		along += length
+	return pairs
+
+
 static func tick_step(low: float, high: float, count := 4) -> float:
 	if not (high > low) or count < 1:
 		return 0.0

@@ -12,7 +12,7 @@ namespace GodotRL.Training.Session;
 /// <summary>
 /// How far a session got, read live (a launcher's status) and written as run.json's <c>progress</c> section (a run
 /// list reads it without opening metrics.bin): steps and budget, updates, episodes, wall time, speed, the recent mean
-/// reward, the kept best reading and the step it was reached at, and the curriculum lesson. Saved in checkpoints, so a
+/// reward, the last evaluation's mean reward (the reading a goal checks when the run evaluates), the kept best reading and the step it was reached at, and the curriculum lesson. Saved in checkpoints, so a
 /// resumed run keeps counting (episodes and wall time included). Preflight is not counted. It writes the steps and reward into every model's header
 /// (<see cref="ModelOrigin"/>).
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
     {
         public const string Section = RunProgress.Section, Steps = "steps", Budget = "budget", Updates = "updates",
             Episodes = "episodes", ElapsedSeconds = "elapsed_seconds", StepsPerSecond = "steps_per_second", Reward = "reward",
-            BestReward = "best_reward", BestStep = "best_step", Lesson = "lesson", Lessons = "lessons";
+            EvaluationReward = "evaluation_reward", BestReward = "best_reward", BestStep = "best_step", Lesson = "lesson", Lessons = "lessons";
     }
 
     TrainingContext? _context;
@@ -49,6 +49,8 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
     public float? StepsPerSecond { get; private set; }
     /// <summary>The mean reward of the current lesson's recent episodes; null before one ended.</summary>
     public float? Reward => _context is { Episodes.Count: > 0 } context ? context.Episodes.MeanReward : null;
+    /// <summary>The mean reward of the last evaluation; null before one ended or in a run that does not evaluate.</summary>
+    public float? EvaluationReward => _context?.LastProgress is { FromEvaluation: true } evaluated ? evaluated.Reward : null;
     /// <summary>The reading the kept best model was saved at; null before one.</summary>
     public ProgressReading? Best => _context?.BestProgress;
     /// <summary>The step count when <see cref="Best"/> was reached.</summary>
@@ -94,6 +96,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
         json.WriteNumber(Keys.ElapsedSeconds, Elapsed.TotalSeconds);
         if (StepsPerSecond is { } speed) json.WriteNumber(Keys.StepsPerSecond, speed);
         if (Reward is { } reward) json.WriteNumber(Keys.Reward, reward);
+        if (EvaluationReward is { } evaluated) json.WriteNumber(Keys.EvaluationReward, evaluated);
         if (Best is { } best)
         {
             json.WriteNumber(Keys.BestReward, best.Reward);

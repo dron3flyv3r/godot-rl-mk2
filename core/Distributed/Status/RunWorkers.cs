@@ -25,6 +25,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
     {
         public const string Section = RunWorkers.Section, Workers = "workers", Copies = "copies", Agents = "agents", Origin = "origin",
             CalibratedAt = "calibrated_at", Speedup = "speedup", CappedAt = "capped_at", UncappedSpeedup = "uncapped_speedup", NextWorkers = "next_workers",
+            NextCopies = "next_copies",
             Sync = "sync", MaxLag = "max_lag", Round = "round", FragmentsIn = "fragments_in", FragmentsExpected = "fragments_expected",
             Version = "version", Updating = "updating", PreviewPaused = "preview_paused", Dropped = "dropped",
             Reproducible = "reproducible", NotReproducible = "not_reproducible", Rows = "rows", Id = "id", Phase = "phase",
@@ -53,7 +54,11 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
         {
             json.WriteNumber(Keys.CappedAt, capped);
             json.WriteNumber(Keys.UncappedSpeedup, status.UncappedSpeedup);
-            if (status.NextWorkers is { } next) json.WriteNumber(Keys.NextWorkers, next);
+            if (status.NextLayout is { } next)
+            {
+                json.WriteNumber(Keys.NextWorkers, next.Workers);
+                json.WriteNumber(Keys.NextCopies, next.CopiesPerWorker);
+            }
         }
         json.WriteString(Keys.Isolation, RunFolder.IdOf(status.Isolation.State));
         if (status.Isolation.Reason.Length > 0) json.WriteString(Keys.IsolationReason, status.Isolation.Reason);

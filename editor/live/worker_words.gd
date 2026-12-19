@@ -169,20 +169,22 @@ static func speedup(value: float) -> String:
 	return "%.1f×" % value
 
 
-## Why Auto stopped short, or empty when it did not: the workers it stopped at, the most agents the floor allows, the
-## layout above it in speed.
+## Why Auto stopped short, or empty when it did not: the layout it stopped at, the most agents the floor allows, the
+## layout above it in speed ("Auto stopped at 8 × 4. … 16 × 4 would run 1.1× faster.").
 static func floor_note(workers: RLRunWorkers, size: RLRunUpdateSize) -> String:
 	if workers.capped_at == null:
 		return ""
-	var text := "Auto stopped at %d workers. More agents would make each update bigger than Steps per update" % int(workers.capped_at)
+	var stopped_at := trial_layout(int(workers.capped_at), int(workers.copies)) if workers.copies != null \
+			else _workers_word(int(workers.capped_at))
+	var text := "Auto stopped at %s. More agents would make each update bigger than Steps per update" % stopped_at
 	if size.steps_per_update != null and size.floor > 0:
 		text += ": %s ÷ floor %d = %d agents at most" % [RunText.count(int(size.steps_per_update)), size.floor,
 				floori(float(size.steps_per_update) / float(size.floor))]
 	text += "."
 	if workers.uncapped_speedup != null and workers.speedup != null and float(workers.speedup) > 0.0:
 		var faster := float(workers.uncapped_speedup) / float(workers.speedup)
-		if workers.next_workers != null:
-			text += " %s would run %.1f× faster." % [_workers_word(int(workers.next_workers)), faster]
+		if workers.next_workers != null and workers.next_copies != null:
+			text += " %s would run %.1f× faster." % [trial_layout(int(workers.next_workers), int(workers.next_copies)), faster]
 		else:
 			text += " The next layout would run %.1f× faster." % faster
 	return text

@@ -2,9 +2,9 @@
 class_name RLRunProgress
 extends RLRunSection
 ## How far a run got (run.json and status section "progress"): steps and budget, updates, episodes, wall time, speed,
-## the recent mean reward, the kept best reward and the step it was reached at, and the curriculum lesson. A value
+## the recent mean reward, the last evaluation's mean reward, the kept best reward and the step it was reached at, and the curriculum lesson. A value
 ## not known yet is null: budget without total steps, speed before the first update, rewards before the first
-## episode, lesson without a curriculum.
+## episode, the evaluation reward before an evaluation ended, lesson without a curriculum.
 
 
 class Keys:
@@ -16,6 +16,7 @@ class Keys:
 	const ELAPSED_SECONDS := "elapsed_seconds"
 	const STEPS_PER_SECOND := "steps_per_second"
 	const REWARD := "reward"
+	const EVALUATION_REWARD := "evaluation_reward"
 	const BEST_REWARD := "best_reward"
 	const BEST_STEP := "best_step"
 	const LESSON := "lesson"
@@ -30,6 +31,8 @@ var elapsed_seconds := 0.0
 var steps_per_second: Variant = null
 ## Mean reward of the current lesson's recent episodes.
 var reward: Variant = null
+## Mean reward of the last evaluation (RLEvaluation): the reading a goal checks when the run evaluates.
+var evaluation_reward: Variant = null
 var best_reward: Variant = null
 ## The step the best reward was reached at; null before one.
 var best_step: Variant = null
@@ -50,6 +53,7 @@ func read(data: Dictionary) -> void:
 	elapsed_seconds = float(data.get(Keys.ELAPSED_SECONDS, 0.0))
 	steps_per_second = number_or_null(data.get(Keys.STEPS_PER_SECOND))
 	reward = number_or_null(data.get(Keys.REWARD))
+	evaluation_reward = number_or_null(data.get(Keys.EVALUATION_REWARD))
 	best_reward = number_or_null(data.get(Keys.BEST_REWARD))
 	best_step = whole_or_null(data.get(Keys.BEST_STEP))
 	lesson = whole_or_null(data.get(Keys.LESSON))

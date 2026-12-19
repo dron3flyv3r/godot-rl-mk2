@@ -1,7 +1,8 @@
 @tool
 class_name RLLiveWorkersSection
 extends RLLiveSection
-## The workers of a multi-process run: the layout and where it came from, a row per worker (copies, state, steps per second,
+## The workers of a multi-process run: the layout and where it came from (with Recalibrate, and Fix this layout, which writes
+## the run's layout into the RLMultiProcess node as Fixed numbers), a row per worker (copies, state, steps per second,
 ## policy version, restarts), the round or the learner's update, what Auto's step floor held back, what a restart dropped and a
 ## worker that gave up. While the layout is measured it shows the trials so far instead. Shown only for a run with workers;
 ## everything it says is worded by WorkerWords from the run's RLRunWorkers.
@@ -13,6 +14,7 @@ const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
+const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
 
 ## More rows than this end in "… n more".
 const MAX_ROWS := 8
@@ -21,6 +23,7 @@ const RECALIBRATE_HINT := "Measure the layout again before the next run. The run
 const ALLOW_LARGER := "Allow larger updates"
 const ALLOW_LARGER_HINT := "Selects the RLMultiProcess node: turn Allow Larger Updates on there."
 const NO_NODE_HINT := "The open scene is not the one that trains, so its RLMultiProcess node cannot be selected."
+const FIX_NO_NODE_HINT := "Open the scene that trains (%s) to write this layout into its RLMultiProcess node."
 const BEST := "best so far"
 const MEASURING := "measuring…"
 const FAILED := "failed"
@@ -30,6 +33,7 @@ const NO_OUTPUT_HINT := "This editor has no Output panel to open: look for the \
 
 var layout_label: Label
 var recalibrate_button: Button
+var fix_button: Button
 var origin_label: Label
 var status_label: Label
 var trials: TextTable
@@ -44,6 +48,8 @@ var show_output_button: Button
 
 var _context: RLEditorContext
 var _choice: RefCounted
+## The layout Fix this layout writes: [workers, copies] of the run shown, or empty.
+var _shown_layout: Array[int] = []
 
 
 func title() -> String:
@@ -65,6 +71,7 @@ func is_relevant(run: LiveRun) -> bool:
 func build(context: RLEditorContext) -> Control:
 	layout_label = Label.new()
 	recalibrate_button = Button.new()
+	fix_button = Button.new()
 	origin_label = Label.new()
 	status_label = Label.new()
 	trials = TextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 process"]), [1, 2])
@@ -90,6 +97,9 @@ func build(context: RLEditorContext) -> Control:
 	recalibrate_button.toggled.connect(func(pressed: bool) -> void: _choice.recalibrate = pressed)
 	_choice.changed.connect(_sync_recalibrate)
 	top.add_child(recalibrate_button)
+	fix_button.text = MultiProcessNode.FIX_LAYOUT
+	fix_button.pressed.connect(_fix_layout)
+	top.add_child(fix_button)
 	column.add_child(top)
 	column.add_child(origin_label)
 	column.add_child(status_label)
@@ -121,6 +131,7 @@ func show_run(run: LiveRun) -> void:
 	_text(layout_label, WorkerWords.layout(workers) if not calibrating else "")
 	layout_label.tooltip_text = layout_label.text
 	recalibrate_button.visible = not calibrating
+	_show_fix(run, workers)
 	_text(origin_label, WorkerWords.origin(workers) if not calibrating else "")
 	for label in [origin_label, trials_note, more_label, round_label]:
 		_tint(label, RLTheme.dim_text(label))
@@ -130,6 +141,24 @@ func show_run(run: LiveRun) -> void:
 	_show_table(workers)
 	_show_round(workers)
 	_show_notes(workers)
+
+
+func _show_fix(run: LiveRun, workers: RLRunWorkers) -> void:
+	var known := not workers.calibrating and workers.workers != null and workers.copies != null
+	fix_button.visible = known
+	_shown_layout.clear()
+	if not known:
+		return
+	_shown_layout.append_array([int(workers.workers), int(workers.copies)])
+	var scene := run.description().scene
+	var refusal := MultiProcessNode.fix_refusal(_node_of(scene), FIX_NO_NODE_HINT % scene)
+	fix_button.disabled = not refusal.is_empty()
+	fix_button.tooltip_text = MultiProcessNode.FIX_LAYOUT_HINT if refusal.is_empty() else refusal
+
+
+## The RLMultiProcess node of the edited scene when it is `scene`, the one the run trains; else null.
+func _node_of(scene: String) -> Node:
+	return WorkersScene.find_in_edited(_context) if not scene.is_empty() and scene == _context.edited_scene_path() else null
 
 
 func _show_status(workers: RLRunWorkers) -> void:
@@ -239,6 +268,14 @@ func _select_node() -> void:
 	var node := WorkersScene.find_in_edited(_context)
 	if node != null:
 		_context.edit_node(node)
+
+
+func _fix_layout() -> void:
+	var node := WorkersScene.find_in_edited(_context)
+	if node != null and _shown_layout.size() == 2 and not MultiProcessNode.is_fixed(node):
+		MultiProcessNode.fix_layout(_context, node, _shown_layout[0], _shown_layout[1])
+		fix_button.disabled = true
+		fix_button.tooltip_text = MultiProcessNode.ALREADY_FIXED_HINT
 
 
 func _show_output() -> void:

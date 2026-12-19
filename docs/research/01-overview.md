@@ -250,22 +250,30 @@ The built-in to copy is the smallest one that does the same job.
 | a training callback | a `TrainingCallback` subclass | the session it is given to | `CsvMetrics` | [5](05-training-loop.md) |
 | a stop condition | a `StopCondition` subclass, asked by a `StopWhen`; in a scene, an `RLStopCondition` node (or an `RLStopRule` script on an `RLStopByRule`) | the session; the Academy's children | `RewardReached`, `RLStopAtReward` | [5](05-training-loop.md#stop-conditions) |
 | a run section | a callback that is also an `IRunSection`, and an `RLRunSection` script that reads it | the session | `RunProgress`, `RLRunProgress` | [5](05-training-loop.md) |
-| a launch mode | an `RLLaunchMode` script | its `class_name` | `RLTrainMode` | [8](08-extending-the-editor.md) |
+| a launch mode | an `RLLaunchMode` script | its `class_name` | `RLTrainMode` | [9](09-extending-the-editor.md) |
 | an Academy module | an `RLAcademyModule` subclass, as a child node of `RLAcademy` | the Academy's children | `RLCurriculumLearning` | [6](06-curriculum-and-modules.md) |
+| a module that runs on workers | an `RLAcademyModule` whose `Placement` is `Scene` or `Everywhere` | the Academy's children, by the process's role | `RLCurriculumLearning` | [7](07-multiple-processes.md) |
+| a synced value | a `static readonly SyncedKey<T>` (and an `ISyncCodec<T>` for a kind of your own) | its key, at each version boundary | `RunKeys.Layout` | [7](07-multiple-processes.md) |
+| traffic between processes | `static readonly ModuleChannel` keys and handlers on the route's `ModuleRouter` | the channel's name | `EvaluationChannels` | [7](07-multiple-processes.md) |
+| a sync strategy | a `SyncStrategy` subclass; an `RLSyncStrategy` leaf for the Inspector | `SyncStrategy.Choose`; the resource's create menu | `SynchronousRollouts`, `RLSyncRollouts` | [7](07-multiple-processes.md) |
+| a worker launcher | an `IWorkerLauncher` and its `IWorkerProcess`; an `RLWorkerLauncher` leaf | `LearnerOptions.Launcher`; the resource's create menu | `LocalWorkerLauncher`, `RLLocalWorkerLauncher` | [7](07-multiple-processes.md) |
+| a transport | an `ITransport`, `IChannelListener` and `IMessageChannel`; an `RLTransport` leaf | the resource's create menu | `TcpTransport`, `RLTcpTransport` | this table |
+| a layout source | an `ILayoutSource`, given to a `LearnerRoute` (plain C# only) | the learner's route | `ChosenLayouts` | [7](07-multiple-processes.md#calibration) |
+| an evaluation runner | an `IEvaluationRunner`, made by an `EvaluationPlan.Runner` | `RunSetup.Evaluation` | `EvaluationOnWorkers` | [7](07-multiple-processes.md#evaluation) |
 | a curriculum distribution | a `ParamDistributionKind` with its param (C#) and an `RLParamValue` script | `Catalog<ParamDistributionKind>` | range | this table |
-| a GDScript kernel | an `RLLayerKernel`, `RLRecurrentKernel` or `RLHeadKernel` script whose `id()` is the C# id | its `class_name` | the built-in kernels in `runtime/inference/` | [7](07-models-and-inference.md) |
-| an editor page, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLLivePage`, `RLTrainEntry`, `RLGenerateCodeAction` | [8](08-extending-the-editor.md) |
-| a scene-check rule | an `RLSceneCheckRule` script (and an `RLCheckAdvice` for its fix text) | its `class_name` | `RLRewardFiniteRule` | [8](08-extending-the-editor.md) |
+| a GDScript kernel | an `RLLayerKernel`, `RLRecurrentKernel` or `RLHeadKernel` script whose `id()` is the C# id | its `class_name` | the built-in kernels in `runtime/inference/` | [8](08-models-and-inference.md) |
+| an editor page, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLLivePage`, `RLTrainEntry`, `RLGenerateCodeAction` | [9](09-extending-the-editor.md) |
+| a scene-check rule | an `RLSceneCheckRule` script (and an `RLCheckAdvice` for its fix text) | its `class_name` | `RLRewardFiniteRule` | [9](09-extending-the-editor.md) |
 | a debug message | an `RLDebugReport` or `RLDebugCommand` script with an `id()` | its `class_name` | `RLPauseCommand` | this table |
 | a family of leaf classes | a `*.gd.template` or `*.cs.template`; then generate code | `LeafTemplateEmitter` | `runtime/sensors/sensor_leaf.gd.template` | this chapter |
 | a kind of generated file | a `CodegenEmitter` subclass | `Catalog<CodegenEmitter>` | `ConfigLeafEmitter` | this chapter |
 
 A row whose chapter is "this table" has no worked example yet: copy the built-in it names.
 
-How to test each of them: [Testing extensions](09-testing-extensions.md).
+How to test each of them: [Testing extensions](10-testing-extensions.md).
 
-Not built yet, and so not in this guide: training across several processes, the network builder in the editor,
-observations whose shape changes, and module layers that export as plain operations.
+Not built yet, and so not in this guide: workers that render, workers on other machines, the network builder in the
+editor, observations whose shape changes, and module layers that export as plain operations.
 
 ## Namespaces
 
@@ -291,6 +299,8 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `AllOf` | `GodotRL.Training.Stopping` |
 | `BackwardContext` | `GodotRL.Tensors` |
 | `BuiltinHeads` | `GodotRL.Actions` |
+| `CalibrationOutcome` | `GodotRL.Distributed.Calibration` |
+| `CalibrationSettings` | `GodotRL.Distributed.Calibration` |
 | `CallbackList` | `GodotRL.Training` |
 | `Catalog` | `GodotRL.Discovery` |
 | `CheckpointEvery` | `GodotRL.Training.Callbacks` |
@@ -314,10 +324,13 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `FieldSlot` | `GodotRL.Fields` |
 | `FinishKind` | `GodotRL.Training` |
 | `ForwardContext` | `GodotRL.NN` |
+| `FragmentPlan` | `GodotRL.Distributed.Sync` |
+| `FramedChannel` | `GodotRL.Distributed.Wire` |
 | `GaeAdvantages` | `GodotRL.Algorithms` |
 | `GoalMeasure` | `GodotRL.Curriculum` |
 | `HeadCaps` | `GodotRL.Actions` |
 | `HeadConformance` | `GodotRL.Testing` |
+| `Hello` | `GodotRL.Distributed.Messages` |
 | `IInferenceKernel` | `GodotRL.Inference` |
 | `IParamController` | `GodotRL.Curriculum` |
 | `IParameterSource` | `GodotRL.Curriculum` |
@@ -325,7 +338,10 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ISampler` | `GodotRL.Data` |
 | `IStateful` | `GodotRL.State` |
 | `ITrainer` | `GodotRL.Training` |
+| `IUpdateRoute` | `GodotRL.Training` |
 | `IVectorEnv` | `GodotRL.Training` |
+| `IWorkerLauncher` | `GodotRL.Distributed.Launch` |
+| `IWorkerProcess` | `GodotRL.Distributed.Launch` |
 | `Init` | `GodotRL.NN` |
 | `InputDomain` | `GodotRL.Testing` |
 | `KernelContext` | `GodotRL.Inference` |
@@ -339,11 +355,17 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LayerNormSettings` | `GodotRL.NN.Layers` |
 | `LayerSettings` | `GodotRL.NN.Layers` |
 | `LayerType` | `GodotRL.NN.Layers` |
+| `LayoutSearch` | `GodotRL.Distributed.Calibration` |
+| `Learner` | `GodotRL.Distributed` |
+| `LearnerOptions` | `GodotRL.Distributed` |
+| `LearnerRoute` | `GodotRL.Training` |
 | `Lesson` | `GodotRL.Curriculum` |
 | `LessonGoal` | `GodotRL.Curriculum` |
 | `LessonPlan` | `GodotRL.Curriculum` |
 | `LessonSource` | `GodotRL.Curriculum` |
 | `LinearSettings` | `GodotRL.NN.Layers` |
+| `LocalWorkerProcess` | `GodotRL.MultiProcess.Launcher` |
+| `LoopbackLink` | `GodotRL.Distributed.Transports` |
 | `LossBatch` | `GodotRL.Algorithms` |
 | `LossGroup` | `GodotRL.Algorithms` |
 | `LossGroupKey` | `GodotRL.Algorithms` |
@@ -355,6 +377,10 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `MetricGroup` | `GodotRL.Keys` |
 | `ModelExport` | `GodotRL.Models` |
 | `ModelFile` | `GodotRL.Models` |
+| `ModuleChannel` | `GodotRL.Distributed` |
+| `ModuleMessage` | `GodotRL.Distributed` |
+| `ModulePlacement` | `GodotRL.Distributed` |
+| `ModuleRouter` | `GodotRL.Distributed` |
 | `NetworkTemplate` | `GodotRL.NN.Graphs` |
 | `ObservationKey` | `GodotRL.Observations` |
 | `ObservationSpec` | `GodotRL.Observations` |
@@ -374,11 +400,14 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `PolicyAgent` | `GodotRL.Inference` |
 | `PolicyDecider` | `GodotRL.Training` |
 | `PpoConfig` | `GodotRL.Algorithms.Ppo` |
+| `ProcessRole` | `GodotRL.Distributed` |
 | `ProgressReading` | `GodotRL.Training` |
 | `RLAcademyModule` | `GodotRL` |
 | `RLAlgorithmConfig` | `GodotRL` |
 | `RLObservationWriter` | `GodotRL` |
 | `RLSensor2D` | `GodotRL` |
+| `RLSyncStrategy` | `GodotRL` |
+| `RLWorkerLauncher` | `GodotRL` |
 | `Reduce` | `GodotRL.Keys` |
 | `RewardReached` | `GodotRL.Training.Stopping` |
 | `Rng` | `GodotRL.Seeding` |
@@ -386,6 +415,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `RunFolder` | `GodotRL.Training.Session` |
 | `RunSectionKey` | `GodotRL.Training.Session` |
 | `RunSetup` | `GodotRL` |
+| `SceneDrive` | `GodotRL.Training` |
 | `Schedule` | `GodotRL.Config` |
 | `SeedSequence` | `GodotRL.Seeding` |
 | `SessionOptions` | `GodotRL.Training` |
@@ -403,6 +433,14 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `StopCondition` | `GodotRL.Training.Stopping` |
 | `StopWhen` | `GodotRL.Training.Stopping` |
 | `StoreSpec` | `GodotRL.Data` |
+| `SyncCodecs` | `GodotRL.Distributed.Sync` |
+| `SyncKind` | `GodotRL.Distributed.Sync` |
+| `SyncRound` | `GodotRL.Distributed.Sync` |
+| `SyncStrategy` | `GodotRL.Distributed.Sync` |
+| `SyncTerms` | `GodotRL.Distributed.Sync` |
+| `SyncedKey` | `GodotRL.Distributed.Sync` |
+| `SyncedValues` | `GodotRL.Distributed.Sync` |
+| `SynchronousRollouts` | `GodotRL.Distributed.Sync` |
 | `Tensor` | `GodotRL.Tensors` |
 | `Tolerance` | `GodotRL.Testing` |
 | `TrainResult` | `GodotRL.Training` |
@@ -411,6 +449,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `TrainingContext` | `GodotRL.Training` |
 | `TrainingLoop` | `GodotRL.Training` |
 | `TrainingSession` | `GodotRL.Training` |
+| `TrialResult` | `GodotRL.Distributed.Calibration` |
 | `TruncatedSteps` | `GodotRL.Algorithms` |
 | `UpdateContext` | `GodotRL.Algorithms` |
 | `UpdateInfo` | `GodotRL.Training` |
@@ -418,6 +457,15 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ValueKindConformance` | `GodotRL.Fields` |
 | `ValueLoss` | `GodotRL.Algorithms` |
 | `VerifyCases` | `GodotRL.Models` |
+| `WireBuffer` | `GodotRL.Distributed.Wire` |
+| `WireMessages` | `GodotRL.Distributed.Wire` |
+| `WorkerArgs` | `GodotRL.Distributed.Launch` |
+| `WorkerClient` | `GodotRL.Distributed` |
+| `WorkerCommandLine` | `GodotRL.MultiProcess.Launcher` |
+| `WorkerExitCode` | `GodotRL.Distributed.Launch` |
+| `WorkerLaunchContext` | `GodotRL.MultiProcess.Launcher` |
+| `WorkerLayout` | `GodotRL.Distributed.Layout` |
+| `WorkerRoute` | `GodotRL.Training` |
 | `[Hyper]` | `GodotRL.Config` |
 | `[Layer]` | `GodotRL.NN.Layers` |
 | `[Range]` | `GodotRL.Fields` |
@@ -433,4 +481,4 @@ anywhere in the plugin.
 
 - [Algorithms](02-algorithms.md): add an algorithm, starting from A2C.
 - [Training loop](05-training-loop.md): sessions, callbacks and headless training in depth.
-- [Testing extensions](09-testing-extensions.md): prove an extension works before you use it.
+- [Testing extensions](10-testing-extensions.md): prove an extension works before you use it.

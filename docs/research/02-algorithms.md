@@ -349,7 +349,7 @@ var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 16_38
 <!-- /snippet -->
 
 The result holds the trained policy, the reason the run finished, the steps taken and the final metrics. Export the
-policy, load it the way a game does ([Models and inference](07-models-and-inference.md)), and score it:
+policy, load it the way a game does ([Models and inference](08-models-and-inference.md)), and score it:
 
 <!-- snippet: research_algorithms.evaluate -->
 ```csharp
@@ -421,7 +421,9 @@ with a KL penalty**, the settings by name, and a `metrics.bin` that holds `knob/
   with `Summary`.
 - The charts include your metrics (`guide.penalty_ppo/approx_kl`, `knob/guide.penalty_coef`) under the group you gave them.
 
-Planned, and not covered here: training in several processes.
+Your algorithm also trains on worker processes with no change: its store's learning mode picks how the workers' steps
+reach it, and an algorithm that implements `IStepFloor` sets the fewest steps each agent adds to an update
+([Multiple processes](07-multiple-processes.md)).
 
 ## Next
 

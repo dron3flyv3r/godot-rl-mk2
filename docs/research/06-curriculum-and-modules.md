@@ -349,7 +349,7 @@ lesson 5 when the mean reward reaches its **RLStopAtReward** (0.9).
 
 The run folder's `run.json` holds a `curriculum` section and your `research.plateau` section. The Live page shows the
 lessons with the built-in lesson view, because the staircase is a curriculum like any other
-([chapter 8](08-extending-the-editor.md) adds the plateau).
+([chapter 9](09-extending-the-editor.md) adds the plateau).
 
 The C# examples are run by `tests/GodotRL.Core.Tests/Research/Modules/StaircaseTests.cs`. The module scene is trained for
 real by `tests/godot/guide/research/academy_modules/test_academy_modules.gd`: the lessons go up one at a time, the
@@ -357,6 +357,6 @@ agents draw only the distances of the staircase, and the run ends at the goal.
 
 ## Next
 
-- [7. Models and inference](07-models-and-inference.md): read and play the model the run wrote.
-- [8. Extending the editor](08-extending-the-editor.md): show the plateau section in the editor.
+- [8. Models and inference](08-models-and-inference.md): read and play the model the run wrote.
+- [9. Extending the editor](09-extending-the-editor.md): show the plateau section in the editor.
 - [5. The training loop](05-training-loop.md): the callback underneath the module.

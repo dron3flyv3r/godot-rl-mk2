@@ -1,4 +1,4 @@
-# 9. Testing extensions
+# 10. Testing extensions
 
 This chapter shows how to prove that an extension works before anyone trains with it. You run it through the
 conformance kit of its family, test it on the path a user takes (train, write the model, load it, play it), prove its
@@ -265,7 +265,7 @@ is stale.
 ### 7. Look at editor views
 
 Editor views are tested headless: a view test builds the view with a test context and checks its labels, buttons and
-that it fits its space. See [Extending the editor](08-extending-the-editor.md).
+that it fits its space. See [Extending the editor](09-extending-the-editor.md).
 
 Every change to the editor's look also gets a visual check. In the GodotRL repository, `tests/visual/capture.sh` opens
 the real editor on a virtual display (with `xvfb-run`), on a copy of the project with private settings, and saves one
@@ -304,4 +304,4 @@ generated files are current.
 
 - [Overview](01-overview.md): every seam and the chapter that covers it.
 - [Networks and layers](03-networks-and-layers.md): export a layer, with its C# and GDScript kernels.
-- [Models and inference](07-models-and-inference.md): the GDScript runtime and its kernels.
+- [Models and inference](08-models-and-inference.md): the GDScript runtime and its kernels.

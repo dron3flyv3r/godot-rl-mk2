@@ -256,7 +256,7 @@ Three details matter:
 - `ctx.Finish(FinishKind.StopCondition, detail)` ends the run, writes the model and `run.json`, and names the callback
   (`Finish.By`) and your detail text in the result.
 - `OnExport` adds keys to the model file's header, so a model can say what produced it
-  ([chapter 7](07-models-and-inference.md)).
+  ([chapter 8](08-models-and-inference.md)).
 
 Use it like any callback:
 
@@ -355,7 +355,7 @@ var section = json.RootElement.GetProperty(PlateauWatch.SectionKey.Name);
 ```
 <!-- /snippet -->
 
-The editor reads the same object with a GDScript reader ([chapter 8](08-extending-the-editor.md)).
+The editor reads the same object with a GDScript reader ([chapter 9](09-extending-the-editor.md)).
 
 ### 7. Keep a run in a folder, and resume it
 
@@ -441,5 +441,5 @@ Every snippet here is run by `tests/GodotRL.Core.Tests/Research/TrainingLoop/Tra
 ## Next
 
 - [6. Curriculum and modules](06-curriculum-and-modules.md): put your callback in an Academy, and teach in lessons.
-- [7. Models and inference](07-models-and-inference.md): read and play the model file the run wrote.
-- [8. Extending the editor](08-extending-the-editor.md): show the run section in the Live page.
+- [8. Models and inference](08-models-and-inference.md): read and play the model file the run wrote.
+- [9. Extending the editor](09-extending-the-editor.md): show the run section in the Live page.

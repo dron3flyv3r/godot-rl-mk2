@@ -147,7 +147,7 @@ var failures = ValueKindConformance.Run(Catalog<ValueKind>.Of<AngleKind>(), decl
 The kit checks that the kind binds without problems and is reachable by its id, that the flat form and the plain-data form
 of each sample round-trip, that every observed number is finite and, for a bounded kind, between -1 and 1, that `Observe`
 writes no more than `ObservedSize` numbers, that `Check` accepts the sample, and that encoding, decoding and observing
-allocate nothing. It returns the list of what failed, so an empty list is a pass. [Testing extensions](09-testing-extensions.md)
+allocate nothing. It returns the list of what failed, so an empty list is a pass. [Testing extensions](10-testing-extensions.md)
 lists the kit of every family.
 
 The kit finds the kind through the catalog, and the catalog reads only assemblies marked as GodotRL extensions: the plugin
@@ -241,4 +241,4 @@ a GDScript sensor.
 
 - [The training loop](05-training-loop.md): drive training from code.
 - [Networks and layers](03-networks-and-layers.md): the network that takes these numbers.
-- [Testing extensions](09-testing-extensions.md): the value kind kit and the other kits.
+- [Testing extensions](10-testing-extensions.md): the value kind kit and the other kits.

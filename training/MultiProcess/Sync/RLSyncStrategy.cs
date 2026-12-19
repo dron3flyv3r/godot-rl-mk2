@@ -18,4 +18,7 @@ public abstract partial class RLSyncStrategy : Resource
 
     /// <summary>Whether a behavior whose store learns this way uses this strategy; every mode by default.</summary>
     protected internal virtual bool Serves(LearningMode mode) => true;
+
+    /// <summary>The strategy of a behavior whose store learns this way: this one where it serves, else the mode's built-in.</summary>
+    internal SyncStrategy For(LearningMode mode) => Serves(mode) ? CreateStrategy() : SyncStrategy.For(mode);
 }

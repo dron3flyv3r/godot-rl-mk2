@@ -5,12 +5,13 @@ namespace GodotRL.Distributed.Sync;
 /// <summary>
 /// One round as the learner tracks it: its number, the learner's version, the live workers it waits for, and the steps
 /// each sent. The learner owns and fills it; a <see cref="SyncStrategy"/> only reads it. Synchronous rounds are numbered
-/// from the version the run started at; a streamed run counts one round per update.
+/// from the version the run started at; a streamed run counts one round per update. Reading it allocates nothing (the
+/// learner's strategy asks every tick).
 /// </summary>
 public sealed class SyncRound
 {
-    readonly SortedDictionary<int, int> _stepsByWorker = new();
-    readonly SortedSet<int> _expected = new();
+    readonly Dictionary<int, int> _stepsByWorker = new();
+    readonly List<int> _expected = new();
 
     public int Round { get; internal set; }
     public int LearnerVersion { get; internal set; }
@@ -25,29 +26,33 @@ public sealed class SyncRound
     public bool HasFragmentFrom(int worker) => _stepsByWorker.ContainsKey(worker);
 
     /// <summary>How many of the expected workers sent their fragment.</summary>
-    public int FragmentsIn
-    {
-        get
-        {
-            int count = 0;
-            foreach (int worker in _expected)
-                if (_stepsByWorker.ContainsKey(worker)) count++;
-            return count;
-        }
-    }
+    public int FragmentsIn { get; private set; }
 
-    internal void Expect(int worker) => _expected.Add(worker);
+    internal void Expect(int worker)
+    {
+        int at = _expected.BinarySearch(worker);
+        if (at >= 0) return;
+        _expected.Insert(~at, worker);
+        if (_stepsByWorker.ContainsKey(worker)) FragmentsIn++;
+    }
 
     /// <summary>A worker was lost: the round no longer waits for it, and drops what it sent.</summary>
     internal void Drop(int worker)
     {
-        _expected.Remove(worker);
-        if (_stepsByWorker.Remove(worker, out int steps)) StepsIn -= steps;
+        bool expected = _expected.Remove(worker);
+        if (!_stepsByWorker.Remove(worker, out int steps)) return;
+        StepsIn -= steps;
+        if (expected) FragmentsIn--;
     }
 
     internal void Add(int worker, int steps)
     {
-        _stepsByWorker[worker] = _stepsByWorker.GetValueOrDefault(worker) + steps;
+        if (_stepsByWorker.TryGetValue(worker, out int before)) _stepsByWorker[worker] = before + steps;
+        else
+        {
+            _stepsByWorker[worker] = steps;
+            if (_expected.BinarySearch(worker) >= 0) FragmentsIn++;
+        }
         StepsIn += steps;
     }
 
@@ -58,6 +63,7 @@ public sealed class SyncRound
         LearnerVersion = learnerVersion;
         _stepsByWorker.Clear();
         StepsIn = 0;
+        FragmentsIn = 0;
     }
 
     /// <summary>Round <paramref name="round"/> begins: nothing in yet, and no worker expected until the learner says.</summary>
@@ -68,5 +74,6 @@ public sealed class SyncRound
         _stepsByWorker.Clear();
         _expected.Clear();
         StepsIn = 0;
+        FragmentsIn = 0;
     }
 }

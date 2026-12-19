@@ -9,6 +9,8 @@ extends RefCounted
 
 ## Where the launcher leaves the request on the Academy.
 const META := &"_rl_launch"
+## The static method the learner (C#) calls to write a worker's command line: worker_args(scene, worker).
+const WORKER_ARGS := &"worker_args"
 
 const LaunchModes := preload("res://addons/godot_rl/runtime/launch/launch_modes.gd")
 
@@ -130,6 +132,16 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 		request.workers = int(data[Keys.WORKERS])
 	request.recalibrate = bool(data.get(Keys.RECALIBRATE, false))
 	return request
+
+
+## The command-line arguments of a worker the learner starts for `scene_` (an RLWorkerMode request carrying `worker_`,
+## WorkerArgsCodec's text). The learner's launcher (C#, WorkerCommandLine) calls this, so one encoder writes every
+## request's arguments and from_args() always reads what was written.
+static func worker_args(scene_: String, worker_: String) -> PackedStringArray:
+	var request := train(scene_)
+	request.mode = RLWorkerMode.new()
+	request.worker = worker_
+	return request.to_args()
 
 
 ## Command-line arguments for the user part of a Godot command line (after "--").

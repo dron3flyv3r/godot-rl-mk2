@@ -21,7 +21,10 @@ namespace GodotRL.Distributed;
 /// <para>Synchronous rounds (<see cref="SyncKind.Rollouts"/>): round <c>r</c> is collected with version
 /// <c>max(start, r − lag)</c>. Each <see cref="Weights"/> a worker gets is its grant for one round (an empty snapshot:
 /// the version it holds), so it collects exactly the rounds the learner waits for. A round is trained once every worker
-/// it expects sent its fragment: deltas, steps and scene reports are merged in worker-id order, never arrival order.</para>
+/// it expects sent its fragment: deltas, steps and scene reports are merged in worker-id order, never arrival order.
+/// An on-policy round is always one update (the fragment plan sizes it). An off-policy store keeps a round's steps and
+/// updates only when it is ready (a replay store's warm-up and cadence); a round without an update grants the next one
+/// with the version every worker holds, so rounds stay in step and the run still repeats exactly.</para>
 /// <para>Streamed (<see cref="SyncKind.Streamed"/>): fragments are added as they come and the session updates whenever
 /// the strategy (the store's readiness) says so. A worker gets the newest weights in answer to a fragment, when it holds
 /// older ones, so weights go out as often as fragments come in, not once per update (an off-policy update can be a
@@ -37,7 +40,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     readonly DiagnosticList _diagnostics = new();
     readonly PolicyWeights _weights;
     ITrainer? _trainer;
-    StepTablePool? _pool;
+    ReusePool<ReceivedFragment>? _pool;
     byte[] _layout = [];
     bool _started;
     bool _updating;
@@ -47,23 +50,27 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     int _encodedVersion = -1;
     ITrainer? _encodedFrom;
 
-    public LearnerBehaviorHost(Learner learner, TrainingSession session, ushort handle, SyncStrategy sync)
+    public LearnerBehaviorHost(Learner learner, TrainingSession session, ushort handle, SyncStrategy sync, LearningMode learning)
     {
         _learner = learner;
         Session = session;
         Handle = handle;
         Sync = sync;
+        Learning = learning;
         _weights = new PolicyWeights(handle);
     }
 
     public TrainingSession Session { get; }
     public ushort Handle { get; }
     public SyncStrategy Sync { get; }
+    /// <summary>How the behavior's store learns: an off-policy round updates only when the store is ready.</summary>
+    public LearningMode Learning { get; }
     public SyncRound Round { get; } = new();
     public string Behavior => Session.Behavior;
     /// <summary>The trainer's update count as of the last completed update.</summary>
     public int Version { get; private set; }
-    public bool IsUpdating => _updating;
+    /// <summary>An update of this behavior runs now (false once its session ended, even during an update it cut short).</summary>
+    public bool IsUpdating => _updating && Session.IsUpdating;
     public long Dropped { get; private set; }
     /// <summary>The behavior's active agents over every worker: its trainer's <see cref="ActiveAgents"/>, which <see cref="Feed"/> sets.</summary>
     public int Agents => _trainer?.Get<ActiveAgents>()?.Count ?? 0;
@@ -118,19 +125,19 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             throw new WireFormatException($"Worker {worker} sent fragment {message.Round} of '{Behavior}'; the learner expected {link.Received}.");
         if (IsRollouts && link.FirstRound < 0)
             throw new WireFormatException($"Worker {worker} sent a fragment of '{Behavior}' before it was granted a round.");
-        var steps = _pool.Rent();
+        var fragment = _pool.Rent();
         try
         {
-            StepColumns.Read(message.Steps.Span, _layout, steps);
+            StepColumns.Read(message.Steps.Span, _layout, fragment.Steps);
         }
         catch
         {
-            _pool.Return(steps);
+            Recycle(fragment);
             throw;
         }
         link.Received++;
-        var fragment = new ReceivedFragment(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, steps,
-            message.StatisticDeltas.ToArray(), message.Episodes.ToArray());
+        fragment.Fill(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, message.StatisticDeltas.Span,
+            message.Episodes.Span);
         if (IsRollouts) link.Waiting.Enqueue(fragment);
         else _streamed.Enqueue(fragment);
     }
@@ -163,7 +170,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         {
             _trainer = Session.Trainer!;
             var spec = _trainer.TakeSteps().Spec;
-            _pool = new StepTablePool(spec);
+            _pool = new ReusePool<ReceivedFragment>(() => new ReceivedFragment(spec));
             _layout = StepColumns.LayoutBytes(spec);
         }
         if (_started) return;
@@ -227,7 +234,28 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         Round.Start(Round.Round + 1, Version);
         foreach (var link in _links)
             if (link.FirstRound >= 0 && link.FirstRound <= Round.Round) Round.Expect(link.Worker);
-        Update();
+        if (Learning == LearningMode.OffPolicy && !Trainer.ReadyToUpdate) GrantWithoutUpdate();
+        else Update();
+    }
+
+    /// <summary>
+    /// A round whose steps did not make the store ready (off-policy): the round boundary still passes (synced values), and
+    /// the next round is granted with the version the workers hold; a worker still waiting for its first weights gets them.
+    /// </summary>
+    void GrantWithoutUpdate()
+    {
+        _learner.Boundary();
+        _granted++;
+        foreach (var link in _links)
+        {
+            if (link.FirstRound < 0)
+            {
+                link.FirstRound = _granted;
+                if (_granted == Round.Round) Round.Expect(link.Worker);
+            }
+            if (link.SentVersion == Version) link.Peer.Send(PolicyWeights.Grant(Handle, Version));
+            else SendWeights(link);
+        }
     }
 
     void ProgressStream()
@@ -270,7 +298,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         _fed.Add(fragment);
         try
         {
-            SceneReports.Replay(fragment.Reports, Session, _diagnostics);
+            SceneReports.Replay(fragment.Reports, fragment.Worker, Session, _diagnostics);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -356,7 +384,11 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         return null;
     }
 
-    void Recycle(ReceivedFragment fragment) => _pool?.Return(fragment.Steps);
+    void Recycle(ReceivedFragment fragment)
+    {
+        fragment.Steps.Clear();
+        _pool?.Return(fragment);
+    }
 
     void ReportDiagnostics()
     {

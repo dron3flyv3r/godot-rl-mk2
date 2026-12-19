@@ -29,7 +29,12 @@ public sealed record LearnerOptions
     public string Scene { get; init; } = "";
     /// <summary>Starts the workers; null when they are started some other way (tests, a cluster that joins by itself).</summary>
     public IWorkerLauncher? Launcher { get; init; }
-    /// <summary>The strategy for a behavior whose store learns this way; null: the built-in for the mode.</summary>
+    /// <summary>The scene's sensors read rendered pixels: every worker is started rendering (<see cref="WorkerArgs.NeedsRendering"/>).</summary>
+    public bool NeedsRendering { get; init; }
+    /// <summary>
+    /// The strategy for a behavior whose store learns this way; null: the built-in for the mode. Its workers must choose
+    /// alike (<see cref="WorkerClient.Sync"/>): a worker whose strategy has other terms is refused.
+    /// </summary>
     public Func<LearningMode, SyncStrategy>? Sync { get; init; }
     public TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(1);
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);

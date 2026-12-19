@@ -237,6 +237,15 @@ public sealed class AlgorithmTrainer : ITrainer
         return fragment;
     }
 
+    /// <summary><see cref="TakeSteps()"/> into the caller's table: <c>Prepare(log)</c>, then the log's closed rows cut into it.</summary>
+    public void TakeSteps(StepTable into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        into.RequireSameLayout(_host.Steps);
+        Algorithm.PrepareUntyped(_log);
+        _log.CutInto(into);
+    }
+
     /// <summary>A worker's prepared fragment, kept (not copied) until the next update adds it to the store.</summary>
     public void AddSteps(StepTable steps)
     {
@@ -304,7 +313,7 @@ public sealed class AlgorithmTrainer : ITrainer
     public void Dispose() { }
 
     /// <summary>Only a trainer that updates says when the floor raises its update size; a worker counts its own agents only.</summary>
-    static bool Updates(ProcessRole role) => role is not (ProcessRole.Worker or ProcessRole.Calibrate);
+    static bool Updates(ProcessRole role) => !role.JoinsLearner();
 
     /// <summary>A config loss term whose group the algorithm never declares would be dropped silently: refuse it.</summary>
     static void CheckLossTermGroups(AlgorithmConfig config, AlgorithmTraits traits, DiagnosticList diagnostics)

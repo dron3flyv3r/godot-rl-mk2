@@ -73,7 +73,7 @@ public static class RL
     /// True in a process that only runs the scene for a learner (a worker or a calibration trial), for example to skip
     /// audio or effects there.
     /// </summary>
-    public static bool IsWorker => Role is ProcessRole.Worker or ProcessRole.Calibrate;
+    public static bool IsWorker => Role.JoinsLearner();
 
     /// <summary>The node's reproducible random stream (<c>node/&lt;path&gt;</c> under the run's seed, see <see cref="StreamKey"/>).</summary>
     public static RandomNumberGenerator RngFor(Node node)

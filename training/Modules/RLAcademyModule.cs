@@ -33,6 +33,11 @@ public abstract partial class RLAcademyModule : Node
     /// </summary>
     protected internal virtual IUpdateRoute? CreateRoute(RouteSetup setup) => null;
     /// <summary>
+    /// True for a module that may spread the run over processes (it answers <see cref="CreateRoute"/> with a route that
+    /// starts other processes): a scene check with it in the Academy does not advise adding one.
+    /// </summary>
+    protected internal virtual bool SpreadsOverProcesses => false;
+    /// <summary>
     /// Once per run before any session exists (in the Academy's enter-tree notification, so before any node's
     /// <c>_ready</c>), and once more with a fresh setup after preflight: reseed from <see cref="RunSetup.Seeds"/> there.
     /// </summary>

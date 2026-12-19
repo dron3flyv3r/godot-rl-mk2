@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Messages;
@@ -56,10 +57,11 @@ public sealed class WorkerClient : IDisposable
     /// <summary>The build id its <c>Hello</c> carries; the learner refuses another than its own (<see cref="LearnerOptions.BuildId"/>).</summary>
     public string BuildId { get; init; } = "";
     /// <summary>
-    /// This worker's side of a behavior's strategy, from the terms the learner sent; null: the built-in of their kind
-    /// (<see cref="SyncStrategy.Of"/>). A researcher's strategy that plans fragments its own way gives its workers its own here.
+    /// This worker's strategy for a behavior whose store learns this way, chosen as the learner chose it
+    /// (<see cref="LearnerOptions.Sync"/>: pass the same chooser); null: the built-in for the mode. When its terms differ
+    /// from the ones the learner sent, the worker is refused (exit code 3), since the two would not plan alike.
     /// </summary>
-    public Func<SyncTerms, SyncStrategy>? Sync { get; init; }
+    public Func<LearningMode, SyncStrategy>? Sync { get; init; }
     public TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(1);
     /// <summary>No word from the learner for this long (from the connect on, so also a learner that never welcomes) means it is gone: the worker exits with code 1.</summary>
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);
@@ -126,7 +128,16 @@ public sealed class WorkerClient : IDisposable
             _learner!.Exit(WorkerExitCode.Refused, $"the learner refused behavior '{link.Session.Behavior}': {answer.Reason}");
             return;
         }
-        link.Accepted(answer.Handle, Sync?.Invoke(answer.Sync) ?? SyncStrategy.Of(answer.Sync));
+        var sync = SyncStrategy.Choose(Sync, TrainerFacts.LearningOf(link.Session.Trainer!));
+        if (sync.Terms != answer.Sync)
+        {
+            string reason = $"behavior '{link.Session.Behavior}' syncs by {answer.Sync} on the learner but by {sync.Terms} on this worker; " +
+                "give both the same sync strategy";
+            Send(new Refused(RefuseReason.Sync, reason));
+            _learner!.Exit(WorkerExitCode.Refused, reason);
+            return;
+        }
+        link.Accepted(answer.Handle, sync);
         _byHandle[answer.Handle] = link;
     }
 

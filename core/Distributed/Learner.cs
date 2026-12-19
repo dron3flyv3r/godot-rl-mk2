@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
@@ -54,8 +53,10 @@ public sealed class Learner : IDisposable
     readonly WireBuffer _synced = new();
     readonly Heartbeats _beat;
     readonly AdmissionGate _gate;
+    readonly WorkerProcesses _processes;
     readonly TimeProvider _clock;
     string? _failure;
+    WorkerLayout? _resumedFrom;
     bool _started;
     bool _stopping;
     bool _disposed;
@@ -70,6 +71,7 @@ public sealed class Learner : IDisposable
         Synced = new SyncedValues(ProcessRole.Learner);
         _beat = new Heartbeats(_clock, options.HeartbeatInterval, options.HeartbeatTimeout);
         _gate = new AdmissionGate(options.Token, options.BuildId);
+        _processes = new WorkerProcesses(options.Launcher, Print, _clock);
         _listener = transport.Listen(options.Endpoint);
         if (options.Layout is { } layout) Begin(layout, LayoutOrigin.Fixed);
     }
@@ -99,13 +101,26 @@ public sealed class Learner : IDisposable
         for (int i = 0; i < _slots.Length; i++)
         {
             int id = i + 1;
-            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, workerSeeds.Spawn(id).Seed, layout.CopiesPerWorker, Options.RunId);
+            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, workerSeeds.Spawn(id).Seed, layout.CopiesPerWorker, Options.RunId,
+                Options.NeedsRendering);
             _slots[i] = new WorkerSlot(args, Options.Restarts);
             Status.Workers.Add(_slots[i].State);
         }
         Status.Layout = layout;
         Status.Origin = origin;
         Synced.Publish(RunKeys.Layout, layout);
+        CheckResumedLayout();
+    }
+
+    /// <summary>
+    /// The run resumes one that spread as <paramref name="previous"/> (its saved state, <see cref="LearnerLayoutState"/>):
+    /// its sessions resume from their checkpoints and its workers join afresh. When the layout this run gets (now or at
+    /// <see cref="Begin"/>) is another, the run is marked not reproducible, since its rounds are cut another way.
+    /// </summary>
+    public void Resumes(WorkerLayout previous)
+    {
+        _resumedFrom = previous;
+        CheckResumedLayout();
     }
 
     /// <summary>
@@ -126,8 +141,8 @@ public sealed class Learner : IDisposable
         if (HostNamed(session.Behavior) is not null)
             throw new InvalidOperationException($"The learner already hosts a session of behavior '{session.Behavior}'.");
         var mode = session.Trainer is { } trainer ? TrainerFacts.LearningOf(trainer) : LearningMode.OnPolicy;
-        var sync = Options.Sync?.Invoke(mode) ?? SyncStrategy.For(mode);
-        var host = new LearnerBehaviorHost(this, session, checked((ushort)(_hosts.Count + 1)), sync);
+        var sync = SyncStrategy.Choose(Options.Sync, mode);
+        var host = new LearnerBehaviorHost(this, session, checked((ushort)(_hosts.Count + 1)), sync, mode);
         _hosts.Add(host);
         _bySession[session] = host;
         return host;
@@ -138,6 +153,7 @@ public sealed class Learner : IDisposable
     {
         if (_disposed || !HasLayout) return;
         if (!_started) Start();
+        _processes.Forward();
         Accept();
         PollJoining();
         foreach (var slot in _slots) PollSlot(slot);
@@ -179,13 +195,7 @@ public sealed class Learner : IDisposable
         _listener.Dispose();
         foreach (var peer in _joining) peer.Close("the learner closed");
         _joining.Clear();
-        long since = _clock.GetTimestamp();
-        while (AnyRunning() && _clock.GetElapsedTime(since) < ExitGrace)
-        {
-            foreach (var slot in _slots) ForwardOutput(slot);
-            Thread.Sleep(20);
-        }
-        foreach (var slot in _slots) EndProcess(slot);
+        _processes.WaitUntilSettled(ExitGrace);
     }
 
     internal WireBuffer SendBuffer { get; } = new();
@@ -279,7 +289,6 @@ public sealed class Learner : IDisposable
 
     void PollSlot(WorkerSlot slot)
     {
-        ForwardOutput(slot);
         if (slot.Peer is { } peer)
         {
             peer.Receive();
@@ -293,9 +302,9 @@ public sealed class Learner : IDisposable
             slot.LaunchError = null;
             Lose(slot, "it could not be started: " + error);
         }
-        else if (slot.Process is { IsRunning: false } exited)
+        else if (_processes.Of(slot.Id) is { IsRunning: false } exited)
             Lose(slot, $"its process exited with code {exited.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"} before it joined");
-        else if (slot.Process is not null && slot.StartedAt is { } started && _clock.GetElapsedTime(started) > Options.JoinTimeout)
+        else if (_processes.Of(slot.Id) is not null && slot.StartedAt is { } started && _clock.GetElapsedTime(started) > Options.JoinTimeout)
             Lose(slot, $"it did not join within {Options.JoinTimeout.TotalSeconds:0} s");
     }
 
@@ -340,8 +349,8 @@ public sealed class Learner : IDisposable
     void Lose(WorkerSlot slot, string reason)
     {
         if (slot.Peer is not null) Disconnect(slot, reason);
-        int? exitCode = slot.Process?.ExitCode;
-        EndProcess(slot);
+        int? exitCode = _processes.Of(slot.Id)?.ExitCode;
+        _processes.End(slot.Id);
         if (_stopping)
         {
             slot.Phase = WorkerPhase.Stopped;
@@ -375,6 +384,12 @@ public sealed class Learner : IDisposable
         peer.Close(reason);
     }
 
+    void CheckResumedLayout()
+    {
+        if (_resumedFrom is { } previous && Status.Layout is { } layout && previous != layout)
+            MarkNotReproducible($"the layout changed on resume: the run had {previous} (workers × copies), it now has {layout}");
+    }
+
     void MarkNotReproducible(string reason)
     {
         if (!Status.Reproducible) return;
@@ -402,42 +417,15 @@ public sealed class Learner : IDisposable
 
     void Launch(WorkerSlot slot)
     {
-        if (Options.Launcher is not { } launcher) return;
+        if (!_processes.Launches) return;
         slot.StartedAt = _clock.GetTimestamp();
-        try
-        {
-            slot.Process = launcher.Launch(slot.Args);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            slot.LaunchError = e.Message;
-        }
+        if (!_processes.TryLaunch(slot.Args, out string? error)) slot.LaunchError = error;
     }
 
-    void EndProcess(WorkerSlot slot)
+    void Print(int worker, string line)
     {
-        if (slot.Process is not { } process) return;
-        ForwardOutput(slot);
-        if (process.IsRunning) process.Kill();
-        process.Dispose();
-        slot.Process = null;
-    }
-
-    void ForwardOutput(WorkerSlot slot)
-    {
-        if (slot.Process is not { } process) return;
-        while (process.TryReadLine(out string line))
-        {
-            if (WorkerOutput is { } handler) handler(slot.Id, line);
-            else RLLog.Writer(Severity.Info, $"worker {slot.Id}: {line}");
-        }
-    }
-
-    bool AnyRunning()
-    {
-        foreach (var slot in _slots)
-            if (slot.Process is { IsRunning: true }) return true;
-        return false;
+        if (WorkerOutput is { } handler) handler(worker, line);
+        else RLLog.Writer(Severity.Info, $"worker {worker}: {line}");
     }
 
     /// <summary>The status, in place: every worker's row, and the first behavior's round.</summary>

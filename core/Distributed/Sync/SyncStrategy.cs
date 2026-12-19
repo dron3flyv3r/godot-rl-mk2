@@ -1,3 +1,4 @@
+using System;
 using GodotRL.Data;
 using GodotRL.Distributed.Layout;
 
@@ -5,11 +6,13 @@ namespace GodotRL.Distributed.Sync;
 
 /// <summary>
 /// Seam: when the learner takes a worker's steps and when it updates. Built-ins: <see cref="SynchronousRollouts"/>
-/// (on-policy; the default for <see cref="LearningMode.OnPolicy"/>) and <see cref="StreamedSteps"/> (off-policy). A
+/// (any store; the default for <see cref="LearningMode.OnPolicy"/>) and <see cref="StreamedSteps"/> (off-policy). A
 /// researcher's own strategy (IMPALA-style lag correction) is a subclass, plus an <c>RLSyncStrategy</c> resource leaf when
-/// it needs Inspector settings. The learner picks the strategy of a behavior and sends its <see cref="Terms"/>; each worker
-/// builds its side from them (<see cref="Of"/>, or its own <c>WorkerClient.Sync</c>) and reads <see cref="Kind"/> (wait at
-/// a round's end, or stream) and <see cref="PlanFragments"/> (how many steps to send).
+/// it needs Inspector settings. Both sides of a behavior build its strategy by one rule (<see cref="Choose"/>: the run's
+/// chooser, <c>LearnerOptions.Sync</c> and <c>WorkerClient.Sync</c>, which a scene's <c>RLMultiProcess</c> sets alike in
+/// the learner and its workers): the learner sends its <see cref="Terms"/>, and a worker whose own strategy has other
+/// terms is refused rather than planning another way. A worker reads <see cref="Kind"/> (wait at a round's end, or
+/// stream) and <see cref="PlanFragments"/> (how many steps to send), so a strategy of one's own plans on workers too.
 /// </summary>
 public abstract class SyncStrategy
 {
@@ -26,10 +29,8 @@ public abstract class SyncStrategy
     /// <summary>What a worker needs to build its side of this strategy; a strategy with more settings a worker reads overrides it.</summary>
     public virtual SyncTerms Terms => new(Kind, MaxPolicyLag, 0);
 
-    /// <summary>The built-in strategy of <paramref name="terms"/>' kind, with their lag and fragment size: a worker's side.</summary>
-    public static SyncStrategy Of(SyncTerms terms) => terms.Kind == SyncKind.Streamed
-        ? new StreamedSteps(terms.MaxPolicyLag, terms.FragmentSteps)
-        : new SynchronousRollouts(terms.MaxPolicyLag);
+    /// <summary>A behavior's strategy on either side: <paramref name="chooser"/>'s for its store's mode, else the built-in (<see cref="For"/>).</summary>
+    public static SyncStrategy Choose(Func<LearningMode, SyncStrategy>? chooser, LearningMode mode) => chooser?.Invoke(mode) ?? For(mode);
 
     /// <summary>The built-in for a store that learns this way: synchronous rollouts (lag 0) on-policy, streamed steps off-policy.</summary>
     public static SyncStrategy For(LearningMode mode) =>

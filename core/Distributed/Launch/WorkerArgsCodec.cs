@@ -43,7 +43,7 @@ public static class WorkerArgsCodec
             values[parts[i][..eq]] = Uri.UnescapeDataString(parts[i][(eq + 1)..]);
         }
         var role = (ProcessRole)Whole(values, Role, 0, byte.MaxValue);
-        if (role is not (ProcessRole.Worker or ProcessRole.Calibrate)) throw new FormatException($"A worker's role is Worker or Calibrate, not {role}.");
+        if (!role.JoinsLearner()) throw new FormatException($"A worker's role is Worker or Calibrate, not {role}.");
         return new WorkerArgs(
             Text(values, Endpoint),
             Text(values, Token),

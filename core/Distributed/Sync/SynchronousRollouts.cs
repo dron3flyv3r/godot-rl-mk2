@@ -5,8 +5,9 @@ using GodotRL.Distributed.Layout;
 namespace GodotRL.Distributed.Sync;
 
 /// <summary>
-/// On-policy rounds: every live worker collects its share of one update, sends it, and the learner updates once all
-/// shares of the round are in, merged in worker-id order (so a fixed layout and seed rerun bit for bit). With
+/// Synchronous rounds, for any store: every live worker collects its share of one update, sends it, and the learner
+/// trains once all shares of the round are in, merged in worker-id order (so a fixed layout and seed rerun bit for bit);
+/// an off-policy store updates when the round made it ready. With
 /// <see cref="PolicyLag"/> 0 a round is taken with the newest weights and workers wait for the next ones; with 1 workers
 /// collect the next round while the learner updates (pipelined), always exactly one version behind, still reproducible.
 /// <para>Shares: each agent gives <c>ceil(update size / agents)</c> steps, where the update size is the larger of
@@ -32,10 +33,7 @@ public sealed class SynchronousRollouts : SyncStrategy
     public override bool ReadyToUpdate(SyncRound round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (round.Expected.Count == 0) return false;
-        foreach (int worker in round.Expected)
-            if (!round.HasFragmentFrom(worker)) return false;
-        return true;
+        return round.Expected.Count > 0 && round.FragmentsIn == round.Expected.Count;
     }
 
     public override FragmentPlan PlanFragments(WorkerLayout layout, int agentsPerCopy, int stepsPerUpdate, int minStepsPerAgent)

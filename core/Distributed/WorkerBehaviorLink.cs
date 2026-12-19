@@ -22,16 +22,20 @@ namespace GodotRL.Distributed;
 /// grant (<see cref="NeedsWeights"/>) while the route holds the scene still, so every round starts from the state the
 /// last one left. Streamed: it ships a fragment whenever it holds the planned steps and, when newer weights arrive, ships
 /// what it holds and loads them at once.</para>
+/// <para>Steady state allocates nothing here: received weights are copied into pooled buffers, and each fragment's steps
+/// are cut into one kept table and written into one kept buffer.</para>
 /// </summary>
 public sealed class WorkerBehaviorLink
 {
     readonly WorkerClient _client;
     readonly Queue<PendingWeights> _pending = new();
+    readonly ReusePool<PendingWeights> _weightsPool = new(static () => new PendingWeights());
     readonly SceneReports _reports = new();
     readonly WireBuffer _steps = new();
     readonly DiagnosticList _diagnostics = new();
     LinkState _state = LinkState.Requesting;
     PendingWeights? _held;
+    StepTable? _shipped;
     ITrainer? _loadedInto;
     int _target = 1;
     int _reported;
@@ -100,8 +104,11 @@ public sealed class WorkerBehaviorLink
     internal void Receive(in Weights weights)
     {
         if (IsClosed) return;
-        if (Sync?.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty) _pending.Clear();
-        _pending.Enqueue(new PendingWeights(weights.Version, weights.Snapshot.ToArray(), weights.Statistics.ToArray()));
+        if (Sync?.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty)
+            while (_pending.TryDequeue(out var older)) _weightsPool.Return(older);
+        var pending = _weightsPool.Rent();
+        pending.Fill(weights);
+        _pending.Enqueue(pending);
     }
 
     /// <summary>When the link needs weights and has them: loads them, applies synced values (the boundary) and starts collecting.</summary>
@@ -133,14 +140,17 @@ public sealed class WorkerBehaviorLink
         _pending.Clear();
     }
 
+    /// <summary>Full weights are loaded and kept (a new trainer gets them, <see cref="Reload"/>); a grant goes back to the pool at once.</summary>
     void Load(PendingWeights weights)
     {
         if (!weights.IsGrant)
         {
+            if (_held is { } replaced) _weightsPool.Return(replaced);
             _held = weights;
             _loadedInto = Session.Trainer;
             PolicyWeights.Load(Session.Trainer!, weights.Snapshot, weights.Statistics, _diagnostics);
         }
+        else _weightsPool.Return(weights);
         Version = weights.Version;
         _client.Synced.ApplyPending();
         _target = Math.Max(1, FragmentSteps());
@@ -153,13 +163,14 @@ public sealed class WorkerBehaviorLink
     {
         if (_held is null || Session.Trainer is not { } trainer || ReferenceEquals(trainer, _loadedInto)) return;
         _loadedInto = trainer;
+        _shipped = null;
         PolicyWeights.Load(trainer, _held.Snapshot, _held.Statistics, _diagnostics);
     }
 
     /// <summary>The closed steps, the statistic deltas and the scene's reports since the last fragment, as one fragment.</summary>
     void Ship(ITrainer trainer)
     {
-        var steps = trainer.TakeSteps();
+        var steps = TakeSteps(trainer);
         _steps.Clear();
         StepColumns.Write(_steps, steps);
         var deltas = SyncedStatistics.TakeDeltas(trainer.State);
@@ -169,6 +180,14 @@ public sealed class WorkerBehaviorLink
         FragmentsSent++;
         StepsSent += steps.Count;
         if (Sync!.Kind == SyncKind.Rollouts) _state = LinkState.Waiting;
+    }
+
+    /// <summary>The trainer's closed steps: the first time in the table it makes, which is kept and refilled after.</summary>
+    StepTable TakeSteps(ITrainer trainer)
+    {
+        if (_shipped is null) return _shipped = trainer.TakeSteps();
+        trainer.TakeSteps(_shipped);
+        return _shipped;
     }
 
     void ReportDiagnostics()

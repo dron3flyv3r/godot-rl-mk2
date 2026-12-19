@@ -20,7 +20,7 @@ internal interface IAgentSink
     void ClosePhaseDone();
     /// <summary><c>Agent</c> is the sink's agent id.</summary>
     void EpisodeEnded(in EpisodeSummary episode);
-    /// <summary>Writes an action row (agent units) for every row.</summary>
+    /// <summary>Writes an action row (agent units) for every row, and may end a row's episode (<see cref="DecisionRows.Interrupt"/>).</summary>
     void Decide(DecisionRows rows);
     void Record(Metric metric, float value, TableVersion version);
     /// <summary>The agent left; its id may be handed out again.</summary>

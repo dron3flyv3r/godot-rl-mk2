@@ -16,7 +16,8 @@ namespace GodotRL.Bridge;
 /// <c>CloseAll</c> into one <see cref="ClosedSteps"/>, steps to each claimed agent's <see cref="IAgentSink"/>, then
 /// every sink's <see cref="IAgentSink.ClosePhaseDone"/>; every
 /// group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
-/// <see cref="IAgentSink.Decide"/>, each group's action rows back through <c>ApplyActions</c>; every group's
+/// <see cref="IAgentSink.Decide"/> (the agents a sink interrupts in its rows are interrupted), each group's action rows
+/// back through <c>ApplyActions</c>; every group's
 /// <c>EndAll</c>; every group's <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>.
 /// Each group's entries are read from the span it appended (counts before and after its call). A row of an agent
 /// nobody claimed is skipped by that agent's own widths (and its action row is zeros), so the rows after it stay
@@ -220,7 +221,19 @@ internal sealed partial class AgentStepper : Node
             }
         }
         foreach (var state in _sinkOrder)
-            if (state.Rows.Count > 0) state.Sink.Decide(state.Rows);
+            if (state.Rows.Count > 0)
+            {
+                state.Sink.Decide(state.Rows);
+                InterruptAsked(state);
+            }
+    }
+
+    /// <summary>The agents whose episode the sink ended in its rows (<see cref="DecisionRows.Interrupt"/>) are interrupted.</summary>
+    static void InterruptAsked(SinkState state)
+    {
+        var rows = state.Rows;
+        for (int row = 0; row < rows.Count; row++)
+            if (rows.Interrupts(row)) state.AgentOf(rows.AgentAt(row))?.Interrupt();
     }
 
     void ApplyActions()
@@ -311,5 +324,7 @@ internal sealed partial class AgentStepper : Node
         }
 
         public void Leave(int id) => _byId[id] = null;
+
+        public IAgent? AgentOf(int id) => id < _byId.Count ? _byId[id] : null;
     }
 }

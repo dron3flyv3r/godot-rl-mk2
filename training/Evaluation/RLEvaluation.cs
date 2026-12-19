@@ -14,7 +14,7 @@ namespace GodotRL;
 /// split over the workers by worker id, at the version boundary, which delays that round. Agents are not reset when an
 /// evaluation begins: only episodes that start under it are counted. The learner's preview never plays them.</para>
 /// <para>Evaluation waits for its episodes to end, so a scene whose agents can play forever stalls it. <see cref="MaxEpisodeSteps"/>
-/// and <see cref="TimeLimit"/> bound it: what a cap ends counts as a truncated episode, with the reward it had, and the
+/// and <see cref="TimeLimit"/> bound it: an episode a cap ends counts as truncated, with the reward it had, and the
 /// training log says once that a cap was hit.</para>
 /// </summary>
 [GlobalClass]
@@ -33,8 +33,9 @@ public partial class RLEvaluation : RLAcademyModule
     public int Episodes { get; set; } = 10;
 
     /// <summary>
-    /// Decisions after which an evaluation episode that has not ended is ended as truncated and counted with the reward it
-    /// has earned so far. 0: no cap. Set it when an agent can play forever (a policy that stands still), so evaluation
+    /// Decisions after which the evaluation ends an episode that has not ended, in the game, as the agent's own Max Steps
+    /// would: one the evaluation began counts as truncated, with the reward it earned so far; one that began before it
+    /// counts nowhere. 0: no cap. Set it when an agent can play forever (a policy that stands still), so evaluation
     /// cannot wait for an episode that never ends.
     /// </summary>
     [Export(PropertyHint.Range, "0,1000000,1,or_greater,suffix:steps")]

@@ -26,4 +26,6 @@ internal interface IAgent
     bool IsExternal { get; set; }
     /// <summary>The agent plays <paramref name="model"/> (an <c>RLModel</c>) whatever its behavior's mode.</summary>
     void PlayModel(Resource model);
+    /// <summary>Ends the agent's episode at its next step as truncated (interrupted), as its own max steps do.</summary>
+    void Interrupt();
 }

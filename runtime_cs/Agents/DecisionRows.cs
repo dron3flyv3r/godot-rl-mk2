@@ -3,12 +3,14 @@ using System;
 namespace GodotRL.Bridge;
 
 /// <summary>
-/// The rows of one sink's agents deciding this tick: agent id, observation and mask in, action row out. Reused
-/// between ticks; grows by doubling, so a warm tick allocates nothing.
+/// The rows of one sink's agents deciding this tick: agent id, observation and mask in, action row out, and whether the
+/// sink ends the agent's episode (<see cref="Interrupt"/>). Reused between ticks; grows by doubling, so a warm tick
+/// allocates nothing.
 /// </summary>
 internal sealed class DecisionRows
 {
     int[] _agents = new int[8];
+    bool[] _interrupts = new bool[8];
     float[] _observations;
     byte[] _masks;
     float[] _actions;
@@ -31,12 +33,17 @@ internal sealed class DecisionRows
     /// <summary>Every row's action, row after row.</summary>
     public Span<float> Actions => _actions.AsSpan(0, Count * Shape.ActionWidth);
 
+    /// <summary>The row's agent ends its episode at its next step as truncated (interrupted); its action still applies.</summary>
+    public void Interrupt(int row) => _interrupts[row] = true;
+    public bool Interrupts(int row) => _interrupts[row];
+
     public void Clear() => Count = 0;
 
     public void Add(int agent, ReadOnlySpan<float> observation, ReadOnlySpan<byte> mask)
     {
         if (Count == _agents.Length) Grow();
         _agents[Count] = agent;
+        _interrupts[Count] = false;
         observation.CopyTo(_observations.AsSpan(Count * Shape.ObservationWidth));
         mask.CopyTo(_masks.AsSpan(Count * Shape.MaskWidth));
         _actions.AsSpan(Count * Shape.ActionWidth, Shape.ActionWidth).Clear();
@@ -46,6 +53,7 @@ internal sealed class DecisionRows
     void Grow()
     {
         Array.Resize(ref _agents, _agents.Length * 2);
+        Array.Resize(ref _interrupts, _agents.Length);
         Array.Resize(ref _observations, _agents.Length * Shape.ObservationWidth);
         Array.Resize(ref _masks, _agents.Length * Shape.MaskWidth);
         Array.Resize(ref _actions, _agents.Length * Shape.ActionWidth);

@@ -24,6 +24,10 @@ namespace GodotRL.Academy;
 /// episode that spans the start or the end of an evaluation counts for neither the evaluation nor training progress
 /// (<see cref="Origin.Mixed"/>). Its training step that was open when the evaluation began ends as truncated
 /// (<see cref="SessionSink"/>), so every step collected still trains and no step spans the evaluation.</para>
+/// <para>The step cap ends every episode the evaluation has made that many decisions of, in the game, as its agent's own
+/// max steps would (interrupted, so the agent begins a new episode): one it began counts as truncated, with the reward it
+/// had, and one that began before it counts nowhere. So an episode that would never end delays an evaluation by the cap
+/// at most, whether or not the evaluation began it.</para>
 /// </summary>
 internal sealed class SinkEvaluation
 {
@@ -101,14 +105,13 @@ internal sealed class SinkEvaluation
     public bool TakesClosedStep(int agent, float reward, StepOutcome outcome)
     {
         if (agent >= _agents.Count || _agents[agent].Step != EvaluationStep.Open) return false;
-        var state = _agents[agent] with { Reward = _agents[agent].Reward + reward };
-        if (outcome == StepOutcome.Continued && state.Origin == Origin.Evaluation && _tally is { } tally && _cap.HasStepCap && state.Steps >= _cap.MaxEpisodeSteps)
+        var state = _agents[agent];
+        Set(agent, state with
         {
-            Set(agent, new AgentState(Origin.Mixed, EvaluationStep.Continues));
-            if (tally.AddTruncated(state.Reward, state.Steps)) Finish(tally);
-            return true;
-        }
-        Set(agent, state with { Step = outcome == StepOutcome.Continued ? EvaluationStep.Continues : EvaluationStep.None });
+            Step = outcome == StepOutcome.Continued ? EvaluationStep.Continues : EvaluationStep.None,
+            Reward = state.Reward + reward,
+            Capped = state.Capped && outcome == StepOutcome.Truncated,
+        });
         return true;
     }
 
@@ -127,7 +130,10 @@ internal sealed class SinkEvaluation
         else if (!carried && state != default) Set(agent, default);
     }
 
-    /// <summary>The evaluation's decisions: the frozen policy acts, deterministic, and no step is recorded.</summary>
+    /// <summary>
+    /// The evaluation's decisions: the frozen policy acts, deterministic, and no step is recorded. An episode this decision
+    /// brings to the step cap is interrupted (<see cref="DecisionRows.Interrupt"/>).
+    /// </summary>
     public void Decide(DecisionRows rows)
     {
         if (rows.Count > _capacity) _batch = new DecisionBatch(_spec, _capacity = Math.Max(rows.Count, _capacity * 2));
@@ -144,7 +150,10 @@ internal sealed class SinkEvaluation
                 EvaluationStep.Interrupted => Origin.Mixed,
                 _ => Origin.Evaluation,
             };
-            Set(agent, new AgentState(origin, EvaluationStep.Open, continues ? state.Steps + 1 : 1, continues ? state.Reward : 0f));
+            int steps = continues ? state.Steps + 1 : 1;
+            bool capped = _cap.HasStepCap && steps >= _cap.MaxEpisodeSteps;
+            if (capped && !state.Capped) rows.Interrupt(row);
+            Set(agent, new AgentState(origin, EvaluationStep.Open, steps, continues ? state.Reward : 0f, capped));
             table.At(Std.Columns.Agent, row) = agent;
             rows.Observation(row).CopyTo(table.Row(Std.Columns.Observation, row));
             if (_masked) rows.Mask(row).CopyTo(table.Row(Std.Columns.Mask, row));
@@ -156,15 +165,18 @@ internal sealed class SinkEvaluation
 
     /// <summary>
     /// An ended episode: true when it goes to the session (it was played under training), false when the evaluation took
-    /// it (counted in the tally) or it is mixed (counted nowhere). The tally that reaches its share is reported.
+    /// it (counted in the tally, as truncated when the step cap ended it) or it is mixed (counted nowhere). The tally that
+    /// reaches its share is reported.
     /// </summary>
     public bool PassesEpisode(in EpisodeSummary episode)
     {
         int agent = episode.Agent;
-        var origin = agent < _agents.Count ? _agents[agent].Origin : Origin.Training;
-        if (origin == Origin.Training) return true;
-        Set(agent, _agents[agent] with { Origin = Origin.Training });
-        if (origin == Origin.Evaluation && _tally is { } tally && tally.Add(episode)) Finish(tally);
+        var state = agent < _agents.Count ? _agents[agent] : default;
+        if (state.Origin == Origin.Training) return true;
+        Set(agent, state with { Origin = Origin.Training, Capped = false });
+        if (state.Origin != Origin.Evaluation || _tally is not { } tally) return false;
+        bool done = state.Capped ? tally.AddTruncated(episode.Reward, episode.Length) : tally.Add(episode);
+        if (done) Finish(tally);
         return false;
     }
 
@@ -214,6 +226,9 @@ internal sealed class SinkEvaluation
         Interrupted,
     }
 
-    /// <summary>An agent's evaluation episode so far: its origin, the step it is in, and the decisions and reward it has had.</summary>
-    readonly record struct AgentState(Origin Origin, EvaluationStep Step, int Steps = 0, float Reward = 0f);
+    /// <summary>
+    /// An agent's evaluation episode so far: its origin, the step it is in, the decisions and reward it has had, and whether
+    /// the step cap interrupted it (until it ends, or ends otherwise than truncated).
+    /// </summary>
+    readonly record struct AgentState(Origin Origin, EvaluationStep Step, int Steps = 0, float Reward = 0f, bool Capped = false);
 }

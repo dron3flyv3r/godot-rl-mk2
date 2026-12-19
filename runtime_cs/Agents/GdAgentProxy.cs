@@ -60,6 +60,11 @@ internal sealed class GdAgentProxy : IAgent
         if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.SetModelOverride, model);
     }
 
+    public void Interrupt()
+    {
+        if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.Interrupt);
+    }
+
     /// <summary>The proxy for a node with <c>_rl_core()</c>; null when it has none.</summary>
     public static GdAgentProxy? Of(Node node, GdStepperProxy group, int groupIndex) =>
         node.HasMethod(RLContract.Agent.Core) ? new GdAgentProxy(node, node.Call(RLContract.Agent.Core).AsGodotObject(), group, groupIndex) : null;

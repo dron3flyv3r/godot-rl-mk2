@@ -15,7 +15,8 @@ Five small extensions, used on the coin chase of the [overview](01-overview.md):
 - `FixedHorizonRollouts`: a sync strategy in which every agent takes a fixed number of steps per round, with its
   Inspector resource `RLFixedHorizonRollouts`.
 - `RLLowPriorityWorkerLauncher`: an Inspector launcher that starts workers below the editor's priority.
-- `ThreadWorkerLauncher` and `ThreadedRun`: a learner and its workers on threads of one process, with no Godot.
+- `ThreadWorkerLauncher` and `ThreadedRun`: a learner and its workers on threads of one process, with no Godot (on the
+  [reference page](multiple-processes-reference.md#run-a-learner-and-its-workers-in-plain-c)).
 
 The training scene is the coin chase's training scene with three more nodes:
 
@@ -41,7 +42,7 @@ A run with workers has one **learner** process and several **worker** processes.
 folder; it never collects steps of its own. Each worker runs the game headless, decides with the learner's newest
 weights, and sends its steps to the learner. Workers always connect to the learner.
 
-A process's **role** is a `ProcessRole` (namespace `GodotRL.Distributed`): `Local` (one process, as without workers),
+A process's **role** is a `ProcessRole` (namespace `GodotRL.Distributed`): `None` (no role yet), `Local` (one process, as without workers),
 `Learner`, `Worker`, or `Calibrate` (a short trial process of the layout calibration). `ProcessRole.JoinsLearner()` is
 true for `Worker` and `Calibrate`. Game code reads the role with `RL.role()` in GDScript (`RL.ProcessRole`) and
 `RL.Role` in C#; `RL.is_worker()` and `RL.IsWorker` are true in a worker or a trial, for example to skip audio there.
@@ -51,7 +52,7 @@ The two sides are two classes, both usable without a scene:
 - `Learner` listens on a transport, admits workers, answers each behavior's policy signature, takes the workers' steps
   by its sync strategy, updates, and sends weights and synced values back. Its options are a `LearnerOptions` record.
 - `WorkerClient` connects with a `WorkerArgs` record (the learner's endpoint, the run's token, its worker id, seed and
-  copies), says hello, links each behavior's session, loads weights and sends fragments of steps. It ends with a
+  copies), says hello, links each behavior's session, loads weights and sends fragments of steps (a **fragment** is a worker's share of one round). It ends with a
   `WorkerExitCode`: 0 when the learner stopped it, 1 on an error, 3 when it was refused.
 
 Neither blocks: each has a `Poll()` that does everything due, once per tick. A **route** (an `IUpdateRoute`, namespace
@@ -69,7 +70,8 @@ algorithm (SAC) streams instead: workers send fragments as they fill and never w
 more versions old than its lag.
 
 **The wire.** Messages travel over an `ITransport` (`TcpTransport` on this machine's loopback address, or
-`LoopbackTransport` within one process), framed by a `FramedChannel`. The [reference](#the-wire) below lists them.
+`LoopbackTransport` within one process), framed by a `FramedChannel`. The
+[reference page](multiple-processes-reference.md#the-wire) lists them.
 
 ### The two API levels
 
@@ -83,7 +85,8 @@ subclass, and the Inspector offers it in the resource's create menu.
 
 The primitives are the core types under `GodotRL.Distributed`: the learner, the worker client and the routes, plus
 synced values, module channels, sync strategies, launchers, layout sources and the calibration search. Most modules
-need only steps 1 and 2 below; the node builds the rest.
+need only steps 1 and 2 below; the node builds the rest. The overview's [seam table](01-overview.md#every-seam) lists each seam of
+this chapter with the built-in to copy.
 
 ## Steps
 
@@ -94,11 +97,13 @@ An Academy module says where it runs with `Placement`, a `ModulePlacement`:
 | Placement | Runs in | Built-in examples |
 |---|---|---|
 | `Training` (the default) | one process, the learner | stop conditions such as `RLStopAtReward`, `RLEvaluation` |
-| `Scene` | one process, workers, the learner's preview | none built in: a module that only shapes the game |
-| `Everywhere` | every process | `RLCurriculumLearning` |
+| `Scene` | the processes that run the game: the workers and the learner's preview window, not the learner's trainer | none built in: a module that only shapes the game |
+| `Everywhere` | every process, the learner's trainer too | `RLCurriculumLearning` |
 
-In one process every placement runs, so a module written for workers runs unchanged without them. A module that is
-not placed in a process is neither configured nor asked for a callback there.
+`Scene` and `Everywhere` differ in one place: the learner's trainer. A `Scene` module is configured where the game
+runs, and its callback is never created on the learner, so it cannot see the learner's updates. An `Everywhere` module
+also gets its callback there. In one process every placement runs, so a module written for workers runs unchanged without
+them. A module that is not placed in a process is neither configured nor asked for a callback there.
 
 A **synced value** is a value decided where training happens and read where the scene runs. Its name is a
 `SyncedKey<T>` (namespace `GodotRL.Distributed.Sync`), declared once beside the module, with the codec that carries it
@@ -213,7 +218,7 @@ The router's rules:
 - A message from another process on a channel nobody handles is dropped with one `multiprocess.unhandled_module_channel`
   warning per channel, since modules may run in different processes.
 
-In the threaded run of step 5 every worker answers the learner's pings.
+In the threaded run of the [reference page](multiple-processes-reference.md#run-a-learner-and-its-workers-in-plain-c) every worker answers the learner's pings.
 
 ### 3. Write a sync strategy
 
@@ -369,90 +374,7 @@ public sealed class ThreadWorkerLauncher(Func<WorkerArgs, CancellationToken, int
 `ThreadWorkerProcess` reports the thread as running until the worker's function returns, gives what it returned as the
 exit code, and cancels the function's token on `Kill`.
 
-### 5. Run a learner and its workers in plain C#
-
-`ThreadedRun` is a whole multi-process run without Godot: a `Learner` on the calling thread, its workers on threads
-started by `ThreadWorkerLauncher`, over a `LoopbackTransport` that carries the same framed bytes as TCP. The learner
-gets a fixed layout, a `LearnerRoute` whose scene idles, and one session that publishes the update clock and times the
-round trips:
-
-<!-- snippet: research_multiple_processes.learner -->
-```csharp
-public ThreadedRunResult Train(WorkerLayout layout, long totalSteps)
-{
-    var options = new LearnerOptions
-    {
-        Endpoint = Endpoint, Token = Token, BuildId = BuildId, Layout = layout, Seed = seed, Sync = Sync,
-        Launcher = new ThreadWorkerLauncher(Work),
-    };
-    using var learner = new Learner(_transport, options);
-    using var route = new LearnerRoute(learner, SceneDrive.Idle);
-    var roundTrips = new RoundTrips(route.Messages);
-    using var session = Session(route, seed, totalSteps, new PublishUpdates(route.Synced), roundTrips);
-    route.Open(session);
-    session.Begin();
-    while (session.IsActive)
-    {
-        session.Poll();
-        route.Poll(session);
-    }
-    route.Close(session);
-    return ThreadedRunResult.Of(session, learner, roundTrips, _seen);
-}
-```
-<!-- /snippet -->
-
-`route.Open` hosts the session's behavior; `route.Poll` polls the learner, which starts the workers at its first poll.
-`route.Close` stops the workers once the session has ended. Each worker runs `CoinLine` copies through a `TrainingLoop`
-and hands its steps to its route after each step:
-
-<!-- snippet: research_multiple_processes.worker -->
-```csharp
-int Work(WorkerArgs args, CancellationToken stop)
-{
-    var client = new WorkerClient(_transport, args) { BuildId = BuildId, Sync = WorkerSync ?? Sync };
-    using var route = new WorkerRoute(client);
-    using var watch = route.Synced.Watch(UpdateClock.Updates, updates => Saw(args.Worker, updates));
-    using var session = Session(route, args.Seed, totalSteps: null, new RoundTrips(route.Messages));
-    route.Open(session);
-    var loop = new TrainingLoop(new CoinLine(args.Copies), session);
-    while (!stop.IsCancellationRequested && loop.Step()) route.Poll(session);
-    route.Close(session);
-    return route.ExitCode ?? WorkerExitCode.Error;
-}
-```
-<!-- /snippet -->
-
-`route.Open` waits for the learner's first weights. In a synchronous run `route.Poll` holds the worker between rounds,
-and ends its session once the learner stops it. Both sides build the session the same way, with the route's role, module
-router and update runner; the policy signatures must match, or the learner refuses the worker:
-
-<!-- snippet: research_multiple_processes.session -->
-```csharp
-TrainingSession Session(IUpdateRoute route, long runSeed, long? totalSteps, params TrainingCallback[] callbacks)
-{
-    var specs = new CoinLine(1);
-    var context = new TrainerContext(specs.Observation, specs.Actions, SeedSequence.Root(runSeed).Spawn("behavior"))
-    {
-        Behavior = Behavior,
-        Role = route.Role,
-    };
-    var options = new SessionOptions { TotalSteps = totalSteps, Messages = route.Messages, UpdateRunner = route.CreateUpdateRunner() };
-    var list = new CallbackList(ErrorPolicy.Throw);
-    foreach (var callback in callbacks) list.Add(callback);
-    return new TrainingSession(context, algorithm, options, list);
-}
-```
-<!-- /snippet -->
-
-`TrainingLoop.Step` also asks its session to update when the trainer's store is ready. A worker's share must therefore
-stay below the trainer's own update size; with the built-in plan that holds for two or more workers.
-
-With 2 workers of 2 copies each, `FixedHorizonRollouts(32)` and a budget of 512 steps, the run makes 4 updates of 128
-steps in well under a second. Every worker watched the update clock change to 1, 2 and 3, each at the start of the
-round collected with that version, and answered a round trip.
-
-### 6. Keep a run reproducible
+### 5. Keep a run reproducible
 
 A synchronous run with a fixed seed and a fixed layout trains the same weights, bit for bit. The example's test trains
 `ThreadedRun` twice with seed 3 and 2 workers, and the weights are equal; with seed 4 they differ. What makes it so:
@@ -475,89 +397,6 @@ What breaks it, and how the run says so:
 - A strategy of your own whose `ReadyToUpdate` or `PlanFragments` depends on timing.
 - Game code that draws from an unseeded stream (`randf()`); draw from `RL.rng_for(self)` instead.
 
-## Reference
-
-### The wire
-
-A frame is a u32 little-endian length, then the message: one id byte and its payload. `FramedChannel` bounds every
-read (`WireProtocol.MaxFrameBytes`, 64 MiB): a longer frame closes the channel with the reason, and so does a message
-that cannot be decoded.
-Each message is a `readonly record struct` implementing `IWireMessage<TSelf>` in `GodotRL.Distributed.Messages`; codegen
-writes the id table (`WireDispatch`, `WireHandler`) from them. `WireProtocol.Version` is 5. `Hello` and `Refused` keep
-their id and layout forever, so any two versions can refuse each other.
-
-| Id | Message | From | Carries |
-|---|---|---|---|
-| 1 | `Hello` | worker | protocol version, build id, token, worker id |
-| 2 | `Refused` | either | a `RefuseReason` (Protocol, Build, Token, Signature, Full, Stopping, Other, Sync) and the text |
-| 3 | `Welcome` | learner | run id, worker seed, copies, every synced value |
-| 4 | `Spec` | worker | request number, behavior name, policy signature |
-| 5 | `Weights` | learner | behavior handle, version, policy snapshot, statistics |
-| 6 | `Fragment` | worker | handle, version, fragment number, agents, steps, statistic deltas, episodes and game metrics, extension blocks |
-| 7 | `Heartbeat` | either | phase, steps per second, version, copies |
-| 8 | `Synced` | learner | synced key, version, value |
-| 9 | `Stop` | learner | a `StopReason` and the text |
-| 10 | `Module` | either | one module channel frame |
-| 11 | `SpecAnswer` | learner | the request number, accepted or not, the handle, the behavior's `SyncTerms`, or the refusal |
-
-Messages are part of the plugin: outside code talks on module channels instead. Framing one message by hand:
-
-<!-- snippet: research_multiple_processes.wire -->
-```csharp
-public static Hello SendHello(Hello hello)
-{
-    var (workerEnd, learnerEnd) = LoopbackLink.Pair();
-    using var worker = new FramedChannel(workerEnd);
-    using var learner = new FramedChannel(learnerEnd);
-    worker.Send(hello, new WireBuffer());
-    return learner.TryReceive(out var frame) ? WireMessages.Decode<Hello>(frame) : throw new InvalidOperationException("Nothing arrived.");
-}
-```
-<!-- /snippet -->
-
-### Calibration
-
-When a layout number is Auto, the learner gets its layout from an `ILayoutSource` (namespace
-`GodotRL.Distributed.Layout`). `LearnerRoute` asks it every tick with a `LayoutRequest` (a `LayoutKey` of scene, policy
-signatures, cores and plugin version, and the strictest `CalibrationBudget` of the behaviors) until it answers; null
-means not known yet. Its `Origin` (`Fixed`, `Auto` or `Mixed`) is what the Live page shows. In plain C#, pass a source
-of your own to `new LearnerRoute(learner, scene, layouts)` with a `Learner` built without a layout. The node always uses
-the built-in sources: `ChosenLayouts` keeps the numbers set by hand, and `CalibratingLayoutSource` answers from the
-cache (`LayoutCache`) or measures with a `LayoutCalibrator`.
-
-The search itself, `LayoutSearch` (namespace `GodotRL.Distributed.Calibration`), is a state machine without time or
-processes: `Next` is the layout to measure, `Report` takes a `TrialResult`, and `Outcome` decides. Its settings are a
-`CalibrationSettings` record (cores, `MaxCopiesPerWorker`, `MinGain` 5%, the budget, fixed numbers, trial timing).
-Driven by a model of a machine instead of trials:
-
-<!-- snippet: research_multiple_processes.search -->
-```csharp
-public static CalibrationOutcome Search(CalibrationSettings settings, Func<WorkerLayout, float> stepsPerSecond)
-{
-    var search = new LayoutSearch(settings);
-    while (search.Next is { } layout)
-        search.Report(new TrialResult(layout, stepsPerSecond(layout), AgentsPerCopy: 1, Trace: null, Failure: null));
-    return search.Outcome(DateTimeOffset.UnixEpoch);
-}
-```
-<!-- /snippet -->
-
-On the example's model of 8 cores (workers help up to 6, copies up to 4), the search measures 8 layouts and picks
-`7 × 4`, 12 times as fast as one process. Before a trial with many copies measures, an `ICopyProbe` (implemented by the
-trial's route) plays scripted actions and traces copy 0, and `IsolationJudge` compares the traces to find copies that
-reach each other.
-
-### Evaluation
-
-`RLEvaluation` fills `RunSetup.Evaluation` with an `EvaluationPlan`: `Every` updates, `Episodes` episodes, and a `Cap`
-(an `EvaluationCap` of `MaxEpisodeSteps` and `MaxSeconds`, zero for none). By default the episodes are played where the
-scene runs, split over the live workers in id order (`EvaluationOnWorkers`), and merged in id order. A plan's `Runner`
-(a factory from an `EvaluationRunnerSetup`, the session and its route, to an `IEvaluationRunner`) plays them another
-way. Hand each result to `TrainingSession.OnEvaluated`.
-
-### Every seam
-
-The overview's [seam table](01-overview.md#every-seam) lists each seam of this chapter with the built-in to copy.
 
 ## What you see
 
@@ -568,6 +407,7 @@ refused.
 
 ## Next
 
+- [Reference: multiple processes](multiple-processes-reference.md): a run in plain C#, the wire, calibration and evaluation.
 - [Models and inference](08-models-and-inference.md): read and play the model the learner wrote.
 - [Training on more cores](../gamedev/09-training-on-more-cores.md): the node and its settings, from the game side.
 - [Testing extensions](10-testing-extensions.md): test a strategy or a launcher on the real path.

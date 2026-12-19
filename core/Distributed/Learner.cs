@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
+using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Peers;
 using GodotRL.Distributed.Status;
@@ -20,7 +19,9 @@ namespace GodotRL.Distributed;
 /// The learner side of a multi-process run: listens for workers, checks each one's <c>Hello</c> and each behavior's
 /// <c>Spec</c>, takes their fragments by its sync strategy, updates, and sends weights and synced values back. Never
 /// blocks: <see cref="Poll"/> once per tick does all of it. Usable without a scene (over a <c>LoopbackTransport</c>).
-/// <para>With a launcher it starts workers 1..n at its first poll. A worker that stops answering (no heartbeat for
+/// <para>Its status, synced values and module messages exist from construction; its workers once it has a layout (given in
+/// <see cref="LearnerOptions.Layout"/>, or later through <see cref="Begin"/> when calibration finds it). With a launcher
+/// it starts workers 1..n at its first poll after that. A worker that stops answering (no heartbeat for
 /// <see cref="LearnerOptions.HeartbeatTimeout"/>), closes its channel, exits, or does not say <c>Hello</c> within
 /// <see cref="LearnerOptions.JoinTimeout"/> is lost: dropped from the round, started again with the same id and seed up to
 /// <see cref="LearnerOptions.Restarts"/> times, then given up. A refused worker (protocol, build, token, signature) is
@@ -45,13 +46,14 @@ public sealed class Learner : IDisposable
     static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(3);
 
     readonly IChannelListener _listener;
-    readonly WorkerSlot[] _slots;
+    WorkerSlot[] _slots = [];
     readonly List<WorkerPeer> _joining = new();
     readonly List<LearnerBehaviorHost> _hosts = new();
     readonly Dictionary<TrainingSession, LearnerBehaviorHost> _bySession = new();
     readonly List<PendingSpec> _specs = new();
     readonly WireBuffer _synced = new();
     readonly Heartbeats _beat;
+    readonly AdmissionGate _gate;
     readonly TimeProvider _clock;
     string? _failure;
     bool _started;
@@ -67,18 +69,9 @@ public sealed class Learner : IDisposable
         Messages = new ModuleRouter(ProcessRole.Learner);
         Synced = new SyncedValues(ProcessRole.Learner);
         _beat = new Heartbeats(_clock, options.HeartbeatInterval, options.HeartbeatTimeout);
+        _gate = new AdmissionGate(options.Token, options.BuildId);
         _listener = transport.Listen(options.Endpoint);
-        var workerSeeds = SeedSequence.Root(options.Seed).Spawn("worker");
-        _slots = new WorkerSlot[options.Layout.Workers];
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            int id = i + 1;
-            var args = new WorkerArgs(_listener.Endpoint, options.Token, id, workerSeeds.Spawn(id).Seed, options.Layout.CopiesPerWorker, options.RunId);
-            _slots[i] = new WorkerSlot(args, options.Restarts);
-            Status.Workers.Add(_slots[i].State);
-        }
-        Status.Layout = options.Layout;
-        Synced.Publish(RunKeys.Layout, options.Layout);
+        if (options.Layout is { } layout) Begin(layout, LayoutOrigin.Fixed);
     }
 
     public LearnerOptions Options { get; }
@@ -90,6 +83,30 @@ public sealed class Learner : IDisposable
     public ModuleRouter Messages { get; }
     /// <summary>True once <see cref="Stop"/> ran: workers are told to stop and new ones are refused.</summary>
     public bool IsStopping => _stopping;
+    /// <summary>True once the layout is known (<see cref="Begin"/>); before, <see cref="Poll"/> starts no worker.</summary>
+    public bool HasLayout => Status.Layout is not null;
+
+    /// <summary>
+    /// The run's layout, once known (by hand: from <see cref="LearnerOptions.Layout"/> at construction; Auto: when
+    /// calibration found it): the worker slots, each with its seed, the layout in the status and as a synced value. The
+    /// workers start at the next <see cref="Poll"/>. The learner is the one owner of the status's layout and its origin.
+    /// </summary>
+    public void Begin(WorkerLayout layout, LayoutOrigin origin)
+    {
+        if (HasLayout) throw new InvalidOperationException($"The learner's layout is already {Status.Layout}.");
+        var workerSeeds = SeedSequence.Root(Options.Seed).Spawn("worker");
+        _slots = new WorkerSlot[layout.Workers];
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            int id = i + 1;
+            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, workerSeeds.Spawn(id).Seed, layout.CopiesPerWorker, Options.RunId);
+            _slots[i] = new WorkerSlot(args, Options.Restarts);
+            Status.Workers.Add(_slots[i].State);
+        }
+        Status.Layout = layout;
+        Status.Origin = origin;
+        Synced.Publish(RunKeys.Layout, layout);
+    }
 
     /// <summary>
     /// A line a worker process printed (its id, the line). Without a handler each line goes to the log as
@@ -119,7 +136,7 @@ public sealed class Learner : IDisposable
     /// <summary>Accepts workers, reads their messages, updates when the strategy says so, sends weights. Once per tick.</summary>
     public void Poll()
     {
-        if (_disposed) return;
+        if (_disposed || !HasLayout) return;
         if (!_started) Start();
         Accept();
         PollJoining();
@@ -180,18 +197,22 @@ public sealed class Learner : IDisposable
         Synced.TakeChanges(SendSynced);
     }
 
+    /// <summary>A worker's <c>Hello</c>: the shared <see cref="AdmissionGate"/>, then this run's own rules for its seat.</summary>
     internal void Admit(WorkerPeer peer, in Hello hello)
     {
-        var slot = SlotOf(hello.Worker);
-        if (_stopping) Refuse(peer, null, RefuseReason.Stopping, "the run is over");
-        else if (hello.Protocol != WireProtocol.Version)
-            Refuse(peer, slot, RefuseReason.Protocol, $"the learner speaks protocol {WireProtocol.Version}, the worker {hello.Protocol}");
-        else if (!SameToken(hello.Token)) Refuse(peer, slot, RefuseReason.Token, "the worker's run token is not this run's");
-        else if (hello.BuildId != Options.BuildId)
-            Refuse(peer, slot, RefuseReason.Build, $"the learner's build is '{Options.BuildId}', the worker's '{hello.BuildId}'");
-        else if (slot is null) Refuse(peer, null, RefuseReason.Other, $"worker {hello.Worker} is not one of this run's {_slots.Length} workers");
-        else if (slot.Peer is not null) Refuse(peer, null, RefuseReason.Other, $"worker {slot.Id} is already connected");
-        else if (slot.IsGone) Refuse(peer, null, RefuseReason.Other, $"worker {slot.Id} was given up");
+        if (_stopping)
+        {
+            Refuse(peer, null, new Refused(RefuseReason.Stopping, "the run is over"));
+            return;
+        }
+        if (_gate.Check(hello, _slots.Length) is { } refusal)
+        {
+            Refuse(peer, SlotOf(hello.Worker), refusal);
+            return;
+        }
+        var slot = _slots[hello.Worker - 1];
+        if (slot.Peer is not null) Refuse(peer, null, new Refused(RefuseReason.Other, $"worker {slot.Id} is already connected"));
+        else if (slot.IsGone) Refuse(peer, null, new Refused(RefuseReason.Other, $"worker {slot.Id} was given up"));
         else Welcome(peer, slot);
     }
 
@@ -289,11 +310,11 @@ public sealed class Learner : IDisposable
         Messages.Attach(slot.Id, peer.Lane);
     }
 
-    void Refuse(WorkerPeer peer, WorkerSlot? slot, RefuseReason reason, string text)
+    void Refuse(WorkerPeer peer, WorkerSlot? slot, in Refused refused)
     {
-        peer.Send(new Refused(reason, text));
-        peer.Close("refused: " + text);
-        if (slot is not null && reason is RefuseReason.Protocol or RefuseReason.Build or RefuseReason.Token) slot.RefusedFor = text;
+        peer.Send(refused);
+        peer.Close("refused: " + refused.Text);
+        if (slot is not null && refused.Reason is RefuseReason.Protocol or RefuseReason.Build or RefuseReason.Token) slot.RefusedFor = refused.Text;
     }
 
     void AnswerSpecs()
@@ -444,7 +465,7 @@ public sealed class Learner : IDisposable
         Status.FragmentsIn = first.Round.FragmentsIn;
         Status.FragmentsExpected = first.Round.Expected.Count;
         Status.Version = first.Version;
-        if (first.Agents > 0) Status.Agents = first.Agents;
+        Status.Agents = first.Agents;
     }
 
     LearnerBehaviorHost? HostNamed(string behavior)
@@ -455,7 +476,4 @@ public sealed class Learner : IDisposable
     }
 
     WorkerSlot? SlotOf(int worker) => worker >= 1 && worker <= _slots.Length ? _slots[worker - 1] : null;
-
-    bool SameToken(string token) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(Options.Token));
 }

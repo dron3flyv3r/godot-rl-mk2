@@ -19,4 +19,7 @@ public partial class RLTcpTransport : RLTransport
     protected internal override ITransport CreateTransport() => new TcpTransport();
 
     protected internal override string ListenEndpoint => string.Create(CultureInfo.InvariantCulture, $"{Host}:{Port}");
+
+    /// <summary>The same host on a free port, so a trial never takes the learner's own port.</summary>
+    protected internal override string TrialEndpoint => $"{Host}:0";
 }

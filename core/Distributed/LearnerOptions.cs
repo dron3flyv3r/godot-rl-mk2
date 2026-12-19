@@ -20,7 +20,13 @@ public sealed record LearnerOptions
     public required string Token { get; init; }
     /// <summary>Protocol, plugin version, game assembly and behavior signatures; a worker with another is refused.</summary>
     public required string BuildId { get; init; }
-    public required WorkerLayout Layout { get; init; }
+    /// <summary>
+    /// The layout, when it is known before the run (set by hand). Null: it is found later (calibration), and
+    /// <see cref="Learner.Begin"/> gives it before workers start.
+    /// </summary>
+    public WorkerLayout? Layout { get; init; }
+    /// <summary>The scene the workers run (<c>res://</c> path); part of a calibrated layout's key.</summary>
+    public string Scene { get; init; } = "";
     /// <summary>Starts the workers; null when they are started some other way (tests, a cluster that joins by itself).</summary>
     public IWorkerLauncher? Launcher { get; init; }
     /// <summary>The strategy for a behavior whose store learns this way; null: the built-in for the mode.</summary>

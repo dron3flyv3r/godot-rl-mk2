@@ -11,10 +11,12 @@ namespace GodotRL.Academy;
 /// played on its own). The launch mode is an open family on the GDScript side (<c>RLLaunchMode</c>): the request carries
 /// the mode's id and what it does (builds sessions, writes a run folder, checks the scene for a number of ticks), so a
 /// new mode needs nothing here. <see cref="TimeScale"/>, <see cref="TotalSteps"/> and <see cref="RunsFolder"/> are null
-/// unless the launch replaces the Academy's own.
+/// unless the launch replaces the Academy's own; <see cref="Workers"/> and <see cref="Recalibrate"/> are the Train menu's
+/// Workers pick for this launch (see <c>RouteSetup</c>).
 /// </summary>
 internal sealed record LaunchSettings(string Mode, bool BuildsSessions, bool WritesRun, int? CheckTicks, string Scene,
-    string? ResumeFrom, string? RunName, float? TimeScale, long? TotalSteps, string? RunsFolder, string? WorkerArgs = null)
+    string? ResumeFrom, string? RunName, float? TimeScale, long? TotalSteps, string? RunsFolder, string? WorkerArgs = null,
+    int? Workers = null, bool Recalibrate = false)
 {
     public const string TrainMode = "train";
     public static readonly DiagnosticCode BadLaunch = new("launch.bad_request", Severity.Error,
@@ -51,6 +53,8 @@ internal sealed record LaunchSettings(string Mode, bool BuildsSessions, bool Wri
             Has(RLContract.LaunchKeys.TimeScale) ? Get(RLContract.LaunchKeys.TimeScale).AsSingle() : null,
             Has(RLContract.LaunchKeys.TotalSteps) ? Get(RLContract.LaunchKeys.TotalSteps).AsInt64() : null,
             Text(RLContract.LaunchKeys.RunsFolder) is { Length: > 0 } runs ? runs : null,
-            Text(RLContract.LaunchKeys.Worker) is { Length: > 0 } worker ? worker : null);
+            Text(RLContract.LaunchKeys.Worker) is { Length: > 0 } worker ? worker : null,
+            Has(RLContract.LaunchKeys.Workers) ? Get(RLContract.LaunchKeys.Workers).AsInt32() : null,
+            Flag(RLContract.LaunchKeys.Recalibrate, false));
     }
 }

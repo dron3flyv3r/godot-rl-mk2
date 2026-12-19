@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Messages;
@@ -15,7 +14,8 @@ namespace GodotRL.Distributed;
 /// The worker side of a multi-process run: connects to the learner, says <c>Hello</c>, applies <c>Welcome</c> and
 /// synced values at version boundaries, links each behavior (<see cref="Link"/>), sends heartbeats and exits when told to
 /// stop or when the learner goes away. Never blocks: <see cref="Poll"/> once per tick. It connects at its first poll, so
-/// the settings below (set with an object initializer) are in place by then.
+/// the settings below (set with an object initializer) are in place by then. The connection itself (handshake, refusal,
+/// stop, silence, exit codes) is the shared <c>ClientLink</c>, the same a calibration trial worker uses.
 /// </summary>
 public sealed class WorkerClient : IDisposable
 {
@@ -24,13 +24,10 @@ public sealed class WorkerClient : IDisposable
         "Look at the learner's own output for why it stopped; a worker never trains alone.");
 
     readonly ITransport _transport;
-    readonly LearnerPeer _handler;
     readonly ModuleLane _lane = new();
-    readonly WireBuffer _send = new();
     readonly List<WorkerBehaviorLink> _links = new();
     readonly Dictionary<ushort, WorkerBehaviorLink> _byHandle = new();
-    IMessageChannel? _channel;
-    Heartbeats? _beat;
+    LearnerPeer? _learner;
     ushort _nextRequest = 1;
     long _stepsAtBeat;
     long _beatAt;
@@ -43,26 +40,28 @@ public sealed class WorkerClient : IDisposable
         Args = args;
         Synced = new SyncedValues(ProcessRole.Worker);
         Messages = new ModuleRouter(ProcessRole.Worker, _lane);
-        _handler = new LearnerPeer(this);
     }
 
     public WorkerArgs Args { get; }
     public SyncedValues Synced { get; }
     public ModuleRouter Messages { get; }
     /// <summary>Set when the run is over for this worker: the code it exits with (<see cref="WorkerExitCode"/>).</summary>
-    public int? ExitCode { get; private set; }
+    public int? ExitCode => _learner?.ExitCode;
     /// <summary>Why it exits, in words; null while it runs.</summary>
-    public string? ExitReason { get; private set; }
+    public string? ExitReason => _learner?.ExitReason;
     /// <summary>Why the learner stopped it, when it did.</summary>
-    public StopReason? StoppedFor { get; private set; }
-    public bool IsWelcomed { get; private set; }
+    public StopReason? StoppedFor => _learner?.StoppedFor;
+    public bool IsWelcomed => _learner?.IsWelcomed ?? false;
 
     /// <summary>The build id its <c>Hello</c> carries; the learner refuses another than its own (<see cref="LearnerOptions.BuildId"/>).</summary>
     public string BuildId { get; init; } = "";
-    /// <summary>The strategy for a behavior whose store learns this way: the learner's own (<see cref="LearnerOptions.Sync"/>); null: the built-in.</summary>
-    public Func<LearningMode, SyncStrategy>? Sync { get; init; }
+    /// <summary>
+    /// This worker's side of a behavior's strategy, from the terms the learner sent; null: the built-in of their kind
+    /// (<see cref="SyncStrategy.Of"/>). A researcher's strategy that plans fragments its own way gives its workers its own here.
+    /// </summary>
+    public Func<SyncTerms, SyncStrategy>? Sync { get; init; }
     public TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(1);
-    /// <summary>No word from the learner for this long (once welcomed) means it is gone: the worker exits with code 1.</summary>
+    /// <summary>No word from the learner for this long (from the connect on, so also a learner that never welcomes) means it is gone: the worker exits with code 1.</summary>
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -89,49 +88,32 @@ public sealed class WorkerClient : IDisposable
     public void Poll()
     {
         if (ExitCode is not null) return;
-        if (_channel is null && !Connect()) return;
-        var channel = _channel!;
-        while (ExitCode is null && channel.TryReceive(out var message))
-        {
-            _beat!.Heard();
-            try
-            {
-                WireDispatch.Dispatch(message, _handler);
-            }
-            catch (WireFormatException e)
-            {
-                Exit(WorkerExitCode.Error, $"the learner sent a message this worker cannot read: {e.Message}");
-            }
-        }
-        if (ExitCode is not null) return;
-        if (!channel.IsOpen) Exit(WorkerExitCode.Error, "the learner closed the channel: " + (channel.CloseReason ?? "closed"));
-        else if (IsWelcomed && _beat!.IsSilent) Exit(WorkerExitCode.Error, $"no word from the learner for {_beat.Silence.TotalSeconds:0} s");
-        else if (IsWelcomed && _beat!.Due()) Send(new Heartbeat(Phase(), StepsPerSecond(), NewestVersion(), Args.Copies));
+        var learner = _learner ??= LinkToLearner();
+        learner.Receive();
+        if (learner.BeatDue()) learner.Send(new Heartbeat(Phase(), StepsPerSecond(), NewestVersion(), Args.Copies));
     }
 
     public void Dispose()
     {
         foreach (var link in _links) link.Close();
         _lane.Dispose();
-        _channel?.Dispose();
+        _learner?.Dispose();
     }
 
-    internal void Send<T>(in T message) where T : struct, IWireMessage<T>
-    {
-        if (_channel is { IsOpen: true } channel && ExitCode is null) channel.Send(message, _send);
-    }
+    internal void Send<T>(in T message) where T : struct, IWireMessage<T> => _learner?.Send(message);
 
+    /// <summary>
+    /// The learner welcomed this worker: the synced values apply, the module lane opens (the learner reads module
+    /// messages only from a welcomed worker), and every behavior's <c>Spec</c> goes out.
+    /// </summary>
     internal void OnWelcome(in Welcome welcome)
     {
-        if (IsWelcomed) throw new WireFormatException("The learner welcomed this worker twice.");
-        IsWelcomed = true;
+        _lane.Connect(_learner!.Channel!);
         Synced.ReadAll(welcome.Synced);
         Synced.ApplyPending();
         foreach (var link in _links)
             if (!link.IsClosed) link.SendSpec();
     }
-
-    internal void OnRefused(in Refused refused) => Exit(WorkerExitCode.Refused, $"the learner refused this worker ({refused.Reason}): {refused.Text}");
 
     internal void OnSpecAnswer(in SpecAnswer answer)
     {
@@ -141,10 +123,10 @@ public sealed class WorkerClient : IDisposable
         if (link is null) throw new WireFormatException($"The learner answered spec request {answer.Request}, which this worker never sent.");
         if (!answer.Accepted)
         {
-            Exit(WorkerExitCode.Refused, $"the learner refused behavior '{link.Session.Behavior}': {answer.Reason}");
+            _learner!.Exit(WorkerExitCode.Refused, $"the learner refused behavior '{link.Session.Behavior}': {answer.Reason}");
             return;
         }
-        link.Accepted(answer.Handle);
+        link.Accepted(answer.Handle, Sync?.Invoke(answer.Sync) ?? SyncStrategy.Of(answer.Sync));
         _byHandle[answer.Handle] = link;
     }
 
@@ -155,42 +137,18 @@ public sealed class WorkerClient : IDisposable
         link.Receive(weights);
     }
 
-    internal void OnStop(in Stop stop)
-    {
-        StoppedFor = stop.Reason;
-        Exit(WorkerExitCode.Stopped, $"the learner stopped the run ({stop.Reason}){(stop.Text.Length > 0 ? ": " + stop.Text : "")}");
-    }
-
     internal void OnModule(in Module module) => _lane.Enqueue(module.Frame.Span);
 
-    bool Connect()
+    /// <summary>The run is over for this worker: every behavior's link closes.</summary>
+    internal void OnExit()
     {
-        try
-        {
-            _channel = _transport.Connect(Args.LearnerEndpoint);
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            Exit(WorkerExitCode.Error, $"it could not connect to the learner at {Args.LearnerEndpoint}: {e.Message}");
-            return false;
-        }
-        _lane.Connect(_channel);
-        _beat = new Heartbeats(Clock, HeartbeatInterval, HeartbeatTimeout);
-        _beatAt = Clock.GetTimestamp();
-        Send(new Hello(WireProtocol.Version, BuildId, Args.Token, Args.Worker));
-        return true;
+        foreach (var link in _links) link.Close();
     }
 
-    void Exit(int code, string reason)
+    LearnerPeer LinkToLearner()
     {
-        if (ExitCode is not null) return;
-        ExitCode = code;
-        ExitReason = reason;
-        foreach (var link in _links) link.Close();
-        _channel?.Dispose();
-        if (code == WorkerExitCode.Stopped) RLLog.Info($"worker {Args.Worker} stops: {reason}.");
-        else RLLog.Report(new Diagnostic(Severity.Error, code == WorkerExitCode.Refused ? Learner.WorkerRefused : LearnerLost,
-            $"worker {Args.Worker}", $"Worker {Args.Worker} stops: {reason}."));
+        _beatAt = Clock.GetTimestamp();
+        return new LearnerPeer(this, _transport, Args, BuildId, HeartbeatInterval, HeartbeatTimeout, Clock);
     }
 
     WorkerPhase Phase()

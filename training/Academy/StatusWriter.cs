@@ -16,7 +16,7 @@ namespace GodotRL.Academy;
 internal static class StatusWriter
 {
     public static GdDictionary Academy(LaunchSettings launch, int ticks, bool finished, float timeScale, string? runFolder,
-        IEnumerable<TrainingSession> sessions, DiagnosticList diagnostics)
+        IEnumerable<TrainingSession> sessions, DiagnosticList diagnostics, int? exitCode = null)
     {
         var sessionList = new Godot.Collections.Array();
         foreach (var session in sessions) sessionList.Add(Session(session));
@@ -33,6 +33,7 @@ internal static class StatusWriter
         };
         if (launch.CheckTicks is { } checkTicks) status[RLContract.AcademyStatusKeys.PreflightTicks] = checkTicks;
         if (runFolder is not null) status[RLContract.AcademyStatusKeys.RunFolder] = runFolder;
+        if (exitCode is { } code) status[RLContract.AcademyStatusKeys.ExitCode] = code;
         return status;
     }
 

@@ -10,6 +10,7 @@ extends RefCounted
 const EditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const SceneCheckLog := preload("res://addons/godot_rl/editor/common/scene_check_log.gd")
+const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 
 ## A view asked to show the GodotRL screen, at the page of the RLScreenPage script `page` (null: as it is).
 signal page_requested(page: Script)
@@ -27,6 +28,8 @@ var hub: EditorHub
 var runs: RunLibrary
 ## The newest scene check of every scene, from every check that ran in this editor.
 var checks := SceneCheckLog.new()
+## The Train menu's Workers pick for the next training launch (WorkersChoice); EditorLaunches applies it once.
+var workers_choice := WorkersChoice.new()
 ## The editor the views run in; the base RLEditorPort (answers nothing) without one.
 var editor: RLEditorPort:
 	set = _set_editor

@@ -2,14 +2,13 @@
 extends RefCounted
 ## The worker count picked in the Train menu's Workers submenu for the next launch: Auto (the node's own layout), one
 ## process (as without the node), or a fixed count, and whether to measure the layout again first. It is the editor's
-## state, kept on the editor context (of()); the node keeps its own setting. Preloaded, no class_name.
+## state, kept on the editor context (of()); the node keeps its own setting. The next training launch carries it
+## (apply_to()) and it goes back to the default: it is for that launch only. Preloaded, no class_name.
 
 signal changed()
 
 ## What the pick says.
 enum Mode { AUTO, ONE_PROCESS, FIXED }
-
-const META := &"godot_rl_workers_choice"
 
 var mode := Mode.AUTO:
 	set(value):
@@ -32,9 +31,27 @@ var recalibrate := false:
 
 ## The editor's choice: one object per context.
 static func of(context: RLEditorContext) -> RefCounted:
-	if not context.has_meta(META):
-		context.set_meta(META, load("res://addons/godot_rl/editor/launcher/workers_choice.gd").new())
-	return context.get_meta(META)
+	return context.workers_choice
+
+
+## Puts the pick into a training `request` (RLLaunchRequest workers, recalibrate); true when it changed the request.
+## Other launches (a scene check, play) are left as they are.
+func apply_to(request: RLLaunchRequest) -> bool:
+	if is_default() or not request.mode.writes_run() or request.mode.is_check():
+		return false
+	match mode:
+		Mode.ONE_PROCESS:
+			request.workers = 0
+		Mode.FIXED:
+			request.workers = count
+	request.recalibrate = recalibrate
+	return true
+
+
+## Back to the default: Auto, no recalibration.
+func reset() -> void:
+	pick(Mode.AUTO)
+	recalibrate = false
 
 
 ## Picks Auto, one process or a fixed count.

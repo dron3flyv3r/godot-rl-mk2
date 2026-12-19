@@ -29,6 +29,7 @@ public sealed class StreamedSteps : SyncStrategy
     public int FragmentSteps { get; }
     public override SyncKind Kind => SyncKind.Streamed;
     public override int MaxPolicyLag => _maxPolicyLag;
+    public override SyncTerms Terms => new(Kind, _maxPolicyLag, FragmentSteps);
 
     public override bool AcceptFragment(int fragmentVersion, int learnerVersion) => learnerVersion - fragmentVersion <= _maxPolicyLag;
 

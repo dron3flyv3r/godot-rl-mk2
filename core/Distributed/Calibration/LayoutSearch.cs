@@ -8,7 +8,8 @@ namespace GodotRL.Distributed.Calibration;
 /// The layout search, as a state machine without time or processes: <see cref="Next"/> says which layout to measure,
 /// <see cref="Report"/> takes its measurement. It starts at one worker with one copy, doubles the workers (up to the
 /// cores minus one) while the speed rises by at least <see cref="CalibrationSettings.MinGain"/>, then doubles the copies
-/// per worker the same way. The first trial with more than one copy decides isolation: copies that leak end the copies
+/// per worker the same way. A number the node fixed (<see cref="CalibrationSettings.FixedWorkers"/>,
+/// <see cref="CalibrationSettings.FixedCopies"/>) is held in every trial and not searched. The first trial with more than one copy decides isolation: copies that leak end the copies
 /// search and keep one copy per worker. A layout whose agents × the step floor would raise the update past Steps per
 /// update is not chosen (<see cref="CalibrationBudget.Allows"/>); the first such layout is measured once, so the outcome can
 /// say how much faster it would have been.
@@ -20,13 +21,13 @@ public sealed class LayoutSearch
     readonly CalibrationSettings _settings;
     readonly List<CalibrationTrial> _trials = new();
     Phase _phase = Phase.Baseline;
-    WorkerLayout _best = new(1, 1);
+    WorkerLayout _best;
     float _bestSpeed;
     float _baselineSpeed;
     int _agentsPerCopy;
     bool _copiesLeak;
     WorkerLayout? _blocked;
-    WorkerLayout? _next = new WorkerLayout(1, 1);
+    WorkerLayout? _next;
     float _uncappedSpeedup;
     string? _failure;
 
@@ -34,6 +35,8 @@ public sealed class LayoutSearch
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        _best = settings.First;
+        _next = settings.First;
     }
 
     public bool IsDone => _phase == Phase.Done;
@@ -61,10 +64,13 @@ public sealed class LayoutSearch
     public CalibrationOutcome Outcome(DateTimeOffset at)
     {
         if (!IsDone) throw new InvalidOperationException("The search is not done.");
-        if (_failure is not null) return new CalibrationOutcome(new WorkerLayout(1, 1), 1f, 0, _trials, null, 0f, false, at, _failure);
+        if (_failure is not null) return new CalibrationOutcome(_settings.First, 1f, 0, _trials, null, 0f, false, at, _failure);
         float speedup = _baselineSpeed > 0f ? _bestSpeed / _baselineSpeed : 1f;
         bool capped = _blocked is not null && _uncappedSpeedup > speedup;
-        return new CalibrationOutcome(_best, speedup, _agentsPerCopy, _trials, capped ? _best.Workers : null, capped ? _uncappedSpeedup : 0f, _copiesLeak, at);
+        return new CalibrationOutcome(_best, speedup, _agentsPerCopy, _trials, capped ? _best.Workers : null, capped ? _uncappedSpeedup : 0f, _copiesLeak, at)
+        {
+            NextWorkers = capped ? _blocked!.Value.Workers : null,
+        };
     }
 
     void AfterBaseline(TrialResult result)
@@ -146,7 +152,7 @@ public sealed class LayoutSearch
     WorkerLayout? Candidate() => _phase switch
     {
         Phase.Workers => _best.Workers < _settings.MaxWorkers ? new WorkerLayout(Math.Min(_best.Workers * 2, _settings.MaxWorkers), _best.CopiesPerWorker) : null,
-        Phase.Copies => !_copiesLeak && _best.CopiesPerWorker < _settings.MaxCopiesPerWorker
+        Phase.Copies => !_copiesLeak && _settings.FixedCopies is null && _best.CopiesPerWorker < _settings.MaxCopiesPerWorker
             ? new WorkerLayout(_best.Workers, Math.Min(_best.CopiesPerWorker * 2, _settings.MaxCopiesPerWorker))
             : null,
         Phase.Probe => _blocked,
@@ -160,7 +166,7 @@ public sealed class LayoutSearch
     }
 
     int RemainingWorkerDoublings() => _phase <= Phase.Workers ? CountDoublings(_best.Workers, _settings.MaxWorkers) : 0;
-    int RemainingCopyDoublings() => _phase <= Phase.Copies && !_copiesLeak ? CountDoublings(_best.CopiesPerWorker, _settings.MaxCopiesPerWorker) : 0;
+    int RemainingCopyDoublings() => _phase <= Phase.Copies && !_copiesLeak && _settings.FixedCopies is null ? CountDoublings(_best.CopiesPerWorker, _settings.MaxCopiesPerWorker) : 0;
 
     static int CountDoublings(int from, int to)
     {

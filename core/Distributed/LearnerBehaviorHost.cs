@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed.Frames;
 using GodotRL.Distributed.Messages;
@@ -38,7 +39,6 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     ITrainer? _trainer;
     StepTablePool? _pool;
     byte[] _layout = [];
-    bool[] _seen = new bool[64];
     bool _started;
     bool _updating;
     int _startVersion;
@@ -65,16 +65,8 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     public int Version { get; private set; }
     public bool IsUpdating => _updating;
     public long Dropped { get; private set; }
-    /// <summary>The agents of every linked worker, as their last fragments held them.</summary>
-    public int Agents
-    {
-        get
-        {
-            int agents = 0;
-            foreach (var link in _links) agents += link.Agents;
-            return agents;
-        }
-    }
+    /// <summary>The behavior's active agents over every worker: its trainer's <see cref="ActiveAgents"/>, which <see cref="Feed"/> sets.</summary>
+    public int Agents => _trainer?.Get<ActiveAgents>()?.Count ?? 0;
 
     /// <summary>The session runs for real (not a preflight, not ended): only then are specs answered and steps taken.</summary>
     public bool IsLive => Session.IsActive && !Session.IsPreflight && Session.Trainer is not null;
@@ -99,11 +91,11 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         var problems = new DiagnosticList();
         if (!SignatureBytes.TryRead(signature, problems, out var theirs) || CheckSignature(theirs, problems))
         {
-            peer.Send(new SpecAnswer(request, false, 0, problems.ToString()));
+            peer.Send(SpecAnswer.Refusal(request, problems.ToString()));
             _learner.RefuseSpec(peer, Behavior, problems.ToString());
             return;
         }
-        peer.Send(new SpecAnswer(request, true, Handle, ""));
+        peer.Send(new SpecAnswer(request, true, Handle, Sync.Terms, ""));
         var link = new HostLink(peer);
         int at = 0;
         while (at < _links.Count && _links[at].Worker < peer.Worker) at++;
@@ -137,7 +129,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             throw;
         }
         link.Received++;
-        var fragment = new ReceivedFragment(worker, link.FirstRound + message.Round, message.PolicyVersion, steps,
+        var fragment = new ReceivedFragment(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, steps,
             message.StatisticDeltas.ToArray(), message.Episodes.ToArray());
         if (IsRollouts) link.Waiting.Enqueue(fragment);
         else _streamed.Enqueue(fragment);
@@ -261,7 +253,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             Recycle(fragment);
             return;
         }
-        if (LinkOf(fragment.Worker) is { } link) link.Agents = fragment.CountAgents(ref _seen);
+        CountAgents(fragment);
         try
         {
             SyncedStatistics.MergeDeltas(Trainer.State, fragment.Deltas, _diagnostics);
@@ -342,6 +334,19 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         }
         link.Peer.SendEncoded(_weights.Frame);
         link.SentVersion = Version;
+    }
+
+    /// <summary>
+    /// The worker's agents as its fragment says, and the sum over every linked worker as the trainer's active agents, so the
+    /// trainer's step floor and update size count the agents of the whole run (the learner decides for none itself).
+    /// </summary>
+    void CountAgents(ReceivedFragment fragment)
+    {
+        if (LinkOf(fragment.Worker) is not { } from || Trainer.Get<ActiveAgents>() is not { } active) return;
+        from.Agents = fragment.Agents;
+        int total = 0;
+        foreach (var link in _links) total += link.Agents;
+        active.Total = total;
     }
 
     HostLink? LinkOf(int worker)

@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
+using GodotRL.Distributed.Calibration;
+using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Status;
 using GodotRL.Distributed.Sync;
+using GodotRL.Models;
 
 namespace GodotRL.Training;
 
@@ -13,6 +17,9 @@ namespace GodotRL.Training;
 /// background so the main thread keeps polling. Its scene previews the newest weights (<see cref="SceneDrive.Preview"/>,
 /// with a window) or is never ticked (<see cref="SceneDrive.Idle"/>, headless). Every session reports the
 /// <see cref="RunWorkers"/> section. When the last session ends, the workers are told to stop.
+/// <para>A learner without a layout (Auto) gets it here: once its sessions are built, each tick asks the layout source
+/// for the layout of their behaviors (the key from their policy signatures, the budget from their update sizes) until it
+/// answers, then begins the learner with it (<see cref="Learner.Begin"/>), which starts the workers.</para>
 /// <para>The session's <c>BeforeUpdate</c> callbacks run on the main thread when an update starts, and its after-update
 /// steps (<c>AfterUpdate</c>, metrics, files) at the poll that sees it ended; only <c>Trainer.Update</c> runs on the
 /// update thread.</para>
@@ -20,14 +27,20 @@ namespace GodotRL.Training;
 public sealed class LearnerRoute : IUpdateRoute, IDisposable
 {
     readonly List<TrainingSession> _open = new();
+    readonly ILayoutSource? _layouts;
+    LayoutRequest? _request;
 
-    public LearnerRoute(Learner learner, SceneDrive scene)
+    /// <param name="layouts">Where the layout comes from when the learner was built without one; null when it has one.</param>
+    public LearnerRoute(Learner learner, SceneDrive scene, ILayoutSource? layouts = null)
     {
         ArgumentNullException.ThrowIfNull(learner);
         if (scene == SceneDrive.Collect)
             throw new ArgumentException("A learner never collects steps of its own: its scene previews (Preview) or idles (Idle).", nameof(scene));
+        if (!learner.HasLayout && layouts is null)
+            throw new ArgumentException("A learner without a layout needs a layout source to get one.", nameof(layouts));
         Learner = learner;
         Scene = scene;
+        _layouts = layouts;
     }
 
     public Learner Learner { get; }
@@ -48,21 +61,22 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         _open.Add(session);
     }
 
-    /// <summary>The learner polls once per tick: at the first active session's poll.</summary>
+    /// <summary>The learner polls once per tick: at the first active session's poll (after its layout is known).</summary>
     public void Poll(TrainingSession session)
     {
         foreach (var open in _open)
         {
             if (!open.IsActive) continue;
-            if (ReferenceEquals(open, session)) Learner.Poll();
+            if (ReferenceEquals(open, session) && (Learner.HasLayout || TryBegin())) Learner.Poll();
             return;
         }
     }
 
-    /// <summary>The last session to end stops the workers, by why it ended.</summary>
+    /// <summary>The last session to end stops the workers, by why it ended (and a calibration that still runs).</summary>
     public void Close(TrainingSession session)
     {
         if (!_open.Remove(session) || _open.Count > 0) return;
+        (_layouts as IDisposable)?.Dispose();
         var finished = session.Finished;
         var reason = finished?.Status switch
         {
@@ -73,5 +87,33 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         Learner.Stop(reason, finished?.Describe() ?? "");
     }
 
-    public void Dispose() => Learner.Dispose();
+    public void Dispose()
+    {
+        (_layouts as IDisposable)?.Dispose();
+        Learner.Dispose();
+    }
+
+    /// <summary>Asks the source for the open sessions' layout (the request is made once); true once the learner began with it.</summary>
+    bool TryBegin()
+    {
+        _request ??= RequestOf(_open, Learner.Options.Scene);
+        if (_layouts!.Layout(_request.Value) is not { } layout) return false;
+        Learner.Begin(layout, LayoutOrigin.Auto);
+        return true;
+    }
+
+    /// <summary>The layout key of the sessions' behaviors and the strictest of their update budgets.</summary>
+    static LayoutRequest RequestOf(IReadOnlyList<TrainingSession> sessions, string scene)
+    {
+        var signatures = new List<PolicySignature>();
+        var budgets = new List<CalibrationBudget>();
+        foreach (var session in sessions)
+        {
+            if (session.Trainer is not { } trainer) continue;
+            signatures.Add(trainer.Signature);
+            if (trainer.Get<IUpdateSize>() is { } size)
+                budgets.Add(new CalibrationBudget(size.StepsPerUpdate, size.MinStepsPerAgent, AllowLargerUpdates: false));
+        }
+        return new LayoutRequest(LayoutKeys.Of(scene, signatures), CalibrationBudget.Strictest(budgets));
+    }
 }

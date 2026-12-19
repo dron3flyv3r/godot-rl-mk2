@@ -44,7 +44,7 @@ internal sealed class SessionSet : IDisposable
         _modules = modules;
         _settings = settings;
         _academyCallback = academyCallback;
-        _timing = settings.Preflight && route.Role == ProcessRole.Local ? new PreflightTiming() : null;
+        _timing = settings.Preflight && route.Role == ProcessRole.Local && !Spreads(modules) ? new PreflightTiming() : null;
     }
 
     public IReadOnlyList<TrainingSession> Sessions => _sessions;
@@ -162,6 +162,23 @@ internal sealed class SessionSet : IDisposable
             else if (built.Sink is not null)
                 foreach (var agent in plan.Agents) stepper.Claim(agent, built.Sink);
         }
+        CountClaimed();
+    }
+
+    /// <summary>
+    /// On a worker or calibration trial, each session's trainer counts the agents its scene claimed (its active agents'
+    /// total), so the step floor and the first fragments are sized before any agent decided. After agents came or went.
+    /// </summary>
+    public void CountClaimed()
+    {
+        if (!CountsClaimed || _stepper is null) return;
+        foreach (var built in _byBehavior.Values)
+        {
+            if (built.Sink is null || built.Session.Trainer?.Get<ActiveAgents>() is not { } active) continue;
+            _ending.Clear();
+            _stepper.AgentsOf(built.Sink, _ending);
+            active.Total = _ending.Count;
+        }
     }
 
     /// <summary>Once per physics tick, after every agent ticked: the session's own poll (module messages, callbacks), then the route's.</summary>
@@ -256,6 +273,7 @@ internal sealed class SessionSet : IDisposable
             scoped.Error(SessionNotStarted, plan.Name, session.Finished?.Describe() ?? "the session failed at its start");
             return built;
         }
+        if (CountsClaimed && session.Trainer?.Get<ActiveAgents>() is { } active) active.Total = plan.Agents.Count;
         Route.Open(session);
         if (_settings.Preflight) session.BeginPreflight();
         else session.Begin();
@@ -272,6 +290,16 @@ internal sealed class SessionSet : IDisposable
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };
+
+    bool CountsClaimed => Route.Role is ProcessRole.Worker or ProcessRole.Calibrate;
+
+    /// <summary>A run with a module that spreads it over processes needs no advice to add one.</summary>
+    static bool Spreads(IReadOnlyList<ModuleRun> modules)
+    {
+        foreach (var run in modules)
+            if (run.Module is RLMultiProcess) return true;
+        return false;
+    }
 
     /// <summary>A scene check times its sink's decisions (<see cref="PreflightTiming"/>); a run does not.</summary>
     IAgentSink Timed(IAgentSink sink) => _timing?.Wrap(sink) ?? sink;

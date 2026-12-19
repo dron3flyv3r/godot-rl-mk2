@@ -19,13 +19,15 @@ internal static partial class RLContract
     /// writes a run folder; <c>preflight_ticks</c> only for a scene check: its length in physics ticks), the scene, the
     /// run folder to resume and the run's name. <c>time_scale</c>, <c>total_steps</c> and <c>runs_folder</c> are present
     /// only when the launch replaces the Academy's own; <c>worker</c> only when the process joins a learner (its
-    /// <c>WorkerArgs</c>, as <c>WorkerArgsCodec</c> writes them).
+    /// <c>WorkerArgs</c>, as <c>WorkerArgsCodec</c> writes them); <c>workers</c> (0: one process, n: n workers) and
+    /// <c>recalibrate</c> only when the Train menu's Workers pick replaces the <c>RLMultiProcess</c> node's own for this launch.
     /// </summary>
     [GdMirror(Launch.Script, Member = "Keys")]
     public static class LaunchKeys
     {
         public static readonly StringName Mode = "mode", BuildsSessions = "builds_sessions", WritesRun = "writes_run",
             Scene = "scene", ResumeFrom = "resume_from", RunName = "run_name", PreflightTicks = "preflight_ticks",
-            TimeScale = "time_scale", TotalSteps = "total_steps", RunsFolder = "runs_folder", Worker = "worker";
+            TimeScale = "time_scale", TotalSteps = "total_steps", RunsFolder = "runs_folder", Worker = "worker",
+            Workers = "workers", Recalibrate = "recalibrate";
     }
 }

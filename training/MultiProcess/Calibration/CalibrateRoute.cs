@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using GodotRL.Keys;
+using GodotRL.Data;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Calibration;
 using GodotRL.Distributed.Launch;
@@ -12,15 +12,15 @@ namespace GodotRL.MultiProcess.Calibration;
 /// <summary>
 /// The route of a calibration trial process (<see cref="ProcessRole.Calibrate"/>, started by the learner through a
 /// launcher): the scene runs and its agents act with the real policy, but nothing trains. Each tick it cuts the sessions'
-/// steps out the way a worker does (<see cref="ITrainer.TakeSteps"/>) and drops them, counts them and the agents, and hands
-/// the counts to its <see cref="TrialWorker"/>, which measures, reports and ends the trial. When the trial ends, the sessions
+/// steps out the way a worker does (<see cref="ITrainer.TakeSteps"/>) and drops them, counts them, and hands the count and
+/// the sessions' active agents (<see cref="ActiveAgents"/>) to its <see cref="TrialWorker"/>, which measures, reports and
+/// ends the trial. When the trial ends, the sessions
 /// finish and <see cref="ExitCode"/> says how the process should exit. <c>RLMultiProcess</c> answers
 /// <c>CreateRoute</c> with it when the process was launched with <see cref="ProcessRole.Calibrate"/> worker arguments.
 /// </summary>
-public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute
+public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute, IProcessExit, IDisposable
 {
     readonly List<TrainingSession> _sessions = new();
-    readonly Dictionary<TrainingSession, HashSet<int>> _agents = new();
     long _steps;
     bool _ended;
 
@@ -34,42 +34,25 @@ public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute
 
     public IUpdateRunner CreateUpdateRunner() => new InlineUpdateRunner();
 
-    public void Open(TrainingSession session)
-    {
-        _sessions.Add(session);
-        _agents[session] = new HashSet<int>();
-    }
+    public void Open(TrainingSession session) => _sessions.Add(session);
 
     public void Poll(TrainingSession session)
     {
         if (_ended || session.Trainer is not { } trainer) return;
-        Discard(session, trainer);
+        _steps += trainer.TakeSteps().Count;
         if (session != _sessions[0]) return;
         worker.Poll(_steps, TotalAgents());
         if (worker.ExitCode is { } code) End(code);
     }
 
-    public void Close(TrainingSession session)
-    {
-        _sessions.Remove(session);
-        _agents.Remove(session);
-    }
+    public void Close(TrainingSession session) => _sessions.Remove(session);
 
-    void Discard(TrainingSession session, ITrainer trainer)
-    {
-        var taken = trainer.TakeSteps();
-        int rows = taken.Count;
-        if (rows == 0) return;
-        _steps += rows;
-        var seen = _agents[session];
-        var ids = taken.Column(Std.Columns.Agent);
-        for (int row = 0; row < rows; row++) seen.Add(ids[row]);
-    }
+    public void Dispose() => worker.Dispose();
 
     int TotalAgents()
     {
         int total = 0;
-        foreach (var seen in _agents.Values) total += seen.Count;
+        foreach (var session in _sessions) total += session.Trainer?.Get<ActiveAgents>()?.Count ?? 0;
         return total;
     }
 

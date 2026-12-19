@@ -12,28 +12,26 @@ namespace GodotRL.Distributed.Calibration;
 /// plugin version) and the same <see cref="CalibrationBudget"/>: when any part changed it is stale, and <see cref="Find"/>
 /// returns nothing. A missing or unreadable file is an empty cache.
 /// </summary>
-public sealed class LayoutCache(string path, CalibrationBudget budget) : ILayoutSource
+public sealed class LayoutCache(string path)
 {
     const int Version = 1;
     const string Entries = "entries", Scene = "scene", Signature = "signature", Cores = "cores", Plugin = "plugin", Workers = "workers",
         Copies = "copies", Speedup = "speedup", AgentsPerCopy = "agents_per_copy", CappedAt = "capped_at", Uncapped = "uncapped_speedup",
-        CopiesLeak = "copies_leak", At = "calibrated_at", Budget = "budget", StepsPerUpdate = "steps_per_update", Floor = "floor",
+        NextWorkers = "next_workers", CopiesLeak = "copies_leak", At = "calibrated_at", Budget = "budget", StepsPerUpdate = "steps_per_update", Floor = "floor",
         AllowLarger = "allow_larger", Trials = "trials", StepsPerSecond = "steps_per_second";
 
     public string Path { get; } = path;
 
-    public WorkerLayout? Layout(LayoutKey key) => Find(key)?.Layout;
-
-    /// <summary>The outcome measured for exactly <paramref name="key"/> under this cache's budget; null when none or stale.</summary>
-    public CalibrationOutcome? Find(LayoutKey key)
+    /// <summary>The outcome measured for exactly <paramref name="key"/> under <paramref name="budget"/>; null when none or stale.</summary>
+    public CalibrationOutcome? Find(LayoutKey key, CalibrationBudget budget)
     {
         foreach (var entry in Read())
             if (entry.Key == key && entry.Budget == budget) return entry.Outcome;
         return null;
     }
 
-    /// <summary>Keeps <paramref name="outcome"/> for <paramref name="key"/>, replacing the scene's older entry.</summary>
-    public void Store(LayoutKey key, CalibrationOutcome outcome)
+    /// <summary>Keeps <paramref name="outcome"/>, measured for <paramref name="key"/> under <paramref name="budget"/>, replacing the scene's older entry.</summary>
+    public void Store(LayoutKey key, CalibrationBudget budget, CalibrationOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         if (!outcome.Succeeded) throw new ArgumentException("A failed calibration is not cached.", nameof(outcome));
@@ -81,7 +79,10 @@ public sealed class LayoutCache(string path, CalibrationBudget budget) : ILayout
         var outcome = new CalibrationOutcome(new WorkerLayout(e.GetProperty(Workers).GetInt32(), e.GetProperty(Copies).GetInt32()),
             e.GetProperty(Speedup).GetSingle(), e.GetProperty(AgentsPerCopy).GetInt32(), trials, capped,
             e.TryGetProperty(Uncapped, out var uncapped) ? uncapped.GetSingle() : 0f, e.GetProperty(CopiesLeak).GetBoolean(),
-            DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(At).GetInt64()));
+            DateTimeOffset.FromUnixTimeSeconds(e.GetProperty(At).GetInt64()))
+        {
+            NextWorkers = e.TryGetProperty(NextWorkers, out var next) ? next.GetInt32() : null,
+        };
         return new Entry(key, stored, outcome);
     }
 
@@ -120,6 +121,7 @@ public sealed class LayoutCache(string path, CalibrationBudget budget) : ILayout
             json.WriteNumber(CappedAt, capped);
             json.WriteNumber(Uncapped, outcome.UncappedSpeedup);
         }
+        if (outcome.NextWorkers is { } nextWorkers) json.WriteNumber(NextWorkers, nextWorkers);
         json.WriteBoolean(CopiesLeak, outcome.CopiesLeak);
         json.WriteNumber(At, outcome.CalibratedAt.ToUnixTimeSeconds());
         json.WriteStartObject(Budget);

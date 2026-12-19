@@ -5,6 +5,7 @@ extends RLInspectorSection
 ## means. Auto is measured by the first run and remembered per machine; a Fixed number is shown as set.
 
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
+const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 
 const TITLE := "Layout"
@@ -57,7 +58,8 @@ func lines_of(node: Object) -> Array[InfoBox.Line]:
 	var workers_fixed: bool = node.get(Properties.WORKERS) == LayoutChoice.FIXED
 	var copies_fixed: bool = node.get(Properties.COPIES_PER_WORKER) == LayoutChoice.FIXED
 	if not (workers_fixed and copies_fixed):
-		lines.append(InfoBox.Line.of(AUTO_LAYOUT, InfoBox.Tone.DIM))
+		var measured := LayoutCache.find(_scene_of(node))
+		lines.append(InfoBox.Line.of(AUTO_LAYOUT if measured == null else measured.measured_text(), InfoBox.Tone.DIM))
 	var sync: Object = node.get(Properties.SYNC)
 	if sync == null:
 		lines.append(InfoBox.Line.of(EMPTY_SYNC, InfoBox.Tone.DIM))
@@ -68,10 +70,20 @@ func lines_of(node: Object) -> Array[InfoBox.Line]:
 	return lines
 
 
+## The scene file of the edited scene the node is in; empty for a node outside one.
+func _scene_of(node: Object) -> String:
+	var tree := (node as Node).get_tree() if node is Node and (node as Node).is_inside_tree() else null
+	return tree.edited_scene_root.scene_file_path if tree != null and tree.edited_scene_root != null else ""
+
+
 func _layout_text(node: Object) -> String:
-	return "%s workers × %s copies." % [
-		_amount(node, Properties.WORKERS, Properties.WORKER_COUNT),
-		_amount(node, Properties.COPIES_PER_WORKER, Properties.COPY_COUNT)]
+	var measured := LayoutCache.find(_scene_of(node))
+	var workers := _amount(node, Properties.WORKERS, Properties.WORKER_COUNT)
+	var copies := _amount(node, Properties.COPIES_PER_WORKER, Properties.COPY_COUNT)
+	if measured != null:
+		workers = str(measured.workers) if node.get(Properties.WORKERS) != LayoutChoice.FIXED else workers
+		copies = str(measured.copies) if node.get(Properties.COPIES_PER_WORKER) != LayoutChoice.FIXED else copies
+	return "%s workers × %s copies." % [workers, copies]
 
 
 func _amount(node: Object, choice: StringName, count: StringName) -> String:

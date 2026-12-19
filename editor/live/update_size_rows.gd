@@ -10,6 +10,8 @@ const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 const STEPS_PER_UPDATE := "Steps per update"
 const USED_PER_UPDATE := "Used per update"
 const STEPS_PER_AGENT := "Steps per agent"
+## The rows in the order the Algorithm block shows them, right under its algorithm row.
+const ORDER: Array[String] = [STEPS_PER_UPDATE, USED_PER_UPDATE, STEPS_PER_AGENT]
 const FLOOR_NOTE := "%d agents × floor %d = %s steps per update, more than Steps per update (%s). Raise Steps per update to make this your own number, or use fewer copies."
 
 const MODE_WORDS := {

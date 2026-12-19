@@ -6,6 +6,7 @@ extends RLSubmenuLauncherEntry
 ## next launch only (WorkersChoice); the node keeps its own setting.
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
+const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 
@@ -45,8 +46,9 @@ func disabled_reason(context: RLEditorContext) -> String:
 
 func choices(context: RLEditorContext) -> Array[RLSubmenuLauncherEntry.Choice]:
 	var choice: RefCounted = WorkersChoice.of(context)
+	var measured := LayoutCache.find(context.scene_to_train())
 	var items: Array[RLSubmenuLauncherEntry.Choice] = [
-		RLSubmenuLauncherEntry.Choice.radio("Auto", choice.mode == WorkersChoice.Mode.AUTO),
+		RLSubmenuLauncherEntry.Choice.radio("Auto", choice.mode == WorkersChoice.Mode.AUTO, "" if measured == null else measured.menu_text()),
 		RLSubmenuLauncherEntry.Choice.radio("One process", choice.mode == WorkersChoice.Mode.ONE_PROCESS, ONE_PROCESS_DETAIL),
 	]
 	for count in counts():

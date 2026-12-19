@@ -53,6 +53,11 @@ static func rate(value: float) -> String:
 	return ChartMath.steps_label(value)
 
 
+## "16", the copies a worker runs; a dash when the run did not say.
+static func copies(worker: RLRunWorkers.Worker) -> String:
+	return str(worker.copies) if worker.copies > 0 else NONE
+
+
 ## "v46", or a dash while the worker has none.
 static func policy(worker: RLRunWorkers.Worker) -> String:
 	return NONE if WITHOUT_POLICY.has(worker.phase) else "v%d" % worker.version
@@ -137,6 +142,8 @@ static func calibrated(at_unix: int, now_unix: float) -> String:
 static func round_line(workers: RLRunWorkers) -> String:
 	if workers.updating:
 		var text := "Updating to v%d" % (workers.version + 1)
+		if workers.update_seconds != null:
+			text += SEPARATOR + RunText.duration(float(workers.update_seconds))
 		return text + (SEPARATOR + "preview paused" if workers.preview_paused else "")
 	if workers.sync == RLRunWorkers.Sync.STREAMED:
 		var text := "Learner at v%d." % workers.version
@@ -191,6 +198,24 @@ static func notes(workers: RLRunWorkers) -> PackedStringArray:
 	return lines
 
 
+## What the copy check found, in a sentence; empty when it did not run. Its reason follows when there is one.
+static func isolation(workers: RLRunWorkers) -> String:
+	return isolation_words(workers.isolation, workers.isolation_reason)
+
+
+## The same from a verdict and its reason (the Inspector reads them from the layout cache).
+static func isolation_words(verdict: RLRunWorkers.Isolation, reason: String) -> String:
+	var because := (": " + reason) if not reason.is_empty() else ""
+	match verdict:
+		RLRunWorkers.Isolation.ISOLATED:
+			return "Copies checked: they do not affect each other."
+		RLRunWorkers.Isolation.LEAKS:
+			return "Copies affect each other%s. Fewer copies per worker avoids it." % because
+		RLRunWorkers.Isolation.INCONCLUSIVE:
+			return "The copy check could not decide%s. The copies are trusted; a game that draws random numbers during play does this." % because
+	return ""
+
+
 static func not_reproducible(workers: RLRunWorkers) -> String:
 	if workers.reproducible:
 		return ""
@@ -204,7 +229,7 @@ static func gave_up_line(worker: RLRunWorkers.Worker) -> String:
 
 static func gave_up_detail(workers: RLRunWorkers) -> String:
 	var left := running_count(workers)
-	var output := "Its last output is in the Output panel under \"worker %d\"." % gave_up(workers)[0].id
+	var output := "Its last output is in the Output panel under \"worker %d\"; Show Output opens it." % gave_up(workers)[0].id
 	return output + (" Training goes on with %d workers." % left if left > 0 else " Every worker gave up, so training stopped.")
 
 

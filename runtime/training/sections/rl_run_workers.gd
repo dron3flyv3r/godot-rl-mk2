@@ -43,6 +43,7 @@ class Keys:
 	const ISOLATION := "isolation"
 	const ISOLATION_REASON := "isolation_reason"
 	const FAILURE := "failure"
+	const UPDATE_SECONDS := "update_seconds"
 
 
 ## Where the layout came from: by hand, calibrated, or one number by hand and the other calibrated. Mirrors
@@ -59,6 +60,7 @@ enum Phase { STARTING, COLLECTING, WAITING, STREAMING, EVALUATING, RESTARTING, G
 ## One worker's row.
 class Worker:
 	var id := 0
+	var copies := 0
 	var phase := Phase.STARTING
 	var steps_per_second := 0.0
 	var version := 0
@@ -98,6 +100,8 @@ var fragments_in := 0
 var fragments_expected := 0
 var version := 0
 var updating := false
+## While an update runs: seconds it has taken so far; null otherwise.
+var update_seconds: Variant = null
 var preview_paused := false
 var dropped := 0
 var reproducible := true
@@ -136,6 +140,7 @@ func read(data: Dictionary) -> void:
 	fragments_expected = int(data.get(Keys.FRAGMENTS_EXPECTED, 0))
 	version = int(data.get(Keys.VERSION, 0))
 	updating = bool(data.get(Keys.UPDATING, false))
+	update_seconds = number_or_null(data.get(Keys.UPDATE_SECONDS))
 	preview_paused = bool(data.get(Keys.PREVIEW_PAUSED, false))
 	dropped = int(data.get(Keys.DROPPED, 0))
 	reproducible = bool(data.get(Keys.REPRODUCIBLE, true))
@@ -155,6 +160,7 @@ func has_workers() -> bool:
 func _worker(data: Dictionary) -> Worker:
 	var worker := Worker.new()
 	worker.id = int(data.get(Keys.ID, 0))
+	worker.copies = int(data.get(Keys.COPIES, 0))
 	worker.phase = Phase.get(text_of(data, Keys.PHASE, "starting").to_upper(), Phase.STARTING)
 	worker.steps_per_second = float(data.get(Keys.STEPS_PER_SECOND, 0.0))
 	worker.version = int(data.get(Keys.VERSION, 0))

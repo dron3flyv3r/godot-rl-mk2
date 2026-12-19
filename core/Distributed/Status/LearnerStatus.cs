@@ -34,6 +34,8 @@ public sealed class LearnerStatus
     public int FragmentsExpected { get; set; }
     public int Version { get; set; }
     public bool Updating { get; set; }
+    /// <summary>While an update runs: how long it has taken so far; null otherwise.</summary>
+    public double? UpdateSeconds { get; set; }
     public bool PreviewPaused { get; set; }
     public long DroppedFragments { get; set; }
     public bool Reproducible { get; set; } = true;

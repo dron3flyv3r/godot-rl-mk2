@@ -55,11 +55,12 @@ func row_count() -> int:
 	return _rows.size()
 
 
-## Puts the rows named in `captions` first, in that order; captions without a row are skipped and other rows follow.
-func arrange(captions: Array) -> void:
+## Puts the rows of `order` first, in that order; a row without a value is skipped and other rows follow. `order` holds
+## the caller's own typed row keys (an enum) and `captions` maps each key to the caption its row was given.
+func arrange(order: Array, captions: Dictionary) -> void:
 	var index := 0
-	for caption in captions:
-		var row: Array = _rows.get(caption, [])
+	for key: Variant in order:
+		var row: Array = _rows.get(captions.get(key, ""), [])
 		if row.is_empty():
 			continue
 		move_child(row[0], index)

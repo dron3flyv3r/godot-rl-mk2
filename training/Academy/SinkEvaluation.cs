@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using GodotRL.Actions;
 using GodotRL.Bridge;
 using GodotRL.Data;
@@ -40,6 +41,8 @@ internal sealed class SinkEvaluation
     int _capacity;
     EvaluationTally? _tally;
     PolicyDecider? _decider;
+    EvaluationCap _cap;
+    long _startedAt;
 
     public SinkEvaluation(TrainingSession session, IUpdateRoute route, EvaluationRequests requests, ObservationSpec observation, ActionLayout layout)
     {
@@ -60,6 +63,16 @@ internal sealed class SinkEvaluation
     /// <summary>Where an agent's episode began: under training, under an evaluation, or across the start or end of one.</summary>
     public enum Origin : byte { Training, Evaluation, Mixed }
 
+    /// <summary>
+    /// Whether this decision is played by the evaluation: one that has run out its time cap ends first (open episodes
+    /// truncated and reported), then an evaluation that is active, or one that can begin now, plays.
+    /// </summary>
+    public bool Plays()
+    {
+        if (_tally is not null && _cap.HasTimeCap && Stopwatch.GetElapsedTime(_startedAt).TotalSeconds >= _cap.MaxSeconds) EndAtTimeCap();
+        return IsActive || TryBegin();
+    }
+
     /// <summary>Begins the oldest evaluation of this session's behavior whose weights are loaded; false when none is ready.</summary>
     public bool TryBegin()
     {
@@ -76,6 +89,8 @@ internal sealed class SinkEvaluation
             return false;
         }
         _tally = tally;
+        _cap = tally.Request.Cap;
+        _startedAt = Stopwatch.GetTimestamp();
         return true;
     }
 
@@ -83,10 +98,17 @@ internal sealed class SinkEvaluation
     /// A step closed: true when it was one the evaluation decided (it never reaches the trainer), false when it is a
     /// training step, which the sink handles as ever.
     /// </summary>
-    public bool TakesClosedStep(int agent, StepOutcome outcome)
+    public bool TakesClosedStep(int agent, float reward, StepOutcome outcome)
     {
         if (agent >= _agents.Count || _agents[agent].Step != EvaluationStep.Open) return false;
-        Set(agent, _agents[agent] with { Step = outcome == StepOutcome.Continued ? EvaluationStep.Continues : EvaluationStep.None });
+        var state = _agents[agent] with { Reward = _agents[agent].Reward + reward };
+        if (outcome == StepOutcome.Continued && state.Origin == Origin.Evaluation && _tally is { } tally && _cap.HasStepCap && state.Steps >= _cap.MaxEpisodeSteps)
+        {
+            Set(agent, new AgentState(Origin.Mixed, EvaluationStep.Continues));
+            if (tally.AddTruncated(state.Reward, state.Steps)) Finish(tally);
+            return true;
+        }
+        Set(agent, state with { Step = outcome == StepOutcome.Continued ? EvaluationStep.Continues : EvaluationStep.None });
         return true;
     }
 
@@ -122,7 +144,7 @@ internal sealed class SinkEvaluation
                 EvaluationStep.Interrupted => Origin.Mixed,
                 _ => Origin.Evaluation,
             };
-            Set(agent, new AgentState(origin, EvaluationStep.Open));
+            Set(agent, new AgentState(origin, EvaluationStep.Open, continues ? state.Steps + 1 : 1, continues ? state.Reward : 0f));
             table.At(Std.Columns.Agent, row) = agent;
             rows.Observation(row).CopyTo(table.Row(Std.Columns.Observation, row));
             if (_masked) rows.Mask(row).CopyTo(table.Row(Std.Columns.Mask, row));
@@ -152,6 +174,20 @@ internal sealed class SinkEvaluation
         if (agent < _agents.Count) _agents[agent] = default;
     }
 
+    /// <summary>The time cap ran out: every episode the evaluation left open is ended as truncated, then the tally is reported.</summary>
+    void EndAtTimeCap()
+    {
+        var tally = _tally!;
+        for (int agent = 0; agent < _agents.Count && !tally.IsDone; agent++)
+        {
+            var state = _agents[agent];
+            if (state.Origin != Origin.Evaluation || state.Step == EvaluationStep.None || state.Steps == 0) continue;
+            tally.AddTruncated(state.Reward, state.Steps);
+            _agents[agent] = state with { Origin = Origin.Mixed };
+        }
+        Finish(tally);
+    }
+
     void Finish(EvaluationTally tally)
     {
         _requests.Finish(tally);
@@ -178,5 +214,6 @@ internal sealed class SinkEvaluation
         Interrupted,
     }
 
-    readonly record struct AgentState(Origin Origin, EvaluationStep Step);
+    /// <summary>An agent's evaluation episode so far: its origin, the step it is in, and the decisions and reward it has had.</summary>
+    readonly record struct AgentState(Origin Origin, EvaluationStep Step, int Steps = 0, float Reward = 0f);
 }

@@ -3,6 +3,9 @@ class_name RLEditorInterfacePort
 extends RLEditorPort
 ## The Godot editor (EditorInterface) as RLEditorPort: the one place the views' questions meet the editor's own methods.
 
+## The title of the editor's Output dock.
+const OUTPUT_DOCK := "Output"
+
 var _inspector: EditorInspector
 var _filesystem: EditorFileSystem
 
@@ -67,6 +70,18 @@ func show_in_filesystem(path: String) -> bool:
 	if dock == null:
 		return false
 	dock.navigate_to_path(path)
+	return true
+
+
+func has_output_panel() -> bool:
+	return EditorInterface.get_dock_by_name(OUTPUT_DOCK) != null
+
+
+func show_output() -> bool:
+	var dock := EditorInterface.get_dock_by_name(OUTPUT_DOCK)
+	if dock == null:
+		return false
+	dock.make_visible()
 	return true
 
 

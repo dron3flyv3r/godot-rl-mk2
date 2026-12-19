@@ -107,7 +107,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"debug.duplicate_message": "Give each RLDebugMessage its own id.",
 	&"debug.unknown_message": "Build the C# project and restart the game, so the game and the editor run the same plugin.",
 	&"device.missing_op": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
-	&"evaluation.bad_value": "Set Every and Episodes on the RLEvaluation node to 1 or more.",
+	&"evaluation.bad_value": "Set Every and Episodes on the RLEvaluation node to 1 or more, and the cap to 0 or more.",
 	&"evaluation.export_failed": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"export.archive_failed": "Check that the target folder exists and can be written, then export again.",
 	&"export.bad_fragment_weights": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",

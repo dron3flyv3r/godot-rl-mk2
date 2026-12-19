@@ -33,6 +33,6 @@ internal sealed class SessionEvaluation
         }
         var handle = setup.Handle ?? throw new InvalidOperationException(
             $"{route.GetType().Name} gives no handle for '{session.Behavior}', so its evaluation cannot be asked for; a route that trains must answer HandleOf once a session is open.");
-        _slot.Fill(new EvaluationOnWorkers(route.Messages, handle, result => session.OnEvaluated(result)));
+        _slot.Fill(new EvaluationOnWorkers(route.Messages, handle, result => session.OnEvaluated(result), _plan.Cap));
     }
 }

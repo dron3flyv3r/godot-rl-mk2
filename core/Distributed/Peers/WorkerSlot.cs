@@ -34,5 +34,5 @@ internal sealed class WorkerSlot
     public int Version { get; set; }
 
     public bool IsGone => Phase is WorkerPhase.GaveUp or WorkerPhase.Stopped;
-    public WorkerState State => new(Id, Phase, StepsPerSecond, Version, Restarts, MaxRestarts);
+    public WorkerState State => new(Id, Phase, StepsPerSecond, Version, Restarts, MaxRestarts, Args.Copies);
 }

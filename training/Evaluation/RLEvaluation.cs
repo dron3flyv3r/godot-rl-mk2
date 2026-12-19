@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using GodotRL.Diagnostics;
+using GodotRL.Distributed.Evaluation;
 
 namespace GodotRL;
 
@@ -12,13 +13,16 @@ namespace GodotRL;
 /// <para>The episodes are played where the scene runs: in one process by its own agents, and with <c>RLMultiProcess</c>
 /// split over the workers by worker id, at the version boundary, which delays that round. Agents are not reset when an
 /// evaluation begins: only episodes that start under it are counted. The learner's preview never plays them.</para>
+/// <para>Evaluation waits for its episodes to end, so a scene whose agents can play forever stalls it. <see cref="MaxEpisodeSteps"/>
+/// and <see cref="TimeLimit"/> bound it: what a cap ends counts as a truncated episode, with the reward it had, and the
+/// training log says once that a cap was hit.</para>
 /// </summary>
 [GlobalClass]
 public partial class RLEvaluation : RLAcademyModule
 {
     public static readonly DiagnosticCode BadValue = new("evaluation.bad_value", Severity.Error,
-        "An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1).",
-        "Set Every and Episodes on the RLEvaluation node to 1 or more.");
+        "An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1, or a negative cap).",
+        "Set Every and Episodes on the RLEvaluation node to 1 or more, and the cap to 0 or more.");
 
     /// <summary>Updates between two evaluations.</summary>
     [Export(PropertyHint.Range, "1,1000,1,or_greater,suffix:updates")]
@@ -28,14 +32,30 @@ public partial class RLEvaluation : RLAcademyModule
     [Export(PropertyHint.Range, "1,1000,1,or_greater,suffix:episodes")]
     public int Episodes { get; set; } = 10;
 
+    /// <summary>
+    /// Decisions after which an evaluation episode that has not ended is ended as truncated and counted with the reward it
+    /// has earned so far. 0: no cap. Set it when an agent can play forever (a policy that stands still), so evaluation
+    /// cannot wait for an episode that never ends.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,1000000,1,or_greater,suffix:steps")]
+    public int MaxEpisodeSteps { get; set; }
+
+    /// <summary>
+    /// Wall-clock seconds one process may spend on its share of an evaluation. When they have passed, the episodes it left
+    /// open are ended as truncated and counted as far as they got, and what it played is reported. 0: no limit.
+    /// It is checked at the process's decisions, so a scene that is paused plays on once it runs again.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,3600,1,or_greater,suffix:s")]
+    public float TimeLimit { get; set; }
+
     protected internal override void ConfigureRun(RunSetup setup)
     {
-        if (Every < 1 || Episodes < 1)
+        if (Every < 1 || Episodes < 1 || MaxEpisodeSteps < 0 || TimeLimit < 0f)
         {
             setup.Diagnostics.Error(BadValue, Name,
-                string.Create(CultureInfo.InvariantCulture, $"{Name} evaluates every {Every} updates with {Episodes} episodes; set both to 1 or more."));
+                string.Create(CultureInfo.InvariantCulture, $"{Name} evaluates every {Every} updates with {Episodes} episodes, cap {MaxEpisodeSteps} steps and {TimeLimit} s; set the first two to 1 or more and the cap to 0 or more."));
             return;
         }
-        setup.Evaluation = new EvaluationPlan(Every, Episodes);
+        setup.Evaluation = new EvaluationPlan(Every, Episodes) { Cap = new EvaluationCap(MaxEpisodeSteps, TimeLimit) };
     }
 }

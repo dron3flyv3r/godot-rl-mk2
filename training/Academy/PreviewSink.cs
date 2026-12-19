@@ -103,7 +103,7 @@ internal sealed class PreviewSink : IAgentSink
         _exportedVersion = trainer.UpdateCount;
         try
         {
-            _decider = new PolicyDecider(Inference.Policy.From(trainer.Export(ModelLevel.Final), new DiagnosticList()));
+            _decider = PolicyDecider.Frozen(trainer);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

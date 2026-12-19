@@ -1,4 +1,5 @@
 using System;
+using GodotRL.Distributed.Evaluation;
 using GodotRL.Training;
 
 namespace GodotRL;
@@ -24,6 +25,8 @@ public sealed record EvaluationPlan
     public int Every { get; }
     /// <summary>Episodes per evaluation, over every process that plays them (<see cref="SessionOptions.EvaluationEpisodes"/>).</summary>
     public int Episodes { get; }
+    /// <summary>What bounds each process's share of an evaluation (<see cref="EvaluationCap"/>); none by default.</summary>
+    public EvaluationCap Cap { get; init; }
     /// <summary>
     /// Makes the runner of one session once it is built and opened on its route; null: the episodes are played where
     /// the scene runs, through the route's module channels.

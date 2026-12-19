@@ -22,15 +22,17 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
     readonly ModuleRouter _router;
     readonly BehaviorHandle _behavior;
     readonly Action<EvaluationResult> _completed;
+    readonly EvaluationCap _cap;
     readonly SortedDictionary<int, PendingEvaluation> _pending = new();
     readonly WireBuffer _buffer = new();
     readonly IDisposable _subscription;
 
     /// <summary>
     /// <paramref name="behavior"/> is the session's handle in this run (<c>IUpdateRoute.HandleOf</c>);
-    /// <paramref name="completed"/> gets each merged result (<c>TrainingSession.OnEvaluated</c>).
+    /// <paramref name="completed"/> gets each merged result (<c>TrainingSession.OnEvaluated</c>);
+    /// <paramref name="cap"/> (null: none) goes to every player with its request.
     /// </summary>
-    public EvaluationOnWorkers(ModuleRouter router, BehaviorHandle behavior, Action<EvaluationResult> completed)
+    public EvaluationOnWorkers(ModuleRouter router, BehaviorHandle behavior, Action<EvaluationResult> completed, EvaluationCap? cap = null)
     {
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(completed);
@@ -39,6 +41,7 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
         _router = router;
         _behavior = behavior;
         _completed = completed;
+        _cap = cap ?? EvaluationCap.None;
         _subscription = router.On(EvaluationChannels.Reports, OnReport);
     }
 
@@ -57,7 +60,7 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
             if (share == 0) continue;
             evaluation.Ask(players[i]);
             _buffer.Clear();
-            new EvaluationRequest(_behavior, snapshot.Version, share).Write(_buffer);
+            new EvaluationRequest(_behavior, snapshot.Version, share, _cap).Write(_buffer);
             _router.Send(EvaluationChannels.Requests, _buffer.Written, to: players[i]);
         }
         _pending[snapshot.Version] = evaluation;
@@ -144,17 +147,18 @@ public sealed class EvaluationOnWorkers : IEvaluationRunner, IDisposable
         /// <summary>The reports' sums added in worker-id order, then averaged; empty when nobody played.</summary>
         public EvaluationResult Merge()
         {
-            int episodes = 0;
+            int episodes = 0, truncated = 0;
             double rewards = 0, lengths = 0;
             foreach (var report in _byPlayer.Values)
             {
                 episodes += report!.Value.Episodes;
+                truncated += report.Value.Truncated;
                 rewards += report.Value.RewardSum;
                 lengths += report.Value.LengthSum;
             }
             return episodes == 0
                 ? new EvaluationResult(0, 0, 0, version)
-                : new EvaluationResult(episodes, (float)(rewards / episodes), (float)(lengths / episodes), version);
+                : new EvaluationResult(episodes, (float)(rewards / episodes), (float)(lengths / episodes), version, truncated);
         }
 
         static bool Contains(IReadOnlyList<int> ids, int id)

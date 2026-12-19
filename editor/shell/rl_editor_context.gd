@@ -193,6 +193,15 @@ func has_filesystem_dock() -> bool:
 	return editor.has_filesystem_dock()
 
 
+## Brings the editor's Output panel forward; false without one.
+func show_output() -> bool:
+	return editor.show_output()
+
+
+func has_output_panel() -> bool:
+	return editor.has_output_panel()
+
+
 func _set_editor(next: RLEditorPort) -> void:
 	if editor != null:
 		if editor.scan_finished.is_connected(_import_pending):

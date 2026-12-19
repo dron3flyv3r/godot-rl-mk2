@@ -55,6 +55,7 @@ public sealed class Learner : IDisposable
     readonly AdmissionGate _gate;
     readonly WorkerProcesses _processes;
     readonly TimeProvider _clock;
+    long _updateStartedAt;
     string? _failure;
     WorkerLayout? _resumedFrom;
     bool _started;
@@ -443,7 +444,9 @@ public sealed class Learner : IDisposable
             updating |= host.IsUpdating;
             dropped += host.Dropped;
         }
+        if (updating && !Status.Updating) _updateStartedAt = _clock.GetTimestamp();
         Status.Updating = updating;
+        Status.UpdateSeconds = updating ? _clock.GetElapsedTime(_updateStartedAt).TotalSeconds : null;
         Status.DroppedFragments = dropped;
         if (_hosts.Count == 0) return;
         var first = _hosts[0];

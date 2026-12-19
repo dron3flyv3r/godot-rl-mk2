@@ -7,11 +7,14 @@ extends RLInspectorSection
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
+const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 
 const TITLE := "Layout"
 const AUTO_LAYOUT := "Auto is measured by the first run (about 30 s) and remembered for this scene and machine."
 const EMPTY_SYNC := "Empty Sync: synchronous rollouts for on-policy algorithms (PPO, A2C), streamed steps for off-policy ones (SAC)."
 const LAGGED := "Policy lag 1: workers collect the next rollout while the learner updates."
+const RECALIBRATE := "Recalibrate"
+const RECALIBRATE_HINT := "Measure the layout again at the next training run, even when this machine has measured it before."
 const PAUSES := "Preview During Update is Pause: the window freezes while an update runs."
 
 
@@ -49,7 +52,32 @@ func handles(object: Object) -> bool:
 func parse_end(object: Object, sink: InspectorSink) -> void:
 	var box := InfoBox.new(TITLE)
 	box.set_lines(lines_of(object))
-	sink.add_control(box)
+	var column := VBoxContainer.new()
+	column.add_child(box)
+	if context != null and _is_measured(object):
+		column.add_child(_recalibrate_button())
+	sink.add_control(column)
+
+
+## A toggle on the editor's pick for the next launch (the one the Live page's Recalibrate sets).
+func _recalibrate_button() -> Button:
+	var choice := WorkersChoice.of(context)
+	var button := Button.new()
+	button.text = RECALIBRATE
+	button.toggle_mode = true
+	button.tooltip_text = RECALIBRATE_HINT
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.set_pressed_no_signal(choice.recalibrate)
+	button.toggled.connect(func(pressed: bool) -> void: choice.recalibrate = pressed)
+	var follow := func() -> void: button.set_pressed_no_signal(choice.recalibrate)
+	choice.changed.connect(follow)
+	button.tree_exited.connect(func() -> void: choice.changed.disconnect(follow))
+	return button
+
+
+## Whether a number of the layout is left to Auto, so a measurement decides it.
+func _is_measured(node: Object) -> bool:
+	return node.get(Properties.WORKERS) != LayoutChoice.FIXED or node.get(Properties.COPIES_PER_WORKER) != LayoutChoice.FIXED
 
 
 ## The block's lines for `node`, from its settings.

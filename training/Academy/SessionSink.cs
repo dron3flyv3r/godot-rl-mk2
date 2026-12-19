@@ -55,7 +55,7 @@ internal sealed class SessionSink : IAgentSink
 
     public void StepClosed(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> finalObservation)
     {
-        if (_evaluation?.TakesClosedStep(agent, outcome) == true) return;
+        if (_evaluation?.TakesClosedStep(agent, reward, outcome) == true) return;
         while (_continued.Count <= agent) _continued.Add(ContinuedStep.None);
         if (outcome == StepOutcome.Continued)
         {
@@ -91,7 +91,7 @@ internal sealed class SessionSink : IAgentSink
     public void Decide(DecisionRows rows)
     {
         if (_session.Trainer is not { } trainer || !_session.IsActive) return;
-        if (_evaluation is { } evaluation && (evaluation.IsActive || evaluation.TryBegin()))
+        if (_evaluation is { } evaluation && evaluation.Plays())
         {
             Evaluate(evaluation, rows);
             return;

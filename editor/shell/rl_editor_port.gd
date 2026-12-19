@@ -79,3 +79,12 @@ func has_filesystem_dock() -> bool:
 ## Shows `path` in the FileSystem dock; false without one.
 func show_in_filesystem(_path: String) -> bool:
 	return false
+
+
+func has_output_panel() -> bool:
+	return false
+
+
+## Brings the Output panel forward; false without one.
+func show_output() -> bool:
+	return false

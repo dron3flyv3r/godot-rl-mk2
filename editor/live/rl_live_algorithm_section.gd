@@ -8,7 +8,7 @@ const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const UpdateSizeRows := preload("res://addons/godot_rl/editor/live/update_size_rows.gd")
 
-const ALGORITHM := "Algorithm"
+const ALGORITHM: String = UpdateSizeRows.CAPTIONS[UpdateSizeRows.Row.ALGORITHM]
 
 var grid: ValueGrid
 ## Says why the update is bigger than Steps per update, while the step floor made it so.
@@ -47,7 +47,7 @@ func show_run(run: LiveRun) -> void:
 		grid.set_value(caption, description.algorithm_summary[caption])
 	var size: RLRunUpdateSize = run.section(RLRunUpdateSize)
 	UpdateSizeRows.show_in(grid, size)
-	grid.arrange([ALGORITHM] + UpdateSizeRows.ORDER)
+	grid.arrange(UpdateSizeRows.ORDER, UpdateSizeRows.CAPTIONS)
 	floor_note.visible = size.floor_raises_update()
 	if floor_note.visible:
 		floor_note.set_lines([InfoBox.Line.of(UpdateSizeRows.floor_note(size), InfoBox.Tone.DIM)])

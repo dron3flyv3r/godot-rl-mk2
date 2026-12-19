@@ -33,6 +33,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
         public const string Isolation = "isolation";
         public const string IsolationReason = "isolation_reason";
         public const string Failure = "failure";
+        public const string UpdateSeconds = "update_seconds";
     }
 
     public RunSectionKey Key => SectionKey;
@@ -63,6 +64,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
         json.WriteNumber(Keys.FragmentsExpected, status.FragmentsExpected);
         json.WriteNumber(Keys.Version, status.Version);
         json.WriteBoolean(Keys.Updating, status.Updating);
+        if (status.UpdateSeconds is { } updateSeconds) json.WriteNumber(Keys.UpdateSeconds, updateSeconds);
         json.WriteBoolean(Keys.PreviewPaused, status.PreviewPaused);
         json.WriteNumber(Keys.Dropped, status.DroppedFragments);
         json.WriteBoolean(Keys.Reproducible, status.Reproducible);
@@ -72,6 +74,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
         {
             json.WriteStartObject();
             json.WriteNumber(Keys.Id, worker.Id);
+            json.WriteNumber(Keys.Copies, worker.Copies);
             json.WriteString(Keys.Phase, RunFolder.IdOf(worker.Phase));
             json.WriteNumber(Keys.StepsPerSecond, worker.StepsPerSecond);
             json.WriteNumber(Keys.Version, worker.Version);

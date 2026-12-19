@@ -68,8 +68,10 @@ class Entry:
 
 	## "Measured today 14:02 · 4.1× one process."
 	func measured_text(now_unix := Time.get_unix_time_from_system()) -> String:
-		return "Measured %s%s%s one process." % [WorkerWords.calibrated(calibrated_at, now_unix), WorkerWords.SEPARATOR,
+		var text := "Measured %s%s%s one process." % [WorkerWords.calibrated(calibrated_at, now_unix), WorkerWords.SEPARATOR,
 				WorkerWords.speedup(speedup)]
+		var checked := WorkerWords.isolation_words(isolation, isolation_reason)
+		return text if checked.is_empty() else text + " " + checked
 
 
 ## The entry for `scene` (a res:// path) measured on this machine's core count, or null when there is none. One measured

@@ -14,6 +14,9 @@ You train the coin chase from [Getting started](01-getting-started.md) on more c
 with one extra node, `GameLoad`, that does some work every physics tick. It stands in for a real game's physics and
 scripts: the plain coin chase is so light that one process trains it in seconds and more cores cannot help.
 
+For a game whose weight is real physics, see the `crate_push_3d` sample in the GodotRL repository: a pusher shoves a crate
+onto a pad between 40 loose props, and its training scene runs on **Auto** workers with an evaluation and a stop reward.
+
 ```text
 HeavyCoinChase (the coin chase)   Training (RLAcademy)
 ├── Field, Coin, Player           ├── Arenas (RLArenaCopies)
@@ -330,3 +333,5 @@ output when the learner went away; a worker never trains alone.
 - [Troubleshooting](11-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
 - [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
 - [Watching training](08-watching-training.md): the rest of the **Live** page and the **Runs** page.
+- [Multiple processes](../research/07-multiple-processes.md) in the research guide: how a run is split, modules on
+  workers, your own sync strategy and worker launcher, and driving a learner and its workers from C#.

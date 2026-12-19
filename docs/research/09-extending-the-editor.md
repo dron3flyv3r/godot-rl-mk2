@@ -1,4 +1,4 @@
-# 8. Extending the editor
+# 9. Extending the editor
 
 In this chapter you add to the GodotRL editor screens. You show the plateau section of [chapter 5](05-training-loop.md)
 on the Live page, and you add a rule to the scene check that finds a mistake in a game. Each is one new file. You do
@@ -232,7 +232,7 @@ The tests are in `tests/godot/guide/research/editor_views/test_editor_views.gd`.
 
 ## Next
 
-- [9. Testing extensions](09-testing-extensions.md): prove an extension works, with headless view tests among them.
+- [10. Testing extensions](10-testing-extensions.md): prove an extension works, with headless view tests among them.
 - [5. The training loop](05-training-loop.md): where the section comes from.
 - [6. Curriculum and modules](06-curriculum-and-modules.md): the module that adds the callback to the run.
-- [7. Models and inference](07-models-and-inference.md): what a model card reads from a model.
+- [8. Models and inference](08-models-and-inference.md): what a model card reads from a model.

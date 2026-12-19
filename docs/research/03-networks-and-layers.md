@@ -238,7 +238,7 @@ LayerConformance.Check(LayerType.Of(new PreluSettings()), new PreluSettings(0.25
 <!-- /snippet -->
 
 Use `InputDomain.Grid` for a layer with a kink at zero (a ReLU), so no finite-difference step crosses it. Use
-`InputDomain.Positive` for a layer that takes a log or a square root. [Testing extensions](09-testing-extensions.md)
+`InputDomain.Positive` for a layer that takes a log or a square root. [Testing extensions](10-testing-extensions.md)
 lists every kit and its tolerances.
 
 ### 7. Train with it and export the model
@@ -280,7 +280,7 @@ var parameters := policy.parameters(observations, rows)
 ```
 <!-- /snippet -->
 
-[Models and inference](07-models-and-inference.md) shows the file format, the export check and the golden files that
+[Models and inference](08-models-and-inference.md) shows the file format, the export check and the golden files that
 compare the two runtimes. In the example's test the GDScript output matches the C# output to 1e-5 on eight observations, the trained slopes differ
 from their initial value, and the trained policy pulls the lit arm in at least 90 of 100 episodes.
 
@@ -382,7 +382,7 @@ HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, R
 - The same `.rlmodel` plays on the C# runtime and on the GDScript runtime with the same numbers.
 - A layer with no GDScript kernel still plays in C#. In GDScript the model file loads, but `model.shared_policy(problems)`
   returns `null` and fills `problems` with `inference.no_kernel`, naming the node it cannot run
-  ([Models and inference](07-models-and-inference.md#3-play-a-model-in-gdscript) shows the call).
+  ([Models and inference](08-models-and-inference.md#3-play-a-model-in-gdscript) shows the call).
 
 Planned, and not covered here: layers that are written as ops and lowered on export, variable-size observation shapes,
 and a visual network builder.

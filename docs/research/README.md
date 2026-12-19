@@ -1,7 +1,7 @@
 # GodotRL for researchers
 
 These chapters are for you if you extend GodotRL or drive training from code: a new algorithm, layer, value kind,
-training callback, Academy module or editor view, or a training run written in plain C#. They assume you know C# and
+training callback, Academy module, sync strategy, worker launcher or editor view, or a training run written in plain C#. They assume you know C# and
 reinforcement learning. For the editor workflow, read the [game developer guide](../gamedev/README.md) first; its first
 chapter is the game the examples here build on.
 
@@ -14,6 +14,8 @@ each kind of extension. Then read the chapter for what you want to add, and fini
 4. [Observations and values](04-observations-and-values.md): value kinds, field schemas and C# sensors.
 5. [Training loop](05-training-loop.md): sessions, trainers, callbacks, run sections and headless training.
 6. [Curriculum and modules](06-curriculum-and-modules.md): Academy modules, lesson plans and curriculum controllers of your own.
-7. [Models and inference](07-models-and-inference.md): the model file, C# and GDScript inference, and golden checks between them.
-8. [Extending the editor](08-extending-the-editor.md): every view base, a Live page section and a scene-check rule.
-9. [Testing extensions](09-testing-extensions.md): conformance kits, real-path and allocation tests, staleness.
+7. [Multiple processes](07-multiple-processes.md): learner and workers, module placement, synced values, module channels,
+   sync strategies, worker launchers, calibration, and a run in plain C#.
+8. [Models and inference](08-models-and-inference.md): the model file, C# and GDScript inference, and golden checks between them.
+9. [Extending the editor](09-extending-the-editor.md): every view base, a Live page section and a scene-check rule.
+10. [Testing extensions](10-testing-extensions.md): conformance kits, real-path and allocation tests, staleness.

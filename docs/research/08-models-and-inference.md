@@ -1,4 +1,4 @@
-# 7. Models and inference
+# 8. Models and inference
 
 In this chapter you read a trained model from code, play it without any training, and check that the two inference
 runtimes, C# and GDScript, give the same answers. A **model** is a trained policy saved as a file that agents can
@@ -209,7 +209,7 @@ The repository's own goldens are in `tests/fixtures/goldens/`. `GoldenTests` reg
 file is stale (`GODOTRL_UPDATE_GOLDEN=1` rewrites them). `tests/godot/inference/test_goldens.gd` replays every file
 on the GDScript runtime. To check a new op or layer, add a golden that uses it and replay it the same way. A layer of your
 own needs a GDScript kernel first ([Networks and layers](03-networks-and-layers.md#5-write-the-gdscript-kernel)), and
-[Testing extensions](09-testing-extensions.md) shows the other checks.
+[Testing extensions](10-testing-extensions.md) shows the other checks.
 
 ## What you see
 
@@ -227,6 +227,6 @@ that disagrees is reported.
 
 ## Next
 
-- [8. Extending the editor](08-extending-the-editor.md): add a card to a model on the Models page.
+- [9. Extending the editor](09-extending-the-editor.md): add a card to a model on the Models page.
 - [5. The training loop](05-training-loop.md): the run that wrote the model.
 - [6. Curriculum and modules](06-curriculum-and-modules.md): the lesson a model was trained in is in its metadata.

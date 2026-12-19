@@ -17,6 +17,16 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
         _ => RunStatus.Failed,
     };
 
+    /// <summary>
+    /// True when the run failed around a sound trainer (every worker of a learner was given up, say): its model and a
+    /// checkpoint are written as for a run that ended well, so the training done so far is kept. Every run that does not
+    /// fail writes them anyway.
+    /// </summary>
+    public bool TrainerIntact { get; init; }
+
+    /// <summary>Whether the session writes its model and a checkpoint when it ends this way.</summary>
+    public bool KeepsTraining => Status != RunStatus.Failed || TrainerIntact;
+
     /// <summary>"stopped by StopAtGoal: reached reward 0.95 (target 0.9)".</summary>
     public string Describe()
     {

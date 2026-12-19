@@ -180,9 +180,9 @@ From a terminal the command of [Training](06-training.md#5-start-check-and-stop-
 the node is in the scene. The workers start themselves.
 
 While a run goes, the chip next to the **Train** menu names the workers. It shows the trial while the layout is measured
-("Calibrating · coin_chaser 4 / 15"), then the speed and the workers:
+("Calibrating · coin_chaser · 4 / 15"), then the speed and the workers:
 
-![The run bar chip while training with workers: 9.5k sps, 6 percent, 27 workers](images/09-run-bar-chip.png)
+![The run bar chip while training with workers: 6.1k sps, 5 percent, 16 workers](images/09-run-bar-chip.png)
 
 It reads "5/6 workers" while one of six is out of the run.
 
@@ -308,7 +308,8 @@ Worker 4 gave up after 3 restarts
 Its last output is in the Output panel under "worker 4"; Show Output opens it. Training goes on with 15 workers.
 ```
 
-When every worker has given up, training stops and writes the model and a checkpoint.
+When every worker has given up, the run stops and is marked as failed, but it still writes the model and a checkpoint
+with what it learned so far.
 
 A worker prints its lines through the learner, with the prefix `worker 4:`. In the editor they are in the **Output**
 panel, and **Show Output** opens it. In a terminal they are in the same terminal. Read them for the error: a worker is the

@@ -428,12 +428,12 @@ public sealed class Learner : IDisposable
         _failure = $"every worker was given up (the last: {message})";
     }
 
-    /// <summary>Every behavior's session fails; each wrote its model after its last update.</summary>
+    /// <summary>Every behavior's session fails; its trainer is not at fault, so each still writes its model and a checkpoint.</summary>
     void FailRun(string failure)
     {
         _failure = null;
         foreach (var host in _hosts)
-            if (host.Session.IsActive) host.Session.Finish(new FinishReason(FinishKind.Failed, failure, ByType: nameof(Learner)));
+            if (host.Session.IsActive) host.Session.Finish(new FinishReason(FinishKind.Failed, failure, ByType: nameof(Learner)) { TrainerIntact = true });
     }
 
     void Launch(WorkerSlot slot)

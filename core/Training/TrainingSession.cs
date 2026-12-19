@@ -349,7 +349,7 @@ public sealed class TrainingSession : IDisposable
         bool wasRunning = State == SessionState.Running;
         Options.Evaluation?.Cancel();
         StopListening();
-        if (wasRunning && reason.Status != RunStatus.Failed && Options.Folder is { } folder && _run is { } run)
+        if (wasRunning && reason.KeepsTraining && Options.Folder is { } folder && _run is { } run)
         {
             WriteModel(folder, RunFolder.Model);
             WriteCheckpoint(run.Trainer.UpdateCount);

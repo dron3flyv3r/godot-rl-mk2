@@ -41,7 +41,7 @@ public sealed class SyncedCurriculum
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(own);
-        if (!ModulePlacement.Training.RunsIn(role))
+        if (!role.Trains())
         {
             var follower = Follower(synced, key, setup);
             return new SyncedCurriculum(synced, key, follower, follower, decides: false);

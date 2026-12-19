@@ -38,7 +38,8 @@ public sealed class CalibrateRoute(TrialWorker worker) : IUpdateRoute, IProcessE
     /// <summary>The code this process exits with once the trial is over (<see cref="WorkerExitCode"/>); null while it goes on.</summary>
     public int? ExitCode => worker.ExitCode;
 
-    public IUpdateRunner CreateUpdateRunner() => new InlineUpdateRunner();
+    /// <summary>A trial never updates: its sessions never start an update here.</summary>
+    public IUpdateRunner CreateUpdateRunner() => new RemoteUpdateRunner();
 
     public void Open(TrainingSession session) => _sessions.Add(session);
 

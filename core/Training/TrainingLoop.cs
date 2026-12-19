@@ -20,6 +20,9 @@ namespace GodotRL.Training;
 /// <c>Reward</c> and <c>Outcome</c>, its <c>FinalObservation</c> when it ended, <c>Start</c> (1 on an episode's first
 /// decision), <c>Mask</c> (the env's <see cref="IVectorEnv.WriteMasks"/>); the decider writes <c>Action</c> rows in
 /// agent units, which go to the env as they are. Allocation-free after the first step.</para>
+/// <para>After each step the session polls and updates when its trainer is ready, where its route lets it: a session
+/// whose updates run in another process (a worker's, with its route's <see cref="RemoteUpdateRunner"/>) never updates
+/// here, however large the worker's share; its route ships the steps instead.</para>
 /// </summary>
 public sealed class TrainingLoop
 {

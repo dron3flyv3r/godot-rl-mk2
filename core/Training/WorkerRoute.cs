@@ -37,8 +37,8 @@ public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
     /// <summary>Set once the run is over for this worker (<see cref="WorkerExitCode"/>).</summary>
     public int? ExitCode => Client.ExitCode;
 
-    /// <summary>A worker never updates; its sessions' runner is never started.</summary>
-    public IUpdateRunner CreateUpdateRunner() => new InlineUpdateRunner();
+    /// <summary>A worker never updates: its learner does, so its sessions never start an update here, on any path.</summary>
+    public IUpdateRunner CreateUpdateRunner() => new RemoteUpdateRunner();
 
     public void Open(TrainingSession session)
     {

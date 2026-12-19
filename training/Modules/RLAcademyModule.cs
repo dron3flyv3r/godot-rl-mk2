@@ -21,9 +21,13 @@ public abstract partial class RLAcademyModule : Node
     public Godot.Collections.Array<Resource> Behaviors { get; set; } = new();
 
     /// <summary>
-    /// Where this module runs in a multi-process run (<see cref="ModulePlacements.RunsIn"/>): only where training happens
-    /// (the default), where the scene runs, or everywhere. A module that is not placed in a process is neither configured
-    /// nor asked for components there. May depend on the module's settings.
+    /// Where this module runs in a multi-process run (<see cref="ModulePlacements.PresenceIn(ModulePlacement, IUpdateRoute)"/>):
+    /// only where training happens (<see cref="ModulePlacement.Training"/>, the default), where steps are collected
+    /// (<see cref="ModulePlacement.Scene"/>), or everywhere. A module absent from a process is neither configured nor asked
+    /// for components there. A <c>Scene</c> module on a learner whose scene previews is configured (its parameter provider
+    /// and synced watches keep the preview playing as the workers do), but <see cref="CreateCallback"/>,
+    /// <see cref="CreateTransform"/> and the session components of its <see cref="RunSetup"/> do not join the learner's
+    /// sessions. In one process every placement runs in full. May depend on the module's settings.
     /// </summary>
     protected internal virtual ModulePlacement Placement => ModulePlacement.Training;
     /// <summary>
@@ -42,8 +46,11 @@ public abstract partial class RLAcademyModule : Node
     /// <c>_ready</c>), and once more with a fresh setup after preflight: reseed from <see cref="RunSetup.Seeds"/> there.
     /// </summary>
     protected internal virtual void ConfigureRun(RunSetup setup) { }
-    /// <summary>Once per session of the module's behaviors, and once more for preflight.</summary>
+    /// <summary>
+    /// Once per session of the module's behaviors, and once more for preflight, in a process its session parts join
+    /// (<see cref="Placement"/>).
+    /// </summary>
     protected internal virtual TrainingCallback? CreateCallback() => null;
-    /// <summary>Once per session of the module's behaviors.</summary>
+    /// <summary>Once per session of the module's behaviors, in a process its session parts join (<see cref="Placement"/>).</summary>
     protected internal virtual StepTransform? CreateTransform() => null;
 }

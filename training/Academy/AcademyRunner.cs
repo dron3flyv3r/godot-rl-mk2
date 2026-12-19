@@ -51,6 +51,7 @@ public partial class AcademyRunner : Node
     IDisposable? _speedScope;
     SessionSet? _sessions;
     ParamProviders? _providers;
+    TrainingAgentsCheck _trainingAgents = new(isSceneCheck: false);
     IUpdateRoute _route = new LocalRoute();
 
     public AcademyRunner() => ProcessPhysicsPriority = -1;
@@ -84,9 +85,10 @@ public partial class AcademyRunner : Node
 
     /// <summary>
     /// Counts the tick and ends a preflight that ran its ticks; takes over every new agent group and builds sessions
-    /// for new agents, only when an agent or group came or went. An idle scene's groups are taken over but never driven,
-    /// so their agents do not tick at all (not even on their own, at random). Once the route decided the process's exit
-    /// code, the game stops (<see cref="StopTheGame"/>).
+    /// for new agents, only when an agent or group came or went. Where training happens, a scene whose agents still have
+    /// no behavior that trains after a short wait is reported (<see cref="TrainingAgentsCheck"/>). An idle scene's groups
+    /// are taken over but never driven, so their agents do not tick at all (not even on their own, at random). Once the
+    /// route decided the process's exit code, the game stops (<see cref="StopTheGame"/>).
     /// </summary>
     public override void _PhysicsProcess(double delta)
     {
@@ -101,6 +103,11 @@ public partial class AcademyRunner : Node
         if (_launch.CheckTicks is { } checkTicks && !_preflightDone && _ticks >= checkTicks) FinishPreflight();
         bool changed = _registry.Scan(Root);
         _scanned = true;
+        if (ReportsTraining)
+        {
+            _trainingAgents.Tick(_ticks, _registry.Agents, Academy, _diagnostics);
+            Report();
+        }
         if (!changed) return;
         foreach (var group in _registry.Groups)
             if (_driven.Add(group))
@@ -185,13 +192,15 @@ public partial class AcademyRunner : Node
     Node Root => Academy.GetParent() ?? Academy;
 
     /// <summary>
-    /// The route first (every module asked), then each module's <c>ConfigureRun</c>, then resumed state. A worker or
-    /// calibration trial runs with the seed its learner gave it, so its game and its sampling differ from every other's.
+    /// The route first (every module asked), then the <c>ConfigureRun</c> of each module present in this process (its
+    /// <see cref="ModulePlacements.PresenceIn(ModulePlacement, IUpdateRoute)"/>), then resumed state. A worker or calibration
+    /// trial runs with the seed its learner gave it, so its game and its sampling differ from every other's.
     /// </summary>
     void ConfigureRun()
     {
         if (_sessions is not null) return;
         _launch = LaunchSettings.Read(Academy, _diagnostics);
+        _trainingAgents = new TrainingAgentsCheck(_launch.IsCheck);
         _settings = AcademySettings.Read(Academy);
         if (_launch.TimeScale is { } timeScale) _settings = _settings with { TimeScale = timeScale };
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
@@ -208,12 +217,17 @@ public partial class AcademyRunner : Node
         Engine.Singleton.SetMeta(RLContract.Meta.Role, (int)route.Role);
         foreach (var module in modules)
         {
-            if (!module.Placement.RunsIn(route.Role)) continue;
+            var presence = module.Placement.PresenceIn(route);
+            if (presence == ModulePresence.Absent) continue;
             var setup = new RunSetup(seeds, route, _launch.IsCheck, _diagnostics.Under(module.Name),
                 [.. module.Behaviors], _runState.ForModule(module));
             int errors = ErrorCount(_diagnostics);
             module.ConfigureRun(setup);
-            _modules.Add(new ModuleRun(module, setup) { Failed = ErrorCount(_diagnostics) > errors });
+            _modules.Add(new ModuleRun(module, setup)
+            {
+                Failed = ErrorCount(_diagnostics) > errors,
+                JoinsSessions = presence == ModulePresence.Full,
+            });
         }
         if (ResumeFrom is { } folder) _runState.TryLoad(Path.Combine(folder, RunFolder.RunState), _diagnostics);
         _providers = new ParamProviders(_modules, _diagnostics);
@@ -245,6 +259,9 @@ public partial class AcademyRunner : Node
     /// </summary>
     bool JoinsLearner => _route.Role.JoinsLearner();
 
+    /// <summary>The process reports on the run's training (one process, a learner), not each of its workers again.</summary>
+    bool ReportsTraining => _route.Role.Trains();
+
     /// <summary>The launched scene, else the scene the Academy was saved in (its own or its owner's file).</summary>
     string SceneOf()
     {
@@ -253,10 +270,14 @@ public partial class AcademyRunner : Node
         return Academy.Owner?.SceneFilePath ?? "";
     }
 
-    /// <summary>The preflight ran its ticks: every session ends (failed when the run found an error), nothing is written.</summary>
+    /// <summary>
+    /// The preflight ran its ticks: a scene with no agent that trains is reported if the wait had not ended yet, then every
+    /// session ends (failed when the run found an error), nothing is written.
+    /// </summary>
     void FinishPreflight()
     {
         _preflightDone = true;
+        if (ReportsTraining) _trainingAgents.Check(_ticks, _registry.Agents, Academy, _diagnostics);
         var kind = ErrorCount(_diagnostics) > 0 ? FinishKind.PreflightFailed : FinishKind.Completed;
         _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.CheckTicks} ticks", Name, nameof(AcademyRunner)));
         Report();

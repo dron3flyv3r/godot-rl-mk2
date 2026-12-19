@@ -224,6 +224,7 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `academy.needs_dotnet` | Error | The scene has an RLAcademy, but this Godot build has no .NET, so nothing trains; the agents play as their behaviors say. | Train in the .NET build of Godot with the C# project built (the Build button). A game that only plays a model needs no Academy. |
+| `academy.no_training_agents` | Warning | The training scene has run for a moment, but none of its agents has a behavior in Train mode, so nothing trains and the run waits. | Give each agent that should learn a Behavior (New RLBehavior, or a saved behavior file) whose Mode is Train; the message names the agents. Agents that join later still train. |
 
 ### actions
 

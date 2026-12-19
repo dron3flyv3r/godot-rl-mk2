@@ -19,7 +19,10 @@ public interface IUpdateRoute
     SyncedValues Synced { get; }
     /// <summary>What this process's scene does: collect steps, preview the newest weights, or nothing.</summary>
     SceneDrive Scene { get; }
-    /// <summary>A new runner for one session's updates (<c>SessionOptions.UpdateRunner</c>).</summary>
+    /// <summary>
+    /// A new runner for one session's updates (<c>SessionOptions.UpdateRunner</c>): the route's say on whether and where the
+    /// session updates. A route whose process never updates (a worker) returns a <see cref="RemoteUpdateRunner"/>.
+    /// </summary>
     IUpdateRunner CreateUpdateRunner();
     /// <summary>A session was built (a learner attaches its channels for that behavior).</summary>
     void Open(TrainingSession session);

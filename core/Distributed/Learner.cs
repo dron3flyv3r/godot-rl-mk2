@@ -25,7 +25,8 @@ namespace GodotRL.Distributed;
 /// <see cref="LearnerOptions.JoinTimeout"/> is lost: dropped from the round, started again with the same id and seed up to
 /// <see cref="LearnerOptions.Restarts"/> times, then given up. A refused worker (protocol, build, token, signature) is
 /// given up at once. When every worker is given up, the run fails. Synchronous runs that lose a worker are marked not
-/// reproducible.</para>
+/// reproducible, unless it was refused before the first round was trained. <see cref="Stop"/> is the run's last version
+/// boundary.</para>
 /// </summary>
 public sealed class Learner : IDisposable
 {
@@ -179,18 +180,23 @@ public sealed class Learner : IDisposable
         if (_failure is { } failure) FailRun(failure);
     }
 
-    /// <summary>Sends <c>Stop</c> to every worker and closes their channels; workers that join later are refused.</summary>
+    /// <summary>
+    /// The run's last version boundary (<see cref="Boundary"/>: values published since the last update take effect here and
+    /// go to every connected worker, which applies them when the <c>Stop</c> that follows arrives), then <c>Stop</c> to every
+    /// worker, and their channels close; workers that join later are refused.
+    /// </summary>
     public void Stop(StopReason reason, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (_stopping) return;
         _stopping = true;
+        Boundary();
         foreach (var slot in _slots)
         {
             if (slot.Peer is { } peer)
             {
                 peer.Send(new Stop(reason, text));
-                Disconnect(slot, "the learner stopped the run");
+                Disconnect(slot, "the learner stopped the run", refused: false);
             }
             if (!slot.IsGone) slot.Phase = WorkerPhase.Stopped;
         }
@@ -359,16 +365,17 @@ public sealed class Learner : IDisposable
     /// </summary>
     void Lose(WorkerSlot slot, string reason)
     {
-        if (slot.Peer is not null) Disconnect(slot, reason);
-        else DropFromRounds(slot, reason);
         int? exitCode = _processes.Of(slot.Id)?.ExitCode;
+        bool refused = slot.RefusedFor is not null || exitCode == WorkerExitCode.Refused;
+        if (slot.Peer is not null) Disconnect(slot, reason, refused);
+        else DropFromRounds(slot, reason, refused);
         _processes.End(slot.Id);
         if (_stopping)
         {
             slot.Phase = WorkerPhase.Stopped;
             return;
         }
-        if (slot.RefusedFor is not null || exitCode == WorkerExitCode.Refused)
+        if (refused)
         {
             GiveUp(slot, WorkerRefused, $"Worker {slot.Id} was refused: {slot.RefusedFor ?? reason}.");
             return;
@@ -385,25 +392,33 @@ public sealed class Learner : IDisposable
     }
 
     /// <summary>Closes the worker's channel and drops it from every behavior (<see cref="DropFromRounds"/>).</summary>
-    void Disconnect(WorkerSlot slot, string reason)
+    void Disconnect(WorkerSlot slot, string reason, bool refused)
     {
         var peer = slot.Peer!;
         slot.Peer = null;
         Messages.Detach(slot.Id);
-        DropFromRounds(slot, reason);
+        DropFromRounds(slot, reason, refused);
         peer.Close(reason);
     }
 
     /// <summary>
     /// The worker leaves every behavior's round, also one it had yet to join; a synchronous round that waited for it stops
-    /// being reproducible.
+    /// being reproducible (<see cref="CostsReproducibility"/>).
     /// </summary>
-    void DropFromRounds(WorkerSlot slot, string reason)
+    void DropFromRounds(WorkerSlot slot, string reason, bool refused)
     {
         foreach (var host in _hosts)
-            if (host.Drop(slot.Id) && host.Sync.Kind == SyncKind.Rollouts && !_stopping)
+            if (host.Drop(slot.Id) && !_stopping && CostsReproducibility(host, refused))
                 MarkNotReproducible($"worker {slot.Id} was lost during round {host.Round.Round} of '{host.Behavior}' ({reason})");
     }
+
+    /// <summary>
+    /// Whether losing a worker that <paramref name="host"/>'s synchronous round waited for makes the run unrepeatable. A
+    /// worker refused before the behavior's first round was trained does not: it never sent a step, and a rerun refuses
+    /// it again for the same mismatch, so every round is cut the same way.
+    /// </summary>
+    static bool CostsReproducibility(LearnerBehaviorHost host, bool refused) =>
+        host.Sync.Kind == SyncKind.Rollouts && !(refused && !host.TrainedARound);
 
     void CheckResumedLayout()
     {

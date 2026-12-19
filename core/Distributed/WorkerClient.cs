@@ -150,10 +150,14 @@ public sealed class WorkerClient : IDisposable
 
     internal void OnModule(in Module module) => _lane.Enqueue(module.Frame.Span);
 
-    /// <summary>The run is over for this worker: every behavior's link closes.</summary>
-    internal void OnExit()
+    /// <summary>
+    /// The run is over for this worker: every behavior's link closes. When the learner stopped the run, its <c>Stop</c> is
+    /// the last version boundary, so the values it sent just before take effect (the watchers see the run's final values).
+    /// </summary>
+    internal void OnExit(int code)
     {
         foreach (var link in _links) link.Close();
+        if (code == WorkerExitCode.Stopped) Synced.ApplyPending();
     }
 
     LearnerPeer LinkToLearner()

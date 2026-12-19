@@ -76,6 +76,8 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     /// <summary>An update of this behavior runs now (false once its session ended, even during an update it cut short).</summary>
     public bool IsUpdating => _updating && Session.IsUpdating;
     public long Dropped { get; private set; }
+    /// <summary>A round of this run was trained on: the round counter moved past the one the run started at.</summary>
+    public bool TrainedARound => _started && Round.Round > _startVersion;
     /// <summary>The behavior's active agents over every worker: its trainer's <see cref="ActiveAgents"/>, which <see cref="Feed"/> sets.</summary>
     public int Agents => _trainer?.Get<ActiveAgents>()?.Count ?? 0;
 

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using GodotRL.Diagnostics;
 
 namespace GodotRL.Distributed.Calibration;
@@ -27,12 +28,15 @@ public static class WorkerSuggestion
     public static bool ShouldSuggest(in StepTiming timing, int cores) =>
         timing.Ticks >= MinTicks && timing.GameShare >= GameShareThreshold && IdleCores(cores) >= MinIdleCores;
 
-    /// <summary>Adds <see cref="SuggestWorkers"/> to <paramref name="diagnostics"/> when <see cref="ShouldSuggest"/>; returns whether it did.</summary>
+    /// <summary>
+    /// Adds <see cref="SuggestWorkers"/> to <paramref name="diagnostics"/> when <see cref="ShouldSuggest"/>; returns whether it
+    /// did. The message reads the same under every culture ("100% of each step …").
+    /// </summary>
     public static bool Advise(in StepTiming timing, int cores, DiagnosticList diagnostics)
     {
         if (!ShouldSuggest(timing, cores)) return false;
-        diagnostics.Info(SuggestWorkers, "",
-            $"{timing.GameShare:P0} of each step is spent in the game and {IdleCores(cores)} of {cores} cores are idle; training with workers could be faster.");
+        diagnostics.Info(SuggestWorkers, "", string.Create(CultureInfo.InvariantCulture,
+            $"{timing.GameShare * 100:0}% of each step is spent in the game and {IdleCores(cores)} of {cores} cores are idle; training with workers could be faster."));
         return true;
     }
 }

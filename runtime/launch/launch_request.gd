@@ -113,11 +113,15 @@ func to_dict() -> Dictionary:
 	return data
 
 
+## The request `data` holds. Without a mode (no --rl-mode, or an empty one) it trains, quietly; a mode no launch mode
+## answers is reported (launch.unknown_mode) and the request trains too.
 static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	var request := RLLaunchRequest.new()
-	var mode_: RLLaunchMode = LaunchModes.create(StringName(data.get(Keys.MODE, &"")))
-	if mode_ != null:
-		request.mode = mode_
+	var mode_id := StringName(data.get(Keys.MODE, &""))
+	if not mode_id.is_empty():
+		var mode_: RLLaunchMode = LaunchModes.create(mode_id)
+		if mode_ != null:
+			request.mode = mode_
 	request.scene = String(data.get(Keys.SCENE, ""))
 	request.resume_from = String(data.get(Keys.RESUME_FROM, ""))
 	request.run_name = String(data.get(Keys.RUN_NAME, ""))

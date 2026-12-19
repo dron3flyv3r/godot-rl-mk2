@@ -74,23 +74,21 @@ class Entry:
 		return text if checked.is_empty() else text + " " + checked
 
 
-## The entry for `scene` (a res:// path) measured on this machine's core count, or null when there is none. One measured
-## with calibrated workers comes first; an entry measured for a worker count picked by hand only when there is no other.
-static func find(scene: String, path := PATH, cores := OS.get_processor_count()) -> Entry:
+## The entry for `scene` (a res:// path) measured on this machine's core count while the same numbers were held as
+## `fixed_workers` and `fixed_copies` (0 for a number left to calibration, as a node's Auto), or null when there is none:
+## a layout measured with other numbers held is not the one the next run would use.
+static func find(scene: String, fixed_workers := 0, fixed_copies := 0, path := PATH, cores := OS.get_processor_count()) -> Entry:
 	if scene.is_empty() or not FileAccess.file_exists(path):
 		return null
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary or int(data.get(Keys.VERSION, 0)) != VERSION:
 		return null
-	var picked: Entry = null
 	for item: Variant in data.get(Keys.ENTRIES, []):
 		if not item is Dictionary or item.get(Keys.SCENE, "") != scene or int(item.get(Keys.CORES, 0)) != cores:
 			continue
-		if not item.has(Keys.FIXED_WORKERS):
+		if int(item.get(Keys.FIXED_WORKERS, 0)) == fixed_workers and int(item.get(Keys.FIXED_COPIES, 0)) == fixed_copies:
 			return _entry(item)
-		if picked == null:
-			picked = _entry(item)
-	return picked
+	return null
 
 
 static func _entry(data: Dictionary) -> Entry:

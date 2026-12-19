@@ -177,12 +177,13 @@ public partial class RLMultiProcess : RLAcademyModule
     /// </summary>
     LayoutChoices? ChoicesFor(RouteSetup setup)
     {
-        int? fixedCopies = CopiesPerWorker == RLLayoutChoice.Fixed ? CopyCount : HasArenaCopies ? null : 1;
+        bool copiesFromScene = CopiesPerWorker != RLLayoutChoice.Fixed && !HasArenaCopies;
+        int? fixedCopies = CopiesPerWorker == RLLayoutChoice.Fixed ? CopyCount : copiesFromScene ? 1 : null;
         return setup.Workers switch
         {
             0 => null,
-            { } workers => new LayoutChoices(workers, fixedCopies),
-            null => new LayoutChoices(Workers == RLLayoutChoice.Fixed ? WorkerCount : null, fixedCopies),
+            { } workers => new LayoutChoices(workers, fixedCopies, copiesFromScene),
+            null => new LayoutChoices(Workers == RLLayoutChoice.Fixed ? WorkerCount : null, fixedCopies, copiesFromScene),
         };
     }
 
@@ -214,7 +215,7 @@ public partial class RLMultiProcess : RLAcademyModule
             Endpoint = transport.TrialEndpoint,
             MaxCopiesPerWorker = hasCopies ? CalibrationSettings.DefaultMaxCopiesPerWorker : 1,
             FixedWorkers = choices.Workers,
-            FixedCopies = choices.CopiesPerWorker,
+            FixedCopies = choices.SetCopies,
             NeedsRendering = needsRendering,
             Seed = seed,
         };

@@ -12,7 +12,7 @@ const ALGORITHM: String = UpdateSizeRows.CAPTIONS[UpdateSizeRows.Row.ALGORITHM]
 
 var grid: ValueGrid
 ## Says why the update is bigger than Steps per update, while the step floor made it so.
-var floor_note := InfoBox.new()
+var floor_note: InfoBox
 var _summary_captions := PackedStringArray()
 
 
@@ -26,6 +26,7 @@ func order() -> int:
 
 func build(_context: RLEditorContext) -> Control:
 	grid = ValueGrid.new()
+	floor_note = InfoBox.new()
 	var column := VBoxContainer.new()
 	column.add_child(grid)
 	column.add_child(floor_note)

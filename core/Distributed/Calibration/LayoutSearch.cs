@@ -16,7 +16,8 @@ namespace GodotRL.Distributed.Calibration;
 /// than processes.</item>
 /// <item><b>Cap</b>: the first layout the budget blocked (<see cref="CalibrationBudget.Allows"/>: its agents × the step
 /// floor would raise the update past Steps per update) is measured once, so the outcome can say how much faster it would
-/// have been.</item>
+/// have been. Skipped once a trade was kept: trading already found more speed within the budget, so the blocked layout
+/// is unlikely to be worth a larger update, and the trial is the slowest of the search.</item>
 /// </list>
 /// The outcome is the fastest layout measured. A number the node fixed (<see cref="CalibrationSettings.FixedWorkers"/>,
 /// <see cref="CalibrationSettings.FixedCopies"/>) is held in every trial and not searched, so fixed workers search only
@@ -39,6 +40,7 @@ public sealed class LayoutSearch
     int _agentsPerCopy;
     IsolationVerdict? _leak;
     WorkerLayout? _blocked;
+    bool _tradeKept;
     WorkerLayout? _next;
     float _uncappedSpeedup;
     string? _failure;
@@ -115,6 +117,7 @@ public sealed class LayoutSearch
             _best = result.Layout;
             _bestSpeed = result.StepsPerSecond;
             _bestIsolation = result.Isolation;
+            _tradeKept |= _phase == Phase.Trade;
         }
         else _phase++;
         Advance();
@@ -159,7 +162,7 @@ public sealed class LayoutSearch
         Phase.Workers => _best.Workers < _settings.MaxWorkers ? new WorkerLayout(Math.Min(_best.Workers * 2, _settings.MaxWorkers), _best.CopiesPerWorker) : null,
         Phase.Copies => SearchesCopies ? new WorkerLayout(_best.Workers, Math.Min(_best.CopiesPerWorker * 2, _settings.MaxCopiesPerWorker)) : null,
         Phase.Trade => Trades ? new WorkerLayout(_best.Workers / 2, Math.Min(_best.CopiesPerWorker * 2, _settings.MaxCopiesPerWorker)) : null,
-        Phase.Cap => _blocked,
+        Phase.Cap => _tradeKept ? null : _blocked,
         _ => null,
     };
 
@@ -185,7 +188,7 @@ public sealed class LayoutSearch
         return Math.Min(CountDoublings(1, workers), CountDoublings(copies, _settings.MaxCopiesPerWorker));
     }
 
-    int CapSteps() => _phase <= Phase.Copies || _phase <= Phase.Cap && _blocked is not null ? 1 : 0;
+    int CapSteps() => _tradeKept ? 0 : _phase <= Phase.Copies || _phase <= Phase.Cap && _blocked is not null ? 1 : 0;
 
     static int CountDoublings(int from, int to)
     {

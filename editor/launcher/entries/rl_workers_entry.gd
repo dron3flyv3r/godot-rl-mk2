@@ -9,6 +9,7 @@ const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_laun
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
+const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
 
 const COUNTS: Array[int] = [2, 4, 8]
 const MIN_COUNT := 2
@@ -46,7 +47,8 @@ func disabled_reason(context: RLEditorContext) -> String:
 
 func choices(context: RLEditorContext) -> Array[RLSubmenuLauncherEntry.Choice]:
 	var choice: RefCounted = WorkersChoice.of(context)
-	var measured := LayoutCache.find(context.scene_to_train())
+	var node := WorkersScene.node_to_train(context)
+	var measured := LayoutCache.find(context.scene_to_train(), MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
 	var items: Array[RLSubmenuLauncherEntry.Choice] = [
 		RLSubmenuLauncherEntry.Choice.radio("Auto", choice.mode == WorkersChoice.Mode.AUTO, "" if measured == null else measured.menu_text()),
 		RLSubmenuLauncherEntry.Choice.radio("One process", choice.mode == WorkersChoice.Mode.ONE_PROCESS, ONE_PROCESS_DETAIL),

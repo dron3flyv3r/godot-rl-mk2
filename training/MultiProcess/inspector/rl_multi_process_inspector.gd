@@ -8,6 +8,9 @@ const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/s
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
+const Properties := MultiProcessNode.Properties
+const LayoutChoice := MultiProcessNode.LayoutChoice
 
 const TITLE := "Layout"
 const AUTO_LAYOUT := "Auto is measured by the first run (about 30 s) and remembered for this scene and machine."
@@ -17,21 +20,6 @@ const RECALIBRATE := "Recalibrate"
 const RECALIBRATE_HINT := "Measure the layout again at the next training run, even when this machine has measured it before."
 const PAUSES := "Preview During Update is Pause: the window freezes while an update runs."
 
-
-## The names of the node's properties, repeated by GodotRL.MultiProcess.MultiProcessProperties.
-class Properties:
-	const CLASS := &"RLMultiProcess"
-	const WORKERS := &"Workers"
-	const WORKER_COUNT := &"WorkerCount"
-	const COPIES_PER_WORKER := &"CopiesPerWorker"
-	const COPY_COUNT := &"CopyCount"
-	const SYNC := &"Sync"
-	const PREVIEW_DURING_UPDATE := &"PreviewDuringUpdate"
-	const POLICY_LAG := &"PolicyLag"
-
-
-## The values of RLLayoutChoice, repeated by that C# enum.
-enum LayoutChoice { AUTO, FIXED }
 
 ## The values of RLPreviewDuringUpdate, repeated by that C# enum.
 enum PreviewDuringUpdate { KEEP_RUNNING, PAUSE }
@@ -86,7 +74,7 @@ func lines_of(node: Object) -> Array[InfoBox.Line]:
 	var workers_fixed: bool = node.get(Properties.WORKERS) == LayoutChoice.FIXED
 	var copies_fixed: bool = node.get(Properties.COPIES_PER_WORKER) == LayoutChoice.FIXED
 	if not (workers_fixed and copies_fixed):
-		var measured := LayoutCache.find(_scene_of(node))
+		var measured := LayoutCache.find(_scene_of(node), MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
 		lines.append(InfoBox.Line.of(AUTO_LAYOUT if measured == null else measured.measured_text(), InfoBox.Tone.DIM))
 	var sync: Object = node.get(Properties.SYNC)
 	if sync == null:
@@ -105,7 +93,7 @@ func _scene_of(node: Object) -> String:
 
 
 func _layout_text(node: Object) -> String:
-	var measured := LayoutCache.find(_scene_of(node))
+	var measured := LayoutCache.find(_scene_of(node), MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
 	var workers := _amount(node, Properties.WORKERS, Properties.WORKER_COUNT)
 	var copies := _amount(node, Properties.COPIES_PER_WORKER, Properties.COPY_COUNT)
 	if measured != null:

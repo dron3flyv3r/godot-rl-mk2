@@ -130,6 +130,7 @@ public partial class AcademyRunner : Node
         _speedScope?.Dispose();
         _speedScope = null;
         _providers?.Remove();
+        CollectReleasedWrappers();
         foreach (var group in _driven) group.GiveBack();
         _driven.Clear();
         Engine.Singleton.RemoveMeta(RLContract.Meta.Seed);
@@ -287,6 +288,18 @@ public partial class AcademyRunner : Node
         for (Node path = Academy; path != scene && path.GetParent() is { } parent; path = parent)
             foreach (var sibling in parent.GetChildren())
                 if (sibling != path) sibling.ProcessMode = ProcessModeEnum.Disabled;
+    }
+
+    /// <summary>
+    /// Runs the C# garbage collector and its finalizers to the end once the run is torn down. The process usually quits
+    /// next; a finalizer of a Godot object's C# wrapper (a config's default optimizer and schedule, made in C#) that runs
+    /// while Godot shuts its C# runtime down is reported as a leaked reference or a fatal error. Short-lived processes,
+    /// calibration trials above all, hit that otherwise.
+    /// </summary>
+    static void CollectReleasedWrappers()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 
     List<RLAcademyModule> ModuleChildren()

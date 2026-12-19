@@ -36,4 +36,6 @@ func scene_label(context: RLEditorContext) -> String:
 ## What the entry adds to its detail about the processes a launch uses: the Workers pick ("Auto workers", "4 workers") for a
 ## scene with an RLMultiProcess node, else empty.
 func workers_detail(context: RLEditorContext) -> String:
-	return WorkersChoice.of(context).detail(context.scene_to_train()) if WorkersScene.has_node(context) else ""
+	if not WorkersScene.has_node(context):
+		return ""
+	return WorkersChoice.of(context).detail(context.scene_to_train(), WorkersScene.node_to_train(context))

@@ -28,19 +28,19 @@ const SHOW_OUTPUT := "Show Output"
 const SHOW_OUTPUT_HINT := "Opens the editor's Output panel, where the worker's last lines are printed as \"worker n: …\"."
 const NO_OUTPUT_HINT := "This editor has no Output panel to open: look for the \"worker n: …\" lines in the Output panel."
 
-var layout_label := Label.new()
-var recalibrate_button := Button.new()
-var origin_label := Label.new()
-var status_label := Label.new()
-var trials := TextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 process"]), [1, 2])
-var trials_note := Label.new()
-var floor_box := InfoBox.new()
-var allow_larger_button := Button.new()
-var table := TextTable.new(PackedStringArray(["#", "Copies", "State", "Steps/s", "Policy", "Restarts"]), [0, 1, 3, 4, 5])
-var more_label := Label.new()
-var round_label := Label.new()
-var notes_box := InfoBox.new()
-var show_output_button := Button.new()
+var layout_label: Label
+var recalibrate_button: Button
+var origin_label: Label
+var status_label: Label
+var trials: TextTable
+var trials_note: Label
+var floor_box: InfoBox
+var allow_larger_button: Button
+var table: TextTable
+var more_label: Label
+var round_label: Label
+var notes_box: InfoBox
+var show_output_button: Button
 
 var _context: RLEditorContext
 var _choice: RefCounted
@@ -63,6 +63,19 @@ func is_relevant(run: LiveRun) -> bool:
 
 
 func build(context: RLEditorContext) -> Control:
+	layout_label = Label.new()
+	recalibrate_button = Button.new()
+	origin_label = Label.new()
+	status_label = Label.new()
+	trials = TextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 process"]), [1, 2])
+	trials_note = Label.new()
+	floor_box = InfoBox.new()
+	allow_larger_button = Button.new()
+	table = TextTable.new(PackedStringArray(["#", "Copies", "State", "Steps/s", "Policy", "Restarts"]), [0, 1, 3, 4, 5])
+	more_label = Label.new()
+	round_label = Label.new()
+	notes_box = InfoBox.new()
+	show_output_button = Button.new()
 	_context = context
 	_choice = WorkersChoice.of(context)
 	var column := VBoxContainer.new()

@@ -6,6 +6,7 @@ extends RefCounted
 ## (apply_to()) and it goes back to the default: it is for that launch only. Preloaded, no class_name.
 
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
+const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
 
 signal changed()
 
@@ -79,11 +80,12 @@ func label() -> String:
 
 ## What the Train entries add to their detail: "Auto workers", "Auto 6 × 16" when `scene` has a measured layout, "single
 ## process", "4 workers".
-func detail(scene := "") -> String:
+## `node` is the scene's RLMultiProcess when known: its fixed numbers pick the measured layout Auto would use.
+func detail(scene := "", node: Object = null) -> String:
 	match mode:
 		Mode.ONE_PROCESS:
 			return "single process"
 		Mode.FIXED:
 			return "%d workers" % count
-	var measured := LayoutCache.find(scene)
+	var measured := LayoutCache.find(scene, MultiProcessNode.fixed_workers(node), MultiProcessNode.fixed_copies(node))
 	return "Auto workers" if measured == null else "Auto " + measured.layout_text()

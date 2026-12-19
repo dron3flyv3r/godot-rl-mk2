@@ -4,6 +4,7 @@ using System.Text;
 using GodotRL.Distributed.Launch;
 using GodotRL.Distributed.Layout;
 using GodotRL.Distributed.Messages;
+using GodotRL.Distributed.Peers;
 using GodotRL.Distributed.Wire;
 
 namespace GodotRL.Distributed.Calibration;
@@ -11,9 +12,10 @@ namespace GodotRL.Distributed.Calibration;
 /// <summary>
 /// The learner side of one trial: listens, starts the layout's workers as <see cref="ProcessRole.Calibrate"/> processes
 /// through the launcher, welcomes each one that says a valid <c>Hello</c>, collects their <see cref="TrialReport"/>s and
-/// adds up their speeds. Ends the trial when every worker reported, or fails it when one cannot join, goes quiet or exits
-/// first. Afterwards it stops the workers and waits (up to <see cref="CalibrationSettings.ExitGrace"/>, then kills) so the
-/// next trial starts on a quiet machine. Never blocks: <see cref="Poll"/> once per tick.
+/// adds up their speeds. Admission is the shared <c>AdmissionGate</c> the learner uses, and it beats every welcomed worker
+/// as the learner does. Ends the trial when every worker reported, or fails it when one is refused, cannot join, goes
+/// quiet or exits first. Afterwards it stops the workers and waits (up to <see cref="CalibrationSettings.ExitGrace"/>,
+/// then kills) so the next trial starts on a quiet machine. Never blocks: <see cref="Poll"/> once per tick.
 /// </summary>
 public sealed class TrialHost : IDisposable
 {
@@ -24,8 +26,8 @@ public sealed class TrialHost : IDisposable
     readonly WorkerLayout _layout;
     readonly CalibrationSettings _settings;
     readonly TimeProvider _clock;
-    readonly string _buildId;
-    readonly string _token;
+    readonly AdmissionGate _gate;
+    readonly Heartbeats _beat;
     readonly string _runId;
     readonly Action<int, string>? _output;
     readonly IChannelListener _listener;
@@ -48,11 +50,11 @@ public sealed class TrialHost : IDisposable
         if (settings.NeedsRendering && !launcher.CanRender) throw new InvalidOperationException("This launcher cannot start workers that render.");
         _layout = layout;
         _settings = settings;
-        _buildId = buildId;
-        _token = token;
+        _gate = new AdmissionGate(token, buildId);
         _runId = runId;
         _output = output;
         _clock = clock ?? TimeProvider.System;
+        _beat = Beats();
         _startedAt = _clock.GetTimestamp();
         _listener = transport.Listen(settings.Endpoint);
         try
@@ -89,6 +91,7 @@ public sealed class TrialHost : IDisposable
     {
         Accept();
         foreach (var peer in _peers) Read(peer);
+        if (_failure is null && _beat.Due()) Beat();
         _failure ??= FindProblem();
         if (_failure is not null)
         {
@@ -101,16 +104,26 @@ public sealed class TrialHost : IDisposable
     void Accept()
     {
         while (_listener.TryAccept(out var channel))
-            if (channel is not null) _peers.Add(new Peer(channel, _clock.GetTimestamp()));
+            if (channel is not null) _peers.Add(new Peer(this, channel, Beats()));
+    }
+
+    Heartbeats Beats() => new(_clock, _settings.HeartbeatInterval, _settings.HeartbeatTimeout);
+
+    void Beat()
+    {
+        var beat = new Heartbeat(WorkerPhase.Collecting, 0f, 0, 0);
+        foreach (var peer in _peers)
+            if (peer.Worker > 0 && peer.Channel.IsOpen) peer.Channel.Send(beat, _buffer);
     }
 
     void Read(Peer peer)
     {
         while (_failure is null && peer.Channel.TryReceive(out var message))
         {
+            peer.Heartbeats.Heard();
             try
             {
-                WireDispatch.Dispatch(message, new Handler(this, peer));
+                WireDispatch.Dispatch(message, peer);
             }
             catch (WireFormatException e)
             {
@@ -134,7 +147,7 @@ public sealed class TrialHost : IDisposable
         if (joined < _layout.Workers && _clock.GetElapsedTime(_startedAt) > _settings.JoinTimeout)
             return $"{_layout.Workers - joined} of {_layout.Workers} trial workers did not join within {_settings.JoinTimeout.TotalSeconds:0} s{RecentOutput()}";
         foreach (var peer in _peers)
-            if (peer.Worker > 0 && !_reports.ContainsKey(peer.Worker) && _clock.GetElapsedTime(peer.LastHeard) > _settings.HeartbeatTimeout)
+            if (peer.Worker > 0 && !_reports.ContainsKey(peer.Worker) && peer.Heartbeats.IsSilent)
                 return $"trial worker {peer.Worker} sent nothing for {_settings.HeartbeatTimeout.TotalSeconds:0} s";
         var deadline = _settings.JoinTimeout + _settings.Warmup + _settings.Measure + _settings.ReportGrace;
         return _clock.GetElapsedTime(_startedAt) > deadline ? $"the trial did not report within {deadline.TotalSeconds:0} s" : null;
@@ -205,47 +218,43 @@ public sealed class TrialHost : IDisposable
         _stage = Stage.Done;
     }
 
-    sealed class Peer(IMessageChannel channel, long joinedAt)
+    /// <summary>A trial worker's end of the host: its channel, its id once welcomed, and when it was last heard.</summary>
+    sealed class Peer(TrialHost host, IMessageChannel channel, Heartbeats heartbeats) : WireHandler
     {
         public IMessageChannel Channel { get; } = channel;
-        public int Worker { get; set; }
-        public long LastHeard { get; set; } = joinedAt;
-    }
+        public Heartbeats Heartbeats { get; } = heartbeats;
+        /// <summary>0 until welcomed.</summary>
+        public int Worker { get; private set; }
 
-    sealed class Handler(TrialHost host, Peer peer) : WireHandler
-    {
         public override void On(in Hello message)
         {
-            peer.LastHeard = host._clock.GetTimestamp();
-            var refusal = Refusal(message);
-            if (refusal is not null)
+            if (Worker > 0) Unexpected(Hello.Id);
+            if (host.Refusal(this, message) is { } refusal)
             {
-                peer.Channel.Send(refusal.Value, host._buffer);
-                peer.Channel.Dispose();
+                Channel.Send(refusal, host._buffer);
+                Channel.Dispose();
+                host._failure ??= $"trial worker {message.Worker} was refused: {refusal.Text}{host.RecentOutput()}";
                 return;
             }
-            peer.Worker = message.Worker;
-            host.Welcome(peer);
+            Worker = message.Worker;
+            host.Welcome(this);
         }
 
-        public override void On(in Heartbeat message) => peer.LastHeard = host._clock.GetTimestamp();
+        public override void On(in Heartbeat message) { }
 
         public override void On(in Fragment message)
         {
-            peer.LastHeard = host._clock.GetTimestamp();
-            if (peer.Worker > 0 && TrialReport.TryRead(message, out var report)) host._reports[peer.Worker] = report;
+            if (Worker > 0 && TrialReport.TryRead(message, out var report)) host._reports[Worker] = report;
         }
+    }
 
-        Refused? Refusal(in Hello hello)
-        {
-            if (hello.Protocol != WireProtocol.Version) return new Refused(RefuseReason.Protocol, $"the learner speaks protocol {WireProtocol.Version}, not {hello.Protocol}");
-            if (hello.Token != host._token) return new Refused(RefuseReason.Token, "the token does not match this calibration");
-            if (hello.BuildId != host._buildId) return new Refused(RefuseReason.Build, "the worker's build differs from the learner's");
-            if (hello.Worker < 1 || hello.Worker > host._layout.Workers) return new Refused(RefuseReason.Full, $"there is no worker {hello.Worker} in {host._layout}");
-            foreach (var other in host._peers)
-                if (other != peer && other.Worker == hello.Worker) return new Refused(RefuseReason.Other, $"worker {hello.Worker} already joined");
-            return null;
-        }
+    /// <summary>The shared gate first, then this trial's own rule: one channel per worker id.</summary>
+    Refused? Refusal(Peer peer, in Hello hello)
+    {
+        if (_gate.Check(hello, _layout.Workers) is { } refusal) return refusal;
+        foreach (var other in _peers)
+            if (other != peer && other.Worker == hello.Worker) return new Refused(RefuseReason.Other, $"worker {hello.Worker} already joined");
+        return null;
     }
 
     void Welcome(Peer peer) =>

@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
@@ -55,6 +53,7 @@ public sealed class Learner : IDisposable
     readonly List<PendingSpec> _specs = new();
     readonly WireBuffer _synced = new();
     readonly Heartbeats _beat;
+    readonly AdmissionGate _gate;
     readonly TimeProvider _clock;
     string? _failure;
     bool _started;
@@ -70,6 +69,7 @@ public sealed class Learner : IDisposable
         Messages = new ModuleRouter(ProcessRole.Learner);
         Synced = new SyncedValues(ProcessRole.Learner);
         _beat = new Heartbeats(_clock, options.HeartbeatInterval, options.HeartbeatTimeout);
+        _gate = new AdmissionGate(options.Token, options.BuildId);
         _listener = transport.Listen(options.Endpoint);
         if (options.Layout is { } layout) Begin(layout, LayoutOrigin.Fixed);
     }
@@ -197,18 +197,22 @@ public sealed class Learner : IDisposable
         Synced.TakeChanges(SendSynced);
     }
 
+    /// <summary>A worker's <c>Hello</c>: the shared <see cref="AdmissionGate"/>, then this run's own rules for its seat.</summary>
     internal void Admit(WorkerPeer peer, in Hello hello)
     {
-        var slot = SlotOf(hello.Worker);
-        if (_stopping) Refuse(peer, null, RefuseReason.Stopping, "the run is over");
-        else if (hello.Protocol != WireProtocol.Version)
-            Refuse(peer, slot, RefuseReason.Protocol, $"the learner speaks protocol {WireProtocol.Version}, the worker {hello.Protocol}");
-        else if (!SameToken(hello.Token)) Refuse(peer, slot, RefuseReason.Token, "the worker's run token is not this run's");
-        else if (hello.BuildId != Options.BuildId)
-            Refuse(peer, slot, RefuseReason.Build, $"the learner's build is '{Options.BuildId}', the worker's '{hello.BuildId}'");
-        else if (slot is null) Refuse(peer, null, RefuseReason.Other, $"worker {hello.Worker} is not one of this run's {_slots.Length} workers");
-        else if (slot.Peer is not null) Refuse(peer, null, RefuseReason.Other, $"worker {slot.Id} is already connected");
-        else if (slot.IsGone) Refuse(peer, null, RefuseReason.Other, $"worker {slot.Id} was given up");
+        if (_stopping)
+        {
+            Refuse(peer, null, new Refused(RefuseReason.Stopping, "the run is over"));
+            return;
+        }
+        if (_gate.Check(hello, _slots.Length) is { } refusal)
+        {
+            Refuse(peer, SlotOf(hello.Worker), refusal);
+            return;
+        }
+        var slot = _slots[hello.Worker - 1];
+        if (slot.Peer is not null) Refuse(peer, null, new Refused(RefuseReason.Other, $"worker {slot.Id} is already connected"));
+        else if (slot.IsGone) Refuse(peer, null, new Refused(RefuseReason.Other, $"worker {slot.Id} was given up"));
         else Welcome(peer, slot);
     }
 
@@ -306,11 +310,11 @@ public sealed class Learner : IDisposable
         Messages.Attach(slot.Id, peer.Lane);
     }
 
-    void Refuse(WorkerPeer peer, WorkerSlot? slot, RefuseReason reason, string text)
+    void Refuse(WorkerPeer peer, WorkerSlot? slot, in Refused refused)
     {
-        peer.Send(new Refused(reason, text));
-        peer.Close("refused: " + text);
-        if (slot is not null && reason is RefuseReason.Protocol or RefuseReason.Build or RefuseReason.Token) slot.RefusedFor = text;
+        peer.Send(refused);
+        peer.Close("refused: " + refused.Text);
+        if (slot is not null && refused.Reason is RefuseReason.Protocol or RefuseReason.Build or RefuseReason.Token) slot.RefusedFor = refused.Text;
     }
 
     void AnswerSpecs()
@@ -472,7 +476,4 @@ public sealed class Learner : IDisposable
     }
 
     WorkerSlot? SlotOf(int worker) => worker >= 1 && worker <= _slots.Length ? _slots[worker - 1] : null;
-
-    bool SameToken(string token) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(Options.Token));
 }

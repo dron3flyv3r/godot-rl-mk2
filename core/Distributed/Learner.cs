@@ -43,6 +43,10 @@ public sealed class Learner : IDisposable
         "A worker's steps could not be trained on (they do not fit the learner's trainer), so they were dropped.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
+    public static readonly DiagnosticCode SeveralBehaviors = new("multiprocess.several_behaviors", Severity.Error,
+        "The scene trains more than one behavior, and training several behaviors over worker processes is not supported yet, so the run stops.",
+        "Remove the RLMultiProcess node (or pick One process in the Train menu's Workers) to train this scene in one process.");
+
     static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(3);
 
     readonly IChannelListener _listener;
@@ -168,6 +172,7 @@ public sealed class Learner : IDisposable
         if (_bySession.TryGetValue(session, out var known)) return known;
         if (HostNamed(session.Behavior) is not null)
             throw new InvalidOperationException($"The learner already hosts a session of behavior '{session.Behavior}'.");
+        if (_hosts.Count > 0) RefuseSecondBehavior(session.Behavior);
         var mode = session.Trainer is { } trainer ? TrainerFacts.LearningOf(trainer) : LearningMode.OnPolicy;
         var sync = SyncStrategy.Choose(Options.Sync, mode);
         var host = new LearnerBehaviorHost(this, session, checked((ushort)(_hosts.Count + 1)), sync, mode);
@@ -459,6 +464,18 @@ public sealed class Learner : IDisposable
         Status.Reproducible = false;
         Status.NotReproducibleReason = reason;
         RLLog.Report(new Diagnostic(Severity.Warning, NotReproducible, "", $"This run is no longer reproducible: {reason}."));
+    }
+
+    /// <summary>
+    /// A run with workers trains one behavior for now: a second one fails the run at the next poll, before its rounds can
+    /// hang (a worker holds its whole scene while one behavior waits for its weights).
+    /// </summary>
+    void RefuseSecondBehavior(string behavior)
+    {
+        string first = _hosts[0].Behavior;
+        RLLog.Report(new Diagnostic(Severity.Error, SeveralBehaviors, behavior,
+            $"'{behavior}' would be the second behavior this run trains, after '{first}'; a run with workers trains one behavior."));
+        _failure ??= $"the scene trains several behaviors ('{first}' and '{behavior}'), which a run with workers does not support yet";
     }
 
     void GiveUp(WorkerSlot slot, DiagnosticCode code, string message)

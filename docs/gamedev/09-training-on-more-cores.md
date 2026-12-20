@@ -101,6 +101,9 @@ Under **Advanced**, **Transport** and **Launcher** say how the learner and the w
 defaults use this machine only. Like every Academy module, the node also has a **Behaviors** list: empty means all
 behaviors.
 
+A run with workers trains one behavior. If the scene trains two or more, the run stops at once with
+`multiprocess.several_behaviors`: train that scene in one process, without the node.
+
 The **Layout** block under the settings says what the last measurement picked. Before any run it says "Auto workers × Auto
 copies" and that **Auto** is measured by the first run. After a run it says what was measured, for example "16 workers × 2
 copies. Measured today 17:36 · 13.5× one process." It forgets that layout when you change **Steps Per Update**, a

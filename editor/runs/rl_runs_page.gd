@@ -10,7 +10,6 @@ const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
 const RunCharts := preload("res://addons/godot_rl/editor/runs/run_charts.gd")
 const RunDetails := preload("res://addons/godot_rl/editor/runs/run_details.gd")
-const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
 
 ## Seconds between two reads of the live runs' files.
 const POLL_SECONDS := 1.0
@@ -51,8 +50,6 @@ func build(context: RLEditorContext) -> Control:
 	charts = RunCharts.new(run_set)
 	charts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details = RunDetails.new(run_set, context)
-	charts.hover_changed.connect(_on_hover_changed)
-	charts.hover_ended.connect(details.readout.show_idle)
 	details.runs_changed.connect(refresh)
 	var panel := ScrollContainer.new()
 	panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -107,6 +104,3 @@ func _on_message(message: RLDebugMessage) -> void:
 	if message is RLTrainingStatusReport and run_set.needs_refresh(message.status):
 		refresh()
 
-
-func _on_hover_changed(card: ChartCard, values: PackedFloat32Array) -> void:
-	details.readout.show_values(card.chart.hover_lines()[0], card.header.title, card.series, values)

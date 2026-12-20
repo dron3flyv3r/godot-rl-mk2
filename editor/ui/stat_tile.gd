@@ -37,6 +37,10 @@ func value_label() -> MonoLabel:
 	return _value
 
 
+func caption_label() -> Label:
+	return _caption
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		var field := get_theme_stylebox(&"normal", &"LineEdit")

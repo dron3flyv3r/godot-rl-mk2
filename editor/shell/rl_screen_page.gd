@@ -16,6 +16,11 @@ func build_sidebar(_context: RLEditorContext) -> Control:
 	return null
 
 
+## What the page adds to the screen's top bar, after the page switch; null for nothing.
+func build_toolbar(_context: RLEditorContext) -> Control:
+	return null
+
+
 func shown() -> void:
 	pass
 

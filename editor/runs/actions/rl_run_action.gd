@@ -18,6 +18,11 @@ func in_menu() -> bool:
 	return false
 
 
+## False: the action is left out for `run` (Pause on a stopped run, Resume on a live one) and leaves no gap.
+func is_shown(_context: RLEditorContext, _run: RunFolder) -> bool:
+	return true
+
+
 ## Whether it can run on `run` now (asked when the chosen run, or its state, changes).
 func is_enabled(_context: RLEditorContext, _run: RunFolder) -> bool:
 	return true

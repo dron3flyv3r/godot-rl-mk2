@@ -5,6 +5,8 @@ extends RLEditorPort
 
 ## The title of the editor's Output dock.
 const OUTPUT_DOCK := "Output"
+## The project metadata section that holds the per-user UI state (RLUiStateKey).
+const UI_STATE_SECTION := "godot_rl"
 
 var _inspector: EditorInspector
 var _filesystem: EditorFileSystem
@@ -83,6 +85,14 @@ func show_output() -> bool:
 		return false
 	dock.make_visible()
 	return true
+
+
+func project_state(key: RLUiStateKey) -> Variant:
+	return EditorInterface.get_editor_settings().get_project_metadata(UI_STATE_SECTION, key.name, key.default)
+
+
+func set_project_state(key: RLUiStateKey, value: Variant) -> void:
+	EditorInterface.get_editor_settings().set_project_metadata(UI_STATE_SECTION, key.name, value)
 
 
 func _on_filesystem_changed() -> void:

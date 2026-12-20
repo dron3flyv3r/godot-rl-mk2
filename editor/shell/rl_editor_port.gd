@@ -88,3 +88,14 @@ func has_output_panel() -> bool:
 ## Brings the Output panel forward; false without one.
 func show_output() -> bool:
 	return false
+
+
+## The value of a per-user UI setting of this project; the key's default before it was ever set (always, without an
+## editor).
+func project_state(key: RLUiStateKey) -> Variant:
+	return key.default
+
+
+## Keeps a per-user UI setting of this project (nothing without an editor).
+func set_project_state(_key: RLUiStateKey, _value: Variant) -> void:
+	pass

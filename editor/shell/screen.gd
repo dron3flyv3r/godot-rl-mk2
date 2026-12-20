@@ -7,7 +7,7 @@ extends VBoxContainer
 
 const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const LiveStatusLine := preload("res://addons/godot_rl/editor/live/live_status_line.gd")
+const LiveStatusLine := preload("res://addons/godot_rl/editor/runs/live/live_status_line.gd")
 
 var context: RLEditorContext
 var pages: Array[RLScreenPage] = []

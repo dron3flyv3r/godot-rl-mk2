@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 ## The one place the editor words how a training run ended: "Finished", "Goal reached", "Stopped" (the user stopped it),
-## "Failed"... per session (the Live page), for a whole launch (the run bar's chip) and for a run folder (the Runs page,
+## "Failed"... per session, for a whole launch (the run bar's chip) and for a run folder (the Runs page,
 ## the Export dialog), where a run that died without saying so is "Interrupted". Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")

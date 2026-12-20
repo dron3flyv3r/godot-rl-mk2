@@ -1,8 +1,9 @@
 @tool
 extends RefCounted
-## The run the Live page shows: one behavior's training session as the Academy reported it last, with the rest of that
-## report (its other sessions, its problems) and whether the game is paused. Sections read it with the typed section
-## readers (progress(), description(), curriculum(), or any RLRunSection through section()). Preloaded, no class_name.
+## A run as the game that trains it reports it (RunEntry.live): one behavior's training session as the Academy reported
+## it last, with the rest of that report (its other sessions, its problems) and whether the game is paused. Tabs, cards
+## and stat tiles read it with the typed section readers (progress(), description(), curriculum(), or any RLRunSection
+## through section()). Preloaded, no class_name.
 
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")

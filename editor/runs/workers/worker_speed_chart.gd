@@ -4,7 +4,7 @@ extends VBoxContainer
 ## run reports (the workers' heartbeats reach the editor in it). The points are kept while the tab lives and start
 ## again with another run. Hidden while the layout is measured. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")

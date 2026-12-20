@@ -16,14 +16,14 @@ func order() -> int:
 	return 10
 
 
-func is_enabled(_context: RLEditorContext, run: RunFolder) -> bool:
-	return not run.models().is_empty()
+func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+	return not entry.run.models().is_empty()
 
 
-func tooltip(context: RLEditorContext, run: RunFolder) -> String:
-	return "Put a model in the project and set it on a behavior." if is_enabled(context, run) else "The run has saved no model yet."
+func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+	return "Put a model in the project and set it on a behavior." if is_enabled(context, entry) else "The run has saved no model yet."
 
 
-func activate(context: RLEditorContext, run: RunFolder, _anchor: Node) -> void:
-	var dialog := RLUseModelDialog.open_for_run(context, run, null, project_root)
+func activate(context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+	var dialog := RLUseModelDialog.open_for_run(context, entry.run, null, project_root)
 	dialog.performed.connect(func(_plan: RefCounted) -> void: runs_changed.emit())

@@ -6,8 +6,6 @@ extends HBoxContainer
 ## menu with the others. Its height does not change with the run. Preloaded, no class_name.
 
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const TrainingGame := preload("res://addons/godot_rl/editor/runs/actions/training_game.gd")
-const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
 const Chip := preload("res://addons/godot_rl/editor/ui/chip.gd")
@@ -107,13 +105,13 @@ func refresh_actions() -> void:
 	for i in _button_actions.size():
 		var action := _button_actions[i]
 		var button := buttons[i]
-		button.visible = _entry != null and action.is_shown(_context, _entry.run)
+		button.visible = _entry != null and action.is_shown(_context, _entry)
 		if not button.visible:
 			continue
-		button.text = action.title_for(_context, _entry.run)
-		button.disabled = not action.is_enabled(_context, _entry.run)
-		button.tooltip_text = action.tooltip(_context, _entry.run)
-		_set_icon(button, action.icon_for(_context, _entry.run))
+		button.text = action.title_for(_context, _entry)
+		button.disabled = not action.is_enabled(_context, _entry)
+		button.tooltip_text = action.tooltip(_context, _entry)
+		_set_icon(button, action.icon_for(_context, _entry))
 	menu.disabled = _entry == null
 
 
@@ -164,7 +162,7 @@ func _add_button(action: RLRunAction) -> void:
 func _show_state(entry: RunEntry) -> void:
 	var live := entry.is_live()
 	state_chip.visible = true
-	state_chip.set_text(ActiveWords.of(TrainingGame.is_paused(_context, entry.run)) if live else entry.state_word())
+	state_chip.set_text(entry.state_word())
 	state_chip.emphasised = live
 	var fraction: Variant = entry.progress().fraction_done() if live else null
 	progress_bar.visible = fraction != null
@@ -193,17 +191,17 @@ func _fill_menu() -> void:
 		return
 	for i in _menu_actions.size():
 		var action := _menu_actions[i]
-		if not action.is_shown(_context, _entry.run):
+		if not action.is_shown(_context, _entry):
 			continue
-		popup.add_item(action.title_for(_context, _entry.run), i)
+		popup.add_item(action.title_for(_context, _entry), i)
 		var index := popup.get_item_index(i)
-		popup.set_item_disabled(index, not action.is_enabled(_context, _entry.run))
-		popup.set_item_tooltip(index, action.tooltip(_context, _entry.run))
+		popup.set_item_disabled(index, not action.is_enabled(_context, _entry))
+		popup.set_item_tooltip(index, action.tooltip(_context, _entry))
 
 
 func _activate(action: RLRunAction) -> void:
 	if _entry != null:
-		action.activate(_context, _entry.run, self)
+		action.activate(_context, _entry, self)
 
 
 func _notification(what: int) -> void:

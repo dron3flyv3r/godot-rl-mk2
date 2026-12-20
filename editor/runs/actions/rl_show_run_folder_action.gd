@@ -19,8 +19,8 @@ func in_menu() -> bool:
 	return true
 
 
-func activate(_context: RLEditorContext, run: RunFolder, _anchor: Node) -> void:
-	show_folder.call(ProjectSettings.globalize_path(run.path))
+func activate(_context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+	show_folder.call(ProjectSettings.globalize_path(entry.run.path))
 
 
 func _show_in_file_manager(folder: String) -> void:

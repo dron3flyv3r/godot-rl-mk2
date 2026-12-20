@@ -6,7 +6,7 @@ extends RLRunGridCard
 ## says why an update is bigger than Steps per update while the step floor made it so.
 
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
-const UpdateSizeRows := preload("res://addons/godot_rl/editor/live/update_size_rows.gd")
+const UpdateSizeRows := preload("res://addons/godot_rl/editor/runs/live/update_size_rows.gd")
 
 const ALGORITHM: String = UpdateSizeRows.CAPTIONS[UpdateSizeRows.Row.ALGORITHM]
 const SEED := "Seed"

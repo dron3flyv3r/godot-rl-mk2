@@ -4,7 +4,7 @@ extends RLRunGridCard
 ## The curriculum: which lesson the run is in, its steps in that lesson, what the lesson's goal measures against its
 ## threshold and how far the goal's window is filled. Shown for a run with lessons only.
 
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 
 enum Row { LESSON, IN_LESSON, GOAL, NOW, WINDOW }

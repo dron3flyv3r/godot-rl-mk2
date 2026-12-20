@@ -66,7 +66,7 @@ func show_screen() -> void:
 	page_requested.emit(null)
 
 
-## Shows the run whose behavior folder is `run_path` on the GodotRL screen.
+## Shows the run whose behavior folder is `run_path` on the GodotRL screen: the Runs page comes forward with it chosen.
 func show_run(run_path: String) -> void:
 	runs.follow(run_path)
 	run_requested.emit(run_path)

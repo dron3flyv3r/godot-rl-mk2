@@ -2,9 +2,10 @@
 extends VBoxContainer
 ## The chosen run on the Runs page: the run header over a TabBar and the chosen tab's content. Every RLRunTab found is
 ## built once, in order(); a tab is in the bar only while it is_relevant() for the chosen run. The tab on screen is
-## handed the run when another run is chosen and when the run's live state moves; a tab off screen is handed it when it
-## comes on screen. The tab the user picked is kept from run to run while it is relevant. While the page is shown the
-## tab on screen is told shown(), polled with the page and told hidden() when it leaves. Preloaded, no class_name.
+## handed the run when another run is chosen and when the run's live state moves (the run set's live_updated, which its
+## game's reports and the page's poll emit); a tab off screen is handed it when it comes on screen. The tab the user
+## picked is kept from run to run while it is relevant. While the page is shown the tab on screen is told shown(),
+## polled with the page and told hidden() when it leaves. Preloaded, no class_name.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
@@ -29,7 +30,8 @@ var _picked: RLRunTab
 ## The tabs that have not been handed the chosen run as it is now.
 var _stale: Array[bool] = []
 var _active := false
-var _shown_running := false
+## Whether the run shown trained when it was shown: its last update (the one that ends it) is shown too.
+var _shown_live := false
 var _syncing := false
 
 
@@ -57,14 +59,13 @@ func _init(set_: RunSet, context: RLEditorContext) -> void:
 	_set.list_changed.connect(show_selected)
 	_set.live_updated.connect(_on_live_updated)
 	context.hub.launch_changed.connect(header.refresh_actions)
-	context.hub.message_received.connect(_on_message)
 	show_selected()
 
 
 ## Shows the chosen run: the header, the tabs relevant to it, and the tab on screen handed the run.
 func show_selected() -> void:
 	var entry := _set.selected
-	_shown_running = entry != null and entry.run.is_running()
+	_shown_live = entry != null and entry.is_live()
 	header.show_run(entry)
 	_stale.fill(true)
 	var relevant := PackedInt32Array()
@@ -183,15 +184,8 @@ func _on_tab_changed(index: int) -> void:
 
 func _on_live_updated() -> void:
 	var entry := _set.selected
-	if entry != null and (entry.run.is_running() or _shown_running):
+	if entry != null and (entry.is_live() or entry.run.is_running() or _shown_live):
 		show_selected()
-
-
-func _on_message(message: RLDebugMessage) -> void:
-	if message is RLTrainingStatusReport:
-		header.refresh_actions()
-		if _set.selected != null and _set.selected.is_live():
-			show_selected()
 
 
 func _notification(what: int) -> void:

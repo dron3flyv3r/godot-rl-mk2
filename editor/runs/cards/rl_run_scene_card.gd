@@ -6,7 +6,7 @@ extends RLRunGridCard
 ## that once per run, just after the run is shown.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
 const ProjectModels := preload("res://addons/godot_rl/editor/runs/project_models.gd")
 const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 const ModelUsers := preload("res://addons/godot_rl/editor/common/model_users.gd")

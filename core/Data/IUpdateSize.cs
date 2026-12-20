@@ -2,7 +2,7 @@ namespace GodotRL.Data;
 
 /// <summary>
 /// Capability of a trainer whose updates have a size: the setting, the floor, the agents it counts and the steps an
-/// update actually uses. <c>RunUpdateSize</c> reports it (the Live page's Algorithm rows).
+/// update actually uses. <c>RunUpdateSize</c> reports it (the Overview's Setup card).
 /// </summary>
 public interface IUpdateSize
 {

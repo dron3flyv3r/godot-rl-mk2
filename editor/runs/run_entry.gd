@@ -1,20 +1,22 @@
 @tool
 extends RefCounted
 ## One run as the Runs page tracks it: the run folder, its colour (the same in every chart and list), whether it is shown
-## in the charts, and its metrics, read lazily and then only as they grow. Whether it is live and how its state is
-## worded are the run folder's and FinishWords'. Preloaded, no class_name.
+## in the charts, its metrics (read lazily and then only as they grow), and, while the game this editor follows trains
+## it, what that game reports (live). A run trains when that game reports it or, for a run trained outside the editor,
+## when its run.json was written a moment ago. How its state is worded is FinishWords'. Preloaded, no class_name.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const MetricsReader := preload("res://addons/godot_rl/editor/common/metrics_reader.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
+const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 
 var run: RunFolder
 ## Which of the run colours (RLTheme.run) this run has.
 var color_index := 0
 var shown := true
-## What the training game reports about this run while it trains (its session, the Academy's status, paused or not);
-## null when no game that trains it is attached.
+## What the game this editor follows reports about this run while it trains it (its session, the Academy's status,
+## paused or not); null when that game does not train it. The run set keeps it.
 var live: LiveRun
 
 var _metrics: MetricsReader
@@ -47,21 +49,40 @@ func full_name() -> String:
 	return run.run_name
 
 
+## The newest reading of the section `reader` reads (RLRunProgress, RLRunWorkers, or a section of an extension's own):
+## the game's latest report while the run trains here, else its run.json.
+func section(reader: Script) -> RLRunSection:
+	return live.section(reader) if live != null else run.section(reader)
+
+
 func progress() -> RLRunProgress:
-	return run.section(RLRunProgress)
+	return section(RLRunProgress)
 
 
 func description() -> RLRunDescription:
-	return run.section(RLRunDescription)
+	return section(RLRunDescription)
 
 
+## True while the run trains: the game this editor follows trains it, or its run.json was written a moment ago (a run
+## trained outside the editor).
 func is_live() -> bool:
-	return run.is_live()
+	return is_trained_here() or run.is_live()
 
 
-## "Training", "Interrupted" or how the run ended ("Goal reached", "Stopped", ...): FinishWords.of_run.
+## True while the game this editor follows trains the run: it can be paused and stopped from here.
+func is_trained_here() -> bool:
+	return live != null
+
+
+## True while the game this editor follows trains the run and is paused.
+func is_paused() -> bool:
+	return live != null and live.paused
+
+
+## "Training" or "Paused" while the game this editor follows trains it; else "Training", "Interrupted" or how the run
+## ended ("Goal reached", "Stopped", ...): FinishWords.of_run.
 func state_word() -> String:
-	return FinishWords.of_run(run)
+	return ActiveWords.of(is_paused()) if is_trained_here() else FinishWords.of_run(run)
 
 
 ## The same behavior of the same scene (what one set of charts compares).
@@ -89,3 +110,10 @@ func poll() -> int:
 	run.reload()
 	_settled = not run.is_running()
 	return _metrics.poll() if _metrics != null else 0
+
+
+## Reads the run again now, whatever it said last (the game that trained it ended, so run.json says how): run.json and
+## the new metric points. Returns the new points.
+func catch_up() -> int:
+	_settled = false
+	return poll()

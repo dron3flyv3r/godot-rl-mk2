@@ -1,6 +1,6 @@
 namespace GodotRL.Distributed.Messages;
 
-/// <summary>What a worker is doing, as its heartbeat and the Live page's Workers section say.</summary>
+/// <summary>What a worker is doing, as its heartbeat and the Workers tab say.</summary>
 public enum WorkerPhase : byte
 {
     /// <summary>Spawned, not yet welcomed.</summary>

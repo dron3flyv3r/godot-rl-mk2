@@ -6,7 +6,7 @@ extends HBoxContainer
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 var dot := ColorSwatch.new()

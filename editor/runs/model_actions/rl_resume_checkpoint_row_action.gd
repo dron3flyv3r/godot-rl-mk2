@@ -40,7 +40,7 @@ func tooltip(context: RLEditorContext, row: ModelRow) -> String:
 ## Why the run cannot be resumed from `row` now (the run's Resume rules, then: not its newest checkpoint); empty when
 ## it can.
 func refusal(context: RLEditorContext, row: ModelRow) -> String:
-	var why := RLResumeRunAction.new().refusal(context, row.run)
+	var why := RLResumeRunAction.refusal_of(context, row.run, row.run.is_live())
 	if not why.is_empty():
 		return why
 	var newest := row.run.newest_checkpoint()

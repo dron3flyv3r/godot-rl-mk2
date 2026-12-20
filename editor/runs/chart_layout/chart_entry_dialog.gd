@@ -8,6 +8,7 @@ extends ConfirmationDialog
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const DialogFit := preload("res://addons/godot_rl/editor/ui/dialog_fit.gd")
 
 ## What the dialog does with its entry.
 enum Purpose { ADD, EDIT }
@@ -64,6 +65,7 @@ func open(context: RLEditorContext) -> void:
 	_group_caption.custom_minimum_size.x = RLTheme.line_height(problem_label, CAPTION_LINES)
 	problem_label.add_theme_color_override(&"font_color", RLTheme.error(problem_label))
 	popup_centered(Vector2i(ceili(width), 0))
+	DialogFit.fit_later(self)
 
 
 ## Reads the entry's problem again: shown, and OK enabled only without one.
@@ -72,6 +74,7 @@ func refresh() -> void:
 	problem_label.text = problem
 	problem_label.visible = not problem.is_empty()
 	get_ok_button().disabled = not problem.is_empty()
+	DialogFit.fit_later(self)
 
 
 func _on_group_chosen(index: int) -> void:

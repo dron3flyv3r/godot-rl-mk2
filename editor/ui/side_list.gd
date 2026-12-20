@@ -38,7 +38,8 @@ const RAIL_TOOLTIP := "%s · %s"
 
 var filter := LineEdit.new()
 var collapse_button := IconButton.new()
-## Dim text under the rows ("4 runs · 3 in the charts", set_footer()); hidden while empty and in the rail.
+## Dim text under the rows ("4 runs · 3 in the charts", set_footer()), whole in its tooltip; hidden while empty and in
+## the rail.
 var footer := Label.new()
 var collapse_tooltip := "Collapse the list"
 var expand_tooltip := "Open the list"
@@ -75,6 +76,7 @@ func _init() -> void:
 	scroll.add_child(_column)
 	add_child(scroll)
 	footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	footer.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(footer)
 	_apply_state()
 
@@ -116,6 +118,7 @@ func select_item(item: Variant) -> void:
 func set_footer(text: String) -> void:
 	if footer.text != text:
 		footer.text = text
+		footer.tooltip_text = text
 	footer.visible = not _collapsed and not text.is_empty()
 
 
@@ -185,7 +188,12 @@ func _show_row(index: int) -> void:
 	control.swatch.mouse_filter = Control.MOUSE_FILTER_STOP if row.has_swatch else Control.MOUSE_FILTER_IGNORE
 	control.name_label.visible = not _collapsed
 	control.detail_label.visible = not _collapsed and not row.detail.is_empty()
-	control.tooltip_text = _rail_tooltip(row) if _collapsed else row.tooltip
+	control.tooltip_text = _rail_tooltip(row) if _collapsed else _open_tooltip(row)
+
+
+## An open row's tooltip: the row's own tooltip, then its text and detail whole (a narrow row elides them).
+func _open_tooltip(row: SideListRow) -> String:
+	return _rail_tooltip(row) if row.tooltip.is_empty() else "%s\n%s" % [row.tooltip, _rail_tooltip(row)]
 
 
 func _rail_tooltip(row: SideListRow) -> String:

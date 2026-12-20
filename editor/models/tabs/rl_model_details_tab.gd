@@ -2,9 +2,14 @@
 class_name RLModelDetailsTab
 extends RLModelTab
 ## The model view's Details tab: every RLModelCard found (Origin, Runs on, Used by, ...) in rows, cards with the same
-## row() side by side, rows by their number, cards by order(). A new card is one new class_name file.
+## row() side by side as far as they fit at CARD_MIN_EM font sizes each (a ColumnFlow: one column when narrow), rows by
+## their number, cards by order(). A new card is one new class_name file.
 
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
+const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
+
+## The narrowest a card gets before the cards of a row go under each other, in font sizes.
+const CARD_MIN_EM := 16.0
 
 ## Every card, in the order they are shown.
 var cards: Array[RLModelCard] = []
@@ -32,7 +37,8 @@ func build(context: RLEditorContext) -> Control:
 	var numbers := rows_of_cards.keys()
 	numbers.sort()
 	for number in numbers:
-		var line := HBoxContainer.new()
+		var line := ColumnFlow.new()
+		line.min_column_em = CARD_MIN_EM
 		for card: RLModelCard in rows_of_cards[number]:
 			line.add_child(card.build(context))
 		column.add_child(line)

@@ -1,15 +1,14 @@
 @tool
-extends HBoxContainer
-## The one row over the model view: the chosen model's name, the folder it is in (dim, the whole path in the tooltip), and
-## the model's actions: Use for behavior…, Play in current scene and a "⋯" menu. Play says in its tooltip why it is
-## disabled. Preloaded, no class_name.
+extends "res://addons/godot_rl/editor/ui/view_header.gd"
+## The one row over the model view (a ViewHeader): the chosen model's name, the folder it is in (dim, the whole path in
+## the tooltip), and the model's actions as one group: Use for behavior…, Play in current scene and a "⋯" menu. Play
+## says in its tooltip why it is disabled. Preloaded, no class_name.
 
 const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const ModelUsers := preload("res://addons/godot_rl/editor/common/model_users.gd")
 const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
-const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## An action changed what is on disk: the lists are to be read again.
 signal models_changed()
@@ -25,8 +24,6 @@ const PLAY_NEEDS_USE := "The current scene does not play this model. Use it for 
 const PLAY_WHILE_BUSY := "A run is in progress."
 const PLAY_NEEDS_LAUNCHER := "Playing a scene from here needs the .NET editor."
 
-var name_label := Label.new()
-var path_label := Label.new()
 var use_button := Button.new()
 var play_button := Button.new()
 var more_button := MenuButton.new()
@@ -39,26 +36,22 @@ var _dependencies: ProjectDependencies
 
 
 func _init(context: RLEditorContext, project_root: String) -> void:
+	super()
 	_context = context
 	_project_root = project_root
-	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(name_label)
-	path_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	path_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	path_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	add_child(path_label)
+	var actions := add_group()
 	use_button.text = USE_FOR_BEHAVIOR
 	use_button.pressed.connect(_use_for_behavior)
-	add_child(use_button)
+	actions.add_child(use_button)
 	play_button.text = PLAY
 	play_button.pressed.connect(_play)
-	add_child(play_button)
+	actions.add_child(play_button)
 	more_button.text = MENU_TEXT
 	more_button.tooltip_text = MENU_TOOLTIP
 	var menu := more_button.get_popup()
 	menu.add_item("Show in FileSystem", SHOW_IN_FILESYSTEM)
 	menu.id_pressed.connect(_more)
-	add_child(more_button)
+	actions.add_child(more_button)
 	show_model(null, null, null)
 
 
@@ -68,9 +61,8 @@ func show_model(entry: ModelEntry, details: ModelDetails, dependencies: ProjectD
 	_entry = entry
 	_details = details
 	_dependencies = dependencies
-	name_label.text = entry.title if entry != null else ""
-	path_label.text = entry.location if entry != null else ""
-	path_label.tooltip_text = ProjectSettings.globalize_path(entry.path.get_base_dir()) if entry != null else ""
+	set_title(entry.title if entry != null else "")
+	set_detail(entry.location if entry != null else "", _folder_tooltip(entry))
 	refresh_actions()
 
 
@@ -83,6 +75,14 @@ func refresh_actions() -> void:
 	var reason := _play_blocker()
 	play_button.disabled = not has_model or not reason.is_empty()
 	play_button.tooltip_text = reason
+
+
+## The folder as shown and, where it differs, the whole path on disk.
+static func _folder_tooltip(entry: ModelEntry) -> String:
+	if entry == null:
+		return ""
+	var folder := ProjectSettings.globalize_path(entry.path.get_base_dir())
+	return entry.location if folder == entry.location else "%s\n%s" % [entry.location, folder]
 
 
 ## Why Play in current scene is unavailable; empty when it is available.
@@ -120,8 +120,3 @@ func _more(id: int) -> void:
 	if id == SHOW_IN_FILESYSTEM:
 		_context.show_in_filesystem(_entry.path)
 
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED:
-		name_label.add_theme_font_override(&"font", RLTheme.bold_font(self))
-		path_label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))

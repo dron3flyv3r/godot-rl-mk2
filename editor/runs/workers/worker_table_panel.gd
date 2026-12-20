@@ -1,7 +1,8 @@
 @tool
 extends VBoxContainer
 ## The Workers card of the Workers tab: every worker in a full-width table (copies, state, steps per second, policy
-## version, restarts), with the round or the learner's update in the header. Preloaded, no class_name.
+## version, restarts), with the round or the learner's update in the header. A view too narrow for the table scrolls it
+## sideways rather than widening the screen. Preloaded, no class_name.
 
 const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
@@ -20,7 +21,11 @@ func _init() -> void:
 	header = SectionHeader.new(HEADING)
 	add_child(header)
 	table = TextTable.new(PackedStringArray(HEADERS), NUMERIC)
-	add_child(table)
+	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sideways := ScrollContainer.new()
+	sideways.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sideways.add_child(table)
+	add_child(sideways)
 
 
 func show_run(run: LiveRun) -> void:

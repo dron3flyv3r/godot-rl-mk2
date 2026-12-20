@@ -3,7 +3,8 @@ extends VBoxContainer
 ## A list at the side of a page (the Runs page's runs, the Models page's models): a filter field, group headers and
 ## rows (SideListRow records: an optional colour square, the text, a dim detail, a tooltip). Clicking a row selects it;
 ## clicking its colour square toggles it. A button collapses the list to a rail one square wide, where a row shows only
-## its square (its text becomes the tooltip) and groups are thin separators; the filter and the selection are kept for
+## its square (its text becomes the tooltip; a row without a colour shows a dim outlined square there, which selects
+## the row) and groups are thin separators; the filter and the selection are kept for
 ## when it opens again. The owner keeps whether it is collapsed (collapsed_changed) and gives it back with
 ## set_collapsed(). The rows are made in set_groups() and only their text and state change in refresh_rows().
 ## Preloaded, no class_name.
@@ -178,9 +179,10 @@ func _add_row(row: SideListRow) -> void:
 func _show_row(index: int) -> void:
 	var row := rows[index]
 	var control := controls[index]
-	control.set_run(row.text, row.swatch, row.detail)
-	control.set_shown(row.toggled)
-	control.swatch.visible = row.has_swatch
+	control.set_run(row.text, row.swatch if row.has_swatch else RLTheme.dim_text(self), row.detail)
+	control.set_shown(row.toggled and row.has_swatch)
+	control.swatch.visible = row.has_swatch or _collapsed
+	control.swatch.mouse_filter = Control.MOUSE_FILTER_STOP if row.has_swatch else Control.MOUSE_FILTER_IGNORE
 	control.name_label.visible = not _collapsed
 	control.detail_label.visible = not _collapsed and not row.detail.is_empty()
 	control.tooltip_text = _rail_tooltip(row) if _collapsed else row.tooltip
@@ -224,4 +226,5 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		footer.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
 		_fit_width()
+		refresh_rows()
 		theme_applied.emit()

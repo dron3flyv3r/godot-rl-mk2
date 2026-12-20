@@ -7,7 +7,7 @@ extends HFlowContainer
 
 const RunStats := preload("res://addons/godot_rl/editor/runs/stats/run_stats.gd")
 const StatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 
 ## The width of a character the tiles are measured in.
 const SAMPLE_CHARACTER := "0"

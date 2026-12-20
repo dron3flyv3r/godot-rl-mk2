@@ -6,7 +6,7 @@ extends RefCounted
 ## run trains. A new tile is one new class_name file; the row orders them by order(). Every tile is width_chars() wide
 ## whatever its value says, so a growing number never moves the tiles beside it.
 
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 
 
 ## The tile's caption ("Steps").

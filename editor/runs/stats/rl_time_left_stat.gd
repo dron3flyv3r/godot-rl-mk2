@@ -4,7 +4,7 @@ extends RLRunStat
 ## What is left of the budget at the speed of the last update: "5 m 38 s"; "Paused" while the game is paused, unknown
 ## once the run stopped training.
 
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 
 

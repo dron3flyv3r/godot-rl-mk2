@@ -4,14 +4,19 @@ extends RLScreenPage
 ## The Runs page of the GodotRL screen: every run the project's runs folder holds, in a list at the side (the runs that
 ## train now pinned on top, the others by scene and behavior, each with its colour square that shows or hides it in the
 ## charts; the list collapses to a rail of squares, and stays so for this user), and the chosen run beside it (its header
-## and actions over its tabs). A run that trains shows its numbers move: while the page is shown, a timer reads what
-## live runs wrote since, and a finished run looks the same as a live one.
+## and actions over its tabs). A run that trains is a run with live data: its game's reports (the run set follows the
+## hub) and, while the page is shown, a timer that reads what it wrote since move its numbers, and a finished run looks
+## the same as a live one. The run of a training launch from the editor is chosen and the page comes forward as soon as
+## the run has a folder. With no run at all the page offers the launcher's default entry (Train) instead.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
 const RunView := preload("res://addons/godot_rl/editor/runs/run_view.gd")
 const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
 const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
+const RunsEmptyState := preload("res://addons/godot_rl/editor/runs/runs_empty_state.gd")
+const LauncherEntries := preload("res://addons/godot_rl/editor/shell/launcher_entries.gd")
+const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 ## Seconds between two reads of the live runs' files.
 const POLL_SECONDS := 1.0
@@ -28,12 +33,15 @@ var run_set := RunSet.new()
 var side_list: SideList
 var list: RunList
 var view: RunView
+## Shown instead of the run view while there is no run.
+var empty: RunsEmptyState
 var refresh_button: IconButton
 ## Made with the page's controls: a page that is found but never built owns no node.
 var poll_timer: Timer
 
 var _context: RLEditorContext
 var _polls := 0
+var _train_entry: RLLauncherEntry
 
 
 func title() -> String:
@@ -58,16 +66,26 @@ func build(context: RLEditorContext) -> Control:
 	view = RunView.new(run_set, context)
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.runs_changed.connect(refresh)
+	empty = RunsEmptyState.new()
+	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	empty.train_requested.connect(_train)
+	_train_entry = LauncherEntries.default_of(context)
 	var area := HBoxContainer.new()
 	area.add_child(side_list)
 	area.add_child(VSeparator.new())
 	area.add_child(view)
+	area.add_child(empty)
 	poll_timer = Timer.new()
 	poll_timer.wait_time = POLL_SECONDS
 	poll_timer.timeout.connect(poll)
 	area.add_child(poll_timer)
-	context.hub.message_received.connect(_on_message)
+	run_set.follow(context.hub, context.runs)
+	run_set.launched_run_chosen.connect(func() -> void: context.show_page(get_script()))
+	run_set.list_changed.connect(_update_empty)
+	context.hub.launch_changed.connect(_update_empty)
+	context.scene_to_train_changed.connect(_update_empty)
 	context.run_requested.connect(show_run)
+	_update_empty()
 	return area
 
 
@@ -116,6 +134,21 @@ func poll() -> void:
 	view.poll()
 
 
-func _on_message(message: RLDebugMessage) -> void:
-	if message is RLTrainingStatusReport and run_set.needs_refresh(message.status):
-		refresh()
+## With no run the empty state takes the run view's place: Train, or that the launched run starts.
+func _update_empty() -> void:
+	var none := run_set.entries.is_empty()
+	empty.visible = none
+	view.visible = not none
+	if not none:
+		return
+	if _context.hub.launcher.state == LauncherStatus.LauncherState.TRAINING:
+		empty.show_starting()
+	elif _train_entry == null:
+		empty.show_idle(null, "", "")
+	else:
+		empty.show_idle(_train_entry, _train_entry.disabled_reason(_context), _train_entry.detail(_context))
+
+
+func _train() -> void:
+	if _train_entry != null and _train_entry.is_enabled(_context):
+		_train_entry.activate(_context)

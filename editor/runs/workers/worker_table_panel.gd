@@ -3,9 +3,9 @@ extends VBoxContainer
 ## The Workers card of the Workers tab: every worker in a full-width table (copies, state, steps per second, policy
 ## version, restarts), with the round or the learner's update in the header. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
-const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
-const TextTable := preload("res://addons/godot_rl/editor/live/text_table.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
+const TextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 
 const HEADING := "Workers"

@@ -3,7 +3,7 @@ class_name RLStepsStat
 extends RLRunStat
 ## The steps trained and the budget: "122,881 / 3,000,000" (the steps alone without a budget).
 
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 
 
 func label() -> String:

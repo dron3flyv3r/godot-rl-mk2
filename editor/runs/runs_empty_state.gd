@@ -1,14 +1,14 @@
 @tool
 extends CenterContainer
-## What the Live page shows while nothing trains: what that means and a Train button that starts the launcher's default
-## entry. Preloaded, no class_name.
+## What the Runs page shows while it has no run: what that means and a Train button that starts the launcher's default
+## entry, or, once a run was launched, that it starts. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 signal train_requested()
 
-const NOTHING := "Nothing is training."
-const HINT := "Start a run with Train, or play a scene that has an Academy."
+const NOTHING := "No runs yet."
+const HINT := "Train a scene and its runs appear here, or play a scene that has an Academy."
 const STARTING := "Starting the run…"
 const NO_LAUNCHER := "Training from the editor needs the .NET editor."
 
@@ -36,7 +36,7 @@ func _init() -> void:
 	column.add_child(train_button)
 
 
-## Nothing runs: the Train button of `entry` (the launcher's default entry; null when this editor cannot launch), off with
+## No run yet and nothing starts: the Train button of `entry` (the launcher's default entry; null when this editor cannot launch), off with
 ## `disabled_reason` as its tooltip when that is not empty, else with `detail` as its tooltip.
 func show_idle(entry: RLLauncherEntry, disabled_reason: String, detail: String) -> void:
 	title_label.text = NOTHING

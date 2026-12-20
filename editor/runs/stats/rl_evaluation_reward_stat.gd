@@ -4,7 +4,7 @@ extends RLRunStat
 ## The mean reward of the last evaluation (RLEvaluation), the reading the best model and a reward goal check: "0.113".
 ## Shown once the run has evaluated.
 
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 
 
 func label() -> String:

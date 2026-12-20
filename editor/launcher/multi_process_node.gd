@@ -2,7 +2,7 @@
 extends RefCounted
 ## An RLMultiProcess node as the editor reads it: its class and property names (repeated by
 ## GodotRL.MultiProcess.MultiProcessProperties), its Auto/Fixed choice (repeated by RLLayoutChoice), the numbers it
-## fixes, and Fix this layout, which writes a layout into it as Fixed numbers. Kept in the editor folder, not beside the node, because the editor's launcher and Live page read it and
+## fixes, and Fix this layout, which writes a layout into it as Fixed numbers. Kept in the editor folder, not beside the node, because the editor's launcher and Workers tab read it and
 ## training/ is left out of exports that have no .NET. Preloaded, no class_name.
 
 

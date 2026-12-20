@@ -5,9 +5,9 @@ extends VBoxContainer
 ## Allow larger updates; what a restart dropped and a worker that gave up, with Show Output. While the layout is
 ## measured it shows the trials so far instead. Everything it says is worded by WorkerWords. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/live/live_run.gd")
-const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
-const TextTable := preload("res://addons/godot_rl/editor/live/text_table.gd")
+const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
+const TextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")

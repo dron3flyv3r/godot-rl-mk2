@@ -3,7 +3,7 @@ class_name RLSpeedStat
 extends RLRunStat
 ## How fast the run trains at its last update: "8.5k steps/s"; "Paused" while the game is paused.
 
-const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 
 

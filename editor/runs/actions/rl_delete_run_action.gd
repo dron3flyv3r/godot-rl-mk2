@@ -20,19 +20,19 @@ func in_menu() -> bool:
 	return true
 
 
-func is_enabled(_context: RLEditorContext, run: RunFolder) -> bool:
-	return not run.is_live()
+func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+	return not entry.is_live()
 
 
-func tooltip(context: RLEditorContext, run: RunFolder) -> String:
-	return "Remove the run's files from disk." if is_enabled(context, run) else "The run is still training."
+func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+	return "Remove the run's files from disk." if is_enabled(context, entry) else "The run is still training."
 
 
-func activate(_context: RLEditorContext, run: RunFolder, anchor: Node) -> void:
+func activate(_context: RLEditorContext, entry: RunEntry, anchor: Node) -> void:
 	ConfirmDialog.ask(anchor, "Delete run",
-			"Delete run \"%s\" (%s) from disk? Its models, checkpoints and metrics are removed for good." % [run.run_name, run.behavior],
+			"Delete run \"%s\" (%s) from disk? Its models, checkpoints and metrics are removed for good." % [entry.run.run_name, entry.run.behavior],
 			"Delete", func() -> void:
-				delete(run)
+				delete(entry.run)
 				runs_changed.emit())
 
 

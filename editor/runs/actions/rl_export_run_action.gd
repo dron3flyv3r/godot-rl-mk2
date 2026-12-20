@@ -13,13 +13,13 @@ func order() -> int:
 	return 20
 
 
-func is_enabled(_context: RLEditorContext, run: RunFolder) -> bool:
-	return not run.models().is_empty()
+func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+	return not entry.run.models().is_empty()
 
 
-func tooltip(context: RLEditorContext, run: RunFolder) -> String:
-	return "Save a model of the run, or the whole run, outside the project." if is_enabled(context, run) else "The run has saved no model yet."
+func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+	return "Save a model of the run, or the whole run, outside the project." if is_enabled(context, entry) else "The run has saved no model yet."
 
 
-func activate(context: RLEditorContext, run: RunFolder, _anchor: Node) -> void:
-	RLExportDialog.open_for_run(context, run)
+func activate(context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+	RLExportDialog.open_for_run(context, entry.run)

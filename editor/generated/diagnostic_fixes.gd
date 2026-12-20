@@ -116,6 +116,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"export.behavior_unreadable": "Pick an existing behavior file (.tres) in the Use Model dialog.",
 	&"export.copy_failed": "Check that the target folder exists and can be written, then try again.",
 	&"export.mismatch": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
+	&"export.model_not_saved": "Check that the target folder exists and can be written, then export again.",
 	&"export.no_gdscript_kernel": "To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports.",
 	&"export.not_lowerable": "Use a network built from a network template or graph; other policies do not export yet.",
 	&"field.bad_data": "Give the field a value of its own type, as the field declares it.",

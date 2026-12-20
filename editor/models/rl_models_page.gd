@@ -292,11 +292,11 @@ func _play_blocker() -> String:
 
 func _use_for_behavior() -> void:
 	if selected.is_in_project():
-		var dialog := RLExportModelDialog.open_for_project_model(_context, selected.path, details.info.origin_behavior, project_root)
-		dialog.exported.connect(func(_plan: RefCounted) -> void: refresh())
+		var dialog := RLUseModelDialog.open_for_project_model(_context, selected.path, details.info.origin_behavior, project_root)
+		dialog.performed.connect(func(_plan: RefCounted) -> void: refresh())
 	else:
-		var dialog := RLExportModelDialog.open_for_run(_context, selected.run, selected.run_model, project_root)
-		dialog.exported.connect(func(_plan: RefCounted) -> void: refresh())
+		var dialog := RLUseModelDialog.open_for_run(_context, selected.run, selected.run_model, project_root)
+		dialog.performed.connect(func(_plan: RefCounted) -> void: refresh())
 
 
 func _play() -> void:

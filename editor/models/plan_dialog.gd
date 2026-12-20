@@ -7,6 +7,7 @@ extends ConfirmationDialog
 ## changes and says what its plan is. Confirming performs the plan; a problem it reports keeps the dialog open and
 ## shown. 
 
+const DialogFit := preload("res://addons/godot_rl/editor/ui/dialog_fit.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const WIDTH_IN_LINES := 42.0
@@ -83,10 +84,10 @@ func refresh() -> void:
 	_fit_later()
 
 
-## Shrinks the dialog to its content once the wrapping labels have been laid out (they know their height a frame late).
+## Shrinks the dialog to its content once the wrapping labels have been laid out (they know their height a frame late),
+## centred again.
 func _fit_later() -> void:
-	if visible:
-		reset_size.call_deferred()
+	DialogFit.fit_later(self)
 
 
 func _perform() -> void:

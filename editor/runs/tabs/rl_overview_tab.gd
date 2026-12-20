@@ -2,12 +2,17 @@
 class_name RLOverviewTab
 extends RLRunTab
 ## The Overview tab of a run: every RLRunCard found, each under a header with its heading(), in its column() by
-## order(), the two columns scrolling on their own. A card is hidden while it has nothing to say about the run. Every
-## card is filled when another run is shown; while a run trains, the cards that follow it are filled again on each of
-## its updates.
+## order(). The two columns stand side by side where both fit at COLUMN_MIN_EM font sizes, the right one under the left
+## one where they do not (a ColumnFlow), and scroll together. A card is hidden while it has nothing to say about the
+## run. Every card is filled when another run is shown; while a run trains, the cards that follow it are filled again on
+## each of its updates.
 
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
+const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
+
+## The narrowest a column gets before the right one goes under the left, in font sizes.
+const COLUMN_MIN_EM := 22.0
 
 var cards: Array[RLRunCard] = []
 
@@ -15,6 +20,7 @@ var _frames: Array[Control] = []
 ## Per card, the entry it was last filled with.
 var _filled_with: Array[RunEntry] = []
 var _columns := {}
+var _flow: ColumnFlow
 
 
 func title() -> String:
@@ -26,16 +32,16 @@ func order() -> int:
 
 
 func build(context: RLEditorContext, _runs: RunSet) -> Control:
-	var area := HBoxContainer.new()
+	var area := ScrollContainer.new()
+	area.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_flow = ColumnFlow.new()
+	_flow.min_column_em = COLUMN_MIN_EM
+	_flow.max_columns = RLRunCard.Column.size()
+	_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	area.add_child(_flow)
 	for column: RLRunCard.Column in RLRunCard.Column.values():
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var stack := VBoxContainer.new()
-		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.add_child(stack)
-		area.add_child(scroll)
+		_flow.add_child(stack)
 		_columns[column] = stack
 	for view in ViewCatalog.create(RLRunCard, context):
 		var card: RLRunCard = view
@@ -71,6 +77,11 @@ func cards_in(column: RLRunCard.Column) -> Array[RLRunCard]:
 	for frame in (_columns[column] as VBoxContainer).get_children():
 		found.append(cards[_frames.find(frame)])
 	return found
+
+
+## How many columns the cards stand in now: two side by side, or one under the other.
+func column_count() -> int:
+	return _flow.columns()
 
 
 ## Whether `card` shows (false while it is not relevant to the run).

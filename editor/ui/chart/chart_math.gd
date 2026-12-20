@@ -44,10 +44,11 @@ static func smoothed(xs: PackedFloat64Array, values: PackedFloat32Array, tau: fl
 
 ## The faint band under a line as a triangle strip: a top and a bottom vertex at every pixel column from the first raw
 ## point's x to the last's (and inside `left` .. `right`, the plot). A column spans the lowest and highest raw value
-## within BAND_COLUMN_PIXELS around it, and at least the nearest raw point on each side, so the columns between two
-## sparse points span both and the band never breaks into slivers; it is widened to take in the smoothed line at that
-## column (`smooth`, the smoothed points in the same coordinates), so the line never leaves its band. A column keeps at
-## least MIN_BAND_HEIGHT so a single value still shows.
+## within BAND_COLUMN_PIXELS around it; a half of the window with no raw point in it (between sparse points) takes the
+## raw line's height at the window's edge on that side instead, so the band hugs the line between sparse points and
+## never breaks into slivers. It is widened to take in the smoothed line at that column (`smooth`, the smoothed points
+## in the same coordinates), so the line never leaves its band. A column keeps at least MIN_BAND_HEIGHT so a single
+## value still shows.
 static func band(points: PackedVector2Array, smooth: PackedVector2Array, left := -INF, right := INF) -> PackedVector2Array:
 	var strip := PackedVector2Array()
 	if points.is_empty():
@@ -57,14 +58,26 @@ static func band(points: PackedVector2Array, smooth: PackedVector2Array, left :=
 	var reach := BAND_COLUMN_PIXELS * 0.5
 	var window := Vector2i.ZERO
 	var along := 0
+	var left_edge := 0
+	var right_edge := 0
 	for column in range(first, last + 1):
 		var x := float(column)
 		window = _band_window(points, x, reach, window)
 		var low := INF
 		var high := -INF
-		for i in range(_widened_start(points, x, window.x), _widened_end(points, x, window.y)):
+		for i in range(window.x, window.y):
 			low = minf(low, points[i].y)
 			high = maxf(high, points[i].y)
+		if not _window_has_point_left_of(points, x, window):
+			left_edge = _segment_at(points, x - reach, left_edge)
+			var height := _height_at(points, x - reach, left_edge)
+			low = minf(low, height)
+			high = maxf(high, height)
+		if not _window_has_point_right_of(points, x, window):
+			right_edge = _segment_at(points, x + reach, right_edge)
+			var height := _height_at(points, x + reach, right_edge)
+			low = minf(low, height)
+			high = maxf(high, height)
 		if not smooth.is_empty():
 			along = _segment_at(smooth, x, along)
 			var line := _height_at(smooth, x, along)
@@ -89,18 +102,14 @@ static func _band_window(points: PackedVector2Array, x: float, reach: float, bef
 	return Vector2i(start, end)
 
 
-## A window's start that takes in the nearest point left of x when the window has none at or before x.
-static func _widened_start(points: PackedVector2Array, x: float, start: int) -> int:
-	if start < points.size() and points[start].x <= x:
-		return start
-	return maxi(start - 1, 0)
+## Whether the window holds a point at or before x.
+static func _window_has_point_left_of(points: PackedVector2Array, x: float, window: Vector2i) -> bool:
+	return window.x < window.y and points[window.x].x <= x
 
 
-## A window's end that takes in the nearest point right of x when the window has none at or after x.
-static func _widened_end(points: PackedVector2Array, x: float, end: int) -> int:
-	if end > 0 and points[end - 1].x >= x:
-		return end
-	return mini(end + 1, points.size())
+## Whether the window holds a point at or after x.
+static func _window_has_point_right_of(points: PackedVector2Array, x: float, window: Vector2i) -> bool:
+	return window.x < window.y and points[window.y - 1].x >= x
 
 
 ## The segment of polyline `line` that x falls in (the index of its first point), searched on from `from`.

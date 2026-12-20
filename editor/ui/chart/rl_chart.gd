@@ -395,7 +395,7 @@ func _layout() -> void:
 	if is_stacked():
 		_stack()
 	_y_range = _visible_y_range()
-	_label_axes()
+	_label_y_axis()
 	var font := RLTheme.font(self)
 	var size_ := RLTheme.font_size(self)
 	var label_width := 0.0
@@ -403,6 +403,7 @@ func _layout() -> void:
 		label_width = maxf(label_width, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x)
 	var line := font.get_height(size_)
 	_plot = Rect2(label_width + line * 0.5, line * 0.5, maxf(size.x - label_width - line * 0.5, 0.0), maxf(size.y - line * 2.0, 0.0))
+	_fit_x_labels(font, size_)
 	_resize_meshes()
 	for i in _series.size():
 		if is_stacked():
@@ -450,20 +451,42 @@ func _stack_fill(index: int) -> PackedVector2Array:
 	return strip
 
 
-## The ticks of both axes and their labels, all of one number format (decimals from the tick step).
-func _label_axes() -> void:
+## The ticks of the value axis and their labels, all of one number format (decimals from the tick step).
+func _label_y_axis() -> void:
 	var y_step := ChartMath.tick_step(_y_range.x, _y_range.y, Y_TICKS)
 	_y_ticks = ChartMath.ticks_every(_y_range.x, _y_range.y, y_step)
 	_y_labels = ChartMath.tick_labels(_y_ticks, y_step)
+
+
+## About `count` ticks of the x axis and their labels, all of one format.
+func _label_x_axis(count: int) -> void:
 	if axis == MetricSeries.Axis.TIME:
-		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, ChartMath.time_step(_x_range.x, _x_range.y, X_TICKS))
+		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, ChartMath.time_step(_x_range.x, _x_range.y, count))
 		_x_labels = PackedStringArray()
 		for tick in _x_ticks:
 			_x_labels.append(ChartMath.time_label(tick))
 	else:
-		var x_step := ChartMath.tick_step(_x_range.x, _x_range.y, X_TICKS)
+		var x_step := ChartMath.tick_step(_x_range.x, _x_range.y, count)
 		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, x_step)
 		_x_labels = ChartMath.tick_labels(_x_ticks, x_step)
+
+
+## The x axis's ticks, X_TICKS of them or fewer on a narrow plot: as many as leave half a text line between labels.
+func _fit_x_labels(font: Font, size_: int) -> void:
+	for count in range(X_TICKS, 0, -1):
+		_label_x_axis(count)
+		if _x_labels_apart(font, size_, font.get_height(size_) * 0.5):
+			return
+
+
+## Whether every two neighbouring x labels, each centred on its tick, are at least `gap` apart.
+func _x_labels_apart(font: Font, size_: int, gap: float) -> bool:
+	for i in range(1, _x_ticks.size()):
+		var half_widths := (font.get_string_size(_x_labels[i - 1], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+				+ font.get_string_size(_x_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x) * 0.5
+		if _to_x(_x_ticks[i]) - _to_x(_x_ticks[i - 1]) < half_widths + gap:
+			return false
+	return true
 
 
 func _resize_meshes() -> void:

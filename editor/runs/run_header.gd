@@ -1,15 +1,16 @@
 @tool
-extends HBoxContainer
-## The one row over the run view: the chosen run's colour square, its name, its behavior and scene, its state (a chip:
-## how it ended, or Training with a progress bar and a percent of fixed width while it trains), then the actions shown
-## for it (every RLRunAction that is not in the menu and is_shown(), in order(), hidden ones leaving no gap) and a "⋯"
-## menu with the others. Its height does not change with the run. Preloaded, no class_name.
+extends "res://addons/godot_rl/editor/ui/view_header.gd"
+## The one row over the run view (a ViewHeader): the chosen run's colour square, its name, its behavior and scene, then
+## its state as one group (a pill: how it ended, or Training with a dot, a progress bar and a percent of fixed width
+## while it trains) and the actions as another (every RLRunAction that is not in the menu and is_shown(), in order(),
+## hidden ones leaving no gap, and a "⋯" menu with the others). On a narrow screen the detail elides and then the groups
+## wrap to a second line. Where everything fits on one line its height does not change with the run. Preloaded, no
+## class_name.
 
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
 const Chip := preload("res://addons/godot_rl/editor/ui/chip.gd")
-const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## An action changed what is on disk: the runs are to be read again.
 signal runs_changed()
@@ -28,8 +29,6 @@ const WIDEST_PERCENT := "100 %"
 const PROGRESS_WIDTH_LINES := 5.0
 
 var swatch := ColorSwatch.new()
-var name_label := Label.new()
-var detail_label := Label.new()
 var state_chip := Chip.new()
 var progress_bar := ProgressBar.new()
 var percent_label := Label.new()
@@ -42,26 +41,27 @@ var _context: RLEditorContext
 var _entry: RunEntry
 var _button_actions: Array[RLRunAction] = []
 var _menu_actions: Array[RLRunAction] = []
+var _action_group: HBoxContainer
 
 
 func _init(context: RLEditorContext) -> void:
+	super()
 	_context = context
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(swatch)
-	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(name_label)
-	detail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	detail_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(detail_label)
+	identity.add_child(swatch)
+	identity.move_child(swatch, 0)
+	var state := add_group()
 	state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(state_chip)
+	state.add_child(state_chip)
 	progress_bar.show_percentage = false
 	progress_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(progress_bar)
+	state.add_child(progress_bar)
 	percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(percent_label)
+	percent_label.theme_changed.connect(func() -> void:
+		percent_label.custom_minimum_size.x = RLTheme.label_width(percent_label, WIDEST_PERCENT), CONNECT_DEFERRED)
+	state.add_child(percent_label)
+	_action_group = add_group()
 	for view in ViewCatalog.create(RLRunAction, context):
 		var action: RLRunAction = view
 		actions.append(action)
@@ -75,7 +75,7 @@ func _init(context: RLEditorContext) -> void:
 	menu.flat = false
 	menu.about_to_popup.connect(_fill_menu)
 	menu.get_popup().id_pressed.connect(func(id: int) -> void: _activate(_menu_actions[id]))
-	add_child(menu)
+	_action_group.add_child(menu)
 	show_run(null)
 
 
@@ -84,18 +84,16 @@ func show_run(entry: RunEntry) -> void:
 	_entry = entry
 	swatch.visible = entry != null
 	if entry == null:
-		name_label.text = NO_RUN
-		name_label.tooltip_text = ""
-		_set_detail(NO_RUN_DETAIL)
+		set_title(NO_RUN)
+		set_detail(NO_RUN_DETAIL)
 		state_chip.visible = false
 		progress_bar.visible = false
 		percent_label.visible = false
 	else:
 		swatch.color = RLTheme.run(self, entry.color_index)
-		name_label.text = entry.name()
-		name_label.tooltip_text = entry.full_name()
+		set_title(entry.name(), entry.full_name())
 		var scene := entry.run.scene.get_file() if not entry.run.scene.is_empty() else UNKNOWN_SCENE
-		_set_detail(DETAIL % [entry.run.behavior, scene])
+		set_detail(DETAIL % [entry.run.behavior, scene])
 		_show_state(entry)
 	refresh_actions()
 
@@ -156,7 +154,7 @@ func _add_button(action: RLRunAction) -> void:
 	button.pressed.connect(_activate.bind(action))
 	_button_actions.append(action)
 	buttons.append(button)
-	add_child(button)
+	_action_group.add_child(button)
 
 
 func _show_state(entry: RunEntry) -> void:
@@ -164,17 +162,13 @@ func _show_state(entry: RunEntry) -> void:
 	state_chip.visible = true
 	state_chip.set_text(entry.state_word())
 	state_chip.emphasised = live
+	state_chip.show_dot = live
 	var fraction: Variant = entry.progress().fraction_done() if live else null
 	progress_bar.visible = fraction != null
 	percent_label.visible = fraction != null
 	if fraction != null:
 		progress_bar.value = clampf(float(fraction), 0.0, 1.0) * progress_bar.max_value
 		percent_label.text = PERCENT % roundi(clampf(float(fraction), 0.0, 1.0) * 100.0)
-
-
-func _set_detail(text: String) -> void:
-	detail_label.text = text
-	detail_label.tooltip_text = text
 
 
 func _set_icon(button: Button, icon_name: StringName) -> void:
@@ -206,12 +200,7 @@ func _activate(action: RLRunAction) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
-		name_label.add_theme_font_override(&"font", RLTheme.bold_font(self))
-		detail_label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
 		percent_label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
-		var font := percent_label.get_theme_font(&"font")
-		var font_size := percent_label.get_theme_font_size(&"font_size")
-		percent_label.custom_minimum_size.x = ceilf(font.get_string_size(WIDEST_PERCENT, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 		progress_bar.custom_minimum_size.x = RLTheme.line_height(self, PROGRESS_WIDTH_LINES)
 		if _entry != null:
 			swatch.color = RLTheme.run(self, _entry.color_index)

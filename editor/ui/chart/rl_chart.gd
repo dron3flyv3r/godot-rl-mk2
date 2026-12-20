@@ -6,8 +6,8 @@ extends Control
 ## when they would overlap. The smoothing reaches a share of the view, not a number of points, so a run with thousands
 ## of episodes is as smooth as one with a few; the lines are thinned to the plot's pixel columns before they are drawn.
 ## Drag across it to zoom into that stretch (the lines run on to the view's edges), double-click to see everything
-## again; in the STACKED mode the series add up (each line sits on the one before it and the space between them is
-## filled, for a total made of parts). Hovering draws a tooltip inside the chart: the x, then each shown series' colour,
+## again; in the STACKED mode the series of one stack (ChartSeries.stack) add up (each line sits on the one before it
+## in its stack and the space between them is filled, for a total made of parts), every stack from zero. Hovering draws a tooltip inside the chart: the x, then each shown series' colour,
 ## label and smoothed value there, then the markers under the pointer. Everything it draws is computed when the data,
 ## the view or the size changes (data_changed(), set_view(), ...), not per frame (a DOTTED series' dots too); colours
 ## and fonts come from the editor theme. Preloaded, no class_name.
@@ -419,20 +419,22 @@ func _layout() -> void:
 	_place_marker_labels(font, size_)
 
 
-## Adds the smoothed series up in order: each one's total, and the total of the shown ones before it at the same x.
+## Adds the smoothed series of each stack up in order: each one's total, and the total of the shown ones before it in
+## its stack at the same x.
 func _stack() -> void:
-	var below := -1
+	var top_of_stack := {}
 	for i in _series.size():
 		var tops := PackedFloat32Array()
 		var bases := PackedFloat32Array()
 		tops.resize(_xs[i].size())
 		bases.resize(_xs[i].size())
 		if _series[i].shown:
+			var below: int = top_of_stack.get(_series[i].stack, -1)
 			for k in _xs[i].size():
 				var at := ChartMath.nearest(_xs[below], _xs[i][k]) if below >= 0 else -1
 				bases[k] = _stack_tops[below][at] if at >= 0 else 0.0
 				tops[k] = bases[k] + _smoothed[i][k]
-			below = i
+			top_of_stack[_series[i].stack] = i
 		_stack_tops[i] = tops
 		_stack_bases[i] = bases
 

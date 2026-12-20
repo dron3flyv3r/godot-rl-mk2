@@ -1,7 +1,7 @@
 @tool
 extends PanelContainer
 ## A section's title bar, drawn like the Inspector's category rows (the editor's EditorInspectorCategory style): the
-## title, an optional editor icon before it and an optional hint after it. The hint never widens the header: it ends in
+## title, an optional editor icon before it, an optional hint after it and optional tools (a menu button) at its end. The hint never widens the header: it ends in
 ## an ellipsis when there is no room, and its tooltip holds all of it. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -58,6 +58,11 @@ func title_label() -> Label:
 
 func hint_label() -> Label:
 	return _hint
+
+
+## Puts `tool` (a menu button) at the header's right end.
+func add_tool(tool: Control) -> void:
+	_title.get_parent().add_child(tool)
 
 
 func _notification(what: int) -> void:

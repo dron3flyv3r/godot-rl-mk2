@@ -4,9 +4,11 @@ extends VBoxContainer
 ## enum's order, in a scroll area. The Episode group leads with the large Episode reward chart: a marker at every lesson
 ## change and, dotted beside each run's line, its evaluation reward once the run evaluated (the reading a goal checks
 ## then). Every other metric any shown run wrote is a small chart in its group (found in the metrics files: no chart is
-## listed anywhere), or a one-line tile while it has one value in every shown run (a buffer size). Every chart shares the
-## axis, the smoothing, the raw-values band and the zoom; hovering one shows its values in a tooltip inside it.
-## Preloaded, no class_name.
+## listed anywhere), or a one-line tile while it has one value in every shown run (a buffer size). With the project's
+## chart layout (a ChartLayoutStore), the charts the user added follow the built-in ones in their groups, the toolbar
+## has + Chart, and a small chart's menu hides it (LayoutCharts). Every chart shares the axis, the smoothing, the
+## raw-values band and the zoom (ChartSync); hovering one shows its values in a tooltip inside it. Preloaded, no
+## class_name.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
@@ -15,6 +17,9 @@ const ChartToolbar := preload("res://addons/godot_rl/editor/runs/charts/chart_to
 const ChartGroup := preload("res://addons/godot_rl/editor/runs/charts/chart_group.gd")
 const ConstantTile := preload("res://addons/godot_rl/editor/runs/charts/constant_tile.gd")
 const ConstantWatch := preload("res://addons/godot_rl/editor/runs/charts/constant_watch.gd")
+const ChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
+const LayoutCharts := preload("res://addons/godot_rl/editor/runs/charts/layout_charts.gd")
+const ChartLayoutStore := preload("res://addons/godot_rl/editor/runs/chart_layout/chart_layout_store.gd")
 const LiveText := preload("res://addons/godot_rl/editor/live/live_text.gd")
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
 const ChartMarker := preload("res://addons/godot_rl/editor/ui/chart/chart_marker.gd")
@@ -39,19 +44,26 @@ var tiles := {}
 ## RLMetric.MetricGroup -> its ChartGroup.
 var groups := {}
 var scroll := ScrollContainer.new()
+## The settings and zoom every chart shares.
+var sync := ChartSync.new()
+## The charts of the project's layout, or null without a layout store.
+var layout: LayoutCharts
 
 var _groups_column := VBoxContainer.new()
 var _set: RunSet
 var _editor: RLEditorPort
 var _constants := ConstantWatch.new()
-var _syncing_zoom := false
 
 
-## `editor` keeps the user's column count and folded groups; without one they start as their defaults every time.
-func _init(set_: RunSet, editor: RLEditorPort = null) -> void:
+## `context`'s editor keeps the user's column count and folded groups; without one they start as their defaults every
+## time. `store` is the project's chart layout; without one only the built-in charts show.
+func _init(set_: RunSet, context: RLEditorContext = null, store: ChartLayoutStore = null) -> void:
 	_set = set_
-	_editor = editor if editor != null else RLEditorPort.new()
+	_editor = context.editor if context != null else RLEditorPort.new()
 	toolbar = ChartToolbar.new(_editor)
+	sync.axis = toolbar.axis()
+	sync.smoothing = toolbar.smoothing()
+	sync.show_raw = toolbar.raw_values() == ChartToolbar.RawValues.BAND
 	toolbar.axis_changed.connect(_on_axis_chosen)
 	toolbar.smoothing_changed.connect(_on_smoothing_chosen)
 	toolbar.raw_values_changed.connect(_on_raw_values_chosen)
@@ -68,8 +80,13 @@ func _init(set_: RunSet, editor: RLEditorPort = null) -> void:
 		groups[group] = section
 		_groups_column.add_child(section)
 	big.chart_lines = BIG_CHART_LINES
-	_adopt(big)
+	sync.follow(big.chart)
 	(groups[BIG_GROUP] as ChartGroup).set_lead(big)
+	if store != null:
+		layout = LayoutCharts.new(store, context, _set, sync, groups, self)
+		toolbar.add_tool(layout.add_menu)
+		store.changed.connect(_on_layout_changed)
+		layout.rebuild()
 	_set.shown_changed.connect(refresh)
 	_set.list_changed.connect(refresh)
 	_set.points_arrived.connect(refresh)
@@ -98,16 +115,19 @@ func refresh() -> void:
 				shown_metrics[metric_name].visible = false
 	_update_card(big, shown)
 	big.chart.set_markers(_lesson_markers(shown))
+	if layout != null:
+		layout.show_runs(shown)
 	for section: ChartGroup in groups.values():
 		section.recount()
 
 
-## Every chart: the Episode reward first, then the small ones by group.
+## Every metric's chart: the Episode reward first, then the small ones by group (the layout's charts left out).
 func all_cards() -> Array[ChartCard]:
 	var found: Array[ChartCard] = [big]
 	for section in shown_order():
-		for card: ChartCard in section.cards.get_children():
-			found.append(card)
+		for card: Control in section.cards.get_children():
+			if card is ChartCard:
+				found.append(card)
 	return found
 
 
@@ -146,7 +166,9 @@ func _card_of(metric: RLMetric) -> ChartCard:
 	if not cards.has(metric.name):
 		var card := ChartCard.new(metric.name, metric.label)
 		card.group = metric.group
-		_adopt(card)
+		sync.follow(card.chart)
+		if layout != null:
+			layout.add_hide_menu(card, metric.name)
 		cards[metric.name] = card
 		(groups[metric.group] as ChartGroup).add_card(card)
 	return cards[metric.name]
@@ -164,14 +186,6 @@ func _show_tile(metric: RLMetric, value: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
 		refresh()
-
-
-## Makes a card follow the toolbar (axis, smoothing, raw values) and the shared zoom.
-func _adopt(card: ChartCard) -> void:
-	card.chart.axis = toolbar.axis()
-	card.chart.smoothing = toolbar.smoothing()
-	card.chart.show_raw = toolbar.raw_values() == ChartToolbar.RawValues.BAND
-	card.chart.view_changed.connect(_on_view_changed.bind(card))
 
 
 ## The card's lines: one per shown run with its metric, then one dotted per shown run with its companion metric (after
@@ -196,7 +210,11 @@ func _update_card(card: ChartCard, shown: Array[RunEntry]) -> void:
 		card.data_changed()
 	else:
 		card.set_series(next)
-	card.visible = card == big or not next.is_empty()
+	card.visible = card == big or (not next.is_empty() and not _is_hidden(card.metric_name))
+
+
+func _is_hidden(metric_name: StringName) -> bool:
+	return layout != null and layout.is_hidden(metric_name)
 
 
 static func _same_lines(current: Array[ChartSeries], next: Array[ChartSeries]) -> bool:
@@ -223,18 +241,15 @@ func _lesson_markers(shown: Array[RunEntry]) -> Array[ChartMarker]:
 
 
 func _on_axis_chosen(axis: MetricSeries.Axis) -> void:
-	for card in all_cards():
-		card.chart.axis = axis
+	sync.axis = axis
 
 
 func _on_smoothing_chosen(value: float) -> void:
-	for card in all_cards():
-		card.chart.smoothing = value
+	sync.smoothing = value
 
 
 func _on_raw_values_chosen(raw: ChartToolbar.RawValues) -> void:
-	for card in all_cards():
-		card.chart.show_raw = raw == ChartToolbar.RawValues.BAND
+	sync.show_raw = raw == ChartToolbar.RawValues.BAND
 
 
 func _on_columns_chosen(columns: int) -> void:
@@ -242,14 +257,7 @@ func _on_columns_chosen(columns: int) -> void:
 		section.set_columns(columns)
 
 
-func _on_view_changed(low: float, high: float, zoomed: bool, source: ChartCard) -> void:
-	if _syncing_zoom:
-		return
-	_syncing_zoom = true
-	for card in all_cards():
-		if card != source:
-			if zoomed:
-				card.chart.set_view(low, high)
-			else:
-				card.chart.reset_view()
-	_syncing_zoom = false
+## The layout changed (a chart added, moved, removed or hidden; the file read again): its cards are made again.
+func _on_layout_changed() -> void:
+	layout.rebuild()
+	refresh()

@@ -87,15 +87,22 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
         if (_open.Count > 0) return;
         (_layouts as IDisposable)?.Dispose();
         var finished = session.Finished;
-        var reason = finished?.Status switch
-        {
-            RunStatus.Stopped => StopReason.StoppedByUser,
-            RunStatus.Failed => StopReason.Failed,
-            _ => StopReason.Finished,
-        };
-        Learner.Stop(reason, finished?.Describe() ?? "");
+        Learner.Stop(StopReasonOf(finished), finished?.Describe() ?? "");
         foreach (var ended in _closed) ended.RewriteRunJson();
     }
+
+    public void Finishing(FinishReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        Learner.Stop(StopReasonOf(reason), reason.Describe());
+    }
+
+    static StopReason StopReasonOf(FinishReason? finished) => finished?.Status switch
+    {
+        RunStatus.Stopped => StopReason.StoppedByUser,
+        RunStatus.Failed => StopReason.Failed,
+        _ => StopReason.Finished,
+    };
 
     /// <summary>The handle the learner gave the session's behavior when it opened (<see cref="ILearnerBehaviorHost.Handle"/>).</summary>
     public BehaviorHandle? HandleOf(TrainingSession session) =>

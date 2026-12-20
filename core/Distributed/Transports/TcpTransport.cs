@@ -9,12 +9,15 @@ namespace GodotRL.Distributed.Transports;
 /// <summary>
 /// Channels over TCP. Endpoints are <c>host:port</c> (an IPv4 or IPv6 address, or a host name); listening on port 0 takes a
 /// free port, which the listener's <see cref="IChannelListener.Endpoint"/> names. Accepting never blocks; connecting
-/// waits at most <see cref="ConnectTimeout"/>.
+/// waits at most <see cref="ConnectTimeout"/>; a send that the other side does not read for <see cref="SendTimeout"/>
+/// closes the channel, so a frozen peer is lost (and restarted) instead of freezing this process.
 /// </summary>
 public sealed class TcpTransport : ITransport
 {
     public int MaxFrameBytes { get; init; } = WireProtocol.MaxFrameBytes;
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>As long as the learner and workers wait for a silent peer's heartbeat by default.</summary>
+    public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     public IChannelListener Listen(string endpoint)
     {
@@ -30,7 +33,7 @@ public sealed class TcpTransport : ITransport
             socket.Dispose();
             throw;
         }
-        return new Listener(socket, MaxFrameBytes);
+        return new Listener(socket, MaxFrameBytes, SendTimeout);
     }
 
     public IMessageChannel Connect(string endpoint)
@@ -47,7 +50,7 @@ public sealed class TcpTransport : ITransport
             socket.Dispose();
             throw;
         }
-        return new FramedChannel(new TcpLink(socket), MaxFrameBytes);
+        return new FramedChannel(new TcpLink(socket, SendTimeout), MaxFrameBytes);
     }
 
     /// <summary><c>host:port</c>; the port is after the last colon (IPv6 addresses may be in brackets).</summary>
@@ -69,7 +72,7 @@ public sealed class TcpTransport : ITransport
             ? $"[{endpoint.Address}]:{endpoint.Port.ToString(CultureInfo.InvariantCulture)}"
             : $"{endpoint.Address}:{endpoint.Port.ToString(CultureInfo.InvariantCulture)}";
 
-    sealed class Listener(Socket socket, int maxFrameBytes) : IChannelListener
+    sealed class Listener(Socket socket, int maxFrameBytes, TimeSpan sendTimeout) : IChannelListener
     {
         public string Endpoint { get; } = Format((IPEndPoint)socket.LocalEndPoint!);
 
@@ -87,7 +90,7 @@ public sealed class TcpTransport : ITransport
                 return false;
             }
             accepted.Blocking = true;
-            channel = new FramedChannel(new TcpLink(accepted), maxFrameBytes);
+            channel = new FramedChannel(new TcpLink(accepted, sendTimeout), maxFrameBytes);
             return true;
         }
 

@@ -4,18 +4,23 @@ using GodotRL.Distributed.Wire;
 
 namespace GodotRL.Distributed.Transports;
 
-/// <summary>A connected TCP socket as a byte link: reads only what has arrived; writes block until the bytes are sent.</summary>
+/// <summary>
+/// A connected TCP socket as a byte link: reads only what has arrived; writes block until the bytes are sent, or throw
+/// once the other side has read nothing for the send timeout (the channel then closes).
+/// </summary>
 public sealed class TcpLink : IByteLink
 {
     readonly Socket _socket;
     bool _closed;
     bool _disposed;
 
-    public TcpLink(Socket socket)
+    public TcpLink(Socket socket, TimeSpan sendTimeout)
     {
         ArgumentNullException.ThrowIfNull(socket);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sendTimeout, TimeSpan.Zero);
         _socket = socket;
         _socket.NoDelay = true;
+        _socket.SendTimeout = (int)Math.Min(int.MaxValue, sendTimeout.TotalMilliseconds);
     }
 
     public bool IsOpen => !_closed && _socket.Connected;

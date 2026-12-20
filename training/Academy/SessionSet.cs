@@ -200,6 +200,7 @@ internal sealed class SessionSet : IDisposable
     public void Finish(FinishReason reason)
     {
         if (_diagnostics is not null) _timing?.Report(_diagnostics);
+        Route.Finishing(reason);
         foreach (var session in _sessions) session.Finish(reason);
     }
 

@@ -256,7 +256,7 @@ public sealed class TrainingSession : IDisposable
         if (error is not null)
         {
             _updating = false;
-            Finish(new FinishReason(FinishKind.Failed, $"the update threw {error.GetType().Name}: {error.Message}", ByType: Run.Trainer.GetType().Name));
+            Finish(UpdateFailed(error));
             return;
         }
         EndUpdate(info);
@@ -348,7 +348,7 @@ public sealed class TrainingSession : IDisposable
         ArgumentNullException.ThrowIfNull(reason);
         if (State is SessionState.Finished or SessionState.Failed || _finishing) return;
         _finishing = true;
-        WaitForUpdate();
+        if (WaitForUpdate() is { } updateError) reason = UpdateFailed(updateError);
         bool wasRunning = State == SessionState.Running;
         Options.Evaluation?.Cancel();
         StopListening();
@@ -386,14 +386,21 @@ public sealed class TrainingSession : IDisposable
         _run?.Dispose();
     }
 
-    /// <summary>A running update ends before the trainer is read or freed; its after-update steps are skipped.</summary>
-    void WaitForUpdate()
+    /// <summary>
+    /// A running update ends before the trainer is read or freed; its after-update steps are skipped. Returns what it
+    /// threw, if it did: the trainer stopped partway, so the session fails instead of saving it.
+    /// </summary>
+    Exception? WaitForUpdate()
     {
-        if (!_runner.IsRunning) return;
+        if (!_runner.IsRunning) return null;
         _runner.Wait();
-        _runner.TryComplete(out _, out _);
+        _runner.TryComplete(out _, out var error);
         _updating = false;
+        return error;
     }
+
+    FinishReason UpdateFailed(Exception error) =>
+        new(FinishKind.Failed, $"the update threw {error.GetType().Name}: {error.Message}", ByType: _run?.Trainer.GetType().Name);
 
     // ---- Requests from callbacks ---------------------------------------------------------------------------------
 

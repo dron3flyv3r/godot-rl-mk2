@@ -37,6 +37,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     readonly List<HostLink> _links = new();
     readonly Queue<ReceivedFragment> _streamed = new();
     readonly List<ReceivedFragment> _fed = new();
+    readonly List<ReceivedFragment> _roundIn = new();
     readonly List<ReceivedFragment> _inUpdate = new();
     /// <summary>Workers on their first start that have not joined this behavior yet: every round expects them.</summary>
     readonly List<int> _awaited = new();
@@ -258,12 +259,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         }
         Round.TrainerReady = Trainer.ReadyToUpdate;
         if (!Sync.ReadyToUpdate(Round)) return;
-        foreach (var link in _links)
-        {
-            if (link.InRound is not { } fragment) continue;
-            link.InRound = null;
-            Feed(fragment);
-        }
+        if (!FeedRound()) return;
         Round.Start(Round.Round + 1, Version);
         foreach (var link in _links)
             if (link.FirstRound >= 0 && link.FirstRound <= Round.Round) Round.Expect(link.Worker);
@@ -296,14 +292,40 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     {
         while (_streamed.TryDequeue(out var fragment))
         {
+            if (!IsLive)
+            {
+                Recycle(fragment);
+                continue;
+            }
             Round.Add(fragment.Worker, fragment.Steps.Count);
             Feed(fragment);
             if (LinkOf(fragment.Worker) is { } link && link.SentVersion < Version) SendWeights(link);
         }
+        if (!IsLive) return;
         Round.TrainerReady = Trainer.ReadyToUpdate;
         if (!Sync.ReadyToUpdate(Round)) return;
         Round.Next(Version);
         Update();
+    }
+
+    /// <summary>
+    /// Feeds the round's fragments in worker order; false when feeding ended the session (a callback finished the run,
+    /// which drops the links), so no next round begins. The fragments are taken out of the links first, since that can
+    /// happen mid-round.
+    /// </summary>
+    bool FeedRound()
+    {
+        foreach (var link in _links)
+        {
+            if (link.InRound is not { } fragment) continue;
+            link.InRound = null;
+            _roundIn.Add(fragment);
+        }
+        int fed = 0;
+        for (; fed < _roundIn.Count && IsLive; fed++) Feed(_roundIn[fed]);
+        for (int unfed = fed; unfed < _roundIn.Count; unfed++) Recycle(_roundIn[unfed]);
+        _roundIn.Clear();
+        return IsLive;
     }
 
     /// <summary>One fragment into the trainer: its statistic deltas, its steps, then its episodes and metrics into the session.</summary>

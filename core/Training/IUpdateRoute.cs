@@ -31,6 +31,11 @@ public interface IUpdateRoute
     /// <summary>The session ended.</summary>
     void Close(TrainingSession session);
     /// <summary>
+    /// The whole run is ending (stopped or failed), before its sessions wait for a running update and finish: a learner
+    /// stops its workers now, so a long update does not leave them without heartbeats.
+    /// </summary>
+    void Finishing(FinishReason reason) { }
+    /// <summary>
     /// How this run's processes name the session's behavior in module messages (an evaluation's requests and reports);
     /// null while not known (a worker before the learner accepted its <c>Spec</c>), or on a route that does not
     /// address behaviors.

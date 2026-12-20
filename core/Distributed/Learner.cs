@@ -98,12 +98,11 @@ public sealed class Learner : IDisposable
     public void Begin(WorkerLayout layout, LayoutOrigin origin)
     {
         if (HasLayout) throw new InvalidOperationException($"The learner's layout is already {Status.Layout}.");
-        var workerSeeds = SeedSequence.Root(Options.Seed).Spawn("worker");
         _slots = new WorkerSlot[layout.Workers];
         for (int i = 0; i < _slots.Length; i++)
         {
             int id = i + 1;
-            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, workerSeeds.Spawn(id).Seed, layout.CopiesPerWorker, Options.RunId,
+            var args = new WorkerArgs(_listener.Endpoint, Options.Token, id, SeedOf(id), layout.CopiesPerWorker, Options.RunId,
                 Options.NeedsRendering);
             _slots[i] = new WorkerSlot(args, Options.Restarts);
             Status.Workers.Add(_slots[i].State);
@@ -116,13 +115,30 @@ public sealed class Learner : IDisposable
 
     /// <summary>
     /// The run resumes one that spread as <paramref name="previous"/> (its saved state, <see cref="LearnerLayoutState"/>):
-    /// its sessions resume from their checkpoints and its workers join afresh. When the layout this run gets (now or at
-    /// <see cref="Begin"/>) is another, the run is marked not reproducible, since its rounds are cut another way.
+    /// its sessions resume from their checkpoints and its workers join afresh, with the seeds of resume number
+    /// <paramref name="resume"/>, so they don't replay the episodes the run began with, and resuming the same checkpoint
+    /// again gives the same seeds. When the layout this run gets (now or at <see cref="Begin"/>) is another, the run is
+    /// marked not reproducible, since its rounds are cut another way.
     /// </summary>
-    public void Resumes(WorkerLayout previous)
+    public void Resumes(WorkerLayout previous, int resume)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(resume, 1);
         _resumedFrom = previous;
+        Resume = resume;
+        foreach (var slot in _slots)
+            if (slot.StartedAt is null) slot.Args = slot.Args with { Seed = SeedOf(slot.Id) };
         CheckResumedLayout();
+    }
+
+    /// <summary>How many times this run was resumed: 0 for a fresh run (<see cref="Resumes"/>).</summary>
+    public int Resume { get; private set; }
+
+    /// <summary>Worker <paramref name="id"/>'s seed: from the run's seed, and from the resume number once the run was resumed.</summary>
+    long SeedOf(int id)
+    {
+        var workers = SeedSequence.Root(Options.Seed).Spawn("worker");
+        if (Resume > 0) workers = workers.Spawn("resume").Spawn(Resume);
+        return workers.Spawn(id).Seed;
     }
 
     /// <summary>
@@ -193,6 +209,7 @@ public sealed class Learner : IDisposable
         Boundary();
         foreach (var slot in _slots)
         {
+            if (!slot.IsGone) StopRow(slot);
             if (slot.Peer is { } peer)
             {
                 peer.Send(new Stop(reason, text));
@@ -201,6 +218,16 @@ public sealed class Learner : IDisposable
             if (!slot.IsGone) slot.Phase = WorkerPhase.Stopped;
         }
         RefreshStatus();
+    }
+
+    /// <summary>
+    /// A stopping worker's last row: no speed, and the newest version the learner sent it, which its last heartbeat may
+    /// not have reported yet.
+    /// </summary>
+    void StopRow(WorkerSlot slot)
+    {
+        slot.StepsPerSecond = 0f;
+        if (_hosts.Count > 0) slot.Version = Math.Max(slot.Version, _hosts[0].SentVersionTo(slot.Id));
     }
 
     /// <summary>Stops the run (if it was not stopped), closes the listener, and ends the worker processes that did not exit in time.</summary>

@@ -97,7 +97,7 @@ var isolation := Isolation.UNCHECKED
 var isolation_reason := ""
 var sync := Sync.ROLLOUTS
 var max_lag := 0
-var round := 0
+var round_number := 0
 var fragments_in := 0
 var fragments_expected := 0
 var version := 0
@@ -138,7 +138,7 @@ func read(data: Dictionary) -> void:
 	isolation_reason = text_of(data, Keys.ISOLATION_REASON)
 	sync = Sync.get(text_of(data, Keys.SYNC, "rollouts").to_upper(), Sync.ROLLOUTS)
 	max_lag = int(data.get(Keys.MAX_LAG, 0))
-	round = int(data.get(Keys.ROUND, 0))
+	round_number = int(data.get(Keys.ROUND, 0))
 	fragments_in = int(data.get(Keys.FRAGMENTS_IN, 0))
 	fragments_expected = int(data.get(Keys.FRAGMENTS_EXPECTED, 0))
 	version = int(data.get(Keys.VERSION, 0))

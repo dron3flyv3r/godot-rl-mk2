@@ -411,6 +411,9 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         active.Total = total;
     }
 
+    /// <summary>The newest policy version sent to <paramref name="worker"/>, or -1 when none was.</summary>
+    public int SentVersionTo(int worker) => LinkOf(worker)?.SentVersion ?? -1;
+
     HostLink? LinkOf(int worker)
     {
         foreach (var link in _links)

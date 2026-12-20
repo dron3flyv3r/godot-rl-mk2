@@ -195,13 +195,15 @@ internal sealed class SinkEvaluation
             var state = _agents[agent];
             if (state.Origin != Origin.Evaluation || state.Step == EvaluationStep.None || state.Steps == 0) continue;
             tally.AddTruncated(state.Reward, state.Steps);
-            _agents[agent] = state with { Origin = Origin.Mixed };
         }
         Finish(tally);
     }
 
+    /// <summary>Reports the tally. An episode it began that is still playing spans its end, so it is mixed and no later evaluation counts it.</summary>
     void Finish(EvaluationTally tally)
     {
+        for (int agent = 0; agent < _agents.Count; agent++)
+            if (_agents[agent].Origin == Origin.Evaluation) _agents[agent] = _agents[agent] with { Origin = Origin.Mixed };
         _requests.Finish(tally);
         _tally = null;
         _decider = null;

@@ -6,12 +6,13 @@ namespace GodotRL.Distributed;
 
 /// <summary>
 /// The learner's layout in the run's state (a module registers it in <c>RunSetup.State</c>): saved at every checkpoint
-/// once the layout is known, and on resume handed back to the learner (<see cref="Learner.Resumes"/>), which marks the
-/// run not reproducible when the resumed run spreads another way (another Auto pick, a Train menu pick, a changed node).
+/// once the layout is known, with how many times the run was resumed, and on resume handed back to the learner
+/// (<see cref="Learner.Resumes"/>), which gives the workers fresh seeds and marks the run not reproducible when the resumed
+/// run spreads another way (another Auto pick, a Train menu pick, a changed node).
 /// </summary>
 public sealed class LearnerLayoutState : IStateful
 {
-    const string Workers = "workers", Copies = "copies";
+    const string Workers = "workers", Copies = "copies", Resume = "resume";
 
     readonly Learner _learner;
 
@@ -27,9 +28,12 @@ public sealed class LearnerLayoutState : IStateful
         if (_learner.Status.Layout is not { } layout) return;
         w.Long(Workers, layout.Workers);
         w.Long(Copies, layout.CopiesPerWorker);
+        w.Long(Resume, _learner.Resume);
     }
 
-    /// <summary>A saved layout reaches the learner; a state saved before the layout was known holds none.</summary>
+    /// <summary>
+    /// A saved layout reaches the learner, with the next resume number; a state saved before the layout was known holds none.
+    /// </summary>
     public void Load(StateReader r)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -40,6 +44,12 @@ public sealed class LearnerLayoutState : IStateful
             r.Diagnostics.Error(StateReader.SizeMismatch, Workers, $"The saved layout {workers} × {copies} is not a layout.");
             return;
         }
-        _learner.Resumes(new WorkerLayout((int)workers, (int)copies));
+        long resume = r.Has(Resume) ? r.Long(Resume) : 0;
+        if (resume is < 0 or >= int.MaxValue)
+        {
+            r.Diagnostics.Error(StateReader.SizeMismatch, Resume, $"The saved resume count {resume} is not a count.");
+            return;
+        }
+        _learner.Resumes(new WorkerLayout((int)workers, (int)copies), (int)resume + 1);
     }
 }

@@ -150,7 +150,7 @@ static func round_line(workers: RLRunWorkers) -> String:
 		if workers.dropped > 0:
 			text += " %d fragments dropped so far (older than %d versions)." % [workers.dropped, workers.max_lag]
 		return text
-	return "Round %d: %d of %d fragments in%s" % [workers.round, workers.fragments_in, workers.fragments_expected,
+	return "Round %d: %d of %d fragments in%s" % [workers.round_number, workers.fragments_in, workers.fragments_expected,
 			SEPARATOR + "learner idle" if not workers.updating else ""]
 
 
@@ -160,8 +160,8 @@ static func calibrating(workers: RLRunWorkers) -> String:
 
 
 ## "6 × 16", the layout of a trial.
-static func trial_layout(workers: int, copies: int) -> String:
-	return "%d × %d" % [workers, copies]
+static func trial_layout(workers: int, copies_per_worker: int) -> String:
+	return "%d × %d" % [workers, copies_per_worker]
 
 
 ## "4.1×".
@@ -177,9 +177,9 @@ static func floor_note(workers: RLRunWorkers, size: RLRunUpdateSize) -> String:
 	var stopped_at := trial_layout(int(workers.capped_at), int(workers.copies)) if workers.copies != null \
 			else _workers_word(int(workers.capped_at))
 	var text := "Auto stopped at %s. More agents would make each update bigger than Steps per update" % stopped_at
-	if size.steps_per_update != null and size.floor > 0:
-		text += ": %s ÷ floor %d = %d agents at most" % [RunText.count(int(size.steps_per_update)), size.floor,
-				floori(float(size.steps_per_update) / float(size.floor))]
+	if size.steps_per_update != null and size.floor_steps > 0:
+		text += ": %s ÷ floor %d = %d agents at most" % [RunText.count(int(size.steps_per_update)), size.floor_steps,
+				floori(float(size.steps_per_update) / float(size.floor_steps))]
 	text += "."
 	if workers.uncapped_speedup != null and workers.speedup != null and float(workers.speedup) > 0.0:
 		var faster := float(workers.uncapped_speedup) / float(workers.speedup)

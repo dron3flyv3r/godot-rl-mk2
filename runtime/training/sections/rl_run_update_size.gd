@@ -21,7 +21,7 @@ enum FloorMode { AUTO, OFF, FIXED }
 var steps_per_update: Variant = null
 var floor_mode := FloorMode.AUTO
 ## Steps per agent; 0 for none.
-var floor := 0
+var floor_steps := 0
 var agents := 0
 var used_per_update: Variant = null
 
@@ -33,7 +33,7 @@ func key() -> StringName:
 func read(data: Dictionary) -> void:
 	steps_per_update = whole_or_null(data.get(Keys.STEPS_PER_UPDATE))
 	floor_mode = FloorMode.get(text_of(data, Keys.FLOOR_MODE, "auto").to_upper(), FloorMode.AUTO)
-	floor = int(data.get(Keys.FLOOR, 0))
+	floor_steps = int(data.get(Keys.FLOOR, 0))
 	agents = int(data.get(Keys.AGENTS, 0))
 	used_per_update = whole_or_null(data.get(Keys.USED_PER_UPDATE))
 
@@ -44,4 +44,4 @@ func floor_raises_update() -> bool:
 
 
 func steps_per_agent() -> int:
-	return int(used_per_update) / agents if used_per_update != null and agents > 0 else 0
+	return floori(float(used_per_update) / agents) if used_per_update != null and agents > 0 else 0

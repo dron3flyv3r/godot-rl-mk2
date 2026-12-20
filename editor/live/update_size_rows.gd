@@ -48,11 +48,11 @@ static func show_in(grid: ValueGrid, size: RLRunUpdateSize) -> void:
 ## "85 · floor 51 (auto)"; "64" without a floor.
 static func steps_per_agent(size: RLRunUpdateSize) -> String:
 	var text := str(size.steps_per_agent())
-	if size.floor <= 0 or size.floor_mode == RLRunUpdateSize.FloorMode.OFF:
+	if size.floor_steps <= 0 or size.floor_mode == RLRunUpdateSize.FloorMode.OFF:
 		return text
-	return "%s · floor %d (%s)" % [text, size.floor, MODE_WORDS[size.floor_mode]]
+	return "%s · floor %d (%s)" % [text, size.floor_steps, MODE_WORDS[size.floor_mode]]
 
 
 ## Why the update is bigger than Steps per update.
 static func floor_note(size: RLRunUpdateSize) -> String:
-	return FLOOR_NOTE % [size.agents, size.floor, RunText.count(int(size.used_per_update)), RunText.count(int(size.steps_per_update))]
+	return FLOOR_NOTE % [size.agents, size.floor_steps, RunText.count(int(size.used_per_update)), RunText.count(int(size.steps_per_update))]

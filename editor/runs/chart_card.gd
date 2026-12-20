@@ -40,8 +40,8 @@ func _notification(what: int) -> void:
 
 
 ## True for the card's metric and its companion: the metrics it charts.
-func charts(name: StringName) -> bool:
-	return name == metric_name or (not companion_name.is_empty() and name == companion_name)
+func charts(metric: StringName) -> bool:
+	return metric == metric_name or (not companion_name.is_empty() and metric == companion_name)
 
 
 ## The lines drawn now, one per shown run (a new list after runs were shown or hidden).

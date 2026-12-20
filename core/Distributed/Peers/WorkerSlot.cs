@@ -17,7 +17,8 @@ internal sealed class WorkerSlot
         MaxRestarts = maxRestarts;
     }
 
-    public WorkerArgs Args { get; }
+    /// <summary>Set again only before its first start (a resume gives the run fresh worker seeds).</summary>
+    public WorkerArgs Args { get; set; }
     public int Id => Args.Worker;
     public int MaxRestarts { get; }
     /// <summary>Set while it is welcomed and connected.</summary>

@@ -4,7 +4,8 @@ namespace GodotRL.Distributed.Messages;
 
 /// <summary>
 /// The other side will not go on: why, as a <see cref="RefuseReason"/> byte, and in words. The sender closes the channel
-/// after it. <b>Frozen</b>: id 2 and this layout never change. An unknown reason byte reads as <see cref="RefuseReason.Other"/>.
+/// after it. <b>Frozen</b>: id 2 and this layout never change. A reason byte this side does not know (one a later version
+/// added) reads as <see cref="RefuseReason.Other"/>.
 /// </summary>
 public readonly record struct Refused(RefuseReason Reason, string Text) : IWireMessage<Refused>
 {
@@ -12,8 +13,8 @@ public readonly record struct Refused(RefuseReason Reason, string Text) : IWireM
 
     public static Refused Read(ref WireReader reader)
     {
-        byte reason = reader.ReadU8();
-        return new(reason <= (byte)RefuseReason.Other ? (RefuseReason)reason : RefuseReason.Other, reader.ReadString());
+        var reason = (RefuseReason)reader.ReadU8();
+        return new(System.Enum.IsDefined(reason) ? reason : RefuseReason.Other, reader.ReadString());
     }
 
     public void Write(WireBuffer buffer)

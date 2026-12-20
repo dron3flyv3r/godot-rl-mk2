@@ -1,9 +1,9 @@
 @tool
 class_name RLLivePage
 extends RLScreenPage
-## The Live page of the GodotRL screen: the run that trains now, launched from the editor or played with an Academy. The
-## sidebar lists its sessions (one per behavior); beside it a header names the chosen session and steers it (Pause or
-## Continue, Stop, Show in Runs) and the page's content is every RLLiveSection found, each in its place (a strip above, the
+## The Live page of the GodotRL screen: the run that trains now, launched from the editor or played with an Academy. A
+## list at its side has its sessions (one per behavior); beside it a header names the chosen session and steers it (Pause
+## or Continue, Stop, Show in Runs) and the page's content is every RLLiveSection found, each in its place (a strip above, the
 ## large area, the column beside it). The page follows the hub's training reports and, while shown, reads what the run
 ## wrote to its metrics file once a second. While nothing trains it shows an empty state with a Train button.
 
@@ -16,6 +16,7 @@ const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_st
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
+const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
 
 ## Seconds between two reads of the run's metrics file.
 const POLL_SECONDS := 1.0
@@ -53,15 +54,10 @@ func icon_name() -> StringName:
 	return &"Play"
 
 
-func build_sidebar(context: RLEditorContext) -> Control:
+func build(context: RLEditorContext) -> Control:
 	_context = context
 	list = LiveSessionList.new()
 	list.chosen.connect(choose)
-	return list
-
-
-func build(context: RLEditorContext) -> Control:
-	_context = context
 	header = LiveHeader.new()
 	empty = LiveEmptyState.new()
 	var page := VBoxContainer.new()
@@ -84,7 +80,12 @@ func build(context: RLEditorContext) -> Control:
 	context.hub.launch_changed.connect(_on_launch_changed)
 	context.scene_to_train_changed.connect(_on_launch_changed)
 	refresh()
-	return page
+	var area := HBoxContainer.new()
+	list.theme_changed.connect(func() -> void: list.custom_minimum_size.x = RLTheme.font_size(list) * SideList.OPEN_WIDTH_EM)
+	area.add_child(list)
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	area.add_child(page)
+	return area
 
 
 func shown() -> void:
@@ -104,7 +105,7 @@ func choose(behavior: String) -> void:
 	refresh()
 
 
-## Shows what the launcher reports now: the sessions in the sidebar, the chosen one in the header and every section.
+## Shows what the launcher reports now: the sessions in the list, the chosen one in the header and every section.
 func refresh() -> void:
 	var runs := _runs()
 	var run := _chosen(runs)

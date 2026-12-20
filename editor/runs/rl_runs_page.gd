@@ -1,26 +1,34 @@
 @tool
 class_name RLRunsPage
 extends RLScreenPage
-## The Runs page of the GodotRL screen: every run the project's runs folder holds, listed by scene and behavior with a
-## colour each (sidebar); the charts of the runs shown, found from the metrics they wrote (middle); the chosen run's
-## details, its actions and the values under the pointer (right). A run that trains shows its numbers move: while the
-## page is shown, a timer reads what live runs wrote since, and a finished run looks the same as a live one.
+## The Runs page of the GodotRL screen: every run the project's runs folder holds, in a list at the side (the runs that
+## train now pinned on top, the others by scene and behavior, each with its colour square that shows or hides it in the
+## charts; the list collapses to a rail of squares, and stays so for this user), and the chosen run beside it (its header
+## and actions over its tabs). A run that trains shows its numbers move: while the page is shown, a timer reads what
+## live runs wrote since, and a finished run looks the same as a live one.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
-const RunCharts := preload("res://addons/godot_rl/editor/runs/run_charts.gd")
-const RunDetails := preload("res://addons/godot_rl/editor/runs/run_details.gd")
-const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
+const RunView := preload("res://addons/godot_rl/editor/runs/run_view.gd")
+const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 
 ## Seconds between two reads of the live runs' files.
 const POLL_SECONDS := 1.0
 ## Every this many polls the runs folder is scanned again, for a run another process started.
 const POLLS_PER_SCAN := 10
+const REFRESH_ICON := &"Reload"
+const REFRESH_TEXT := "Refresh"
+const REFRESH_TOOLTIP := "Read the runs folder again"
+
+## Whether this user collapsed the run list to its rail.
+static var list_collapsed := RLUiStateKey.new(&"runs/list_collapsed", false)
 
 var run_set := RunSet.new()
+var side_list: SideList
 var list: RunList
-var charts: RunCharts
-var details: RunDetails
+var view: RunView
+var refresh_button: IconButton
 ## Made with the page's controls: a page that is found but never built owns no node.
 var poll_timer: Timer
 
@@ -40,43 +48,47 @@ func icon_name() -> StringName:
 	return &"Curve"
 
 
-func build_sidebar(context: RLEditorContext) -> Control:
-	_context = context
-	list = RunList.new(run_set)
-	return list
-
-
 func build(context: RLEditorContext) -> Control:
 	_context = context
-	charts = RunCharts.new(run_set)
-	charts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details = RunDetails.new(run_set, context)
-	charts.hover_changed.connect(_on_hover_changed)
-	charts.hover_ended.connect(details.readout.show_idle)
-	details.runs_changed.connect(refresh)
-	var panel := ScrollContainer.new()
-	panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(details)
-	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var split := HSplitContainer.new()
-	split.add_child(charts)
-	split.add_child(panel)
+	side_list = SideList.new()
+	side_list.set_collapsed(context.editor.project_state(list_collapsed))
+	side_list.collapsed_changed.connect(func(collapsed: bool) -> void:
+		context.editor.set_project_state(list_collapsed, collapsed))
+	list = RunList.new(run_set, side_list)
+	view = RunView.new(run_set, context)
+	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view.runs_changed.connect(refresh)
+	var area := HBoxContainer.new()
+	area.add_child(side_list)
+	area.add_child(VSeparator.new())
+	area.add_child(view)
 	poll_timer = Timer.new()
 	poll_timer.wait_time = POLL_SECONDS
 	poll_timer.timeout.connect(poll)
-	split.add_child(poll_timer)
+	area.add_child(poll_timer)
 	context.hub.message_received.connect(_on_message)
 	context.run_requested.connect(show_run)
-	return split
+	return area
+
+
+func build_toolbar(_context_: RLEditorContext) -> Control:
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_END
+	refresh_button = IconButton.new(REFRESH_ICON, REFRESH_TEXT, REFRESH_TOOLTIP)
+	refresh_button.pressed.connect(refresh)
+	bar.add_child(refresh_button)
+	return bar
 
 
 func shown() -> void:
 	refresh()
 	poll_timer.start()
+	view.set_active(true)
 
 
 func hidden() -> void:
 	poll_timer.stop()
+	view.set_active(false)
 
 
 ## Chooses the run whose behavior folder is `run_path` and makes this page the screen's (the run list is read again
@@ -95,18 +107,15 @@ func refresh() -> void:
 	run_set.refresh(_context.runs)
 
 
-## Reads what live runs wrote since the last poll.
+## Reads what live runs wrote since the last poll; the tab on screen reads what it shows.
 func poll() -> void:
 	_polls += 1
 	if _polls % POLLS_PER_SCAN == 0:
 		refresh()
 	run_set.poll()
+	view.poll()
 
 
 func _on_message(message: RLDebugMessage) -> void:
 	if message is RLTrainingStatusReport and run_set.needs_refresh(message.status):
 		refresh()
-
-
-func _on_hover_changed(card: ChartCard, values: PackedFloat32Array) -> void:
-	details.readout.show_values(card.chart.hover_lines()[0], card.header.title, card.series, values)

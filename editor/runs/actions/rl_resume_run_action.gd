@@ -2,7 +2,8 @@
 class_name RLResumeRunAction
 extends RLRunAction
 ## Continues a run from its newest checkpoint in its own scene, as Train > Resume does for the latest run of the scene
-## being trained. Needs .NET: the training engine is C#.
+## being trained. Shown for a run that does not train (Pause and Stop take its place then). Needs .NET: the training
+## engine is C#.
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 
@@ -17,6 +18,10 @@ func order() -> int:
 
 func is_available(_context: RLEditorContext) -> bool:
 	return EditorLaunches.is_available()
+
+
+func is_shown(_context: RLEditorContext, run: RunFolder) -> bool:
+	return not run.is_live()
 
 
 func is_enabled(context: RLEditorContext, run: RunFolder) -> bool:

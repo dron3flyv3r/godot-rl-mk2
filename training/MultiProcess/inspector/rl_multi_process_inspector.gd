@@ -54,7 +54,7 @@ func parse_end(object: Object, sink: InspectorSink) -> void:
 	sink.add_control(column)
 
 
-## A toggle on the editor's pick for the next launch (the one the Live page's Recalibrate sets).
+## A toggle on the editor's pick for the next launch (the one the Workers tab's Recalibrate sets).
 func _recalibrate_button() -> Button:
 	var choice := WorkersChoice.of(context)
 	var button := Button.new()

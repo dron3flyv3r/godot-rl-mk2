@@ -10,7 +10,7 @@ namespace GodotRL.Distributed.Calibration;
 /// workers run the isolation probe only when the <see cref="IsolationJudge"/> <see cref="IsolationJudge.Probes"/> it), has
 /// the judge give it its isolation verdict, gives the search the measurement, and repeats until it is done. While it runs
 /// it keeps <see cref="LearnerStatus.Calibration"/> current (trial, trials at most, elapsed, results, the layout being
-/// measured), so the Live page shows it. Never blocks: <see cref="Poll"/> once per tick. Usable without a scene (over a
+/// measured), so the Workers tab shows it. Never blocks: <see cref="Poll"/> once per tick. Usable without a scene (over a
 /// <c>LoopbackTransport</c> with a launcher that starts <see cref="TrialWorker"/>s in the same process).
 /// </summary>
 public sealed class LayoutCalibrator : IDisposable

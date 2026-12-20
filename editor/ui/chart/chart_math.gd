@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
-## The numbers behind a chart: exponential smoothing over x, thinning a line to the screen's pixel columns, a band of
-## the raw values, a line cut into dots, round tick positions, axis labels, and the nearest point to an x. Preloaded, no class_name.
+## The numbers behind a chart: exponential smoothing over x, thinning a line to the screen's pixel columns, the part of a
+## series a view shows, a band of the raw values, a line cut into dots, round tick positions, axis labels, and the nearest point to an x. Preloaded, no class_name.
 
 const MIN_BAND_HEIGHT := 1.0
 ## A band's columns are this many pixels wide: narrower, a column of values that happen to lie close pinches the band
@@ -42,27 +42,117 @@ static func smoothed(xs: PackedFloat64Array, values: PackedFloat32Array, tau: fl
 	return result
 
 
-## The lowest and highest point of each column of BAND_COLUMN_PIXELS as a triangle strip (the top and the bottom of one
-## column, then the next column's): a faint band under a line, drawn in one piece. A column keeps at least
-## MIN_BAND_HEIGHT so a single value still shows.
-static func band(points: PackedVector2Array) -> PackedVector2Array:
+## The faint band under a line as a triangle strip: a top and a bottom vertex at every pixel column from the first raw
+## point's x to the last's (and inside `left` .. `right`, the plot). A column spans the lowest and highest raw value
+## within BAND_COLUMN_PIXELS around it; a half of the window with no raw point in it (between sparse points) takes the
+## raw line's height at the window's edge on that side instead, so the band hugs the line between sparse points and
+## never breaks into slivers. It is widened to take in the smoothed line at that column (`smooth`, the smoothed points
+## in the same coordinates), so the line never leaves its band. A column keeps at least MIN_BAND_HEIGHT so a single
+## value still shows.
+static func band(points: PackedVector2Array, smooth: PackedVector2Array, left := -INF, right := INF) -> PackedVector2Array:
 	var strip := PackedVector2Array()
-	var i := 0
-	while i < points.size():
-		var column := floorf(points[i].x / BAND_COLUMN_PIXELS)
-		var low := points[i].y
-		var high := points[i].y
-		var j := i + 1
-		while j < points.size() and floorf(points[j].x / BAND_COLUMN_PIXELS) == column:
-			low = minf(low, points[j].y)
-			high = maxf(high, points[j].y)
-			j += 1
+	if points.is_empty():
+		return strip
+	var first := int(maxf(floorf(points[0].x), floorf(left)))
+	var last := int(minf(ceilf(points[points.size() - 1].x), ceilf(right)))
+	var reach := BAND_COLUMN_PIXELS * 0.5
+	var window := Vector2i.ZERO
+	var along := 0
+	var left_edge := 0
+	var right_edge := 0
+	for column in range(first, last + 1):
+		var x := float(column)
+		window = _band_window(points, x, reach, window)
+		var low := INF
+		var high := -INF
+		for i in range(window.x, window.y):
+			low = minf(low, points[i].y)
+			high = maxf(high, points[i].y)
+		if not _window_has_point_left_of(points, x, window):
+			left_edge = _segment_at(points, x - reach, left_edge)
+			var height := _height_at(points, x - reach, left_edge)
+			low = minf(low, height)
+			high = maxf(high, height)
+		if not _window_has_point_right_of(points, x, window):
+			right_edge = _segment_at(points, x + reach, right_edge)
+			var height := _height_at(points, x + reach, right_edge)
+			low = minf(low, height)
+			high = maxf(high, height)
+		if not smooth.is_empty():
+			along = _segment_at(smooth, x, along)
+			var line := _height_at(smooth, x, along)
+			low = minf(low, line)
+			high = maxf(high, line)
 		var middle := (low + high) * 0.5
 		var half := maxf(high - low, MIN_BAND_HEIGHT) * 0.5
-		strip.append(Vector2((column + 0.5) * BAND_COLUMN_PIXELS, middle - half))
-		strip.append(Vector2((column + 0.5) * BAND_COLUMN_PIXELS, middle + half))
-		i = j
+		strip.append(Vector2(x, middle - half))
+		strip.append(Vector2(x, middle + half))
 	return strip
+
+
+## The points within `reach` of x: the first index at or after x - reach and the first at or after x + reach (an end,
+## exclusive), moved on from the window of the column before.
+static func _band_window(points: PackedVector2Array, x: float, reach: float, before: Vector2i) -> Vector2i:
+	var start := before.x
+	while start < points.size() and points[start].x < x - reach:
+		start += 1
+	var end := maxi(before.y, start)
+	while end < points.size() and points[end].x < x + reach:
+		end += 1
+	return Vector2i(start, end)
+
+
+## Whether the window holds a point at or before x.
+static func _window_has_point_left_of(points: PackedVector2Array, x: float, window: Vector2i) -> bool:
+	return window.x < window.y and points[window.x].x <= x
+
+
+## Whether the window holds a point at or after x.
+static func _window_has_point_right_of(points: PackedVector2Array, x: float, window: Vector2i) -> bool:
+	return window.x < window.y and points[window.y - 1].x >= x
+
+
+## The segment of polyline `line` that x falls in (the index of its first point), searched on from `from`.
+static func _segment_at(line: PackedVector2Array, x: float, from: int) -> int:
+	var at := from
+	while at + 1 < line.size() - 1 and line[at + 1].x <= x:
+		at += 1
+	return at
+
+
+## The height of polyline `line` at x, on its segment `at`; the end's height beyond an end.
+static func _height_at(line: PackedVector2Array, x: float, at: int) -> float:
+	if line.size() == 1 or x <= line[0].x:
+		return line[0].y
+	if x >= line[line.size() - 1].x:
+		return line[line.size() - 1].y
+	var from := line[at]
+	var to := line[at + 1]
+	return from.y if to.x <= from.x else lerpf(from.y, to.y, (x - from.x) / (to.x - from.x))
+
+
+## The points of a series (ascending xs) a view from low to high shows, as (x, value): those inside it and, where the
+## series goes on past an edge, its value at that edge (between the last point inside and the first outside), so a
+## line zoomed into reaches across the whole view.
+static func in_view(xs: PackedFloat64Array, values: PackedFloat32Array, low: float, high: float) -> PackedVector2Array:
+	var count := mini(xs.size(), values.size())
+	var seen := PackedVector2Array()
+	if count == 0:
+		return seen
+	var first := mini(xs.bsearch(low), count)
+	var end := mini(xs.bsearch(high, false), count)
+	if first > 0 and first < count:
+		seen.append(Vector2(low, _value_between(xs, values, first - 1, low)))
+	for i in range(first, end):
+		seen.append(Vector2(xs[i], values[i]))
+	if end > 0 and end < count:
+		seen.append(Vector2(high, _value_between(xs, values, end - 1, high)))
+	return seen
+
+
+static func _value_between(xs: PackedFloat64Array, values: PackedFloat32Array, at: int, x: float) -> float:
+	var span := xs[at + 1] - xs[at]
+	return values[at] if span <= 0.0 else lerpf(values[at], values[at + 1], (x - xs[at]) / span)
 
 
 ## A polyline thinned to one point a pixel column: the mean of the column's points.

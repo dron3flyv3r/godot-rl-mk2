@@ -3,7 +3,7 @@ extends RefCounted
 ## What the editor can tell about the layout the next run of a scene uses: the numbers its RLMultiProcess node holds by
 ## hand, the update budget its training behaviors calibrate under (asked of the C# side, LayoutBudgetInspection, which
 ## computes it as a run does), and the layout this machine measured for them (LayoutCache). The Inspector's Layout block,
-## the Train menu and the Live page read it here, so they agree. Preloaded, no class_name.
+## the Train menu and the Workers tab read it here, so they agree. Preloaded, no class_name.
 
 const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")

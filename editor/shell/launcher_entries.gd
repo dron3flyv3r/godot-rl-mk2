@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 ## The Train menu's entries, as any script of the project adds them: all of them by group then order, and the one that is
-## the launcher's default (the entry the run bar's Train button and the Live page's Train button run). Preloaded, no
+## the launcher's default (the entry the run bar's Train button and the empty Runs page's Train button run). Preloaded, no
 ## class_name.
 
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")

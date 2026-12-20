@@ -33,13 +33,14 @@ reference.
 
 | To add | Extend | Override | Reference |
 |---|---|---|---|
-| A page of the GodotRL screen | `RLScreenPage` | `build`, `build_sidebar`, `shown`, `hidden` | `RLRunsPage` |
+| A page of the GodotRL screen | `RLScreenPage` | `build`, `build_toolbar`, `shown`, `hidden` | `RLRunsPage` |
 | A block of the Live page | `RLLiveSection` | `build`, `show_run`, `is_relevant`, `place` | `RLLiveProgressSection` |
 | A section of the Agent dock | `RLAgentDockSection` | `build`, `show_state`, `receive`, `clear` | `RLAgentRewardSection` |
 | An entry of the Train menu | `RLLauncherEntry` | `activate`, `detail`, `disabled_reason`, `group` | `RLCheckSceneEntry` |
 | Rows in the Inspector | `RLInspectorSection` | `handles`, `parse_begin`, `parse_property`, `parse_end` | `RLAcademyInspector` |
 | A command in **Project > Tools** | `RLEditorAction` | `activate`, `before_run` | `RLGenerateCodeAction` |
-| A button on a run of the Runs page | `RLRunAction` | `activate`, `is_enabled`, `in_menu` | `RLUseModelAction` |
+| A tab of a run on the Runs page | `RLRunTab` | `build`, `show_run`, `is_relevant`, `poll` | none built in yet |
+| A button on a run of the Runs page | `RLRunAction` | `activate`, `is_shown`, `is_enabled`, `in_menu` | `RLPauseRunAction` |
 | A group of rows in the run details | `RLRunDetailGroup` | `fill`, `follows_live_run` | `RLRunResultsGroup` |
 | A card on the Models page | `RLModelCard` | `show_model`, `row`, `build_body` | `RLModelTrainedAtCard` |
 | A kind of model file a run keeps | `RLRunModelKind` | `id`, `label`, `models_in` | `RLLessonModelKind` |
@@ -206,7 +207,7 @@ The test base classes build a view on a real editor context, with no editor runn
 - `tests/godot/editor/view_test.gd` opens the screen, the dock, the run bar or an Inspector for an object, and finds
   what they show with `labels`, `buttons` and `find_all`. `assert_fits` fails when a control is clipped at the dock's
   width.
-- `tests/godot/editor/live/live_test.gd` adds `session(...)`, a status the way the Academy reports it (a dictionary of
+- `tests/godot/editor/runs/live_test.gd` adds `session(...)`, a status the way the Academy reports it (a dictionary of
   sections), `report(...)`, `launched(name)` for a launch the hub follows, and `open_live`. The test sends a status on a
   loopback channel, as a running game would, and reads the grid.
 

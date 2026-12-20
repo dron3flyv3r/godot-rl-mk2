@@ -1,8 +1,11 @@
 @tool
 class_name RLUseModelAction
-extends RLExportRunAction
-## "Use Model...": the Export dialog with "use it for a behavior" ticked: the chosen model goes into the project and every
-## agent with the behavior plays it.
+extends RLRunAction
+## "Use Model...": opens the Use Model dialog (RLUseModelDialog) on the run: the chosen model goes into the project and a
+## behavior plays it.
+
+## The project whose behavior files the dialog offers.
+var project_root := "res://"
 
 
 func title() -> String:
@@ -10,12 +13,17 @@ func title() -> String:
 
 
 func order() -> int:
-	return 20
+	return 10
 
 
-func tooltip(context: RLEditorContext, run: RunFolder) -> String:
-	return "Put a model in the project and set it on a behavior." if is_enabled(context, run) else "The run has saved no model yet."
+func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+	return not entry.run.models().is_empty()
 
 
-func activate(context: RLEditorContext, run: RunFolder, _anchor: Node) -> void:
-	open_dialog(context, run).use_for_behavior()
+func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+	return "Put a model in the project and set it on a behavior." if is_enabled(context, entry) else "The run has saved no model yet."
+
+
+func activate(context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+	var dialog := RLUseModelDialog.open_for_run(context, entry.run, null, project_root)
+	dialog.performed.connect(func(_plan: RefCounted) -> void: runs_changed.emit())

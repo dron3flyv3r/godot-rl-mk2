@@ -7,7 +7,7 @@ extends RefCounted
 ## tell (Budget). The signature hash of the behaviors is left to the run, which measures again when it changed.
 ## Preloaded, no class_name.
 
-const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
 const PluginInfo := preload("res://addons/godot_rl/editor/common/plugin_info.gd")
 
 ## Where the file is. Mirrors GodotRL.Distributed.Calibration.LayoutCache.Format.

@@ -13,7 +13,7 @@ const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd"
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
-const WorkerWords := preload("res://addons/godot_rl/editor/live/worker_words.gd")
+const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
 
 const SEPARATOR := " · "
 ## A problem longer than this is cut in the chip (the tooltip keeps it all).

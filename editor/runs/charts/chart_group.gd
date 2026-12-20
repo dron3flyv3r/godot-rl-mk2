@@ -1,19 +1,22 @@
 @tool
 extends FoldableContainer
 ## One metric group of the Charts tab (Episode, Learning, ...): a header that folds it and says how many charts it
-## holds, over an optional large chart (the lead), the group's small charts in rows of set_columns(), then its constant
-## metrics as one-line tiles in rows of the same count; both sorted by metric name. A group with nothing to show is
+## holds, over an optional large chart (the lead), the group's small charts in rows of set_columns() (the built-in ones
+## sorted by metric name, then the charts of the project's layout in layout order), then its constant metrics as
+## one-line tiles in rows of the same count, sorted by metric name. A group with nothing to show is
 ## hidden. Whether it is folded is the user's choice, kept for the project per group. Preloaded, no class_name.
 
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const LayoutCard := preload("res://addons/godot_rl/editor/runs/charts/layout_card.gd")
 
 ## Per metric group, whether the user folded it ("charts/folded/episode").
 static var FOLDED := _folded_keys()
 
 var group: RLMetric.MetricGroup
 var count_label := Label.new()
-## The small charts (ChartCard) and the constant tiles (ConstantTile), each with a metric_name.
+## The small charts (ChartCard, each with a metric_name, then LayoutCard) and the constant tiles (ConstantTile, each with
+## a metric_name).
 var cards := GridContainer.new()
 var tiles := GridContainer.new()
 
@@ -54,6 +57,12 @@ func add_card(card: Control) -> void:
 	_add_sorted(cards, card)
 
 
+## A chart of the project's layout, after every chart there is.
+func add_layout_card(card: LayoutCard) -> void:
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.add_child(card)
+
+
 func add_tile(tile: Control) -> void:
 	_add_sorted(tiles, tile)
 
@@ -81,12 +90,13 @@ func recount() -> void:
 	visible = count > 0
 
 
+## Puts `control` among the grid's metric charts or tiles by metric name (before the layout's charts).
 static func _add_sorted(grid: GridContainer, control: Control) -> void:
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(control)
 	var at := 0
 	for child: Control in grid.get_children():
-		if child != control and String(child.metric_name) < String(control.metric_name):
+		if child != control and not child is LayoutCard and String(child.metric_name) < String(control.metric_name):
 			at += 1
 	grid.move_child(control, at)
 

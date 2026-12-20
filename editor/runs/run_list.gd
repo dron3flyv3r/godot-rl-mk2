@@ -1,88 +1,72 @@
 @tool
-extends VBoxContainer
-## The Runs page's list: a filter field, the runs that are training now, then every other run grouped by the scene and
-## behavior it trained. A row has the run's colour square (it shows or hides the run in every chart), its name, its steps
-## and final reward (or its progress while it trains) and a dot while it trains. Clicking a row chooses the run. The
-## rows are made when the runs change and only their text and state change after. Preloaded, no class_name.
+extends RefCounted
+## Fills the Runs page's side list from its run set: the runs that train now pinned under "Training now", then every
+## other run grouped by the scene and behavior it trained. A row has the run's colour square (it shows or hides the run
+## in every chart), its name and its steps and final reward (or its progress while it trains); clicking a row chooses
+## the run. The rows are made when the runs change and only their text and state change after. Preloaded, no
+## class_name.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
-const RunRow := preload("res://addons/godot_rl/editor/ui/run_row.gd")
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
+const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-const FILTER_PLACEHOLDER := "Filter runs…"
+const FILTER_PLACEHOLDER := "Filter runs"
 const LIVE_TITLE := "Training now"
 const UNKNOWN_SCENE := "unknown scene"
-const HINT := "Click a run to see it. Click its colour square to show or hide it in the charts."
+const COLLAPSE_TOOLTIP := "Collapse the run list"
+const EXPAND_TOOLTIP := "Open the run list"
+## "4 runs · 3 in the charts"
+const FOOTER := "%d runs · %d in the charts"
+const FOOTER_ONE := "1 run · %d in the charts"
 
-var filter := LineEdit.new()
-var rows: Array[RunRow] = []
-var headers: Array[SectionHeader] = []
-var hint := Label.new()
+var side_list: SideList
 
 var _set: RunSet
-var _column := VBoxContainer.new()
-var _group := ButtonGroup.new()
-var _entries: Array[RunEntry] = []
-## Each header's rows, by the header.
-var _rows_of_header := {}
 
 
-func _init(set_: RunSet) -> void:
+func _init(set_: RunSet, side_list_: SideList) -> void:
 	_set = set_
-	filter.placeholder_text = FILTER_PLACEHOLDER
-	filter.clear_button_enabled = true
-	filter.text_changed.connect(func(_text: String) -> void: _apply_filter())
-	add_child(filter)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_column)
-	add_child(scroll)
-	hint.text = HINT
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(hint)
+	side_list = side_list_
+	side_list.filter.placeholder_text = FILTER_PLACEHOLDER
+	side_list.collapse_tooltip = COLLAPSE_TOOLTIP
+	side_list.expand_tooltip = EXPAND_TOOLTIP
+	side_list.row_selected.connect(func(row: SideListRow) -> void: _set.select(row.item))
+	side_list.row_toggled.connect(func(row: SideListRow) -> void: _set.set_shown(row.item, row.toggled))
+	side_list.theme_applied.connect(_update_rows)
 	_set.list_changed.connect(rebuild)
 	_set.selection_changed.connect(_update_selection)
-	_set.shown_changed.connect(_update_shown)
-	_set.live_updated.connect(_update_details)
+	_set.shown_changed.connect(_update_rows)
+	_set.live_updated.connect(_update_rows)
 	rebuild()
 
 
 ## Makes the rows again from the runs now known.
 func rebuild() -> void:
-	for child in _column.get_children():
-		_column.remove_child(child)
-		child.queue_free()
-	rows.clear()
-	headers.clear()
-	_entries.clear()
-	_rows_of_header.clear()
+	var groups: Array[SideListGroup] = []
 	var live := _set.live_entries()
 	if not live.is_empty():
-		_add_group(SectionHeader.new(LIVE_TITLE), live)
+		groups.append(_group(SideListGroup.new(LIVE_TITLE), live))
 	var by_group := {}
 	for entry in _set.entries:
 		if not entry.is_live():
 			by_group.get_or_add("%s|%s" % [entry.run.scene, entry.run.behavior], [] as Array[RunEntry]).append(entry)
-	for group in by_group.values():
-		var first: RunEntry = group[0]
-		var header := SectionHeader.new(first.run.scene.get_file() if not first.run.scene.is_empty() else UNKNOWN_SCENE)
-		header.hint = first.run.behavior
-		_add_group(header, group)
+	for entries: Array[RunEntry] in by_group.values():
+		var first := entries[0]
+		var title := first.run.scene.get_file() if not first.run.scene.is_empty() else UNKNOWN_SCENE
+		groups.append(_group(SideListGroup.new(title, first.run.behavior), entries))
+	side_list.set_groups(groups)
 	_update_selection()
-	_apply_filter()
+	_update_footer()
 
 
 ## The row of a run, or null.
-func row_of(entry: RunEntry) -> RunRow:
-	var index := _entries.find(entry)
-	return rows[index] if index >= 0 else null
+func row_of(entry: RunEntry) -> SideListRow:
+	return side_list.row_of_item(entry)
 
 
 func detail_text(entry: RunEntry) -> String:
@@ -97,68 +81,36 @@ func detail_text(entry: RunEntry) -> String:
 	return "%s · %s" % [steps, ending]
 
 
-func _add_group(header: SectionHeader, entries: Array[RunEntry]) -> void:
-	_column.add_child(header)
-	headers.append(header)
-	var group_rows: Array[RunRow] = []
+func _group(group: SideListGroup, entries: Array[RunEntry]) -> SideListGroup:
 	for entry in entries:
-		var row := RunRow.new()
-		row.button_group = _group
-		row.set_run(entry.name(), RLTheme.run(self, entry.color_index), detail_text(entry))
-		row.set_live(entry.is_live())
-		row.set_shown(entry.shown)
-		row.tooltip_text = _tooltip(entry)
-		row.toggled.connect(func(on: bool) -> void:
-			if on:
-				_set.select(entry))
-		row.shown_changed.connect(func(shown: bool) -> void: _set.set_shown(entry, shown))
-		_column.add_child(row)
-		rows.append(row)
-		_entries.append(entry)
-		group_rows.append(row)
-	_rows_of_header[header] = group_rows
+		var row := SideListRow.new(entry)
+		_fill(row, entry)
+		group.rows.append(row)
+	return group
 
 
-func _tooltip(entry: RunEntry) -> String:
+func _fill(row: SideListRow, entry: RunEntry) -> void:
+	row.text = entry.name()
+	row.detail = detail_text(entry)
+	row.with_swatch(RLTheme.run(side_list, entry.color_index), entry.shown)
+	row.keywords = entry.full_name()
 	var description := entry.description()
-	return "%s\n%s · %s" % [entry.full_name(), description.algorithm_label if not description.algorithm_label.is_empty() else "unknown algorithm", entry.run.path]
+	var algorithm := description.algorithm_label if not description.algorithm_label.is_empty() else "unknown algorithm"
+	row.tooltip = "%s\n%s · %s" % [entry.full_name(), algorithm, entry.run.path]
+
+
+func _update_rows() -> void:
+	for row in side_list.rows:
+		_fill(row, row.item)
+	side_list.refresh_rows()
+	_update_footer()
 
 
 func _update_selection() -> void:
-	for i in rows.size():
-		rows[i].set_pressed_no_signal(_entries[i] == _set.selected)
+	side_list.select_item(_set.selected)
 
 
-func _update_shown() -> void:
-	for i in rows.size():
-		rows[i].set_shown(_entries[i].shown)
-
-
-func _update_details() -> void:
-	for i in rows.size():
-		if _entries[i].run.is_running():
-			rows[i].set_run(_entries[i].name(), RLTheme.run(self, _entries[i].color_index), detail_text(_entries[i]))
-
-
-func _apply_filter() -> void:
-	var needle := filter.text.strip_edges().to_lower()
-	for header in headers:
-		var any := false
-		for row in _rows_of_header[header]:
-			var entry := _entries[rows.find(row)]
-			row.visible = needle.is_empty() or _matches(entry, needle)
-			any = any or row.visible
-		header.visible = any
-
-
-static func _matches(entry: RunEntry, needle: String) -> bool:
-	return entry.full_name().to_lower().contains(needle) or entry.run.behavior.to_lower().contains(needle) \
-			or entry.run.scene.get_file().to_lower().contains(needle)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED:
-		hint.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
-		if is_inside_tree():
-			for i in rows.size():
-				rows[i].set_run(_entries[i].name(), RLTheme.run(self, _entries[i].color_index), rows[i].detail_label.text)
+func _update_footer() -> void:
+	var total := _set.entries.size()
+	var shown := _set.shown_entries().size()
+	side_list.set_footer(FOOTER_ONE % shown if total == 1 else FOOTER % [total, shown])

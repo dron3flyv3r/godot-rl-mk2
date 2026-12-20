@@ -1,7 +1,7 @@
 @tool
 class_name RLModelsPage
 extends RLScreenPage
-## The Models page of the GodotRL screen. The sidebar lists the models in the project and the models the runs kept that
+## The Models page of the GodotRL screen. The list at its side lists the models in the project and the models the runs kept that
 ## are not in the project, with a filter. The area beside it shows the selected model as cards (every RLModelCard) under
 ## a header with its actions: Use for behavior..., Play in current scene, and a menu. The page scans the project when it is
 ## shown and reads one model's file when it is selected, never every frame.
@@ -17,6 +17,7 @@ const ProjectDependencies := preload("res://addons/godot_rl/editor/common/projec
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
 
 const DEFAULT_PROJECT_ROOT := "res://"
 const SHOW_IN_FILESYSTEM := 0
@@ -45,6 +46,8 @@ var more_button: MenuButton
 var problem_label: Label
 var empty_label: Label
 var selected: ModelEntry
+## The models list beside the selected model's cards.
+var list_column: Control
 
 var _context: RLEditorContext
 var _dependencies: ProjectDependencies
@@ -65,7 +68,7 @@ func order() -> int:
 	return 20
 
 
-func build_sidebar(context: RLEditorContext) -> Control:
+func _build_list(context: RLEditorContext) -> Control:
 	_context = context
 	var column := VBoxContainer.new()
 	filter = LineEdit.new()
@@ -95,6 +98,7 @@ func build_sidebar(context: RLEditorContext) -> Control:
 
 func build(context: RLEditorContext) -> Control:
 	_context = context
+	list_column = _build_list(context)
 	var page := VBoxContainer.new()
 	page.add_child(_build_header())
 	empty_label = Label.new()
@@ -116,7 +120,13 @@ func build(context: RLEditorContext) -> Control:
 	page.add_child(scroll)
 	context.hub.launch_changed.connect(_on_launch_changed)
 	_show_selection()
-	return page
+	var area := HBoxContainer.new()
+	list_column.theme_changed.connect(func() -> void:
+		list_column.custom_minimum_size.x = RLTheme.font_size(list_column) * SideList.OPEN_WIDTH_EM)
+	area.add_child(list_column)
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	area.add_child(page)
+	return area
 
 
 func shown() -> void:

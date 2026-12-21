@@ -330,6 +330,8 @@ your game.
 | `codegen.duplicate_wire_id` | Error | Two protocol messages have the same id, so neither can be told apart on the wire. | Give one of the messages a free id (and raise WireProtocol.Version). |
 | `codegen.gd_kernel_without_id` | Warning | A GDScript kernel has no id() returning a literal, so it is not listed. | Add 'func id() -> StringName: return &"<id>"' to the kernel. |
 | `codegen.generated` | Info | Generate code wrote the files the message lists. | Nothing to fix. |
+| `codegen.layer_name_collision` | Error | Two layer types, or a layer type and a network class, would get the same network class name. | Rename one of the settings records (the class is named after it, without 'Settings'). |
+| `codegen.layer_unsupported` | Error | A layer's settings record cannot be written as a network class constructor. | Make the settings record public, with a public constructor and defaults of a number, bool, enum, string or null. |
 | `codegen.leaf_keys_differ` | Error | The variants of a leaf template set different keys. | Give every '#leaf' line of the template the same keys. |
 | `codegen.missing_gd_kernel` | Warning | A built-in layer or op has no GDScript kernel, so models using it need .NET. | Add the GDScript kernel, or keep such models to .NET builds. |
 | `codegen.name_collision` | Error | Two settings of a config would get the same Inspector name. | Rename one of the settings. |
@@ -536,6 +538,7 @@ your game.
 | `network.bad_node` | Error | A network graph names an input or node twice, or reads an observation that does not exist. | Give every node and input its own name, and read only observations the agent writes. |
 | `network.bad_template` | Error | A network template names layer settings no layer type takes. | Use settings of an installed layer type. |
 | `network.data_branch` | Error | A network script used a traced value as a number or a condition. A network is traced once, before training, so there are no values yet. | Branch on the network's settings (its exported fields) only, never on what a layer computes. |
+| `network.layer_called_twice` | Error | A network script called one layer twice in one forward(). Each call of a layer is one node with its own weights, so a layer is called once. | Make a second layer for the second call (weight sharing is not supported). |
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |
 | `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |

@@ -169,7 +169,8 @@ public sealed class GraphPolicy : PolicyModel
         var parameters = new List<Tensor>();
         foreach (var (id, module) in _network.NamedChildren())
         {
-            var branch = _network.Graph.FindNode(id)?.Tag?.Branch ?? BranchGroup.Shared;
+            var node = _network.Graph.FindNode(id);
+            var branch = node?.Info?.Branch ?? node?.Tag?.Branch ?? BranchGroup.Shared;
             if (branch == group) parameters.AddRange(module.Parameters());
         }
         return parameters;

@@ -1,18 +1,47 @@
-using GodotRL.Observations;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GodotRL.Diagnostics;
+using GodotRL.NN.Graphs;
 using GodotRL.NN.Tracing;
+using GodotRL.Observations;
 
 namespace GodotRL.NN.Networks;
 
-/// <summary>What a network's <c>forward()</c> reads in one stream: the packed vector, each tensor observation, and the action in a stream whose head reads it (a Q critic).</summary>
+/// <summary>
+/// What a network's <c>forward()</c> reads in one stream: the packed vector, each tensor observation, and the action in a
+/// stream whose head reads it (a Q critic). Reading an input makes it a graph input; inputs no stream reads are left out.
+/// </summary>
 public sealed class NetworkInputs
 {
-    internal NetworkInputs() { }
+    readonly TraceRecorder _recorder;
+    readonly StreamRequest _request;
+
+    internal NetworkInputs(TraceRecorder recorder, StreamRequest request)
+    {
+        _recorder = recorder;
+        _request = request;
+    }
 
     /// <summary>The packed vector of every value observation.</summary>
-    public Symbol Vector => throw TraceRecorder.NotBuilt();
+    public Symbol Vector => Read(ObservationKey.Vector);
     /// <summary>A tensor observation (its own input, such as an image).</summary>
-    public Symbol this[ObservationKey key] => throw TraceRecorder.NotBuilt();
-    public bool HasAction => throw TraceRecorder.NotBuilt();
+    public Symbol this[ObservationKey key] => Read(key ?? throw new ArgumentNullException(nameof(key)));
+    public bool HasAction => _request.HasAction;
     /// <summary>The action; <c>network.no_action</c> in a stream without one.</summary>
-    public Symbol Action => throw TraceRecorder.NotBuilt();
+    public Symbol Action => HasAction ? Read(ObservationKey.Action)
+        : throw DiagnosticException.Of(TraceCodes.NoAction, _request.Stream,
+            $"forward() read the action in the stream '{_request.Stream}', which has none; check HasAction first.");
+
+    /// <summary>Every observation input (the vector first, then each tensor, in the behavior's order), each read; the action is not one.</summary>
+    public IReadOnlyList<Symbol> Observations() =>
+        _request.Inputs.Where(input => input.Name != ObservationKey.Action.Name).Select(_recorder.Input).ToArray();
+
+    Symbol Read(ObservationKey key)
+    {
+        foreach (var input in _request.Inputs)
+            if (input.Name == key.Name) return _recorder.Input(input);
+        throw DiagnosticException.Of(NetworkGraph.BadNode, "inputs." + key.Name,
+            $"forward() read the input '{key.Name}', which this behavior does not observe.");
+    }
 }

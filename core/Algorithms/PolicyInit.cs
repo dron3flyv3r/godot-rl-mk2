@@ -19,10 +19,14 @@ internal static class PolicyInit
     {
         if (policy is not GraphPolicy graph) return;
         foreach (var (id, module) in graph.Network.NamedChildren())
-            module.Initialize(InitScheme.Orthogonal(GainOf(graph.Network.Graph.FindNode(id)?.Tag)), rng);
+            module.Initialize(InitScheme.Orthogonal(GainOf(graph.Network.Graph.FindNode(id))), rng);
     }
 
-    static float GainOf(NodeTag? tag) => tag is { Role: NodeRole.Head } head
-        ? head.Branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain
-        : BodyGain;
+    /// <summary>From the node's <see cref="NodeInfo"/> (a traced network), else its template tag.</summary>
+    static float GainOf(GraphNode? node)
+    {
+        bool isHead = node?.Info is { } info ? info.Part == GraphPart.Head : node?.Tag is { Role: NodeRole.Head };
+        var branch = node?.Info?.Branch ?? node?.Tag?.Branch;
+        return !isHead ? BodyGain : branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain;
+    }
 }

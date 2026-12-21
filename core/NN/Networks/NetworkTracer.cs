@@ -11,9 +11,13 @@ namespace GodotRL.NN.Networks;
 /// </summary>
 public static class NetworkTracer
 {
-    public static TracedNetwork Trace(INetworkDefinition network, PolicyContext context)
+    public static TracedNetwork Trace(INetworkDefinition network, PolicyContext context) =>
+        Trace(new CodeStreamBody(network), context);
+
+    /// <summary>Any language's body: streams, heads, the action join and the analysis are the same for all.</summary>
+    public static TracedNetwork Trace(IStreamBody body, PolicyContext context)
     {
-        ArgumentNullException.ThrowIfNull(network);
+        ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(context);
         throw TraceRecorder.NotBuilt();
     }

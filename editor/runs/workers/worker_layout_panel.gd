@@ -89,7 +89,7 @@ func _init(context: RLEditorContext) -> void:
 
 func show_entry(entry: RunEntry) -> void:
 	var workers: RLRunWorkers = entry.section(RLRunWorkers)
-	var size: RLRunUpdateSize = entry.section(RLRunUpdateSize)
+	var update_size: RLRunUpdateSize = entry.section(RLRunUpdateSize)
 	var calibrating := workers.calibrating
 	_text(layout_label, WorkerWords.layout(workers) if not calibrating else "")
 	layout_label.tooltip_text = layout_label.text
@@ -100,7 +100,7 @@ func show_entry(entry: RunEntry) -> void:
 		_tint(label, RLTheme.dim_text(label))
 	_show_status(workers)
 	_show_trials(workers)
-	_show_floor(workers, size)
+	_show_floor(workers, update_size)
 	_show_notes(workers)
 
 
@@ -170,8 +170,8 @@ func _show_trials(workers: RLRunWorkers) -> void:
 	_text(trials_note, TRIALS_NOTE)
 
 
-func _show_floor(workers: RLRunWorkers, size: RLRunUpdateSize) -> void:
-	var note := WorkerWords.floor_note(workers, size)
+func _show_floor(workers: RLRunWorkers, update_size: RLRunUpdateSize) -> void:
+	var note := WorkerWords.floor_note(workers, update_size)
 	floor_box.visible = not note.is_empty()
 	allow_larger_button.visible = not note.is_empty()
 	if note.is_empty():

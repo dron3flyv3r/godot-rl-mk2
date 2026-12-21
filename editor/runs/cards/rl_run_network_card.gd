@@ -31,12 +31,12 @@ func is_relevant(entry: RunEntry) -> bool:
 
 
 func build_body(_context: RLEditorContext) -> Control:
-	var column := VBoxContainer.new()
+	var body := VBoxContainer.new()
 	chain = NetworkChain.new()
 	weights_label = Label.new()
-	column.add_child(chain)
-	column.add_child(weights_label)
-	return column
+	body.add_child(chain)
+	body.add_child(weights_label)
+	return body
 
 
 func show(entry: RunEntry) -> void:

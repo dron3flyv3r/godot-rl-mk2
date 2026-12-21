@@ -94,11 +94,11 @@ static func font_size(control: Control) -> int:
 
 
 
-## The width `label` needs to show `text` whole: the text in the label's font and its box's side margins (the editor's
+## The width `label` needs to show `shown` whole: the text in the label's font and its box's side margins (the editor's
 ## labels have margins of their own).
-static func label_width(label: Label, text: String) -> float:
+static func label_width(label: Label, shown: String) -> float:
 	var font_ := label.get_theme_font(&"font")
-	var text_width := font_.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
+	var text_width := font_.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
 	return ceilf(text_width + label.get_theme_stylebox(&"normal").get_minimum_size().x)
 
 

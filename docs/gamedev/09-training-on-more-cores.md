@@ -205,6 +205,8 @@ Open the **Runs** page and the run that trains. A run with workers has a **Worke
 **Overview**. It has three cards: **Layout**, **Steps per second by worker** (a stacked chart of how fast each worker
 goes) and **Workers**, a table with a row for every worker. The tab shows while the run trains and its game reports workers.
 
+![The Workers tab of a run that trains with 27 workers: the Layout card with Recalibrate and Fix this layout, the stacked Steps per second by worker chart, and the Workers table](images/09-workers-tab.png)
+
 The **Layout** card and the **Workers** card hold:
 
 - **The layout**: "16 workers × 2 copies · 32 agents". In the example, every copy of the game holds one agent. **Recalibrate** is the

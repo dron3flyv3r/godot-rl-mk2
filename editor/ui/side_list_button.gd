@@ -45,12 +45,12 @@ func _init() -> void:
 	_texts.add_child(detail_label)
 
 
-## Shows `text` with `detail` beside it and its colour square in `color`.
-func set_row(text: String, color: Color, detail := "") -> void:
+## Shows `shown` with `detail` beside it and its colour square in `color`.
+func set_row(shown: String, color: Color, detail := "") -> void:
 	swatch.color = color
-	if name_label.text == text and detail_label.text == detail:
+	if name_label.text == shown and detail_label.text == detail:
 		return
-	name_label.text = text
+	name_label.text = shown
 	detail_label.text = detail
 	_fit_texts()
 	_texts.queue_sort()

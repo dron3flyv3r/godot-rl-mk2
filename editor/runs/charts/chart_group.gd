@@ -36,14 +36,14 @@ func _init(group_: RLMetric.MetricGroup, editor: RLEditorPort) -> void:
 	for grid in [cards, tiles]:
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_body.add_child(grid)
-	folding_changed.connect(func(is_folded: bool) -> void: _editor.set_project_state(FOLDED[group], is_folded))
+	folding_changed.connect(func(now_folded: bool) -> void: _editor.set_project_state(FOLDED[group], now_folded))
 
 
 static func _folded_keys() -> Dictionary:
 	var keys := {}
-	for group: RLMetric.MetricGroup in RLMetric.MetricGroup.values():
-		var name := String(RLMetric.MetricGroup.find_key(group)).to_lower()
-		keys[group] = RLUiStateKey.new(StringName("charts/folded/" + name), false)
+	for each: RLMetric.MetricGroup in RLMetric.MetricGroup.values():
+		var key_name := String(RLMetric.MetricGroup.find_key(each)).to_lower()
+		keys[each] = RLUiStateKey.new(StringName("charts/folded/" + key_name), false)
 	return keys
 
 

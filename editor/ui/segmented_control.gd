@@ -1,6 +1,6 @@
 @tool
 extends PanelContainer
-## A row of options of which one is chosen (Runs / Models / Live, Steps / Time), drawn as the editor draws its own
+## A row of options of which one is chosen (Runs / Models, Steps / Time), drawn as the editor draws its own
 ## button groups: flat toggle buttons in one ButtonGroup. Options are told apart by index, in the order added.
 ## Preloaded, no class_name.
 
@@ -88,8 +88,8 @@ func set_option_icon(index: int, icon: Texture2D) -> void:
 
 
 ## Hides the option `index` (it leaves no gap) or shows it again.
-func set_option_hidden(index: int, hidden: bool) -> void:
-	(_row.get_child(index) as Button).visible = not hidden
+func set_option_hidden(index: int, is_hidden: bool) -> void:
+	(_row.get_child(index) as Button).visible = not is_hidden
 
 
 func is_option_hidden(index: int) -> bool:

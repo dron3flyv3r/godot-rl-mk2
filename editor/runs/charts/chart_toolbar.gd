@@ -44,8 +44,8 @@ var _captions: Array[Label] = []
 
 func _init(editor: RLEditorPort) -> void:
 	_editor = editor
-	for axis: MetricSeries.Axis in AXIS_LABELS:
-		axis_choice.add_option(AXIS_LABELS[axis], null, axis)
+	for each: MetricSeries.Axis in AXIS_LABELS:
+		axis_choice.add_option(AXIS_LABELS[each], null, each)
 	axis_choice.selected_changed.connect(func(_index: int) -> void: axis_changed.emit(axis()))
 	add_child(axis_choice)
 	smoothing_slider.min_value = 0.0

@@ -125,8 +125,8 @@ func _would_replace(path: String) -> bool:
 ## Where the file goes unless the user types a place: the default export folder, named after the run and the model.
 func _default_target() -> String:
 	var documents := ExportPlan.default_folder()
-	var name := run.run_name.validate_filename() if not run.run_name.is_empty() else "run"
+	var file_name := run.run_name.validate_filename() if not run.run_name.is_empty() else "run"
 	if save() == ExportPlan.Save.WHOLE_RUN:
-		return documents.path_join("%s_%s%s" % [name, Time.get_date_string_from_system(), ExportPlan.ARCHIVE_EXTENSION])
+		return documents.path_join("%s_%s%s" % [file_name, Time.get_date_string_from_system(), ExportPlan.ARCHIVE_EXTENSION])
 	var model := model_picker.selected_model()
-	return documents.path_join(name + (model.kind.export_suffix(model) if model != null else "") + RunFolder.MODEL_EXTENSION)
+	return documents.path_join(file_name + (model.kind.export_suffix(model) if model != null else "") + RunFolder.MODEL_EXTENSION)

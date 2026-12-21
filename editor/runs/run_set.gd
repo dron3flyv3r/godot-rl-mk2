@@ -129,15 +129,15 @@ func poll() -> void:
 		points_arrived.emit()
 
 
-## Brings everything up to date: the runs folder when `rescan` (every run known shown again when `reread`), every
+## Brings everything up to date: the runs folder when `scan_folder` (every run known shown again when `reread`), every
 ## entry's report from the followed game, the chosen run; then says what changed.
-func _sync(rescan: bool, reread := false) -> void:
+func _sync(scan_folder: bool, reread := false) -> void:
 	var before := _live_keys()
 	var revisions := _revision_total()
 	if reread:
 		for entry in entries:
 			entry.mark_changed()
-	var changed := _read(_library) if rescan else false
+	var changed := _read(_library) if scan_folder else false
 	_take_reports()
 	if (selected == null and not entries.is_empty()) or (selected != null and not entries.has(selected)):
 		_choose_initial()

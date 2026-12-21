@@ -103,8 +103,8 @@ func _init() -> void:
 	clip_contents = true
 
 
-func set_series(series: Array[ChartSeries]) -> void:
-	_series = series.duplicate()
+func set_series(shown: Array[ChartSeries]) -> void:
+	_series = shown.duplicate()
 	_hover_values.resize(_series.size())
 	data_changed()
 
@@ -563,8 +563,8 @@ func _marker_x(marker: ChartMarker) -> float:
 	return _to_x(float(marker.step) if axis == MetricSeries.Axis.STEPS else marker.time)
 
 
-static func _values_of(series: ChartSeries) -> PackedFloat32Array:
-	return series.data.values if series.data != null else PackedFloat32Array()
+static func _values_of(one: ChartSeries) -> PackedFloat32Array:
+	return one.data.values if one.data != null else PackedFloat32Array()
 
 
 func _x_values(data: MetricSeries) -> PackedFloat64Array:

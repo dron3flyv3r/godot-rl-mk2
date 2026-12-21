@@ -90,7 +90,9 @@ func _show_row(row: Row, value: String) -> void:
 ## The "Played by" text of the project's last walk for `entry` as it is now; null when there is none.
 func _cached(entry: RunEntry) -> Variant:
 	var cached: PlayedBy = _played_by_of.get(entry.key())
-	return cached.text if cached != null and cached.revision == entry.revision and cached.project_root == _context.project_root else null
+	if cached != null and cached.revision == entry.revision and cached.project_root == _context.project_root:
+		return cached.text
+	return null
 
 
 ## The behaviors in the project that hold a copy of one of the run's models, each with its mode.

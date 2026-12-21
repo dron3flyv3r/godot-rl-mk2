@@ -22,7 +22,7 @@ var users: Array[ModelUser] = []
 var dependencies: ProjectDependencies
 
 
-static func read(entry_: ModelEntry, dependencies: ProjectDependencies, problems: Array[RLDiagnostic] = []) -> RefCounted:
+static func read(entry_: ModelEntry, dependencies_: ProjectDependencies, problems: Array[RLDiagnostic] = []) -> RefCounted:
 	var info_: ModelInfo = ModelInfo.read(entry_.path, problems)
 	if info_ == null:
 		return null
@@ -31,7 +31,7 @@ static func read(entry_: ModelEntry, dependencies: ProjectDependencies, problems
 	details.info = info_
 	details.facts = ModelFacts.of(info_)
 	details.lesson = ModelLesson.read(info_.metadata)
-	details.dependencies = dependencies
+	details.dependencies = dependencies_
 	if entry_.is_in_project():
-		details.users = ModelUsers.of(entry_.path, dependencies)
+		details.users = ModelUsers.of(entry_.path, dependencies_)
 	return details

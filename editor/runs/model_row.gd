@@ -24,10 +24,10 @@ static func of_model(entry_: RunEntry, model_: RunModel) -> RefCounted:
 	return row
 
 
-static func of_checkpoint(entry_: RunEntry, path: String, update_: int) -> RefCounted:
+static func of_checkpoint(entry_: RunEntry, path_: String, update_: int) -> RefCounted:
 	var row := new()
 	row.entry = entry_
-	row.checkpoint = path
+	row.checkpoint = path_
 	row.update = update_
 	return row
 

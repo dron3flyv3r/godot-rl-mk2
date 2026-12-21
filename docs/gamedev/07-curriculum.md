@@ -171,6 +171,8 @@ Open the **GodotRL** tab's **Runs** page and the **Overview** tab of the run. Wh
   many of the window's episodes it holds (`0 of 100`). **Now** says `(met)` when the goal is met.
 - The **Episode reward** chart has a dashed line at each lesson change. The chip at the top says `lesson 2/3`.
 
+![The Overview tab of a run in its second lesson: the Curriculum card shows Lesson 2 of 3, the steps in this lesson and the goal, success rate at least 80%, and the chip at the top says lesson 2/3](images/07-curriculum-card.png)
+
 The **Agent** dock names the lesson of the agent you inspect. The Academy sends `lesson_changed(behavior, lesson)` at each
 change; `lesson` is the number of the new lesson, from 0. The run keeps a model for every lesson: the **Use Model…** dialog
 lists them as **Lesson 1 complete**, **Best of lesson 1** and so on. The files count from 0 like `lesson`, so

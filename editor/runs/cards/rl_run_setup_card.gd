@@ -27,12 +27,12 @@ func order() -> int:
 
 
 func build_body(context: RLEditorContext) -> Control:
-	var column := VBoxContainer.new()
-	column.add_child(super(context))
+	var body := VBoxContainer.new()
+	body.add_child(super(context))
 	floor_note = InfoBox.new()
 	floor_note.visible = false
-	column.add_child(floor_note)
-	return column
+	body.add_child(floor_note)
+	return body
 
 
 func show(entry: RunEntry) -> void:

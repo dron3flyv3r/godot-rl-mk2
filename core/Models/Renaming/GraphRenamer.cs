@@ -11,7 +11,9 @@ namespace GodotRL.Models.Renaming;
 /// longest such rename wins), keeping the rest of its path, and takes the id of its new path in its stream
 /// (<c>NetworkGraph.IdFor(stream + "." + path)</c>). Renames are a history, so a moved path moves on while another
 /// rename names it, until it is a path of today's network or would come back to a path it had. Heads the plugin added
-/// never move, and neither does a node without info: its id alone cannot say where one module's name ends.
+/// never move, and neither does a node without info: its id alone cannot say where one module's name ends. A rename
+/// names nothing in the saved graph only when it is off the graph's history: no saved path is under its old or new
+/// path, and it leads into no rename that is on the history (a run saved between two renames is on both).
 /// </summary>
 internal static class GraphRenamer
 {
@@ -38,8 +40,26 @@ internal static class GraphRenamer
             Info = infos.TryGetValue(n.Id, out var info) ? info : n.Info,
         }).ToArray();
         var outputs = saved.Outputs.Select(o => o with { Node = IdOf(o.Node) }).ToArray();
-        return new RenamedGraph(new NetworkGraph(saved.Inputs, nodes, outputs) { Sharing = saved.Sharing }, ids, renames.Where(r => !used.Contains(r)).ToArray());
+        return new RenamedGraph(new NetworkGraph(saved.Inputs, nodes, outputs) { Sharing = saved.Sharing }, ids, OffTheHistory(saved, renames, used));
     }
+
+    static PathRename[] OffTheHistory(NetworkGraph saved, IReadOnlyList<PathRename> renames, HashSet<PathRename> used)
+    {
+        var savedPaths = PathsOf(saved);
+        var on = new HashSet<PathRename>(used);
+        foreach (var rename in renames)
+            if (savedPaths.Any(path => IsUnder(path, rename.To))) on.Add(rename);
+        bool grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var rename in renames)
+                if (!on.Contains(rename) && on.Any(later => Overlap(rename.To, later.From))) grew = on.Add(rename) | grew;
+        }
+        return renames.Where(r => !on.Contains(r)).ToArray();
+    }
+
+    static bool Overlap(string a, string b) => IsUnder(a, b) || IsUnder(b, a);
 
     /// <summary>Today's module paths of a graph's body nodes.</summary>
     public static IReadOnlySet<string> PathsOf(NetworkGraph graph) =>

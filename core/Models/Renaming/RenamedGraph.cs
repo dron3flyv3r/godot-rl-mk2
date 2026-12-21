@@ -23,7 +23,7 @@ public sealed class RenamedGraph
     }
 
     public NetworkGraph Graph { get; }
-    /// <summary>The renames whose old path is in no node of the saved graph.</summary>
+    /// <summary>The renames off the saved graph's history: neither their old nor their new path is in it, nor do they lead into a rename that is.</summary>
     public IReadOnlyList<PathRename> Unused { get; }
     /// <summary>True when some saved node has another id today.</summary>
     public bool Moved => _ids.Count > 0;

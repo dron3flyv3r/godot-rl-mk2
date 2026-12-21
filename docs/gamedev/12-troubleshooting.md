@@ -555,7 +555,7 @@ your game.
 | `network.not_a_network` | Error | A behavior's Network field holds a resource that is not a network script. | Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
 | `network.script_error` | Error | A network script stopped on a script error while it was traced, so the network it describes is incomplete. | Fix the script error the message names, at its line. |
-| `network.stale_rename` | Warning | A network script renames a path that no loaded model has. | Remove the rename once no model you use was trained before it. |
+| `network.stale_rename` | Warning | A network script renames a path that the resumed run's saved network does not have. | Remove the rename once no run you resume was saved before it. |
 | `network.trace_failed` | Error | A GDScript network script stopped with a script error while it was traced, or answered something that is not a trace. | Read the script error in the Output panel (it names the line), fix the network script, and start again. |
 
 ### nn

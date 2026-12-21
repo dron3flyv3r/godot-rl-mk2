@@ -41,7 +41,7 @@ public sealed class NetworkRenames
         var renamed = Apply(saved);
         foreach (var rename in renamed.Unused)
             diagnostics.Warn(NetworkCodes.StaleRename, "network.renames." + rename.From,
-                $"The rename of '{rename.From}' (now '{rename.To}') names nothing in the saved network; remove it once no model you use was trained before it.");
+                $"The rename of '{rename.From}' (now '{rename.To}') names nothing in the saved network; remove it once no run you resume was saved before it.");
         string traced = Traced.Hash();
         if (saved.Hash() == traced) return renamed.Unmoved();
         if (renamed.Graph.Hash() == traced) return renamed;

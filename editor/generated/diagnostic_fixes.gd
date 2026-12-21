@@ -191,7 +191,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"network.not_a_network": "Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default.",
 	&"network.not_traced": "Make layers in _build() and use them only inside forward() or heads().",
 	&"network.script_error": "Fix the script error the message names, at its line.",
-	&"network.stale_rename": "Remove the rename once no model you use was trained before it.",
+	&"network.stale_rename": "Remove the rename once no run you resume was saved before it.",
 	&"network.trace_failed": "Read the script error in the Output panel (it names the line), fix the network script, and start again.",
 	&"nn.mutable_child": "Make the field readonly (or a get-only property) (in code that extends GodotRL).",
 	&"nn.params_changed": "Make the optimizer after the module's parts are final (in code that extends GodotRL).",

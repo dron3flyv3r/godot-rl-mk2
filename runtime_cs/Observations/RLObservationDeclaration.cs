@@ -62,7 +62,7 @@ public sealed class RLObservationDeclaration
 
     void AddField(object? value)
     {
-        if (value is System.Collections.IEnumerable keys)
+        if (value is System.Collections.IEnumerable keys && HoldsKeys(value.GetType()))
         {
             foreach (object? key in keys) AddField(key);
             return;
@@ -76,4 +76,11 @@ public sealed class RLObservationDeclaration
         if (type is not { IsGenericType: true } || type.GetGenericTypeDefinition() != typeof(ObservationKey<>)) return;
         AddValueKey.MakeGenericMethod(type.GetGenericArguments()[0]).Invoke(this, [value]);
     }
+
+    /// <summary>A collection typed as one of keys (<c>ObservationKey&lt;float&gt;[]</c>, a list of tensor keys); any other is not walked.</summary>
+    static bool HoldsKeys(Type type) =>
+        type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>) && IsKey(i.GetGenericArguments()[0]));
+
+    static bool IsKey(Type type) =>
+        type == typeof(ObservationKey) || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ObservationKey<>);
 }

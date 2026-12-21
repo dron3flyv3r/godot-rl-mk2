@@ -43,7 +43,8 @@ internal static class BehaviorNetworkTrace
         var config = leaf.ToCore(diagnostics);
         var network = new BehaviorRef(behavior).Network;
         var answer = new Godot.Collections.Dictionary { [TraceKeys.Script] = ScriptOf(network), [TraceKeys.Sources] = declared!.Sources };
-        var plan = diagnostics.HasErrors ? null : PolicyPlan.For(config, observations, actions, SourceOf(network, diagnostics), diagnostics);
+        var source = diagnostics.HasErrors ? null : SourceOf(network, diagnostics);
+        var plan = diagnostics.HasErrors ? null : PolicyPlan.For(config, observations, actions, source, diagnostics);
         if (plan is null) return Failed(diagnostics, answer);
         answer[TraceKeys.Actions] = Json.ParseString(JsonOf(plan.Actions.WriteJson));
         if (network is null && config.Policy is null) answer[TraceKeys.Description] = DescriptionOf(config, plan.Source);

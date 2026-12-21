@@ -1,3 +1,4 @@
+@tool
 class_name RLStd
 extends RefCounted
 ## Twin of GodotRL.Keys.Std: the standard keys by name, for GDScript that reads metrics, settings and reward

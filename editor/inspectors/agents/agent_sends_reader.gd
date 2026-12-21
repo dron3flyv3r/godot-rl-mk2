@@ -3,19 +3,21 @@ extends RefCounted
 ## Reads what an agent sends from its script, without running the game: the keys it declares are its static vars as a
 ## session reads them (RLObservationDeclaration's observation keys, and the reward sources and metrics beside them,
 ## through game_statics.gd), the actions from a copy of the agent the way the runtime reads them (the agent's
-## RLActionSet member and its schema), the mask from whether the script writes one. Per script, once: the Inspector asks
-## again whenever it is shown. Preloaded, no class_name.
+## RLActionSet member and its schema), the mask from whether the script writes one. Once per version of the script and
+## of the scripts it reads (RunnableScripts.version_of): the Inspector asks again whenever it is shown. Preloaded, no
+## class_name.
 
 const AgentSends := preload("res://addons/godot_rl/editor/inspectors/agents/agent_sends.gd")
 const SentObservation := preload("res://addons/godot_rl/editor/inspectors/agents/sent_observation.gd")
 const GameStatics := preload("res://addons/godot_rl/runtime/io/game_statics.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
+const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 
 const MASK_METHOD := &"_write_action_mask"
 const UNREAD := "%s is not read: the script does not compile on its own."
 
-## script path + source hash -> AgentSends
+## script path + RunnableScripts.version_of() (the sources it reads) -> AgentSends
 static var _cache := {}
 
 
@@ -25,7 +27,7 @@ static func read(script: Script, agent: Node = null) -> AgentSends:
 
 
 static func _cached(script: Script) -> AgentSends:
-	var key := "%s:%d" % [script.resource_path, _source_of(script).hash()]
+	var key := "%s:%s" % [script.resource_path, RunnableScripts.version_of(script)]
 	if not _cache.has(key):
 		_cache[key] = _read(script)
 	return _cache[key]
@@ -95,10 +97,3 @@ static func _sensors_of(agent: Node) -> PackedStringArray:
 		var kind := String(script.get_global_name()) if script != null and not script.get_global_name().is_empty() else sensor.get_class()
 		found.append("%s (%s)" % [sensor.name, kind])
 	return found
-
-
-static func _source_of(script: Script) -> String:
-	var source := ""
-	for part in GameStatics.game_scripts(script):
-		source += part.source_code
-	return source

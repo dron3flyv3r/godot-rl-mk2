@@ -206,7 +206,7 @@ many agents each would give only a few, so PPO and A2C also ask for a minimum pe
 - **Fixed** uses **Min Steps Per Agent**.
 
 An update uses the larger of **Steps Per Update** and the number of agents times the floor. At the defaults that is 2,048
-steps up to 40 agents (2,048 ÷ 51); 96 agents give 4,896. The **Algorithm** section of the **Live** page shows it: **Steps
+steps up to 40 agents (2,048 ÷ 51); 96 agents give 4,896. The **Setup** card of a run's **Overview** tab shows it: **Steps
 per update** is your number, **Steps per agent** is what each agent gave (`85 · floor 51 (auto)`), and **Used per update**
 appears only while the floor made the update bigger, with a note that says how. To keep your own number, raise **Steps Per
 Update**, use fewer copies, or set **Step Floor** to **Off** or **Fixed**. SAC has no floor. The same note is the
@@ -236,7 +236,7 @@ row to open its settings:
 
 ![The Optimizer group of an RLPpoConfig: the RLAdamConfig row is open and shows its settings, and the Learning Rate Schedule row is open inside it (shown for a sample scene)](images/06-algorithm-inspector.png)
 
-The Live page shows the rate as `0.0003 → 0`. A schedule runs over **Total Steps**, so a run that stops early at its
+The **Setup** card shows the rate as `0.0003 → 0`. A schedule runs over **Total Steps**, so a run that stops early at its
 reward goal ends with the rate not fully lowered. PPO's **Clip Range Schedule** and **Entropy Coef Schedule** work the
 same way. A2C's learning rate is 0.0007 with no schedule. SAC trains with three optimizers (**Actor Optimizer**,
 **Critic Optimizer**, **Temperature Optimizer**), each 0.0003.
@@ -394,7 +394,7 @@ still says **running** but has written nothing for two minutes is shown as inter
 
 - With **Print Progress** on, one line per update, for example:
   `"coin_chaser" update 49: 100,459 of 100,000 steps (100.0%), reward 1.436 over 100 episodes, 34,434 steps/s`.
-- The chip next to the **Train** menu shows the run, and the **Live** page charts it.
+- The chip next to the **Train** menu shows the run, and the **Runs** page charts it.
 - When the goal is reached, the run folder holds `model.rlmodel`, `best.rlmodel` and a checkpoint.
 - **Resume last run** continues a stopped run in the same folder, with its step count going on and the seed it started with.
 

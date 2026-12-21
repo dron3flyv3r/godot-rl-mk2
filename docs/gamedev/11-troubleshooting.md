@@ -2,8 +2,8 @@
 
 When something is wrong, GodotRL tells you in a message that ends with a code in square brackets, such as
 `[behavior.no_algorithm]`. This chapter shows where those messages appear and how to act on them. It then helps with
-the problems that give no message at all: an agent that trains but does not learn, training that is slow, and a Live
-page that stays empty. The last part lists every code with what it means and how to fix it.
+the problems that give no message at all: an agent that trains but does not learn, training that is slow, and a Runs
+page that shows no run. The last part lists every code with what it means and how to fix it.
 
 ## What you'll build
 
@@ -36,8 +36,8 @@ GodotRL reports a problem where you are working when it happens:
   it found, each with where it comes from and how to fix it.
 - **In the Launch failed dialog.** When **Train** cannot start the scene, a dialog says why and how to fix it, for
   example a scene without an Academy (`launch.no_academy`).
-- **On the Live page.** While a run trains, its problems appear under **Diagnostics** on the **GodotRL** tab's
-  **Live** page.
+- **On the Runs page.** While a run trains, its problems appear in the **Diagnostics** card of the run's **Overview** tab
+  on the **GodotRL** tab.
 - **In the Output panel.** When you play a scene from the editor, its messages start with `GodotRL:`.
 
 Every message has the same parts: where the problem is (a node path or a file), what went wrong, and the code. The code
@@ -100,7 +100,7 @@ when you play a scene whose behavior is in **Train** mode without an Academy.
 
 ### 3. When the agent does not learn
 
-The run gives no error, but the **Episode reward** chart on the **Live** page stays flat. Go through this list in order.
+The run gives no error, but the **Episode reward** chart on the **Runs** page stays flat. Go through this list in order.
 
 1. **The episode never ends.** An episode is one attempt, from start to end. It ends when your code calls
    `end_episode()`, or after the agent's **Max Steps** decisions. **Max Steps** is 0 by default, which means no limit:
@@ -127,7 +127,7 @@ The run gives no error, but the **Episode reward** chart on the **Live** page st
 
 ### 4. When training is slow
 
-A step is what happens between two decisions. The chip next to the **Train** menu and the **Live** page show how many
+A step is what happens between two decisions. The chip next to the **Train** menu and the **Speed** tile of the **Runs** page show how many
 steps the run makes per second. To raise it:
 
 - **Train headless.** **Train > Train headless** trains without a window, as fast as the machine allows.
@@ -139,11 +139,11 @@ steps the run makes per second. To raise it:
 - **Keep the scene light.** Training runs your game's physics and scripts at every tick: heavy work in
   `_physics_process()` slows it as much as it slows the game.
 
-### 5. When the Live page shows nothing
+### 5. When the Runs page shows no run
 
-The **Live** page shows the run that trains now. When it is empty, its text says why:
+A run that trains is pinned under **Training now** on the **Runs** page. When the page has no run to show, its text says why:
 
-- **Nothing is training.** No run started, or the last one ended. **Check scene** never shows here. A scene you play
+- **No runs yet.** No run started, or the Runs Folder is empty. **Check scene** never shows here. A scene you play
   with **Run Current Scene** (F6) shows here only when it trains: it has an **RLAcademy** and a behavior in **Train**
   mode. Click **Train** on the page to start the scene to train.
 - **Starting the run…** The game process started but has not reported yet. If it stays, the process may have stopped:
@@ -707,4 +707,4 @@ your game.
 
 - [Getting started](01-getting-started.md): build and train a first agent, step by step.
 - [Training](06-training.md): the Academy, the algorithm and the training scene in depth.
-- [Watching training](08-watching-training.md): the Live and Runs pages and their charts.
+- [Watching training](08-watching-training.md): the Runs page and its charts.

@@ -442,4 +442,4 @@ Every snippet here is run by `tests/GodotRL.Core.Tests/Research/TrainingLoop/Tra
 
 - [6. Curriculum and modules](06-curriculum-and-modules.md): put your callback in an Academy, and teach in lessons.
 - [8. Models and inference](08-models-and-inference.md): read and play the model file the run wrote.
-- [9. Extending the editor](09-extending-the-editor.md): show the run section in the Live page.
+- [9. Extending the editor](09-extending-the-editor.md): show the run section on a run's Overview tab.

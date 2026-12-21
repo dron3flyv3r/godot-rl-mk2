@@ -28,7 +28,7 @@ The numbers in this chapter come from a machine with 28 cores, rounded. Yours wi
 ## Before you start
 
 You need the coin chase and its training scene from [Getting started](01-getting-started.md), and the Academy and
-**RLArenaCopies** from [Training](06-training.md). The charts and the **Live** page are in
+**RLArenaCopies** from [Training](06-training.md). The charts and the **Runs** page are in
 [Watching training](08-watching-training.md).
 
 ## Steps
@@ -141,13 +141,11 @@ Worker** on **Auto**, GodotRL measures it. This is called **calibration**.
 
 Before it measures a layout with several copies, GodotRL plays scripted actions in one copy and checks that the other
 copies do not react. When copies affect each other, **Auto** never picks that layout. A healthy run says "Copies checked:
-they do not affect each other." in the **Workers** section of the **Live** page.
+they do not affect each other." on the **Workers** tab of the run.
 
 Calibration takes about 20 to 30 seconds on the 28-core machine. In the example, the first run took about 30 seconds in
-all: about 25 for measuring and 5 to train. The **Live** page shows the trials while they run, and the last column says
+all: about 25 for measuring and 5 to train. The **Layout** card of the **Workers** tab shows the trials while they run, and the last column says
 how much faster than one process each layout is:
-
-![The Workers section of the Live page while the layout is measured: trial 4 of 15, with 1 x 1, 2 x 1 and 4 x 1 measured and 8 x 1 running](images/09-live-calibrating.png)
 
 The result is kept in `user://godot_rl/layouts.json` for this scene on this machine, so the next run starts at once. In
 the example the second run took about 8 seconds, at about 9,000 steps per second, against 1,000 for one process. The
@@ -156,17 +154,17 @@ layout is measured again when:
 - the agents, their sensors or their network changed,
 - the machine has another number of cores, or GodotRL is another version,
 - **Steps Per Update**, the step floor or **Allow Larger Updates** changed (step 5), or
-- you ask for it: turn on **Recalibrate** under the **Layout** block (it shows while a number is **Auto**), on the **Live** page, or in the **Train** menu
+- you ask for it: turn on **Recalibrate** under the **Layout** block (it shows while a number is **Auto**), on the **Workers** tab, or in the **Train** menu
   (step 4). It measures again at the next run, and the switch goes back off.
 
 Two runs of the same scene can pick different layouts when two layouts are close in speed. In the example one run chose
 27 workers with 1 copy and another 16 workers with 2 copies. To repeat a run, fix the layout it measured (below).
 
 To hold a number yourself, set **Workers** to **Fixed** and **Worker Count** to the number, and the same for copies. A
-number you fix is held; calibration measures only the rest, and when you fix both it does not run at all. The **Live**
-page then says "Fixed" instead of "Auto". Use a fixed layout when you want runs that repeat exactly (step 7), or when you
+number you fix is held; calibration measures only the rest, and when you fix both it does not run at all. The **Workers**
+tab then says "Fixed" instead of "Auto". Use a fixed layout when you want runs that repeat exactly (step 7), or when you
 know your machine. The example with 4 workers of 4 copies took about 10 seconds. To keep the layout **Auto** chose, press
-**Fix this layout** under the **Layout** block or in the **Workers** section of the **Live** page: it sets both numbers
+**Fix this layout** under the **Layout** block or on the **Workers** tab: it sets both numbers
 to **Fixed** with that layout. **Undo** puts the earlier settings back.
 
 ### 4. Train with workers
@@ -201,13 +199,13 @@ It reads "5/6 workers" while one of six is out of the run.
 
 **Check scene** runs in one process even with the node. It does not measure, so it stays quick.
 
-### 5. Read the Workers section
+### 5. Read the Workers tab
 
-Open the **Live** page. A run with workers has a **Workers** section above **Algorithm**:
+Open the **Runs** page and the run that trains. A run with workers has a **Workers** tab beside **Charts** and
+**Overview**. It has three cards: **Layout**, **Steps per second by worker** (a stacked chart of how fast each worker
+goes) and **Workers**, a table with a row for every worker. The tab shows while the run trains and its game reports workers.
 
-![The Workers section of the Live page during a run: 16 workers x 2 copies, 32 agents, Auto calibrated today, the floor note with Allow larger updates, and a row for every worker](images/09-live-workers.png)
-
-From top to bottom:
+The **Layout** card and the **Workers** card hold:
 
 - **The layout**: "16 workers × 2 copies · 32 agents". In the example, every copy of the game holds one agent. **Recalibrate** is the
   same switch as in the Inspector, for the next run. The run that goes now keeps its layout.
@@ -231,14 +229,14 @@ and its learner.
 
 #### The step floor
 
-The **Algorithm** section shows **Steps per update**, the budget of one update. PPO and A2C also want every agent to
+The **Setup** card of the **Overview** tab shows **Steps per update**, the budget of one update. PPO and A2C also want every agent to
 give an update at least a few steps, because an agent's steps run in a line and a very short line teaches little. That
 minimum is the **step floor**: 51 steps per agent for PPO in the example, shown as "Steps per agent: 51 · floor 51
 (auto)". The algorithm's **Step Floor** setting is **Auto**, **Off** or **Fixed**
 ([Training](06-training.md#3-tune-the-main-numbers)).
 
 Agents times the floor must fit in **Steps per update**. In the example that is 2,048 ÷ 51: at most 40 agents. More agents
-make each update bigger than you set. When that happens the **Algorithm** section adds a row **Used per update** and a
+make each update bigger than you set. When that happens the **Setup** card adds a row **Used per update** and a
 note:
 
 ```text
@@ -292,7 +290,7 @@ the cap never fires here. A **Time Limit** also ends the wait, but it makes the 
 
 The evaluation's reward is measured another way than the training reward, so a goal can sit nearer or further away.
 After the first evaluation the update line in the Output adds "eval 1.26" after the training reward, the **Reward**
-section of the **Live** page shows the **Evaluation reward**, the chip shows "eval 1.26", and the **Episode reward** chart
+the **Runs** page shows the **Evaluation reward** as a tile, the chip shows "eval 1.26", and the **Episode reward** chart
 draws it as a dotted line beside the training reward.
 In the example the training episodes showed about 1.45 while the evaluations stayed near 1.26 at best, so the example's
 **StopAtReward** is 1.2 and not the 1.3 of chapter 1.
@@ -309,7 +307,7 @@ A run does not repeat when:
   layout** after one measured run (step 3).
 - the evaluation has a **Time Limit**, because it ends at a time that depends on the machine.
 - **Sync** is a stream (**RLStreamSteps**), because the order in which steps arrive decides the result.
-- a worker was lost during the run (step 8). The run is marked not reproducible, and the **Live** page says so.
+- a worker was lost during the run (step 8). The run is marked not reproducible, and the **Workers** tab says so.
 
 Synchronous rounds are what an empty **Sync** gives PPO and A2C. **RLSyncRollouts** with **Policy Lag** 1 lets the
 workers collect the next round while the learner updates, so the two overlap; that still repeats.
@@ -347,7 +345,7 @@ output when the learner went away; a worker never trains alone.
 - The scene check suggests workers for the weighty game, and stays quiet when the scene has the node.
 - The **MultiProcess** node's **Layout** block says what was measured, and **Recalibrate** measures again.
 - The first run measures for about 25 seconds, and the next ones start at once.
-- The **Live** page has a **Workers** section with the layout, a row for each worker, the round, and a note when the step
+- The run's **Workers** tab has the layout, a row for each worker, the round, and a note when the step
   floor held **Auto** back.
 - The run with workers reaches the goal in a fraction of the time of one process. A fixed layout and a seed give the same
   model again.
@@ -356,6 +354,6 @@ output when the learner went away; a worker never trains alone.
 
 - [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
 - [Troubleshooting](11-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
-- [Watching training](08-watching-training.md): the rest of the **Live** page and the **Runs** page.
+- [Watching training](08-watching-training.md): the rest of the **Runs** page.
 - [Multiple processes](../research/07-multiple-processes.md) in the research guide: how a run is split, modules on
   workers, your own sync strategy and worker launcher, and driving a learner and its workers from C#.

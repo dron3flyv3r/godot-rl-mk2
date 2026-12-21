@@ -293,8 +293,9 @@ public override HeadMap Heads(NetworkInputs inputs)
 ```
 <!-- /snippet -->
 
-`Std.Heads` holds the heads the built-in algorithms share (`Policy`, `Value`, `Q`); SAC's second critic is `Sac.Q2`. The
-policy head gives the numbers the action heads read (one per choice for a categorical branch, step 18).
+`Std.Heads` holds the heads the built-in algorithms share (`Policy`, `Value`, `Q`); SAC's second critic is `Sac.Q2`.
+GDScript's `RLStd.Heads` holds all four (`POLICY`, `VALUE`, `Q`, `Q2`) as typed `RLHead` keys, and `RLOp` holds each op
+as a typed `RLOpKind` (`RLOp.RELU`), the twins of `Head` and `OpKind`. The policy head gives the numbers the action heads read (one per choice for a categorical branch, step 18).
 
 A network with heads of its own is traced once, as the `shared` stream, whatever its `Sharing`. Each node's branch comes
 from the heads that read it: the torso, read by both, is `Shared`; `shared_policy` is `Actor`; the value layers are

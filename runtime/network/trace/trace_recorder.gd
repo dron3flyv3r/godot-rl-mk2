@@ -131,13 +131,13 @@ func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 
 
 ## One map node: `op` applied to every value of `x`.
-func map(op: StringName, x: RLTensor) -> RLTensor:
-	return _op(op, MAP_OP, {"fn": String(op)}, [x])
+func map(op: RLOpKind, x: RLTensor) -> RLTensor:
+	return _op(RLOpKind.id_of(op), MAP_OP, {"fn": String(RLOpKind.id_of(op))}, [x])
 
 
 ## One binary node of `a` and `b`.
-func binary(op: StringName, a: RLTensor, b: RLTensor) -> RLTensor:
-	return _op(op, BINARY_OP, {"fn": String(op)}, [a, b])
+func binary(op: RLOpKind, a: RLTensor, b: RLTensor) -> RLTensor:
+	return _op(RLOpKind.id_of(op), BINARY_OP, {"fn": String(RLOpKind.id_of(op))}, [a, b])
 
 
 ## One concat node joining `parts` along their last axis.
@@ -179,11 +179,12 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 	var head_ids: Variant = null
 	if heads != null:
 		head_ids = {}
-		for head: StringName in heads.heads():
-			if not owns(heads.get_head(head)):
+		var values := heads.by_name()
+		for head: StringName in values:
+			if not owns(values[head]):
 				fail(NOT_TRACED, "", "The head '%s' from _heads() is not a value of this trace." % head)
 			else:
-				head_ids[String(head)] = heads.get_head(head)._node
+				head_ids[String(head)] = values[head]._node
 	elif not owns(features):
 		fail(NOT_TRACED, "", "forward() returned no value of this trace (null, or a value made elsewhere).")
 	var moves: Array[Dictionary] = []

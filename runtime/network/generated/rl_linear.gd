@@ -8,12 +8,12 @@ extends RLLayer
 
 ## Output features.
 var units: int
-var activation: StringName
+var activation: RLOpKind
 ## Add a learned offset.
 var bias: bool
 
 
-func _init(units_: int, activation_: StringName = &"", bias_: bool = true) -> void:
+func _init(units_: int, activation_: RLOpKind = null, bias_: bool = true) -> void:
 	units = units_
 	activation = activation_
 	bias = bias_
@@ -26,8 +26,8 @@ func _rl_op() -> StringName:
 func _rl_settings() -> Dictionary:
 	var fields := {}
 	fields["units"] = units
-	if activation != &"":
-		fields["activation"] = String(activation)
+	if RLOpKind.id_of(activation) != &"":
+		fields["activation"] = String(activation.id)
 	if bias != true:
 		fields["bias"] = bias
 	return fields

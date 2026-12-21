@@ -59,12 +59,12 @@ func shape() -> PackedInt32Array:
 
 
 ## One map node: `op` (an RLOp elementwise op) applied to every value.
-func map(op: StringName) -> RLTensor:
+func map(op: RLOpKind) -> RLTensor:
 	return _recorder.map(op, self)
 
 
 ## One binary node: `op` (an RLOp binary op) of this value and `other`, broadcasting.
-func binary(op: StringName, other: RLTensor) -> RLTensor:
+func binary(op: RLOpKind, other: RLTensor) -> RLTensor:
 	return _recorder.binary(op, self, other)
 
 

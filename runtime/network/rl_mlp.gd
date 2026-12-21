@@ -7,12 +7,12 @@ extends RLModule
 ##     torso = RLMlp.new([128, 128])
 
 var sizes: Array[int] = []
-## An RLOp elementwise op.
-var activation: StringName
+## An RLOp elementwise op; null for none.
+var activation: RLOpKind
 var layers: Array[RLLinear] = []
 
 
-func _init(sizes_: Array = [], activation_: StringName = RLOp.RELU) -> void:
+func _init(sizes_: Array = [], activation_: RLOpKind = RLOp.RELU) -> void:
 	sizes.assign(sizes_)
 	activation = activation_
 

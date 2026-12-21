@@ -307,8 +307,11 @@ func _heads(obs: RLInputs) -> RLHeadMap:
   number. Its layers are named `judge.layers.0` and `judge.layers.1`.
 - The policy head must give exactly the numbers the actions need. For a choice, that is one per option: `MOVES` is 5
   for the coin chase's five moves.
-- PPO and A2C need `POLICY` and `VALUE`. A missing one is `network.missing_head`. SAC's second Q head has no
-  `RLStd.Heads` name yet, so `_heads()` in GDScript works with PPO and A2C only.
+- PPO and A2C need `POLICY` and `VALUE`; SAC needs `POLICY`, `Q` and `Q2`, and its Q heads read the action
+  (`obs.action()`). A missing one is `network.missing_head`.
+- The heads (`RLStd.Heads.POLICY`) and the ops (`RLOp.TANH`) are typed, so a misspelled one is an error in the script
+  editor, before anything runs. A field the Inspector shows holds an op's id instead: `RLOp.of(activation)` turns it
+  into the op, as `RLMlpNetwork` does.
 
 Most games never need this. Use it when the two parts should share some layers and not others.
 

@@ -26,7 +26,7 @@ func show_entry(entry: RunEntry) -> void:
 	var rows: Array[TextTable.Row] = []
 	for row in workers.rows:
 		rows.append(TextTable.Row.of(PackedStringArray([str(row.id), WorkerWords.copies(row), WorkerWords.phase(row, workers),
-				WorkerWords.steps_per_second(row), WorkerWords.policy(row), WorkerWords.restarts(row)]), _tone_of(row)))
+				WorkerWords.steps_per_second(row), WorkerWords.policy(row, workers), WorkerWords.restarts(row)]), _tone_of(row)))
 	table.set_rows(rows)
 
 

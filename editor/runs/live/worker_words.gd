@@ -36,9 +36,14 @@ const OUT: Array[RLRunWorkers.Phase] = [RLRunWorkers.Phase.RESTARTING, RLRunWork
 
 ## "Collecting", "Sent · waiting", "Waiting for v48" while the learner updates to the next version.
 static func phase(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> String:
-	if workers.updating and worker.phase == RLRunWorkers.Phase.WAITING:
+	if awaits_update(worker, workers):
 		return "Waiting for v%d" % (workers.version + 1)
 	return PHASE_LABELS[worker.phase]
+
+
+## Whether the worker waits for the version the learner is updating to.
+static func awaits_update(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> bool:
+	return workers.updating and worker.phase == RLRunWorkers.Phase.WAITING
 
 
 ## "3.6k" while the worker plays, else a dash.
@@ -58,9 +63,13 @@ static func copies(worker: RLRunWorkers.Worker) -> String:
 	return str(worker.copies) if worker.copies > 0 else NONE
 
 
-## "v46", or a dash while the worker has none.
-static func policy(worker: RLRunWorkers.Worker) -> String:
-	return NONE if WITHOUT_POLICY.has(worker.phase) else "v%d" % worker.version
+## "v46", "v46 → v47" while it waits for the learner's update to v47, or a dash while the worker has none.
+static func policy(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> String:
+	if WITHOUT_POLICY.has(worker.phase):
+		return NONE
+	if awaits_update(worker, workers):
+		return "v%d → v%d" % [worker.version, workers.version + 1]
+	return "v%d" % worker.version
 
 
 ## "0", "1", and "1 of 3" while the worker restarts.

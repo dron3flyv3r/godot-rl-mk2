@@ -131,12 +131,11 @@ func _node_of(scene: String) -> Node:
 	return WorkersScene.find_in_edited(_context) if not scene.is_empty() and scene == _context.edited_scene_path() else null
 
 
+## Only while the layout is measured: the learner's updates are in the Workers card, so the layout does not jump.
 func _show_status(workers: RLRunWorkers) -> void:
 	var text := ""
 	if workers.calibrating:
 		text = WorkerWords.SEPARATOR.join([WorkerWords.calibrating(workers), RunText.duration(workers.elapsed)])
-	elif workers.updating:
-		text = WorkerWords.round_line(workers)
 	_text(status_label, text)
 	_tint(status_label, RLTheme.accent(status_label))
 

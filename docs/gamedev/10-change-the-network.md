@@ -378,9 +378,10 @@ These are the codes you meet:
 | `network.data_branch` | `forward()` used a value as a number, such as `if x > 0.0:`. | Branch on the network's `@export` settings only. |
 | `network.layer_called_twice` | One layer was called twice in `forward()`. | Make a second layer for the second call. |
 | `network.not_traced` | A layer was made outside `_build()` (in `forward()`, say), or a value came from another network. | Make every layer in `_build()` and keep it in a variable. |
-| `network.no_action` | `obs.action()` was read where the network has no action. | Check `obs.has_action()` first; only SAC's critic has one. |
+| `network.no_action` | `obs.action()` was read where the network has no action, or by the policy head in `_heads()`. | Check `obs.has_action()` first; only SAC's critic has one, and only its Q heads may read it. |
 | `network.missing_head` | `_heads()` lacks a head the algorithm needs. | Set every head the algorithm needs (step 7). |
-| `network.bad_node` | `forward()` reads an observation no agent writes. | Read only keys the agents write. |
+| `network.head_size` | A head from `_heads()` has another width than the algorithm needs. | Make its last layer as wide as the message says. |
+| `network.bad_node` | `forward()` reads an observation no agent writes, or two variables give one layer name (`torso_layers_0` and `torso.layers[0]`). | Read only keys the agents write; rename one of the variables. |
 | `layer.bad_input` | A layer cannot take what comes in, such as a window larger than the grid. | Change the layer's settings, or the observation. |
 | `network.script_error` | The script stopped on an error while it was built. | Fix the error at the line the message names. |
 | `network.not_a_network` | The **Network** field holds a resource that is no network. | Pick a network, or clear the field. |

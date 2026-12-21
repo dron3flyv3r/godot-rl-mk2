@@ -137,7 +137,8 @@ public sealed class ScoutNetwork : Network
 - `Build()` makes the layers and keeps them in fields. The fields are the network's parts: the tracer finds every field
   that holds a module (or an array or list of them), so there is nothing to register.
 - `Forward()` wires them. `inputs.Vector` is the packed vector of every value observation; `inputs[Terrain]` is the
-  tensor observation of that key. Only the inputs `Forward()` reads become inputs of the graph.
+  tensor observation of that key, the agent's or a sensor's (written under the sensor's name, found by the key alone
+  when one sensor writes it). `inputs.Observations()` gives the vector, then the tensors in name order. Only the inputs `Forward()` reads become inputs of the graph.
 - `Sequential` runs its parts in order. `Act.Relu` is an activation as a part of a `Sequential`. `Mlp` is a stack of
   linear layers with their activation inside each one.
 - `Symbol.Concat` joins symbols; `+`, `-`, `*`, `/`, `Relu()`, `Tanh()`, `Sigmoid()`, `Map(op)` and `Flatten()` record

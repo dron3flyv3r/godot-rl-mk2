@@ -25,7 +25,7 @@ extends RLMlpNetwork
 		conv_activation = value
 		emit_changed()
 
-## One conv stack per grid observation, in the order the agents declare them.
+## One conv stack per grid observation, in name order (as observations() gives them).
 var encoders: Array[RLSequential] = []
 
 

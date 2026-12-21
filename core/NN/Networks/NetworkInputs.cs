@@ -36,7 +36,7 @@ public sealed class NetworkInputs
         : throw DiagnosticException.Of(TraceCodes.NoAction, _request.Stream,
             $"forward() read the action in the stream '{_request.Stream}', which has none; check HasAction first.");
 
-    /// <summary>Every observation input (the vector first, then each tensor, in the behavior's order), each read; the action is not one.</summary>
+    /// <summary>Every observation input (the vector first, then each tensor in name order), each read; the action is not one.</summary>
     public IReadOnlyList<Symbol> Observations() =>
         _request.Inputs.Where(input => input.Name != ObservationKey.Action.Name).Select(_recorder.Input).ToArray();
 

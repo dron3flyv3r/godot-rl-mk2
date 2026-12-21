@@ -137,7 +137,7 @@ func forward(obs: RLInputs) -> RLTensor:
   `tanh` activation. `RLLinear`, `RLConv2D`, `RLLstm` and the other `RL*` layer classes take their output size and
   their own settings, never the size of what comes in: that is found from the observations.
 - `forward(obs)` says how the layers connect. `obs.vector()` is every value the agent writes; `obs.tensor(key)` is one
-  tensor key. Return what the last layer gives. GodotRL adds the actor's and the critic's last layers for you.
+  tensor key: the agent's own, or a sensor's (the key the sensor declares, without the sensor's name in front). Return what the last layer gives. GodotRL adds the actor's and the critic's last layers for you.
 - Each layer is a variable of the script. Its name becomes the name of its weights in the model (`torso.layers.0`).
 
 `forward()` does not run at every decision. It runs once, before training, on stand-in values that record which layer

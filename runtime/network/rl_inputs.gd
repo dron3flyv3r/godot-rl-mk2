@@ -30,7 +30,8 @@ func tensor(key: RLObservationKey) -> RLTensor:
 	return _recorder.input_of_key(key.name)
 
 
-## Every observation (the vector first, then each tensor, in the order the agents declare them); not the action.
+## Every observation (the vector first, then each tensor in name order, the order of the row an agent writes); not
+## the action.
 func observations() -> Array[RLTensor]:
 	var values: Array[RLTensor] = []
 	for id in _recorder.observation_ids():

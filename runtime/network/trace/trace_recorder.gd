@@ -69,7 +69,7 @@ func has_input(id: StringName) -> bool:
 	return _inputs.any(func(entry: Dictionary) -> bool: return StringName(entry[Keys.ID]) == id)
 
 
-## Every observation input (the vector first, then each tensor, as the agents declare them), not the action.
+## Every observation input (the vector first, then each tensor in name order), not the action.
 func observation_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for entry in _inputs:

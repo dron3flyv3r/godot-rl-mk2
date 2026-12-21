@@ -7,9 +7,9 @@ extends RefCounted
 ## (observation.undeclared, runtime_cs/Observations/ObservationCheck.cs).
 ##
 ## The order is the sensors' in tree order, then the agent's keys in the order its scripts declare them (a base
-## script's first). The written row follows the order of the writes instead, which only running the game knows, so a
-## declaration is compared with what is written as a set of names: equal sizes, the same value names, the same tensors
-## with the same shapes.
+## script's first). The written vector follows the order of the writes instead, which only running the game knows, so
+## a declaration is compared with what is written as a set of names: equal sizes, the same value names, the same
+## tensors with the same shapes. Tensors are network inputs of their own, which both specs order by name.
 ## [codeblock]
 ## func _declare(declaration: RLObservationDeclaration) -> void:
 ##     declaration.add(RLObservationKey.values(&"distance", ray_count, 0.0, 1.0))

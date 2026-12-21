@@ -109,7 +109,7 @@ The key's factory decides what kind of value it is and how many numbers it write
 
 A tensor is an input of its own with a shape, such as a small grid of a map. Write it row by row, with the channels
 last. It reaches the policy as a separate input named after its key. The other kinds share one list, the packed
-vector.
+vector. The policy gets its tensors in the order of their names, whatever order you write them in.
 
 Here is one key of every kind, and a value written to each:
 

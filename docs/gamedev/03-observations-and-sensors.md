@@ -68,6 +68,10 @@ static var HURT := RLObservationKey.flag(&"hurt")
 ```
 <!-- /snippet -->
 
+Keys that come in a set, such as one per leg, can be one `static var` Array:
+`static var LEGS: Array[RLObservationKey] = [RLObservationKey.scalar(&"leg_0"), RLObservationKey.scalar(&"leg_1")]`.
+Each key in it is declared.
+
 Then write the values every time the agent decides:
 
 <!-- snippet: observations.collect -->

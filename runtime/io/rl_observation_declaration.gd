@@ -3,8 +3,8 @@ class_name RLObservationDeclaration
 extends RefCounted
 ## The observations an agent will write, known without running the game: what each sensor below it declares
 ## (_rl_sensor_declare, under the sensor's name as the writer puts it), then the agent's static RLObservationKey
-## variables. The editor traces networks from it; a session checks that what the agent writes matches it
-## (observation.undeclared, runtime_cs/Observations/ObservationCheck.cs).
+## variables (and Arrays of them). The editor traces networks from it; a session checks that what the agent writes
+## matches it (observation.undeclared, runtime_cs/Observations/ObservationCheck.cs).
 ##
 ## The order is the sensors' in tree order, then the agent's keys in the order its scripts declare them (a base
 ## script's first). The written vector follows the order of the writes instead, which only running the game knows, so
@@ -130,8 +130,8 @@ func to_spec() -> Dictionary:
 	}
 
 
-## The static RLObservationKey variables of `script` and the game scripts it extends (not the plugin's), a base
-## script's first, each in the order written. A script whose keys cannot be read is listed in unread_scripts.
+## The static RLObservationKey variables of `script` and the game scripts it extends (not the plugin's), and each key
+## of a static Array of them, a base script's first, each in the order written. A script whose keys cannot be read is listed in unread_scripts.
 func static_keys_of(script: Script) -> Array[RLObservationKey]:
 	var keys: Array[RLObservationKey] = []
 	for part in _game_scripts(script):
@@ -144,8 +144,9 @@ func static_keys_of(script: Script) -> Array[RLObservationKey]:
 			if inherited.has(property_name):
 				continue
 			var value: Variant = source.get(property_name)
-			if value is RLObservationKey:
-				keys.append(value)
+			for entry: Variant in (value if value is Array else [value]):
+				if entry is RLObservationKey:
+					keys.append(entry)
 	return keys
 
 

@@ -170,8 +170,8 @@ There are three places to look:
 
 - **The Inspector.** Select the behavior file, or the agent, and look at **What the agents send** at the bottom. It lists
   the keys with their sizes and ranges, the sensors below the agent, the actions, the reward sources and the metrics,
-  all read from your scripts without running the game. It reads a key only when the whole declaration is one `static var`
-  line, and it does not know the keys inside a sensor.
+  all read from your scripts without running the game, the way training reads them. It does not list the keys inside a
+  sensor.
 
   ![The What the agents send box: obs with the name and size of each value, the range of each, actions, rewards and metrics (shown for a sample agent)](images/03-behavior-sends.png)
 

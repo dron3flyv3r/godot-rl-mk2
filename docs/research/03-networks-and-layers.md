@@ -299,7 +299,9 @@ as a typed `RLOpKind` (`RLOp.RELU`), the twins of `Head` and `OpKind`. The polic
 
 A network with heads of its own is traced once, as the `shared` stream, whatever its `Sharing`. Each node's branch comes
 from the heads that read it: the torso, read by both, is `Shared`; `shared_policy` is `Actor`; the value layers are
-`Critic`.
+`Critic`. The graph records `Sharing.Shared` when some node is read by both branches, else `Sharing.Separate`. The
+layers that make each head (walking back from it through ops, and only while they feed that head alone) start with the
+head's small gain, as the plugin's heads do.
 
 ### 8. Read the stored form and its hash
 

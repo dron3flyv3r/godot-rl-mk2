@@ -66,8 +66,9 @@ internal sealed class StreamAssembly
 
     /// <summary>
     /// A script with its own heads is traced once, as the stream <c>shared</c> with every head's extra inputs. Its
-    /// nodes are trained by the branch group of the heads that read them (both groups: shared). A <c>heads()</c> that
-    /// returns nothing means <c>forward()</c> and the plugin's heads, as if the script had none.
+    /// nodes are trained by the branch group of the heads that read them (both groups: shared), and it shares when some
+    /// node is read by both groups, else it is separate. A <c>heads()</c> that returns nothing means <c>forward()</c> and
+    /// the plugin's heads, as if the script had none.
     /// </summary>
     TracedNetwork OwnHeads(StreamRequest first, StreamTrace firstTrace)
     {
@@ -75,9 +76,9 @@ internal sealed class StreamAssembly
         var trace = SameInputs(first, request) ? firstTrace : _body.TraceStream(request);
         if (trace.Heads is null)
             throw DiagnosticException.Of(NetworkGraph.MissingHead, "heads", "heads() returned heads in one stream and nothing in another.");
-        _sharing = Sharing.Shared;
         CheckActionReach(trace);
         var branches = BranchesByReach(trace);
+        _sharing = branches.ContainsValue(BranchGroup.Shared) ? Sharing.Shared : Sharing.Separate;
         var outputs = _context.Heads.Select(h => trace.Heads.GetValueOrDefault(h)).OfType<string>();
         AddBody(trace, outputs, request.Stream, id => branches.GetValueOrDefault(id, BranchGroup.Shared));
         foreach (var head in _context.Heads)

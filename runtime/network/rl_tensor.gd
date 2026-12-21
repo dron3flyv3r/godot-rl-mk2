@@ -1,45 +1,76 @@
+@tool
 class_name RLTensor
 extends RefCounted
-## A value in a network while it is traced: the node that makes it, never numbers. Each method records one node.
-## Branching on one (if x: ...) is network.data_branch: branch on the network's settings instead.
+## A value in a network while it is traced: the node that makes it, never numbers. Each method records one node,
+## named after the op in the module whose code runs (torso.block.add_0).
+##
+##     func forward(x: RLTensor) -> RLTensor:
+##         return x.add(b.forward(a.forward(x).relu())).relu()
+##
+## A traced value has no number in it, so branch on the network's settings, never on a value: comparing one with a number
+## or converting it (x > 0, float(x)) is network.data_branch. GDScript cannot report a value used as a bare condition
+## (if x:, x and y), which is always true; do not write it.
 
-const _NotBuilt := "Not built yet: part B (the GDScript network API)."
+const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+
+## The id of the graph input or node that makes this value.
+var _node := ""
+var _recorder: Recorder
 
 
-func add(_other: RLTensor) -> RLTensor:
-	return _not_built()
+func add(other: RLTensor) -> RLTensor:
+	return binary(RLOp.ADD, other)
 
 
-func sub(_other: RLTensor) -> RLTensor:
-	return _not_built()
+func sub(other: RLTensor) -> RLTensor:
+	return binary(RLOp.SUB, other)
 
 
-func mul(_other: RLTensor) -> RLTensor:
-	return _not_built()
+func mul(other: RLTensor) -> RLTensor:
+	return binary(RLOp.MUL, other)
 
 
-func div(_other: RLTensor) -> RLTensor:
-	return _not_built()
+func div(other: RLTensor) -> RLTensor:
+	return binary(RLOp.DIV, other)
 
 
 func relu() -> RLTensor:
-	return _not_built()
+	return map(RLOp.RELU)
 
 
 func tanh() -> RLTensor:
-	return _not_built()
+	return map(RLOp.TANH)
 
 
 func sigmoid() -> RLTensor:
-	return _not_built()
+	return map(RLOp.SIGMOID)
+
+
+## One flatten node: every value in one row (an image before a linear layer).
+func flatten() -> RLTensor:
+	return _recorder.flatten(self)
+
+
+## The shape of a graph input (an observation as the agents declare it, the action); empty for a value a layer or op
+## made: GDScript records the network, C# works out the rest of the shapes.
+func shape() -> PackedInt32Array:
+	return _recorder.shape_of(self)
+
+
+## One map node: `op` (an RLOp elementwise op) applied to every value.
+func map(op: StringName) -> RLTensor:
+	return _recorder.map(op, self)
+
+
+## One binary node: `op` (an RLOp binary op) of this value and `other`, broadcasting.
+func binary(op: StringName, other: RLTensor) -> RLTensor:
+	return _recorder.binary(op, self, other)
 
 
 ## One concat node joining the parts along their last axis.
-static func concat(_parts: Array[RLTensor]) -> RLTensor:
-	push_error(_NotBuilt)
-	return null
-
-
-func _not_built() -> RLTensor:
-	push_error(_NotBuilt)
+static func concat(parts: Array[RLTensor]) -> RLTensor:
+	for part in parts:
+		if part != null:
+			return part._recorder.concat(parts)
+	push_error("RLTensor.concat needs at least one traced value.")
 	return null

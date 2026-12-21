@@ -1,3 +1,4 @@
+@tool
 class_name RLHeadMap
 extends RefCounted
 ## The heads a network's _heads() makes itself, by head (an RLStd.Heads constant). A head the algorithm needs and

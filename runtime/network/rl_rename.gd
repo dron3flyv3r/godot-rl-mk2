@@ -1,3 +1,4 @@
+@tool
 class_name RLRename
 extends RefCounted
 ## A module renamed or moved in a network script: its old path (it no longer exists in code) and the module now in

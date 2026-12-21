@@ -1,3 +1,4 @@
+@tool
 @abstract
 class_name RLModule
 extends RefCounted
@@ -16,6 +17,14 @@ extends RefCounted
 ##
 ##     func forward(x: RLTensor) -> RLTensor:
 ##         return x.add(b.forward(a.forward(x).relu())).relu()
+
+const TraceSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
+const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+
+## Set by the trace: where the module sits in its network ("torso.layers.0"), the trace it belongs to, and the line that made it.
+var _rl_path := ""
+var _rl_recorder: Recorder
+var _rl_source := TraceSource.caller()
 
 
 ## Makes the children. Called by the tracer once the module's settings are final.

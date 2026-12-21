@@ -50,6 +50,20 @@ internal sealed class SettingsJson
 
     public static SettingsJson Of(Type type) => Cache.GetOrAdd(type, t => new SettingsJson(t));
 
+    /// <summary>
+    /// The fields in declaration order (constructor parameters, then settable properties), each with its default: what a
+    /// generated layer class takes as its constructor arguments.
+    /// </summary>
+    public IReadOnlyList<SettingsField> Fields()
+    {
+        var args = _parameters.Select(p => p.HasDefaultValue ? p.DefaultValue
+            : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
+        object defaults = _constructor.Invoke(args);
+        return _fields.OrderBy(f => f.Property.MetadataToken)
+            .Select(f => new SettingsField(f.Key, f.Property, f.Required, f.Required ? null : f.Property.GetValue(defaults)))
+            .ToArray();
+    }
+
     static string KeyOf(string propertyName)
     {
         string key = Module.SnakeCase(propertyName);

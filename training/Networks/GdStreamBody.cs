@@ -81,7 +81,7 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
     }
 
     /// <summary>Where the script lives: its file, else the network resource's.</summary>
-    string ScriptPath => Network.GetScript().As<Script>()?.ResourcePath is { Length: > 0 } script ? script : Network.ResourcePath;
+    string ScriptPath => RunnableScripts.ScriptPath(Network.GetScript().As<Script>()) is { Length: > 0 } script ? script : Network.ResourcePath;
 
     static Godot.Collections.Dictionary RequestOf(StreamRequest request)
     {

@@ -24,7 +24,7 @@ func is_available(_context: RLEditorContext) -> bool:
 	return EditorLaunches.is_available()
 
 
-func applies_to(row: ModelRow) -> bool:
+func is_shown(_context: RLEditorContext, row: ModelRow) -> bool:
 	return row.is_checkpoint()
 
 
@@ -40,14 +40,14 @@ func tooltip(context: RLEditorContext, row: ModelRow) -> String:
 ## Why the run cannot be resumed from `row` now (the run's Resume rules, then: not its newest checkpoint); empty when
 ## it can.
 func refusal(context: RLEditorContext, row: ModelRow) -> String:
-	var why := RLResumeRunAction.refusal_of(context, row.run, row.run.is_live())
+	var why := RLResumeRunAction.refusal(context, row.entry)
 	if not why.is_empty():
 		return why
-	var newest := row.run.newest_checkpoint()
+	var newest := row.run().newest_checkpoint()
 	if row.checkpoint != newest:
 		return NOT_NEWEST % int(RunFolder.number_between(newest.get_file(), RunFolder.CHECKPOINT_PREFIX, RunFolder.CHECKPOINT_EXTENSION))
 	return ""
 
 
 func activate(context: RLEditorContext, row: ModelRow) -> void:
-	EditorLaunches.resume(context, row.run.scene, row.run.run_path())
+	EditorLaunches.resume(context, row.run().scene, row.run().run_path())

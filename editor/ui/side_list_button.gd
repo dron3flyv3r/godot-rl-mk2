@@ -1,9 +1,9 @@
 @tool
 extends Button
-## One run in a run list: its colour square (click it to show or hide the run in the charts), its name, a dim detail
-## ("152k · 1.44" or "42 %") and a dot while it trains. Clicking elsewhere on the row selects the run. The name has
-## the room first (a PriorityRow): on a narrow row the detail elides first, down to DETAIL_MIN_EM font sizes, then the
-## name, down to the width of a short run name (NAME_MIN_SAMPLE); either keeps its whole text when that is shorter.
+## The control of one row of a SideList (a run, a model): its colour square (a run's: click it to show or hide the run in
+## the charts), its text and a dim detail ("152k · 1.44" or "42 %"). Clicking elsewhere on the row selects it. The text
+## has the room first (a PriorityRow): on a narrow row the detail elides first, down to DETAIL_MIN_EM font sizes, then
+## the text, down to the width of a short run name (NAME_MIN_SAMPLE); either keeps its whole text when that is shorter.
 ## Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -21,7 +21,6 @@ signal shown_changed(shown: bool)
 var swatch := ColorSwatch.new()
 var name_label := Label.new()
 var detail_label := Label.new()
-var live_dot := ColorSwatch.new()
 
 var _texts := PriorityRow.new()
 
@@ -44,23 +43,17 @@ func _init() -> void:
 	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail_label.theme_changed.connect(_fit_texts, CONNECT_DEFERRED)
 	_texts.add_child(detail_label)
-	live_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	live_dot.visible = false
-	_texts.add_child(live_dot)
 
 
-func set_run(run_name: String, color: Color, detail := "") -> void:
+## Shows `text` with `detail` beside it and its colour square in `color`.
+func set_row(text: String, color: Color, detail := "") -> void:
 	swatch.color = color
-	if name_label.text == run_name and detail_label.text == detail:
+	if name_label.text == text and detail_label.text == detail:
 		return
-	name_label.text = run_name
+	name_label.text = text
 	detail_label.text = detail
 	_fit_texts()
 	_texts.queue_sort()
-
-
-func set_live(live: bool) -> void:
-	live_dot.visible = live
 
 
 func is_shown() -> bool:
@@ -94,4 +87,3 @@ func _fit_content() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		detail_label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
-		live_dot.color = RLTheme.success(self)

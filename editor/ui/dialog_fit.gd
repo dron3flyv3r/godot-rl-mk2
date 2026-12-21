@@ -11,7 +11,8 @@ static func fit_later(dialog: Window) -> void:
 		_fit.call_deferred(dialog)
 
 
-static func _fit(dialog: Window) -> void:
-	if is_instance_valid(dialog) and dialog.visible:
+## Untyped: a dialog freed before the next frame reaches here as a freed object, which a typed argument rejects.
+static func _fit(dialog) -> void:
+	if is_instance_valid(dialog) and (dialog as Window).visible:
 		dialog.reset_size()
 		dialog.move_to_center()

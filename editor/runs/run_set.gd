@@ -3,14 +3,15 @@ extends RefCounted
 ## The runs the Runs page works with and what is chosen among them: every run of the run library as a RunEntry (kept
 ## from one refresh to the next, so a run keeps its colour, its shown flag and its metrics reader), the selected run,
 ## and the group (scene and behavior) the charts compare. Once it follows the editor's hub (follow()) it also knows the
-## runs the game the editor follows trains: each gets that game's report as its RunEntry.live, cleared when the game
-## stops or the session ends, and a run folder the game reports that is not known yet is read at once. A run that starts
+## runs the game the editor follows trains: each gets that game's report (RunEntry.take_report), cleared when the game
+## stops or the session ends, and a run folder the game reports that is not known yet is read at once. live_updated says
+## that some run moved (its RunEntry.revision grew); nothing is said when nothing moved. A run that starts
 ## training is chosen unless the user chose another; the run of a training launch from the editor is chosen as soon as
 ## it reports its folder (launched_run_chosen). Controls listen to its signals and change only what changed. Preloaded,
 ## no class_name.
 
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
 const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
@@ -24,16 +25,16 @@ signal selection_changed()
 signal shown_changed()
 ## Metric points arrived for a shown run.
 signal points_arrived()
-## A training run moved: its run.json changed (its progress, its models) or its game reported.
+## A run moved (its RunEntry.revision grew): its run.json changed, metric points arrived, its game reported, or the runs
+## were refreshed.
 signal live_updated()
 ## The run of a training launch from the editor reported its folder and is chosen now: its page comes forward.
 signal launched_run_chosen()
 
 var entries: Array[RunEntry] = []
 var selected: RunEntry
-## The group the charts compare: its scene and behavior.
-var focus_scene := ""
-var focus_behavior := ""
+## The group the charts compare; null before any run was chosen.
+var focus: RunGroup
 
 var _by_key := {}
 var _hub: EditorHub
@@ -56,14 +57,17 @@ func follow(hub: EditorHub, library: RunLibrary) -> void:
 	hub.launch_changed.connect(_on_launch_changed)
 
 
-## Reads the run library again (the folder is scanned); runs that were there keep their entry.
+## Reads the run library again (the folder is scanned); runs that were there keep their entry. Every run is shown again
+## (what is on disk may have changed: its models, what uses them).
 func refresh(library: RunLibrary) -> void:
 	_library = library
-	_sync(true)
+	_sync(true, true)
 
 
-func has_focus() -> bool:
-	return not focus_behavior.is_empty() or not focus_scene.is_empty()
+## Scans the runs folder again for a run another process started; the runs known are not shown again unless they moved.
+func rescan() -> void:
+	if _library != null:
+		_sync(true)
 
 
 func shown_entries() -> Array[RunEntry]:
@@ -103,36 +107,36 @@ func set_shown(entry: RunEntry, shown: bool) -> void:
 
 ## The charts compare the group of `entry`: its runs are shown, every other run hidden.
 func focus_on(entry: RunEntry) -> void:
-	focus_scene = entry.run.scene
-	focus_behavior = entry.run.behavior
+	focus = entry.group()
 	for each in entries:
 		each.shown = _is_in_focus(each)
 	shown_changed.emit()
 
 
-## Reads what training runs wrote since the last poll.
+## Reads what the runs that can still change (RunEntry.needs_polling) wrote since the last poll.
 func poll() -> void:
 	var before := _live_keys()
+	var revisions := _revision_total()
 	var points := 0
-	var live_seen := false
 	for entry in entries:
-		if entry.run.is_running():
-			live_seen = true
-			points += entry.poll()
+		points += entry.poll()
 	_choose_started(before)
 	if before != _live_keys():
 		list_changed.emit()
-	if live_seen:
+	if revisions != _revision_total():
 		live_updated.emit()
 	if points > 0:
 		points_arrived.emit()
 
 
-## Brings everything up to date: the runs folder when `rescan`, every entry's report from the followed game, the chosen
-## run; then says what changed.
-func _sync(rescan: bool) -> void:
+## Brings everything up to date: the runs folder when `rescan` (every run known shown again when `reread`), every
+## entry's report from the followed game, the chosen run; then says what changed.
+func _sync(rescan: bool, reread := false) -> void:
 	var before := _live_keys()
-	var reported_before := _has_reports()
+	var revisions := _revision_total()
+	if reread:
+		for entry in entries:
+			entry.mark_changed()
 	var changed := _read(_library) if rescan else false
 	_take_reports()
 	if (selected == null and not entries.is_empty()) or (selected != null and not entries.has(selected)):
@@ -142,7 +146,7 @@ func _sync(rescan: bool) -> void:
 	_choose_launched()
 	if changed or before != _live_keys():
 		list_changed.emit()
-	if reported_before or _has_reports():
+	if changed or revisions != _revision_total():
 		live_updated.emit()
 
 
@@ -156,7 +160,7 @@ func _read(library: RunLibrary) -> bool:
 		var color_index := library.color_index_of(run)
 		if entry == null:
 			entry = RunEntry.new(run, color_index)
-			entry.shown = _is_in_focus(entry) if has_focus() else true
+			entry.shown = _is_in_focus(entry) if focus != null else true
 		else:
 			entry.adopt(run)
 			entry.color_index = color_index
@@ -171,16 +175,11 @@ func _read(library: RunLibrary) -> bool:
 	return changed
 
 
-## Gives every entry what the followed game reports about it now. An entry that game no longer trains is read again:
-## its run.json says how it ended.
+## Gives every entry what the followed game reports about it now (RunEntry.take_report).
 func _take_reports() -> void:
 	var reports := _reports()
 	for entry in entries:
-		var report: LiveRun = reports.get(entry.key())
-		var ended := entry.live != null and report == null
-		entry.live = report
-		if ended:
-			entry.catch_up()
+		entry.take_report(reports.get(entry.key()))
 
 
 ## The followed game's active sessions by their run folder: none while it does not train (a scene check never does).
@@ -196,10 +195,6 @@ func _reports() -> Dictionary:
 			var report := LiveRun.new(session, launcher.status, launcher.paused)
 			found[report.folder()] = report
 	return found
-
-
-func _has_reports() -> bool:
-	return entries.any(func(entry: RunEntry) -> bool: return entry.live != null)
 
 
 ## True when the game reports an active session whose run folder is unknown here or was read as not running (a run
@@ -262,7 +257,14 @@ func _choose_launched() -> void:
 
 
 func _is_in_focus(entry: RunEntry) -> bool:
-	return entry.run.scene == focus_scene and entry.run.behavior == focus_behavior
+	return focus != null and focus.has(entry.run)
+
+
+func _revision_total() -> int:
+	var total := 0
+	for entry in entries:
+		total += entry.revision
+	return total
 
 
 func _live_keys() -> PackedStringArray:

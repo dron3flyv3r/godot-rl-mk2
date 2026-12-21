@@ -2,29 +2,21 @@
 extends "res://addons/godot_rl/editor/ui/view_header.gd"
 ## The one row over the run view (a ViewHeader): the chosen run's colour square, its name, its behavior and scene, then
 ## its state as one group (a pill: how it ended, or Training with a dot, a progress bar and a percent of fixed width
-## while it trains) and the actions as another (every RLRunAction that is not in the menu and is_shown(), in order(),
-## hidden ones leaving no gap, and a "⋯" menu with the others). On a narrow screen the detail elides and then the groups
-## wrap to a second line. Where everything fits on one line its height does not change with the run. Preloaded, no
-## class_name.
+## while it trains) and the actions as another (an ActionBar of every RLRunAction: buttons, and a "⋯" menu with the
+## others). On a narrow screen the detail elides and then the groups wrap to a second line. Where everything fits on one
+## line its height does not change with the run. Preloaded, no class_name.
 
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
 const Chip := preload("res://addons/godot_rl/editor/ui/chip.gd")
+const ActionBar := preload("res://addons/godot_rl/editor/ui/action_bar.gd")
 
-## An action changed what is on disk: the runs are to be read again.
-signal runs_changed()
-
-const MENU_TEXT := "⋯"
-const MENU_TOOLTIP := "More actions"
 const NO_RUN := "No run selected"
 const NO_RUN_DETAIL := "Train a scene and its runs appear here."
 ## "behavior · scene"
 const DETAIL := "%s · %s"
-const UNKNOWN_SCENE := "unknown scene"
-const PERCENT := "%d %%"
-## The widest percent, which sets the percent's fixed width.
-const WIDEST_PERCENT := "100 %"
 ## The progress bar's width in text lines.
 const PROGRESS_WIDTH_LINES := 5.0
 
@@ -32,21 +24,13 @@ var swatch := ColorSwatch.new()
 var state_chip := Chip.new()
 var progress_bar := ProgressBar.new()
 var percent_label := Label.new()
-## One button for each action that is not in the menu, in order(); a button is hidden while its action is not shown.
-var buttons: Array[Button] = []
-var menu := MenuButton.new()
-var actions: Array[RLRunAction] = []
+var actions: ActionBar
 
-var _context: RLEditorContext
 var _entry: RunEntry
-var _button_actions: Array[RLRunAction] = []
-var _menu_actions: Array[RLRunAction] = []
-var _action_group: HBoxContainer
 
 
 func _init(context: RLEditorContext) -> void:
 	super()
-	_context = context
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	identity.add_child(swatch)
@@ -59,23 +43,13 @@ func _init(context: RLEditorContext) -> void:
 	state.add_child(progress_bar)
 	percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	percent_label.theme_changed.connect(func() -> void:
-		percent_label.custom_minimum_size.x = RLTheme.label_width(percent_label, WIDEST_PERCENT), CONNECT_DEFERRED)
+		percent_label.custom_minimum_size.x = RLTheme.label_width(percent_label, LiveText.WIDEST_PERCENT), CONNECT_DEFERRED)
 	state.add_child(percent_label)
-	_action_group = add_group()
+	var found: Array[RLAction] = []
 	for view in ViewCatalog.create(RLRunAction, context):
-		var action: RLRunAction = view
-		actions.append(action)
-		action.runs_changed.connect(runs_changed.emit)
-		if action.in_menu():
-			_menu_actions.append(action)
-		else:
-			_add_button(action)
-	menu.text = MENU_TEXT
-	menu.tooltip_text = MENU_TOOLTIP
-	menu.flat = false
-	menu.about_to_popup.connect(_fill_menu)
-	menu.get_popup().id_pressed.connect(func(id: int) -> void: _activate(_menu_actions[id]))
-	_action_group.add_child(menu)
+		found.append(view as RLRunAction)
+	actions = ActionBar.new(context, found)
+	add_group().add_child(actions)
 	show_run(null)
 
 
@@ -92,69 +66,14 @@ func show_run(entry: RunEntry) -> void:
 	else:
 		swatch.color = RLTheme.run(self, entry.color_index)
 		set_title(entry.name(), entry.full_name())
-		var scene := entry.run.scene.get_file() if not entry.run.scene.is_empty() else UNKNOWN_SCENE
-		set_detail(DETAIL % [entry.run.behavior, scene])
+		set_detail(DETAIL % [entry.run.behavior, entry.scene_label()])
 		_show_state(entry)
-	refresh_actions()
+	actions.show_subject(entry)
 
 
 ## Asks every action again whether it is shown and enabled for the run (the game started or stopped, it paused).
 func refresh_actions() -> void:
-	for i in _button_actions.size():
-		var action := _button_actions[i]
-		var button := buttons[i]
-		button.visible = _entry != null and action.is_shown(_context, _entry)
-		if not button.visible:
-			continue
-		button.text = action.title_for(_context, _entry)
-		button.disabled = not action.is_enabled(_context, _entry)
-		button.tooltip_text = action.tooltip(_context, _entry)
-		_set_icon(button, action.icon_for(_context, _entry))
-	menu.disabled = _entry == null
-
-
-## The texts of the buttons shown now, left to right.
-func shown_button_titles() -> PackedStringArray:
-	var titles := PackedStringArray()
-	for button in buttons:
-		if button.visible:
-			titles.append(button.text)
-	return titles
-
-
-## The button of the action titled `action_title`, or null.
-func button_for(action_title: String) -> Button:
-	for i in _button_actions.size():
-		if _button_actions[i].title() == action_title:
-			return buttons[i]
-	return null
-
-
-## The menu's entries for the run now, in order.
-func menu_titles() -> PackedStringArray:
-	_fill_menu()
-	var titles := PackedStringArray()
-	var popup := menu.get_popup()
-	for i in popup.item_count:
-		titles.append(popup.get_item_text(i))
-	return titles
-
-
-## Chooses the menu entry of the action titled `action_title` as a click would.
-func choose_menu_entry(action_title: String) -> void:
-	for action in _menu_actions:
-		if action.title() == action_title:
-			_activate(action)
-
-
-func _add_button(action: RLRunAction) -> void:
-	var button := Button.new()
-	button.text = action.title()
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.pressed.connect(_activate.bind(action))
-	_button_actions.append(action)
-	buttons.append(button)
-	_action_group.add_child(button)
+	actions.refresh()
 
 
 func _show_state(entry: RunEntry) -> void:
@@ -168,34 +87,7 @@ func _show_state(entry: RunEntry) -> void:
 	percent_label.visible = fraction != null
 	if fraction != null:
 		progress_bar.value = clampf(float(fraction), 0.0, 1.0) * progress_bar.max_value
-		percent_label.text = PERCENT % roundi(clampf(float(fraction), 0.0, 1.0) * 100.0)
-
-
-func _set_icon(button: Button, icon_name: StringName) -> void:
-	var has_icon := not icon_name.is_empty() and is_inside_tree() and RLTheme.has_icon(self, icon_name)
-	var next: Texture2D = RLTheme.icon(self, icon_name) if has_icon else null
-	if button.icon != next:
-		button.icon = next
-
-
-func _fill_menu() -> void:
-	var popup := menu.get_popup()
-	popup.clear()
-	if _entry == null:
-		return
-	for i in _menu_actions.size():
-		var action := _menu_actions[i]
-		if not action.is_shown(_context, _entry):
-			continue
-		popup.add_item(action.title_for(_context, _entry), i)
-		var index := popup.get_item_index(i)
-		popup.set_item_disabled(index, not action.is_enabled(_context, _entry))
-		popup.set_item_tooltip(index, action.tooltip(_context, _entry))
-
-
-func _activate(action: RLRunAction) -> void:
-	if _entry != null:
-		action.activate(_context, _entry, self)
+		percent_label.text = entry.percent_text()
 
 
 func _notification(what: int) -> void:
@@ -204,4 +96,3 @@ func _notification(what: int) -> void:
 		progress_bar.custom_minimum_size.x = RLTheme.line_height(self, PROGRESS_WIDTH_LINES)
 		if _entry != null:
 			swatch.color = RLTheme.run(self, _entry.color_index)
-		refresh_actions()

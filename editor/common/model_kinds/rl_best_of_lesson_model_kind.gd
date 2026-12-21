@@ -24,10 +24,6 @@ func export_order() -> int:
 	return 10
 
 
-func files_caption() -> String:
-	return "Lesson models"
-
-
 func name_of(model: RunModel) -> String:
 	return "Best of lesson %d" % lesson_number(model)
 

@@ -36,13 +36,5 @@ func export_suffix(model: RunModel) -> String:
 	return "_lesson_%d" % lesson_number(model)
 
 
-## "best_stage_0" for one model, "best_stage_0…2" for several: the first and the last lesson's number.
-func files_text(models: Array[RunModel]) -> String:
-	var first := models[0].path.get_file().get_basename()
-	if models.size() == 1:
-		return first
-	return "%s…%d" % [first, int(models[-1].lesson)]
-
-
 func _lesson_of(file: String) -> Variant:
 	return RunFolder.number_between(file, file_prefix(), file_suffix() + RunFolder.MODEL_EXTENSION)

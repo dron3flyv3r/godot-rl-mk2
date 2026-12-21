@@ -10,8 +10,8 @@ func label() -> String:
 	return "Updates"
 
 
-func value_text(live: LiveRun) -> String:
-	return RunText.count(live.progress().updates)
+func value_text(entry: RunEntry) -> String:
+	return RunText.count(entry.progress().updates)
 
 
 func width_chars() -> int:

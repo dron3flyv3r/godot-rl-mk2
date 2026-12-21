@@ -1,10 +1,11 @@
 @tool
 class_name RLModelDetailsTab
 extends RLModelTab
-## The model view's Details tab: every RLModelCard found (Origin, Runs on, Used by, ...) in rows, cards with the same
-## row() side by side as far as they fit at CARD_MIN_EM font sizes each (a ColumnFlow: one column when narrow), rows by
-## their number, cards by order(). A new card is one new class_name file.
+## The model view's Details tab: every RLModelCard found (Origin, Runs on, Used by, ...), each in a CardFrame, in rows,
+## cards with the same row() side by side as far as they fit at CARD_MIN_EM font sizes each (a ColumnFlow: one column
+## when narrow), rows by their number, cards by order(). A new card is one new class_name file.
 
+const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 
@@ -13,6 +14,7 @@ const CARD_MIN_EM := 16.0
 
 ## Every card, in the order they are shown.
 var cards: Array[RLModelCard] = []
+var frames: Array[CardFrame] = []
 
 
 func title() -> String:
@@ -31,7 +33,6 @@ func build(context: RLEditorContext) -> Control:
 	var rows_of_cards := {}
 	for view in ViewCatalog.create(RLModelCard, context):
 		var card: RLModelCard = view
-		cards.append(card)
 		var row_cards: Array = rows_of_cards.get_or_add(card.row(), [])
 		row_cards.append(card)
 	var numbers := rows_of_cards.keys()
@@ -40,17 +41,18 @@ func build(context: RLEditorContext) -> Control:
 		var line := ColumnFlow.new()
 		line.min_column_em = CARD_MIN_EM
 		for card: RLModelCard in rows_of_cards[number]:
-			line.add_child(card.build(context))
+			var frame := CardFrame.new(card, context)
+			line.add_child(frame)
+			cards.append(card)
+			frames.append(frame)
 		column.add_child(line)
 	scroll.add_child(column)
 	return scroll
 
 
-func show_model(details: ModelDetails) -> void:
-	if details == null:
-		return
-	for card in cards:
-		card.show_model(details)
+func show(details: ModelDetails) -> void:
+	for frame in frames:
+		frame.show_subject(details)
 
 
 ## The card of script `script`, or null.

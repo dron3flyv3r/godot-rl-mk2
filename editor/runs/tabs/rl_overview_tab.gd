@@ -1,13 +1,12 @@
 @tool
 class_name RLOverviewTab
 extends RLRunTab
-## The Overview tab of a run: every RLRunCard found, each under a header with its heading(), in its column() by
-## order(). The two columns stand side by side where both fit at COLUMN_MIN_EM font sizes, the right one under the left
-## one where they do not (a ColumnFlow), and scroll together. A card is hidden while it has nothing to say about the
-## run. Every card is filled when another run is shown; while a run trains, the cards that follow it are filled again on
-## each of its updates.
+## The Overview tab of a run: every RLRunCard found, each in a CardFrame, in its column() by order(). The two columns
+## stand side by side where both fit at COLUMN_MIN_EM font sizes, the right one under the left one where they do not (a
+## ColumnFlow), and scroll together. A card is hidden while it has nothing to say about the run. A card is shown the run
+## when another run is shown and when the run moved (its RunEntry.revision grew); never twice the same.
 
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 
@@ -15,10 +14,11 @@ const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 const COLUMN_MIN_EM := 22.0
 
 var cards: Array[RLRunCard] = []
+var frames: Array[CardFrame] = []
 
-var _frames: Array[Control] = []
-## Per card, the entry it was last filled with.
-var _filled_with: Array[RunEntry] = []
+## The run the cards show, and its revision then.
+var _shown: RunEntry
+var _shown_revision := -1
 var _columns := {}
 var _flow: ColumnFlow
 
@@ -45,25 +45,24 @@ func build(context: RLEditorContext, _runs: RunSet) -> Control:
 		_columns[column] = stack
 	for view in ViewCatalog.create(RLRunCard, context):
 		var card: RLRunCard = view
-		var frame := _frame(card, context)
+		var frame := CardFrame.new(card, context)
 		frame.visible = false
 		(_columns[card.column()] as VBoxContainer).add_child(frame)
 		cards.append(card)
-		_frames.append(frame)
-		_filled_with.append(null)
+		frames.append(frame)
 	return area
 
 
-func show_run(entry: RunEntry) -> void:
-	for i in cards.size():
-		var relevant := entry != null and cards[i].is_relevant(entry)
-		_frames[i].visible = relevant
-		if relevant and (_filled_with[i] != entry or cards[i].follows_live_run()):
-			cards[i].fill(entry)
-			_filled_with[i] = entry
+func show(entry: RunEntry) -> void:
+	if entry == _shown and entry != null and entry.revision == _shown_revision:
+		return
+	_shown = entry
+	_shown_revision = entry.revision if entry != null else -1
+	for frame in frames:
+		frame.show_subject(entry)
 
 
-## The shown card of class `script`, or null.
+## The card of class `script`, or null.
 func card_of(script: Script) -> RLRunCard:
 	for card in cards:
 		if card.get_script() == script:
@@ -74,8 +73,8 @@ func card_of(script: Script) -> RLRunCard:
 ## The cards of `column`, top to bottom.
 func cards_in(column: RLRunCard.Column) -> Array[RLRunCard]:
 	var found: Array[RLRunCard] = []
-	for frame in (_columns[column] as VBoxContainer).get_children():
-		found.append(cards[_frames.find(frame)])
+	for frame: CardFrame in (_columns[column] as VBoxContainer).get_children():
+		found.append(frame.card as RLRunCard)
 	return found
 
 
@@ -86,13 +85,4 @@ func column_count() -> int:
 
 ## Whether `card` shows (false while it is not relevant to the run).
 func is_card_shown(card: RLRunCard) -> bool:
-	return _frames[cards.find(card)].visible
-
-
-func _frame(card: RLRunCard, context: RLEditorContext) -> Control:
-	var frame := VBoxContainer.new()
-	var header := SectionHeader.new(card.heading())
-	header.icon_name = card.icon_name()
-	frame.add_child(header)
-	frame.add_child(card.build(context))
-	return frame
+	return frames[cards.find(card)].visible

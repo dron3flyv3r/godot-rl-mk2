@@ -71,6 +71,12 @@ static func has_icon(control: Control, name: StringName) -> bool:
 	return control.has_theme_icon(name, EDITOR_ICONS)
 
 
+## The editor's icon `name` where the theme has it (in the editor), else null: a control then shows its fallback text.
+## An empty name is no icon.
+static func icon_or_null(control: Control, name: StringName) -> Texture2D:
+	return icon(control, name) if not name.is_empty() and has_icon(control, name) else null
+
+
 static func font(control: Control) -> Font:
 	return control.get_theme_font(&"main", EDITOR_FONTS)
 

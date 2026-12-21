@@ -10,8 +10,8 @@ func label() -> String:
 	return "Elapsed"
 
 
-func value_text(live: LiveRun) -> String:
-	return RunText.duration(live.progress().elapsed_seconds)
+func value_text(entry: RunEntry) -> String:
+	return RunText.duration(entry.progress().elapsed_seconds)
 
 
 func width_chars() -> int:

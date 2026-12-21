@@ -41,8 +41,8 @@ func build(context: RLEditorContext, runs: RunSet) -> Control:
 	return column
 
 
-func show_run(entry: RunEntry) -> void:
-	stat_row.show_live(entry.live if entry != null else null)
+func show(entry: RunEntry) -> void:
+	stat_row.show_entry(entry)
 
 
 func shown() -> void:

@@ -56,3 +56,12 @@ static func of_run(run: RunFolder) -> String:
 	if run.is_running():
 		return ActiveWords.TRAINING if run.is_live() else INTERRUPTED
 	return WORDS[run.finish_reason] if run.finish_reason != null else STATUS_WORDS[run.status]
+
+
+## Whether `run` ran to its end (its budget) without another reason: its final reward is what tells it from others.
+static func is_completed(run: RunFolder) -> bool:
+	if run.is_running():
+		return false
+	if run.finish_reason != null:
+		return run.finish_reason == SessionStatus.FinishKind.COMPLETED
+	return run.status == RunFolder.RunStatus.FINISHED

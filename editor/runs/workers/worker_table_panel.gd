@@ -1,37 +1,28 @@
 @tool
-extends VBoxContainer
-## The Workers card of the Workers tab: every worker in a full-width table (copies, state, steps per second, policy
-## version, restarts), with the round or the learner's update in the header. A view too narrow for the table scrolls it
-## sideways rather than widening the screen. Preloaded, no class_name.
+extends ScrollContainer
+## The body of the Workers card of the Workers tab (RLWorkerTableCard): every worker in a full-width table (copies,
+## state, steps per second, policy version, restarts). A view too narrow for the table scrolls it sideways rather than
+## widening the screen. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
 const TextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 
-const HEADING := "Workers"
 const HEADERS := ["Worker", "Copies", "State", "Steps/s", "Policy", "Restarts"]
 const NUMERIC: Array[int] = [0, 1, 3, 4, 5]
 
-var header: SectionHeader
 var table: TextTable
 
 
 func _init() -> void:
-	header = SectionHeader.new(HEADING)
-	add_child(header)
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	table = TextTable.new(PackedStringArray(HEADERS), NUMERIC)
 	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sideways := ScrollContainer.new()
-	sideways.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sideways.add_child(table)
-	add_child(sideways)
+	add_child(table)
 
 
-func show_run(run: LiveRun) -> void:
-	var workers: RLRunWorkers = run.section(RLRunWorkers)
-	visible = not workers.rows.is_empty()
-	header.hint = "" if workers.calibrating or workers.rows.is_empty() else WorkerWords.round_line(workers)
+func show_entry(entry: RunEntry) -> void:
+	var workers: RLRunWorkers = entry.section(RLRunWorkers)
 	var rows: Array[TextTable.Row] = []
 	for row in workers.rows:
 		rows.append(TextTable.Row.of(PackedStringArray([str(row.id), WorkerWords.copies(row), WorkerWords.phase(row, workers),

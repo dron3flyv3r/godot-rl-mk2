@@ -1,11 +1,12 @@
 @tool
 @abstract
 class_name RLRunTab
-extends RLEditorView
+extends RLTabView
 ## A tab of the run view on the Runs page (Charts, Workers, Overview; Analyze later): one way of looking at the chosen
-## run. The run view makes every RLRunTab it finds (one new class_name file adds a tab), orders them by order(), shows
-## a tab only while is_relevant() holds for the chosen run, and hands the tab the run every time it is chosen or its
-## live status arrives. A tab builds its controls once and changes them only where a value differs.
+## run. The run view makes every RLRunTab it finds (one new class_name file adds a tab), orders them by order(), lists a
+## tab only while is_relevant() holds for the chosen run, and hands the tab the run (show) whenever it is chosen or moved.
+## context.show_run(path, tab, target) opens a tab at a target of its own (focus). A tab builds its controls once and
+## changes them only where a value differs.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
@@ -20,20 +21,5 @@ func is_relevant(_entry: RunEntry) -> bool:
 	return true
 
 
-## Another run was chosen, or the chosen run's live status arrived: show `entry`.
-@abstract func show_run(entry: RunEntry) -> void
-
-
-## The tab is on screen: read what the run wrote since (about once a second).
-func poll() -> void:
-	pass
-
-
-## The tab came on screen.
-func shown() -> void:
-	pass
-
-
-## The tab left the screen.
-func hidden() -> void:
-	pass
+## Another run was chosen, or the chosen run moved: show `entry`.
+@abstract func show(entry: RunEntry) -> void

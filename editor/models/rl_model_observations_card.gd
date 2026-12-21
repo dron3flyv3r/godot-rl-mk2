@@ -19,7 +19,7 @@ func row() -> int:
 	return 1
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	grid.clear_rows()
 	for group in ObservationGroup.of(details.info.observation_names, details.info.observation_size):
 		grid.set_value(group.group_name, str(group.size))

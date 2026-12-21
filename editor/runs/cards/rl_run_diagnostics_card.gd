@@ -25,20 +25,16 @@ func order() -> int:
 	return 50
 
 
-func follows_live_run() -> bool:
-	return true
-
-
 func is_relevant(entry: RunEntry) -> bool:
 	return entry.live != null and not entry.live.diagnostics().is_empty()
 
 
-func build(_context: RLEditorContext) -> Control:
+func build_body(_context: RLEditorContext) -> Control:
 	box = InfoBox.new()
 	return box
 
 
-func fill(entry: RunEntry) -> void:
+func show(entry: RunEntry) -> void:
 	var lines: Array[InfoBox.Line] = []
 	var diagnostics := entry.live.diagnostics()
 	for i in range(maxi(diagnostics.size() - MAX_LINES, 0), diagnostics.size()):

@@ -354,8 +354,8 @@ There are four places to see a network:
 
   ![The network window for a shooter network: a camera input through an eyes module of image layers, joined with the vector, a torso module opened to show its two linear layers, an LSTM with a memory ring, and the dashed policy added by the plugin; on the right the selected layer's settings and the network's script, sharing, weights, memory, observations and hash](images/10-network-dialog.png)
 
-- **The run's Network tab.** On the **Runs** page, a run's **Network** tab shows the network its model was trained
-  with, and **Show network** on the **Overview** tab's network card opens it.
+- **The run's Network tab.** On the **Runs** page, a run's **Network** tab shows the network the run trains, the actor
+  and the critic, from the moment the run starts, and **Show network** on the **Overview** tab's network card opens it.
 - **The Models page.** Select a model and open its **Network** tab.
 
   ![A run's Network tab: the vector input, a dashed preprocessing box, the torso module and the dashed policy (shown for a sample run)](images/10-run-network.png)

@@ -74,22 +74,34 @@ class ModelKeys:
 	const NETWORK_HASH := "network"
 
 
+## path -> [the file's stamp when it was read, the document]
 static var _file_cache := {}
 
 
 ## The network of the model file at `path`, read once per change of the file; null (with problems) when it cannot be
-## read.
+## read. A change is a new modified time or size. The modified time counts whole seconds, so a file read in the second
+## it was written is read again next time (git's rule for racy timestamps): it may be written again in that second.
 static func of_model_file(path: String, problems: Array[RLDiagnostic] = []) -> NetworkDocument:
-	var modified := FileAccess.get_modified_time(path)
+	var stamp := _stamp_of(path)
 	var cached: Array = _file_cache.get(path, [])
-	if not cached.is_empty() and cached[0] == modified:
+	if not cached.is_empty() and cached[0] == stamp:
 		return cached[1]
 	var model := RLModel.load_file(path, problems)
 	if model == null:
 		return null
 	var document := of_model(model)
-	_file_cache[path] = [modified, document]
+	var settled: bool = int(Time.get_unix_time_from_system()) > int(stamp[0])
+	if settled:
+		_file_cache[path] = [stamp, document]
+	else:
+		_file_cache.erase(path)
 	return document
+
+
+## [modified time in seconds, size in bytes].
+static func _stamp_of(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	return [FileAccess.get_modified_time(path), file.get_length() if file != null else -1]
 
 
 static func of_model(model: RLModel) -> NetworkDocument:

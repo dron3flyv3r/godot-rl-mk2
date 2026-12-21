@@ -24,9 +24,10 @@ func vector() -> RLTensor:
 	return _recorder.input(VECTOR)
 
 
-## A tensor observation (its own input, such as an image), by its key.
+## A tensor observation (its own input, such as an image), by its key: the agent's own, or a sensor's (written under
+## the sensor's name, "radar_sensor/radar"), when one sensor writes it.
 func tensor(key: RLObservationKey) -> RLTensor:
-	return _recorder.input(key.name)
+	return _recorder.input_of_key(key.name)
 
 
 ## Every observation (the vector first, then each tensor, in the order the agents declare them); not the action.

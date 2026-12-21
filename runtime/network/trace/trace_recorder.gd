@@ -104,6 +104,16 @@ func input(id: StringName, missing_code: StringName = BAD_NODE) -> RLTensor:
 	return _tensor(String(id))
 
 
+## The value of the observation a key names: the input of that name (the agent's key), else the one input written
+## under a sensor's name ("radar_sensor/radar" for the key "radar"); several are network.bad_node.
+func input_of_key(key: StringName) -> RLTensor:
+	var written := observation_ids().filter(func(id: StringName) -> bool: return id == key or String(id).ends_with("/" + key))
+	if written.size() <= 1 or written.has(key):
+		return input(written[0] if written.size() == 1 else key)
+	fail(BAD_NODE, "", "Several sensors write the tensor '%s' (%s): read them with observations(), or name their keys apart." % [key, ", ".join(PackedStringArray(written))], Source.caller())
+	return stand_in()
+
+
 ## One node of `layer` reading `x`, at the layer's path.
 func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 	var source := Source.caller()

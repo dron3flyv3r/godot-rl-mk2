@@ -20,6 +20,9 @@ const LAYER_CALLED_TWICE := &"network.layer_called_twice"
 ## Error: A network script stopped on a script error while it was traced, so the network it describes is incomplete.
 ## Fix: Fix the script error the message names, at its line.
 const SCRIPT_ERROR := &"network.script_error"
+## Error: A GDScript network was traced in a build that tracks no script call stacks (a release export), which naming its ops needs.
+## Fix: Turn on debug/settings/gdscript/always_track_call_stacks in the Project Settings of the build that trains, or train from the editor or a debug export.
+const NO_CALL_STACK := &"network.no_call_stack"
 
 const MAP_OP := &"map"
 const BINARY_OP := &"binary"
@@ -28,9 +31,10 @@ const FLATTEN_OP := &"flatten"
 const SHARED_STREAM := "shared"
 const ACTOR_STREAM := "actor"
 
-## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions).
+## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions, a
+## number function such as abs(x) or max(x, 0)).
 const DATA_BRANCH_ERRORS: Array[String] = ["Invalid operands 'Object'", "and 'Object' in operator", "Nonexistent 'float' constructor",
-	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to"]
+	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to", "Error calling utility function"]
 
 var stream: String
 ## Where a problem with no line of its own points: the network's script.
@@ -208,6 +212,9 @@ func id_of(path: String) -> String:
 
 func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> RLTensor:
 	var site := Source.op_site(self)
+	if site.has(Source.NOT_A_FIELD):
+		fail(NOT_TRACED, site[Keys.PATH], "A module whose forward() recorded the %s op was called but is no variable of the network (or of its modules): make it in _build() and keep it in a variable." % name, _location(site))
+		return stand_in()
 	for part: RLTensor in parts:
 		if not owns(part) or _closed:
 			fail(NOT_TRACED, site[Keys.PATH], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))

@@ -232,6 +232,7 @@ internal sealed class SessionSet : IDisposable
         var problems = new DiagnosticList();
         var factory = algorithm.ToCore(problems);
         var components = ComponentsFor(plan.Name, _modules, problems);
+        var network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, problems);
         scoped.AddRange(problems);
         if (problems.HasErrors) return null;
 
@@ -241,7 +242,7 @@ internal sealed class SessionSet : IDisposable
             Behavior = plan.Name,
             Role = Route.Role,
             Transforms = components.Transforms,
-            Network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, scoped),
+            Network = network,
             TotalSteps = _settings.TotalSteps,
             Conditions = BehaviorConditions.Of(plan, scoped),
         };

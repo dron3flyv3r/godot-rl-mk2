@@ -34,7 +34,8 @@ public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep
         return path;
     }
 
-    public bool TryResume(PolicySignature signature, Diagnostics.DiagnosticList diagnostics)
+    /// <summary>Loads the newest checkpoint, through <paramref name="migration"/> when one is given (a network's renames).</summary>
+    public bool TryResume(PolicySignature signature, Diagnostics.DiagnosticList diagnostics, IStateMigration? migration = null)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         var saved = Saved();
@@ -43,7 +44,7 @@ public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep
             diagnostics.Error(NothingToResume, Folder.Path, "The run has no checkpoint to resume from.");
             return false;
         }
-        var found = CheckpointFile.Read(saved[^1].Path, State, signature);
+        var found = CheckpointFile.Read(saved[^1].Path, State, signature, migration);
         diagnostics.AddRange(found);
         return !found.HasErrors;
     }

@@ -52,18 +52,28 @@ public static class CheckpointFile
         File.Move(temporary, path, overwrite: true);
     }
 
-    /// <summary>Checks the signature before any weight loads, then loads <paramref name="root"/>.</summary>
-    public static DiagnosticList Read(string path, IStateful root, PolicySignature expected)
+    /// <summary>
+    /// Checks the signature before any weight loads, then loads <paramref name="root"/>. A <paramref name="migration"/>
+    /// first says what a checkpoint saved before a rename counts as, and under which keys its state loads.
+    /// </summary>
+    public static DiagnosticList Read(string path, IStateful root, PolicySignature expected, IStateMigration? migration = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(expected);
         var diagnostics = new DiagnosticList();
         if (!TryOpen(path, diagnostics, out var saved, out var blob)) return diagnostics;
+        Func<string, string>? keys = null;
+        if (migration?.Migrate(saved, expected, StateReader.FromBytes(blob, new DiagnosticList()), diagnostics) is { } migrated)
+        {
+            saved = migrated.Signature;
+            keys = migrated.Keys;
+        }
+        if (diagnostics.HasErrors) return diagnostics;
         expected.Check(saved, diagnostics);
         if (diagnostics.HasErrors) return diagnostics;
         try
         {
-            root.Load(StateReader.FromBytes(blob, diagnostics));
+            root.Load(StateReader.FromBytes(blob, diagnostics, keys));
         }
         catch (DiagnosticException)
         {

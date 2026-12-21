@@ -1,0 +1,31 @@
+@tool
+class_name RLRunNetwork
+extends RLRunSection
+## The network a run trains (run.json and status section "network"): its hash (the policy signature's) and its whole
+## graph as canonical graph JSON, every node with its "info" (module path, stream, part, source line). Empty ({} and "")
+## when the run had no graph policy.
+
+
+class Keys:
+	const SECTION := "network"
+	const HASH := "hash"
+	const GRAPH := "graph"
+
+
+var hash := ""
+var graph := {}
+
+
+func key() -> StringName:
+	return Keys.SECTION
+
+
+func read(data: Dictionary) -> void:
+	hash = text_of(data, Keys.HASH)
+	var value: Variant = data.get(Keys.GRAPH)
+	graph = value if value is Dictionary else {}
+
+
+## The graph's nodes in graph order (each a Dictionary as NetworkGraph writes it); empty when unknown.
+func nodes() -> Array:
+	return graph.get("nodes", [])

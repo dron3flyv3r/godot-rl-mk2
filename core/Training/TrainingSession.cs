@@ -472,6 +472,7 @@ public sealed class TrainingSession : IDisposable
     {
         var problems = new DiagnosticList();
         Sections.Describe(new RunShape(_trainerContext), problems);
+        Sections.Describe(new RunNetwork(this), problems);
         foreach (var callback in Callbacks)
             if (callback is IRunSection section) Sections.Describe(section, problems);
         foreach (var problem in problems.All) RLLog.Report(problem);
@@ -486,10 +487,17 @@ public sealed class TrainingSession : IDisposable
         RaiseEnded();
     }
 
+    /// <summary>The newest checkpoint, read through the network's renames; a stale rename is reported, never fatal.</summary>
     bool Resume()
     {
         var problems = new DiagnosticList();
-        if (Run.Checkpoints!.TryResume(Run.Trainer.Signature, problems)) return true;
+        var renaming = Run.Trainer.Get<GraphPolicy>() is { } policy ? new Models.Renaming.CheckpointRenaming(policy) : null;
+        if (Run.Checkpoints!.TryResume(Run.Trainer.Signature, problems, renaming))
+        {
+            foreach (var stale in problems.All)
+                if (stale.Code == NN.Networks.NetworkCodes.StaleRename) RLLog.Report(stale with { Path = Behavior + "." + stale.Path });
+            return true;
+        }
         Finish(new FinishReason(FinishKind.Failed, "cannot resume: " + problems));
         return false;
     }

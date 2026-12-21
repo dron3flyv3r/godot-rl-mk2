@@ -1,7 +1,7 @@
 @tool
 extends PanelContainer
-## A network in a few lines, with a button that shows it whole: what the source says about it, its weights, inputs and
-## memory, or why it cannot be built. The Inspector's network card, the run's Overview card and a model's Details card
+## A network in a few lines, with a button that shows it whole: what the source says about it, what to be wary of in it,
+## its weights, inputs and memory, or why it cannot be built. The Inspector's network card, the run's Overview card and a model's Details card
 ## show one. Preloaded, no class_name.
 
 signal show_requested()
@@ -10,12 +10,14 @@ const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
 const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
 const ProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
+const WarningLine := preload("res://addons/godot_rl/editor/ui/warning_line.gd")
 
 const SHOW_NETWORK := "Show network"
 
 var description_label := Label.new()
 var facts_label := Label.new()
 var note_label := Label.new()
+var warning_line := WarningLine.new()
 var problem_panel: ProblemPanel
 var show_button := Button.new()
 var document: NetworkDocument
@@ -30,6 +32,7 @@ func _init(context: RLEditorContext) -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 1.0
 		column.add_child(label)
+	column.add_child(warning_line)
 	facts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	facts_label.custom_minimum_size.x = 1.0
 	column.add_child(facts_label)
@@ -51,6 +54,7 @@ func show_document(next: NetworkDocument, note := "") -> void:
 	facts_label.visible = next != null and next.has_nodes() and next.problem == null
 	show_button.visible = next != null and (next.has_nodes() or next.problem != null)
 	problem_panel.show_problem(next)
+	warning_line.say(next.warning if next != null else "")
 	if next == null:
 		return
 	description_label.text = next.description

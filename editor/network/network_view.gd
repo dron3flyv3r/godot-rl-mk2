@@ -5,8 +5,8 @@ extends VBoxContainer
 ## network has more than one stream, the script's name, Expand all, Collapse all, Fit; on two lines when narrow), the
 ## drawing (NetworkCanvas) and a side panel of RLNetworkCards (the selected layer, the network) over a note and Open
 ## script, beside the drawing or, on a narrow view, under it. The drawing starts at its own size, so its texts are the editor's. Modules start closed;
-## selecting a layer opens the modules it is in. A network that cannot be built shows why above the drawing, and the
-## layer to blame is marked and selected. Preloaded, no class_name.
+## selecting a layer opens the modules it is in. What to be wary of in the network (its document's warning) shows
+## above the drawing; a network that cannot be built shows why there too, and the layer to blame is marked and selected. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
@@ -21,6 +21,7 @@ const NetworkLayout := preload("res://addons/godot_rl/editor/network/network_lay
 const ModuleTree := preload("res://addons/godot_rl/editor/network/module_tree.gd")
 const ModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
 const ProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
+const WarningLine := preload("res://addons/godot_rl/editor/ui/warning_line.gd")
 
 const EXPAND_ALL := "Expand all"
 const COLLAPSE_ALL := "Collapse all"
@@ -43,6 +44,7 @@ var collapse_button := Button.new()
 var fit_button := Button.new()
 var open_script_button := Button.new()
 var note_label := Label.new()
+var warning_line := WarningLine.new()
 var problem_panel: ProblemPanel
 ## The cards, the note and Open script, scrolling.
 var side_panel := ScrollContainer.new()
@@ -66,6 +68,7 @@ var _start_when_sized := false
 func _init(context: RLEditorContext) -> void:
 	_context = context
 	_build_toolbar()
+	add_child(warning_line)
 	problem_panel = ProblemPanel.new(context)
 	problem_panel.visible = false
 	add_child(problem_panel)
@@ -91,6 +94,7 @@ func show_document(next: NetworkDocument) -> void:
 	stream = document.streams[0] if not document.streams.is_empty() else ""
 	title_label.text = document.title if not document.title.is_empty() else UNTITLED
 	open_script_button.visible = not document.script_path.is_empty()
+	warning_line.say(document.warning)
 	problem_panel.show_problem(document)
 	canvas.marked = _problem_node()
 	_relayout()

@@ -47,6 +47,8 @@ var renames: Array[NetworkRename] = []
 var weight_count := -1
 ## The action branches, in order, where known: they name what the policy head gives ("gaussian 2").
 var branches: Array[RLActionBranch] = []
+## What the reader should be wary of in what is shown (heads taken from another scene); empty when nothing.
+var warning := ""
 ## Why the network could not be traced or sized; null when it could.
 var problem: NetworkProblem
 

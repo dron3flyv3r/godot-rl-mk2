@@ -11,7 +11,7 @@ extends RLNetwork
 		hidden_layers = value
 		emit_changed()
 ## The function after each hidden layer.
-@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = RLOp.TANH:
+@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = &"tanh":
 	set(value):
 		activation = value
 		emit_changed()
@@ -26,7 +26,7 @@ var memory: RLLstm
 
 
 func _build() -> void:
-	torso = RLMlp.new(hidden_layers, activation)
+	torso = RLMlp.new(hidden_layers, RLOp.of(activation))
 	if memory_units > 0:
 		memory = RLLstm.new(memory_units)
 

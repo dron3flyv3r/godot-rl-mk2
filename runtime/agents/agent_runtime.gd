@@ -357,7 +357,7 @@ func action_spec() -> Dictionary:
 
 
 ## SpecKeys.ObservationSpec, from the first collected row: the packed vector's size and value names, then
-## each tensor key in write order. Collects a row when none was yet.
+## each tensor key in name order (the row's). Collects a row when none was yet.
 func observation_spec() -> Dictionary:
 	if _observation_size < 0:
 		_collect_observation()
@@ -469,7 +469,7 @@ func _collect_observation() -> bool:
 func _lock_layout(size: int) -> void:
 	_observation_size = size
 	_writer.record_names = false
-	for i in _writer.tensor_keys.size():
+	for i in _writer.tensor_order():
 		_tensor_layout.append({
 			SpecKeys.ObservationSpec.TENSOR_NAME: _writer.tensor_names[i],
 			SpecKeys.ObservationSpec.TENSOR_SHAPE: _writer.tensor_keys[i].shape,

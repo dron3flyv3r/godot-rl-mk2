@@ -4,6 +4,8 @@ extends Logger
 ## (such as a traced value compared with a number) only shows here. Added with OS.add_logger for the trace's length.
 ## Preloaded, no class_name.
 
+const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
+
 var _mutex := Mutex.new()
 var _first := {}
 
@@ -14,7 +16,7 @@ func _log_error(function: String, file: String, line: int, code: String, rationa
 		return
 	_mutex.lock()
 	if _first.is_empty():
-		_first = {"function": function, "file": file, "line": line, "message": rationale if rationale != "" else code}
+		_first = {"function": function, "file": RunnableScripts.source_file(file), "line": line, "message": rationale if rationale != "" else code}
 	_mutex.unlock()
 
 

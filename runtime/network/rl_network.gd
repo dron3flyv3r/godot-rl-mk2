@@ -24,6 +24,8 @@ enum Sharing { SHARED, SEPARATE, PER_HEAD }
 const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 const ErrorCatcher := preload("res://addons/godot_rl/runtime/network/trace/trace_error_catcher.gd")
+const TraceSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
+const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 
 @export var sharing: Sharing = Sharing.SEPARATE:
 	set(value):
@@ -65,7 +67,10 @@ func traced_inputs() -> RLInputs:
 ## gives each its path, runs _heads() or else forward() on recording values, and returns the recorded nodes.
 func _rl_network_trace(request: Dictionary) -> Dictionary:
 	var recorder := Recorder.new(request)
-	recorder.script_path = (get_script() as Script).resource_path
+	recorder.script_path = RunnableScripts.script_path(get_script())
+	if not TraceSource.tracks_calls():
+		recorder.fail(Recorder.NO_CALL_STACK, "", "This build tracks no script call stacks, which naming the network's ops needs.")
+		return recorder.answer(null, null, [], {})
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
 	_rl_recorder = recorder

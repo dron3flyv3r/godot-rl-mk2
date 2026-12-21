@@ -54,7 +54,7 @@ public sealed class RLObservationWriter
 
     /// <summary>
     /// Adds a tensor input of its own (row-major, channels last), clamped to -1..1. It must hold as many values as the key's shape.
-    /// It crosses at once, so the tensors of a row keep the order they were added in.
+    /// It crosses at once; the row holds the tensors in name order.
     /// </summary>
     public void AddTensor(ObservationKey key, ReadOnlySpan<float> values)
     {

@@ -32,7 +32,7 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
 
     public static readonly DiagnosticCode UnsupportedSetting = new("codegen.unsupported_layer_setting", Severity.Error,
         "A layer's settings record has a field a GDScript layer class cannot hold, so the layer has no GDScript class.",
-        "Give layer settings int, float, bool, string, enum or op (OpKind) fields.");
+        "Give layer settings int, float, bool, string, enum or op (OpKind, RLOpKind in GDScript) fields.");
     public static readonly DiagnosticCode ReservedSettingName = new("codegen.reserved_layer_setting", Severity.Error,
         "A layer setting's GDScript name is a GDScript keyword or a member every layer class has.",
         "Rename the setting.");
@@ -173,24 +173,28 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
             if (type == typeof(float) || type == typeof(double)) return new(field, name, "float", Kind.Float, null);
             if (type == typeof(bool)) return new(field, name, "bool", Kind.Plain, null);
             if (type == typeof(string)) return new(field, name, "String", Kind.Plain, null);
-            if (type == typeof(OpKind)) return new(field, name, "StringName", Kind.Op, null);
+            if (type == typeof(OpKind)) return new(field, name, "RLOpKind", Kind.Op, null);
             if (type.IsEnum) return new(field, name, type.Name, Kind.Enum, type);
             return null;
         }
 
         string Literal(object? value) => Form switch
         {
-            Kind.Op => GdText.Name((value as OpKind)?.Id ?? ""),
+            Kind.Op => value is OpKind op ? OpLiteral(op) : "null",
             Kind.Enum => $"{Enum!.Name}.{GdText.Upper(value!.ToString()!)}",
             _ => value is null ? "\"\"" : GdText.Literal(value),
         };
 
         string Value => Form switch
         {
-            Kind.Op => $"String({Name})",
+            Kind.Op => $"String({Name}.id)",
             Kind.Enum => $"{KeysConst(Enum!)}[{Name}]",
             _ => Name,
         };
+
+        /// <summary>A built-in network op by its RLOp member, any other by its id.</summary>
+        static string OpLiteral(OpKind op) =>
+            op.IsBuiltin && op.Family is OpFamily.Map or OpFamily.Binary ? "RLOp." + GdText.Upper(op.Id) : $"RLOpKind.named({GdText.Name(op.Id)})";
 
         public void AppendWrite(StringBuilder b)
         {
@@ -200,9 +204,12 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
                 b.Append('\t').Append(set);
                 return;
             }
-            string differs = Form == Kind.Float
-                ? $"_rl_float_differs({Name}, {Literal(Field.Default)})"
-                : $"{Name} != {Literal(Field.Default)}";
+            string differs = Form switch
+            {
+                Kind.Float => $"_rl_float_differs({Name}, {Literal(Field.Default)})",
+                Kind.Op => $"RLOpKind.id_of({Name}) != {GdText.Name((Field.Default as OpKind)?.Id ?? "")}",
+                _ => $"{Name} != {Literal(Field.Default)}",
+            };
             b.Append("\tif ").Append(differs).Append(":\n");
             b.Append("\t\t").Append(set);
         }

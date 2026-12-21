@@ -9,8 +9,10 @@ using GodotRL.Tensors;
 namespace GodotRL.Observations;
 
 /// <summary>
-/// A behavior's network inputs: the packed vector (size and optional per-value names), then tensor keys.
-/// Equal specs have the same inputs, sizes and names. Written into model headers and signatures.
+/// A behavior's network inputs: the packed vector (size and optional per-value names), then tensor keys in name order
+/// (ordinal), whatever order they were given, written or declared in: the row an agent writes follows it, so the
+/// network the editor traces from a declaration is the one a run trains. Equal specs have the same inputs, sizes and
+/// names. Written into model headers and signatures.
 /// </summary>
 public sealed class ObservationSpec : IEquatable<ObservationSpec>
 {
@@ -26,7 +28,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
             throw new ArgumentException($"{_names.Length} names for {vectorSize} vector values.", nameof(names));
         var inputs = new List<ObservationKey>();
         if (vectorSize > 0) inputs.Add(ObservationKey.Vector);
-        foreach (var tensor in tensors ?? [])
+        foreach (var tensor in (tensors ?? []).OrderBy(tensor => tensor.Name, StringComparer.Ordinal))
         {
             if (tensor.DeclaredShape is not { IsFixed: true })
                 throw new ArgumentException($"The tensor input '{tensor.Name}' needs a fixed shape.", nameof(tensors));
@@ -51,7 +53,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
     public int VectorSize { get; }
     /// <summary>One name per vector value (<c>prefix/name</c>, <c>name/0</c> for components); empty when unnamed.</summary>
     public IReadOnlyList<string> Names => _names;
-    /// <summary>The vector input first (when not empty), then tensor keys in write order.</summary>
+    /// <summary>The vector input first (when not empty), then tensor keys in name order.</summary>
     public IReadOnlyList<ObservationKey> Inputs => _inputs;
 
     public Shape ShapeOf(ObservationKey input) =>

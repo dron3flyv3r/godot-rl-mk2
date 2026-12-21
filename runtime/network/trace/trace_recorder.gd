@@ -17,6 +17,9 @@ const NOT_TRACED := &"network.not_traced"
 const BAD_NODE := &"network.bad_node"
 const LAYER_CALLED_TWICE := &"network.layer_called_twice"
 const SCRIPT_ERROR := &"network.script_error"
+## Error: A GDScript network was traced in a build that tracks no script call stacks (a release export), which naming its ops needs.
+## Fix: Turn on debug/settings/gdscript/always_track_call_stacks in the Project Settings of the build that trains, or train from the editor or a debug export.
+const NO_CALL_STACK := &"network.no_call_stack"
 
 const MAP_OP := &"map"
 const BINARY_OP := &"binary"
@@ -25,9 +28,10 @@ const FLATTEN_OP := &"flatten"
 const SHARED_STREAM := "shared"
 const ACTOR_STREAM := "actor"
 
-## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions).
+## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions, a
+## number function such as abs(x) or max(x, 0)).
 const DATA_BRANCH_ERRORS: Array[String] = ["Invalid operands 'Object'", "and 'Object' in operator", "Nonexistent 'float' constructor",
-	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to"]
+	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to", "Error calling utility function"]
 
 var stream: String
 ## Where a problem with no line of its own points: the network's script.
@@ -38,6 +42,7 @@ var branch: String
 var _inputs: Array[Dictionary] = []
 var _read := {}
 var _nodes: Array[Dictionary] = []
+var _expected_inputs := {}
 var _called := {}
 var _op_counts := {}
 var _error := {}
@@ -62,7 +67,7 @@ func has_input(id: StringName) -> bool:
 	return _inputs.any(func(entry: Dictionary) -> bool: return StringName(entry[Keys.ID]) == id)
 
 
-## Every observation input (the vector first, then each tensor, as the agents declare them), not the action.
+## Every observation input (the vector first, then each tensor in name order), not the action.
 func observation_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for entry in _inputs:
@@ -97,6 +102,16 @@ func input(id: StringName, missing_code: StringName = BAD_NODE) -> RLTensor:
 	return _tensor(String(id))
 
 
+## The value of the observation a key names: the input of that name (the agent's key), else the one input written
+## under a sensor's name ("radar_sensor/radar" for the key "radar"); several are network.bad_node.
+func input_of_key(key: StringName) -> RLTensor:
+	var written := observation_ids().filter(func(id: StringName) -> bool: return id == key or String(id).ends_with("/" + key))
+	if written.size() <= 1 or written.has(key):
+		return input(written[0] if written.size() == 1 else key)
+	fail(BAD_NODE, "", "Several sensors write the tensor '%s' (%s): read them with observations(), or name their keys apart." % [key, ", ".join(PackedStringArray(written))], Source.caller())
+	return stand_in()
+
+
 ## One node of `layer` reading `x`, at the layer's path.
 func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 	var source := Source.caller()
@@ -110,17 +125,20 @@ func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 		fail(LAYER_CALLED_TWICE, module._rl_path, "The layer '%s' was called twice in the %s stream." % [module._rl_path, stream], source)
 		return stand_in()
 	_called[module.get_instance_id()] = true
-	return _record(module._rl_path, module._rl_op(), module._rl_settings(), [x], module._rl_source)
+	var value := _record(module._rl_path, module._rl_op(), module._rl_settings(), [x], module._rl_source)
+	if not module.expected_input.is_empty():
+		_expected_inputs[value._node] = Array(module.expected_input)
+	return value
 
 
 ## One map node: `op` applied to every value of `x`.
-func map(op: StringName, x: RLTensor) -> RLTensor:
-	return _op(op, MAP_OP, {"fn": String(op)}, [x])
+func map(op: RLOpKind, x: RLTensor) -> RLTensor:
+	return _op(RLOpKind.id_of(op), MAP_OP, {"fn": String(RLOpKind.id_of(op))}, [x])
 
 
 ## One binary node of `a` and `b`.
-func binary(op: StringName, a: RLTensor, b: RLTensor) -> RLTensor:
-	return _op(op, BINARY_OP, {"fn": String(op)}, [a, b])
+func binary(op: RLOpKind, a: RLTensor, b: RLTensor) -> RLTensor:
+	return _op(RLOpKind.id_of(op), BINARY_OP, {"fn": String(RLOpKind.id_of(op))}, [a, b])
 
 
 ## One concat node joining `parts` along their last axis.
@@ -162,11 +180,12 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 	var head_ids: Variant = null
 	if heads != null:
 		head_ids = {}
-		for head: StringName in heads.heads():
-			if not owns(heads.get_head(head)):
+		var values := heads.by_name()
+		for head: StringName in values:
+			if not owns(values[head]):
 				fail(NOT_TRACED, "", "The head '%s' from _heads() is not a value of this trace." % head)
 			else:
-				head_ids[String(head)] = heads.get_head(head)._node
+				head_ids[String(head)] = values[head]._node
 	elif not owns(features):
 		fail(NOT_TRACED, "", "forward() returned no value of this trace (null, or a value made elsewhere).")
 	var moves: Array[Dictionary] = []
@@ -186,6 +205,7 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		Keys.FEATURES: features_id,
 		Keys.HEADS: head_ids,
 		Keys.RENAMES: moves,
+		Keys.EXPECTED_INPUTS: _expected_inputs,
 	}
 
 
@@ -205,6 +225,9 @@ func id_of(path: String) -> String:
 
 func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> RLTensor:
 	var site := Source.op_site(self)
+	if site.has(Source.NOT_A_FIELD):
+		fail(NOT_TRACED, site[Keys.PATH], "A module whose forward() recorded the %s op was called but is no variable of the network (or of its modules): make it in _build() and keep it in a variable." % name, _location(site))
+		return stand_in()
 	for part: RLTensor in parts:
 		if not owns(part) or _closed:
 			fail(NOT_TRACED, site[Keys.PATH], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))

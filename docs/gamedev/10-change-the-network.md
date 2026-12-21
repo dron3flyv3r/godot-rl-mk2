@@ -135,9 +135,11 @@ func forward(obs: RLInputs) -> RLTensor:
 - `_build()` makes the layers. It runs once each time the network is built, after the Inspector's values are set, so
   `width` already holds the value you chose. `RLMlp.new([width, width], RLOp.TANH)` is two hidden layers with the
   `tanh` activation. `RLLinear`, `RLConv2D`, `RLLstm` and the other `RL*` layer classes take their output size and
-  their own settings, never the size of what comes in: that is found from the observations.
+  their own settings, never the size of what comes in: that is found from the observations. To check a size you
+  expect, set the layer's `expected_input` (`torso.expected_input = PackedInt32Array([12])`): another size stops with
+  `layer.bad_input` at the line that made the layer.
 - `forward(obs)` says how the layers connect. `obs.vector()` is every value the agent writes; `obs.tensor(key)` is one
-  tensor key. Return what the last layer gives. GodotRL adds the actor's and the critic's last layers for you.
+  tensor key: the agent's own, or a sensor's (the key the sensor declares, without the sensor's name in front). Return what the last layer gives. GodotRL adds the actor's and the critic's last layers for you.
 - Each layer is a variable of the script. Its name becomes the name of its weights in the model (`torso.layers.0`).
 
 `forward()` does not run at every decision. It runs once, before training, on stand-in values that record which layer
@@ -307,8 +309,11 @@ func _heads(obs: RLInputs) -> RLHeadMap:
   number. Its layers are named `judge.layers.0` and `judge.layers.1`.
 - The policy head must give exactly the numbers the actions need. For a choice, that is one per option: `MOVES` is 5
   for the coin chase's five moves.
-- PPO and A2C need `POLICY` and `VALUE`. A missing one is `network.missing_head`. SAC's second Q head has no
-  `RLStd.Heads` name yet, so `_heads()` in GDScript works with PPO and A2C only.
+- PPO and A2C need `POLICY` and `VALUE`; SAC needs `POLICY`, `Q` and `Q2`, and its Q heads read the action
+  (`obs.action()`). A missing one is `network.missing_head`.
+- The heads (`RLStd.Heads.POLICY`) and the ops (`RLOp.TANH`) are typed, so a misspelled one is an error in the script
+  editor, before anything runs. A field the Inspector shows holds an op's id instead: `RLOp.of(activation)` turns it
+  into the op, as `RLMlpNetwork` does.
 
 Most games never need this. Use it when the two parts should share some layers and not others.
 
@@ -384,6 +389,7 @@ These are the codes you meet:
 | `network.bad_node` | `forward()` reads an observation no agent writes, or two variables give one layer name (`torso_layers_0` and `torso.layers[0]`). | Read only keys the agents write; rename one of the variables. |
 | `layer.bad_input` | A layer cannot take what comes in, such as a window larger than the grid. | Change the layer's settings, or the observation. |
 | `network.script_error` | The script stopped on an error while it was built. | Fix the error at the line the message names. |
+| `network.no_call_stack` | The game was exported as a release build, which tracks no script call stacks. | Train from the editor or a debug export, or turn on **Always Track Call Stacks** (`debug/settings/gdscript`). |
 | `network.not_a_network` | The **Network** field holds a resource that is no network. | Pick a network, or clear the field. |
 | `signature.network` | A stopped run's network differs from the behavior's now. | Add the renames the message names (step 8), or start a new run. |
 
@@ -401,8 +407,11 @@ func forward(obs: RLInputs) -> RLTensor:
 
 It fails with `network.data_branch` at the `if` line. There is no value to look at while the network is recorded,
 and a network does the same math for every decision. To let the network choose, give it both paths as layers and let
-training weigh them. Writing `if x:` without a comparison is the same mistake, and GDScript cannot report it: the
-condition is always true, so the network silently takes one path.
+training weigh them. Writing `if x:` without a comparison, or `x in [...]`, is the same mistake, and GDScript cannot
+report it: the condition always comes out the same, so the network silently takes one path.
+
+An error inside a statement written over several lines points at the statement's first line: GDScript reports no
+other. Put a call on a line of its own to find which one failed.
 
 [Troubleshooting](12-troubleshooting.md#network) lists every `network` code.
 

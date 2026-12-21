@@ -34,8 +34,10 @@ class Rewards:
 	const STEP_PENALTY := &"step_penalty"
 
 
-## The heads an algorithm asks a network for, as RLHeadMap keys in a network script's _heads().
+## The heads an algorithm asks a network for, as RLHeadMap keys in a network script's _heads(): the standard ones
+## (C# Std.Heads) and the ones an algorithm adds (SAC's twin Q, C# Sac.Q2).
 class Heads:
-	const POLICY := &"policy"
-	const VALUE := &"value"
-	const Q := &"q"
+	static var POLICY := RLHead.named(&"policy")
+	static var VALUE := RLHead.named(&"value")
+	static var Q := RLHead.named(&"q")
+	static var Q2 := RLHead.named(&"q2")

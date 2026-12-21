@@ -48,7 +48,8 @@ public sealed class RLObservationDeclaration
 
     /// <summary>
     /// Every static <see cref="ObservationKey{T}"/> and tensor <see cref="ObservationKey"/> field of <paramref name="type"/>
-    /// and its bases, a base class's first, each class's in the order written.
+    /// and its bases, and each key of a static array or list of them, a base class's first, each class's in the order
+    /// written.
     /// </summary>
     public void AddStaticKeys(Type type)
     {
@@ -61,6 +62,11 @@ public sealed class RLObservationDeclaration
 
     void AddField(object? value)
     {
+        if (value is System.Collections.IEnumerable keys)
+        {
+            foreach (object? key in keys) AddField(key);
+            return;
+        }
         if (value is ObservationKey { DeclaredShape: not null } tensor)
         {
             AddTensor(tensor);

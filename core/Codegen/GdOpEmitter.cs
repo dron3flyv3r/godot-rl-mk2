@@ -9,10 +9,10 @@ using GodotRL.Tensors;
 namespace GodotRL.Codegen;
 
 /// <summary>
-/// Writes the ops a GDScript network script names, from the built-in op catalog: <c>RLOp</c> (one constant per
-/// elementwise and binary op, for <c>RLTensor.map()</c>, <c>RLTensor.binary()</c> and a layer's activation, and the
-/// Inspector choice of activations) and <c>RLActivation</c> (each activation as its own map layer, for an
-/// <c>RLSequential</c>).
+/// Writes the ops a GDScript network script names, from the built-in op catalog: <c>RLOp</c> (one typed
+/// <c>RLOpKind</c> per elementwise and binary op, for <c>RLTensor.map()</c>, <c>RLTensor.binary()</c> and a layer's
+/// activation, and the Inspector choice of activations) and <c>RLActivation</c> (each activation as its own map layer,
+/// for an <c>RLSequential</c>).
 /// </summary>
 public sealed class GdOpEmitter : CodegenEmitter
 {
@@ -36,17 +36,26 @@ public sealed class GdOpEmitter : CodegenEmitter
         b.Append("@tool\n");
         b.Append("class_name RLOp\n");
         b.Append("extends RefCounted\n");
-        b.Append("## The ops a network script names: elementwise ops for RLTensor.map() and a layer's activation, binary ops for\n");
-        b.Append("## RLTensor.binary(). Generated from the built-in C# op catalog.\n");
+        b.Append("## The ops a network script names (RLOpKind): elementwise ops for RLTensor.map() and a layer's activation,\n");
+        b.Append("## binary ops for RLTensor.binary(). Generated from the built-in C# op catalog.\n");
         b.Append('\n');
-        foreach (var op in Catalog<OpKind>.All.Where(IsNetworkOp))
+        var ops = Catalog<OpKind>.All.Where(IsNetworkOp).ToArray();
+        foreach (var op in ops)
         {
             b.Append("## ").Append(op.Label).Append(op.Family == OpFamily.Binary ? " (binary)" : "").Append('\n');
-            b.Append("const ").Append(GdText.Upper(op.Id)).Append(" := ").Append(GdText.Name(op.Id)).Append('\n');
+            b.Append("static var ").Append(GdText.Upper(op.Id)).Append(" := RLOpKind.named(").Append(GdText.Name(op.Id)).Append(")\n");
         }
-        b.Append("## The ops a layer may take as its activation, as an Inspector choice:\n");
-        b.Append("## @export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = RLOp.RELU\n");
-        b.Append("const ACTIVATION_HINT := ").Append(GdText.Literal(string.Join(",", OpGdLists.Activations()))).Append('\n');
+        b.Append("## Every op above.\n");
+        b.Append("static var ALL: Array[RLOpKind] = [").Append(string.Join(", ", ops.Select(op => GdText.Upper(op.Id)))).Append("]\n");
+        b.Append("## The ops a layer may take as its activation, as an Inspector choice (read it with of()):\n");
+        b.Append("## @export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = &\"relu\"\n");
+        b.Append("const ACTIVATION_HINT := ").Append(GdText.Literal(string.Join(",", OpGdLists.Activations()))).Append("\n\n\n");
+        b.Append("## The op of an id, such as an Inspector choice of ACTIVATION_HINT; null for an id that is none of them.\n");
+        b.Append("static func of(id: StringName) -> RLOpKind:\n");
+        b.Append("\tfor op in ALL:\n");
+        b.Append("\t\tif op.id == id:\n");
+        b.Append("\t\t\treturn op\n");
+        b.Append("\treturn null\n");
         return new GeneratedFile(OpPath, b.ToString());
     }
 

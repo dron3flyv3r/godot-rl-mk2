@@ -30,8 +30,9 @@ internal static partial class RLContract
         /// <summary>
         /// The trace's request and answer, as Dictionaries:
         /// request <c>{stream, has_action, inputs: [{id, shape}]}</c>; answer
-        /// <c>{inputs_read, nodes, features, heads, renames: [{from, to}]}</c>, or <c>{error: {code, path, message, file, line}}</c>.
-        /// Each node is canonical graph node JSON with its <c>info</c>, as <c>NetworkGraph</c> writes it.
+        /// <c>{inputs_read, nodes, features, heads, renames: [{from, to}], expected_inputs: {node id: shape}}</c>, or
+        /// <c>{error: {code, path, message, file, line}}</c>. Each node is canonical graph node JSON with its <c>info</c>, as
+        /// <c>NetworkGraph</c> writes it; <c>expected_inputs</c> is the input shape each layer made with one expects.
         /// </summary>
         [GdMirror(Script, Member = "Keys")]
         public static class Keys
@@ -39,7 +40,7 @@ internal static partial class RLContract
             public const string Stream = "stream", HasAction = "has_action", Inputs = "inputs", Id = "id", Shape = "shape",
                 InputsRead = "inputs_read", Nodes = "nodes", Features = "features", Heads = "heads", Renames = "renames",
                 From = "from", To = "to", Error = "error", Code = "code", Path = "path", Message = "message", File = "file",
-                Line = "line";
+                Line = "line", ExpectedInputs = "expected_inputs";
         }
     }
 }

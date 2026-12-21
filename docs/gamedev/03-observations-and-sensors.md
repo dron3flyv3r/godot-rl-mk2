@@ -68,6 +68,10 @@ static var HURT := RLObservationKey.flag(&"hurt")
 ```
 <!-- /snippet -->
 
+Keys that come in a set, such as one per leg, can be one `static var` Array:
+`static var LEGS: Array[RLObservationKey] = [RLObservationKey.scalar(&"leg_0"), RLObservationKey.scalar(&"leg_1")]`.
+Each key in it is declared.
+
 Then write the values every time the agent decides:
 
 <!-- snippet: observations.collect -->
@@ -109,7 +113,7 @@ The key's factory decides what kind of value it is and how many numbers it write
 
 A tensor is an input of its own with a shape, such as a small grid of a map. Write it row by row, with the channels
 last. It reaches the policy as a separate input named after its key. The other kinds share one list, the packed
-vector.
+vector. The policy gets its tensors in the order of their names, whatever order you write them in.
 
 Here is one key of every kind, and a value written to each:
 
@@ -166,8 +170,8 @@ There are three places to look:
 
 - **The Inspector.** Select the behavior file, or the agent, and look at **What the agents send** at the bottom. It lists
   the keys with their sizes and ranges, the sensors below the agent, the actions, the reward sources and the metrics,
-  all read from your scripts without running the game. It reads a key only when the whole declaration is one `static var`
-  line, and it does not know the keys inside a sensor.
+  all read from your scripts without running the game, the way training reads them. It does not list the keys inside a
+  sensor.
 
   ![The What the agents send box: obs with the name and size of each value, the range of each, actions, rewards and metrics (shown for a sample agent)](images/03-behavior-sends.png)
 

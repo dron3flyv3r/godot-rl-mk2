@@ -2,49 +2,59 @@
 @tool
 class_name RLOp
 extends RefCounted
-## The ops a network script names: elementwise ops for RLTensor.map() and a layer's activation, binary ops for
-## RLTensor.binary(). Generated from the built-in C# op catalog.
+## The ops a network script names (RLOpKind): elementwise ops for RLTensor.map() and a layer's activation,
+## binary ops for RLTensor.binary(). Generated from the built-in C# op catalog.
 
 ## Absolute value
-const ABS := &"abs"
+static var ABS := RLOpKind.named(&"abs")
 ## Add (binary)
-const ADD := &"add"
+static var ADD := RLOpKind.named(&"add")
 ## Affine
-const AFFINE := &"affine"
+static var AFFINE := RLOpKind.named(&"affine")
 ## Clamp
-const CLAMP := &"clamp"
+static var CLAMP := RLOpKind.named(&"clamp")
 ## Divide (binary)
-const DIV := &"div"
+static var DIV := RLOpKind.named(&"div")
 ## Exp
-const EXP := &"exp"
+static var EXP := RLOpKind.named(&"exp")
 ## GELU
-const GELU := &"gelu"
+static var GELU := RLOpKind.named(&"gelu")
 ## Identity
-const IDENTITY := &"identity"
+static var IDENTITY := RLOpKind.named(&"identity")
 ## Log
-const LOG := &"log"
+static var LOG := RLOpKind.named(&"log")
 ## Maximum (binary)
-const MAXIMUM := &"maximum"
+static var MAXIMUM := RLOpKind.named(&"maximum")
 ## Minimum (binary)
-const MINIMUM := &"minimum"
+static var MINIMUM := RLOpKind.named(&"minimum")
 ## Multiply (binary)
-const MUL := &"mul"
+static var MUL := RLOpKind.named(&"mul")
 ## Power
-const POW := &"pow"
+static var POW := RLOpKind.named(&"pow")
 ## ReLU
-const RELU := &"relu"
+static var RELU := RLOpKind.named(&"relu")
 ## Sigmoid
-const SIGMOID := &"sigmoid"
+static var SIGMOID := RLOpKind.named(&"sigmoid")
 ## SiLU
-const SILU := &"silu"
+static var SILU := RLOpKind.named(&"silu")
 ## Square root
-const SQRT := &"sqrt"
+static var SQRT := RLOpKind.named(&"sqrt")
 ## Square
-const SQUARE := &"square"
+static var SQUARE := RLOpKind.named(&"square")
 ## Subtract (binary)
-const SUB := &"sub"
+static var SUB := RLOpKind.named(&"sub")
 ## Tanh
-const TANH := &"tanh"
-## The ops a layer may take as its activation, as an Inspector choice:
-## @export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = RLOp.RELU
+static var TANH := RLOpKind.named(&"tanh")
+## Every op above.
+static var ALL: Array[RLOpKind] = [ABS, ADD, AFFINE, CLAMP, DIV, EXP, GELU, IDENTITY, LOG, MAXIMUM, MINIMUM, MUL, POW, RELU, SIGMOID, SILU, SQRT, SQUARE, SUB, TANH]
+## The ops a layer may take as its activation, as an Inspector choice (read it with of()):
+## @export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = &"relu"
 const ACTIVATION_HINT := "gelu,identity,relu,sigmoid,silu,tanh"
+
+
+## The op of an id, such as an Inspector choice of ACTIVATION_HINT; null for an id that is none of them.
+static func of(id: StringName) -> RLOpKind:
+	for op in ALL:
+		if op.id == id:
+			return op
+	return null

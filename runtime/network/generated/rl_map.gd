@@ -6,7 +6,7 @@ extends RLLayer
 ## GodotRL.NN.Layers.MapSettings. Make it in _build() with its output sizes only: its input sizes
 ## come from the observations when the network is traced.
 
-var op: StringName
+var op: RLOpKind
 ## Lower bound (clamp).
 var low: float
 ## Upper bound (clamp).
@@ -19,7 +19,7 @@ var shift: float
 var exponent: float
 
 
-func _init(op_: StringName, low_: float = -INF, high_: float = INF, scale_: float = 1.0, shift_: float = 0.0, exponent_: float = 1.0) -> void:
+func _init(op_: RLOpKind, low_: float = -INF, high_: float = INF, scale_: float = 1.0, shift_: float = 0.0, exponent_: float = 1.0) -> void:
 	op = op_
 	low = low_
 	high = high_
@@ -34,7 +34,7 @@ func _rl_op() -> StringName:
 
 func _rl_settings() -> Dictionary:
 	var fields := {}
-	fields["fn"] = String(op)
+	fields["fn"] = String(op.id)
 	if _rl_float_differs(low, -INF):
 		fields["low"] = low
 	if _rl_float_differs(high, INF):

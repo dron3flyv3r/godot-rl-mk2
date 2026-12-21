@@ -8,8 +8,9 @@ extends RefCounted
 ##         return x.add(b.forward(a.forward(x).relu())).relu()
 ##
 ## A traced value has no number in it, so branch on the network's settings, never on a value: comparing one with a number
-## or converting it (x > 0, float(x)) is network.data_branch. GDScript cannot report a value used as a bare condition
-## (if x:, x and y), which is always true; do not write it.
+## or converting it (x > 0, float(x), abs(x)) is network.data_branch. GDScript cannot report a value used as a bare
+## condition (if x:, x and y, x in [...]), which always comes out the same; do not write it. An error in a statement
+## written over several lines is reported at its first line (GDScript gives no other).
 
 const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
@@ -59,12 +60,12 @@ func shape() -> PackedInt32Array:
 
 
 ## One map node: `op` (an RLOp elementwise op) applied to every value.
-func map(op: StringName) -> RLTensor:
+func map(op: RLOpKind) -> RLTensor:
 	return _recorder.map(op, self)
 
 
 ## One binary node: `op` (an RLOp binary op) of this value and `other`, broadcasting.
-func binary(op: StringName, other: RLTensor) -> RLTensor:
+func binary(op: RLOpKind, other: RLTensor) -> RLTensor:
 	return _recorder.binary(op, self, other)
 
 

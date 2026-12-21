@@ -4,7 +4,8 @@ extends RefCounted
 ## rows must match it. No string-named overloads.
 ##
 ## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped); a flag is 0 or 1.
-## The row is the packed vector, then each tensor in write order.
+## The row is the packed vector, then each tensor in name order (whatever order they are written in), as the C#
+## ObservationSpec orders them: a declaration and a written row give the same network inputs.
 ##
 ## Sensors are written with add_sensor(): their keys' names get the sensor's node name in front, as a key segment
 ## (RLKeyName.segment_of: "RayCastSensor" -> "ray_cast_sensor/distance"). An agent adds the sensors below it on its own.
@@ -34,7 +35,7 @@ var values := PackedFloat32Array()
 var names := PackedStringArray()
 ## What a person reads for each name ("to_target.x" for the vector's "to_target/0"), recorded with the names.
 var labels := PackedStringArray()
-## Tensor keys in write order, their full names and values, which follow the vector in the row.
+## Tensor keys in write order, their full names and values; the row holds them in tensor_order().
 var tensor_keys: Array[RLObservationKey] = []
 var tensor_names := PackedStringArray()
 var tensor_values := PackedFloat32Array()
@@ -56,6 +57,10 @@ var _prefixes := PackedStringArray()
 var _sensors_written := PackedInt64Array()
 var _bridged_tensors := {}
 var _tensor_writes := 0
+## Indices into tensor_keys in name order, fixed while names are recorded.
+var _tensor_order := PackedInt32Array()
+## Where each tensor of this row starts in tensor_values.
+var _tensor_starts := PackedInt32Array()
 ## Write positions (in the row's tensor writes) of the tensors refused for their name while names were recorded.
 var _refused_tensor_writes := PackedInt32Array()
 
@@ -64,6 +69,7 @@ func clear() -> void:
 	values.resize(0)
 	tensor_values.resize(0)
 	tensor_keys.clear()
+	_tensor_starts.resize(0)
 	_prefix = ""
 	_prefixes.resize(0)
 	_sensors_written.resize(0)
@@ -72,6 +78,7 @@ func clear() -> void:
 		names.resize(0)
 		labels.resize(0)
 		tensor_names.resize(0)
+		_tensor_order.resize(0)
 		_refused_tensor_writes.resize(0)
 	if inspect:
 		raw_values.resize(0)
@@ -145,9 +152,7 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 		return
 	if not _range_ok(key):
 		return
-	tensor_keys.append(key)
-	if record_names:
-		tensor_names.append(_prefix + String(key.name))
+	_add_tensor_key(key, _prefix + String(key.name) if record_names else "")
 	for v in data:
 		tensor_values.append(_scaled(key, v))
 	if inspect:
@@ -186,9 +191,7 @@ func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: P
 	if scaled.size() != key.size:
 		RLLog.error_once(BAD_VALUE, "%d values for a tensor of %d." % [scaled.size(), key.size], _prefix + tensor_name)
 		return
-	tensor_keys.append(key)
-	if record_names:
-		tensor_names.append(_prefix + tensor_name)
+	_add_tensor_key(key, _prefix + tensor_name if record_names else "")
 	tensor_values.append_array(scaled)
 	if inspect:
 		raw_tensor_values.append_array(raw if raw.size() == scaled.size() else scaled)
@@ -199,13 +202,38 @@ func size() -> int:
 	return values.size() + tensor_values.size()
 
 
-## Writes the row (vector, then tensors) into `into` from `offset`.
+## Writes the row (vector, then tensors in name order) into `into` from `offset`.
 func write_row(into: PackedFloat32Array, offset: int) -> void:
 	for i in values.size():
 		into[offset + i] = values[i]
 	offset += values.size()
-	for i in tensor_values.size():
-		into[offset + i] = tensor_values[i]
+	if _tensor_order.size() != tensor_keys.size():
+		for i in tensor_values.size():
+			into[offset + i] = tensor_values[i]
+		return
+	for tensor in _tensor_order:
+		var start := _tensor_starts[tensor]
+		for i in tensor_keys[tensor].size:
+			into[offset + i] = tensor_values[start + i]
+		offset += tensor_keys[tensor].size
+
+
+## The tensors as the row holds them: indices into tensor_keys (and tensor_names), in name order.
+func tensor_order() -> PackedInt32Array:
+	return _tensor_order
+
+
+## A tensor written into this row; while names are recorded, its full name takes its place in the name order.
+func _add_tensor_key(key: RLObservationKey, full_name: String) -> void:
+	_tensor_starts.append(tensor_values.size())
+	tensor_keys.append(key)
+	if not record_names:
+		return
+	tensor_names.append(full_name)
+	var at := 0
+	while at < _tensor_order.size() and tensor_names[_tensor_order[at]] < full_name:
+		at += 1
+	_tensor_order.insert(at, tensor_keys.size() - 1)
 
 
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:

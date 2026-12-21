@@ -18,12 +18,12 @@ var kernel: int
 var stride: int
 ## Valid: windows inside the sequence. Same: zero ends, ceil(length / stride) outputs.
 var padding: ConvPadding
-var activation: StringName
+var activation: RLOpKind
 ## Add a learned offset per filter.
 var bias: bool
 
 
-func _init(filters_: int, kernel_: int, stride_: int = 1, padding_: ConvPadding = ConvPadding.VALID, activation_: StringName = &"", bias_: bool = true) -> void:
+func _init(filters_: int, kernel_: int, stride_: int = 1, padding_: ConvPadding = ConvPadding.VALID, activation_: RLOpKind = null, bias_: bool = true) -> void:
 	filters = filters_
 	kernel = kernel_
 	stride = stride_
@@ -44,8 +44,8 @@ func _rl_settings() -> Dictionary:
 		fields["stride"] = stride
 	if padding != ConvPadding.VALID:
 		fields["padding"] = _CONV_PADDING_KEYS[padding]
-	if activation != &"":
-		fields["activation"] = String(activation)
+	if RLOpKind.id_of(activation) != &"":
+		fields["activation"] = String(activation.id)
 	if bias != true:
 		fields["bias"] = bias
 	return fields

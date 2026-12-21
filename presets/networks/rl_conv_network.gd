@@ -20,12 +20,12 @@ extends RLMlpNetwork
 		conv_stride = value
 		emit_changed()
 ## The function after each conv layer.
-@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var conv_activation: StringName = RLOp.RELU:
+@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var conv_activation: StringName = &"relu":
 	set(value):
 		conv_activation = value
 		emit_changed()
 
-## One conv stack per grid observation, in the order the agents declare them.
+## One conv stack per grid observation, in name order (as observations() gives them).
 var encoders: Array[RLSequential] = []
 
 
@@ -43,7 +43,7 @@ func _conv_stack() -> RLSequential:
 	var layers: Array[RLModule] = []
 	for channels in conv_channels:
 		layers.append(RLConv2D.new(channels, conv_kernel, conv_kernel, conv_stride, conv_stride,
-			RLConv2D.ConvPadding.VALID, conv_activation))
+			RLConv2D.ConvPadding.VALID, RLOp.of(conv_activation)))
 	layers.append(RLFlatten.new())
 	return RLSequential.new(layers)
 

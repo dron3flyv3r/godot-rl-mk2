@@ -16,14 +16,16 @@ internal static class RunnableScripts
     {
         public const string Script = "res://addons/godot_rl/runtime/io/runnable_scripts.gd";
         public const string LiveResource = "live_resource";
+        public const string ScriptPath = "script_path";
     }
 
     static Script? _scripts;
 
     /// <summary><paramref name="resource"/>, or in the editor a running copy of it; null when its script does not compile.</summary>
-    public static Resource? Live(Resource resource)
-    {
-        _scripts ??= GD.Load<Script>(Bridge.Script);
-        return _scripts.Call(Bridge.LiveResource, resource).AsGodotObject() as Resource;
-    }
+    public static Resource? Live(Resource resource) => Scripts.Call(Bridge.LiveResource, resource).AsGodotObject() as Resource;
+
+    /// <summary>The path of <paramref name="script"/>'s file; for the editor's running copy of a script, the original's.</summary>
+    public static string ScriptPath(Script? script) => script is null ? "" : Scripts.Call(Bridge.ScriptPath, script).AsString();
+
+    static Script Scripts => _scripts ??= GD.Load<Script>(Bridge.Script);
 }

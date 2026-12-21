@@ -353,7 +353,7 @@ your game.
 | `codegen.unknown_doc_section` | Error | A guide page marks a generated section whose id no DocSection has. | Fix the id in the page's '<!-- generated: <id> -->' line, or add the DocSection that renders it. |
 | `codegen.unknown_gd_kernel` | Error | A GDScript kernel serves an id that no built-in C# descriptor has. | Fix the kernel's id, or remove the kernel. |
 | `codegen.unknown_placeholder` | Error | A leaf template uses a placeholder no '#leaf' line fills. | Add the key to every '#leaf' line, or remove the placeholder. |
-| `codegen.unsupported_layer_setting` | Error | A layer's settings record has a field a GDScript layer class cannot hold, so the layer has no GDScript class. | Give layer settings int, float, bool, string, enum or op (OpKind) fields. |
+| `codegen.unsupported_layer_setting` | Error | A layer's settings record has a field a GDScript layer class cannot hold, so the layer has no GDScript class. | Give layer settings int, float, bool, string, enum or op (OpKind, RLOpKind in GDScript) fields. |
 
 ### config
 
@@ -551,6 +551,7 @@ your game.
 | `network.layer_called_twice` | Error | A network script called one layer twice in one forward(). Each call of a layer is one node with its own weights, so a layer is called once. | Make a second layer for the second call (weight sharing is not supported). |
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Give every head the algorithm needs from heads() (RLStd.Heads / Std.Heads name them), or leave heads() out so the plugin adds them. |
 | `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
+| `network.no_call_stack` | Error | A GDScript network was traced in a build that tracks no script call stacks (a release export), which naming its ops needs. | Turn on debug/settings/gdscript/always_track_call_stacks in the Project Settings of the build that trains, or train from the editor or a debug export. |
 | `network.not_a_network` | Error | A behavior's Network field holds a resource that is not a network script. | Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
 | `network.script_error` | Error | A network script stopped on a script error while it was traced, so the network it describes is incomplete. | Fix the script error the message names, at its line. |

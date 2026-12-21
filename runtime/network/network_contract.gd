@@ -18,9 +18,11 @@ const SHARING := &"sharing"
 
 ## The trace's request and answer, as Dictionaries:
 ##   request {stream, has_action, inputs: [{id, shape}]}
-##   answer  {inputs_read, nodes, features, heads, renames: [{from, to}]}, or {error: {code, path, message, file, line}}
+##   answer  {inputs_read, nodes, features, heads, renames: [{from, to}], expected_inputs: {node id: shape}}, or
+##           {error: {code, path, message, file, line}}
 ## Each node is canonical graph node JSON with its "info", as NetworkGraph writes it. features is null when heads (a
-## {head name: node id} Dictionary) is given, and the other way round.
+## {head name: node id} Dictionary) is given, and the other way round. expected_inputs holds the input shape each layer
+## made with one (RLLayer.expected_input) expects, which C# checks once it knows the shapes (layer.bad_input).
 class Keys:
 	const STREAM := "stream"
 	const HAS_ACTION := "has_action"
@@ -40,3 +42,4 @@ class Keys:
 	const MESSAGE := "message"
 	const FILE := "file"
 	const LINE := "line"
+	const EXPECTED_INPUTS := "expected_inputs"

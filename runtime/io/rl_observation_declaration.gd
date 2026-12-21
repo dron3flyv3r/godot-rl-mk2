@@ -3,13 +3,13 @@ class_name RLObservationDeclaration
 extends RefCounted
 ## The observations an agent will write, known without running the game: what each sensor below it declares
 ## (_rl_sensor_declare, under the sensor's name as the writer puts it), then the agent's static RLObservationKey
-## variables. The editor traces networks from it; a session checks that what the agent writes matches it
-## (observation.undeclared, runtime_cs/Observations/ObservationCheck.cs).
+## variables (and Arrays of them). The editor traces networks from it; a session checks that what the agent writes
+## matches it (observation.undeclared, runtime_cs/Observations/ObservationCheck.cs).
 ##
 ## The order is the sensors' in tree order, then the agent's keys in the order its scripts declare them (a base
-## script's first). The written row follows the order of the writes instead, which only running the game knows, so a
-## declaration is compared with what is written as a set of names: equal sizes, the same value names, the same tensors
-## with the same shapes.
+## script's first). The written vector follows the order of the writes instead, which only running the game knows, so
+## a declaration is compared with what is written as a set of names: equal sizes, the same value names, the same
+## tensors with the same shapes. Tensors are network inputs of their own, which both specs order by name.
 ## [codeblock]
 ## func _declare(declaration: RLObservationDeclaration) -> void:
 ##     declaration.add(RLObservationKey.values(&"distance", ray_count, 0.0, 1.0))
@@ -19,9 +19,7 @@ const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_co
 const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
-
-## The plugin's own scripts (the agent and sensor leaves) declare no keys of the game.
-const PLUGIN_FOLDER := "res://addons/godot_rl/"
+const GameStatics := preload("res://addons/godot_rl/runtime/io/game_statics.gd")
 
 ## One name per vector value, as the writer records them ("ray_cast_sensor/distance/3").
 var names := PackedStringArray()
@@ -130,43 +128,15 @@ func to_spec() -> Dictionary:
 	}
 
 
-## The static RLObservationKey variables of `script` and the game scripts it extends (not the plugin's), a base
-## script's first, each in the order written. A script whose keys cannot be read is listed in unread_scripts.
+## The static RLObservationKey variables of `script` and the game scripts it extends (not the plugin's), and each key
+## of a static Array of them, a base script's first, each in the order written. A script whose keys cannot be read is
+## listed in unread_scripts.
 func static_keys_of(script: Script) -> Array[RLObservationKey]:
 	var keys: Array[RLObservationKey] = []
-	for part in _game_scripts(script):
-		var source := RunnableScripts.runnable(part)
-		if source == null:
-			unread_scripts.append(part.resource_path)
-			continue
-		var inherited := _static_names(part.get_base_script())
-		for property_name in _static_names(part):
-			if inherited.has(property_name):
-				continue
-			var value: Variant = source.get(property_name)
-			if value is RLObservationKey:
-				keys.append(value)
+	for value: Variant in GameStatics.of(script, unread_scripts):
+		if value is RLObservationKey:
+			keys.append(value)
 	return keys
-
-
-static func _game_scripts(script: Script) -> Array[Script]:
-	var chain: Array[Script] = []
-	var cursor := script
-	while cursor != null and not cursor.resource_path.begins_with(PLUGIN_FOLDER):
-		chain.append(cursor)
-		cursor = cursor.get_base_script()
-	chain.reverse()
-	return chain
-
-
-static func _static_names(script: Script) -> PackedStringArray:
-	var found := PackedStringArray()
-	if script == null:
-		return found
-	for property in script.get_property_list():
-		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE != 0:
-			found.append(property["name"])
-	return found
 
 
 static func _path_of(node: Node) -> String:

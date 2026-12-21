@@ -279,6 +279,12 @@ public sealed class NetworkGraph
         return new NetworkGraph(inputs, nodes, outputs);
     }
 
+    /// <summary>
+    /// One node's canonical JSON (with its <c>info</c>), as <see cref="WriteJson"/> writes it inside <c>nodes</c> and a
+    /// network recorder in another language writes it; throws a <see cref="DiagnosticException"/> for a node it cannot read.
+    /// </summary>
+    public static GraphNode ReadNode(JsonElement node) => ReadNode(HeaderJson.Object(node, "graph.nodes"), null);
+
     static GraphInput ReadInput(HeaderJson input)
     {
         string source = input.Text("source");
@@ -318,8 +324,8 @@ public sealed class NetworkGraph
         throw HeaderJson.Bad(path, $"'{text}' is not a {typeof(T).Name}.");
     }
 
-    /// <summary>The exported policy head directly; any other head through the key index.</summary>
-    static Head HeadNamed(string name, string path) =>
+    /// <summary>The head a file names: the exported policy head directly, any other through the key index; else a <c>model.bad_header</c> exception at <paramref name="path"/>.</summary>
+    public static Head HeadNamed(string name, string path) =>
         name == Std.Heads.Policy.Name ? Std.Heads.Policy
         : KeyIndex.Find<Head>(name) ?? throw HeaderJson.Bad(path + ".head", $"No head is named '{name}'.");
 }

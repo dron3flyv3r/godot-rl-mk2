@@ -36,7 +36,11 @@ public sealed class StateReader
         _prefix = prefix;
     }
 
-    public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics) => new(Blob.Parse(blob, diagnostics), "");
+    public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics) => new(Blob.Parse(blob, diagnostics, null), "");
+
+    /// <summary>A blob whose saved keys are read under today's names (<paramref name="keys"/>: saved key to today's).</summary>
+    public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics, Func<string, string>? keys) =>
+        new(Blob.Parse(blob, diagnostics, keys), "");
 
     public DiagnosticList Diagnostics => _blob.Diagnostics;
     public StateReader Child(string name) => new(_blob, _prefix + name + "/");
@@ -140,7 +144,7 @@ public sealed class StateReader
         public Dictionary<string, BlockInfo> Blocks { get; } = blocks;
         public DiagnosticList Diagnostics { get; } = diagnostics;
 
-        public static Blob Parse(ReadOnlyMemory<byte> data, DiagnosticList diagnostics)
+        public static Blob Parse(ReadOnlyMemory<byte> data, DiagnosticList diagnostics, Func<string, string>? keys)
         {
             StateBlob.RequireLittleEndian();
             var blocks = new Dictionary<string, BlockInfo>(StringComparer.Ordinal);
@@ -160,7 +164,7 @@ public sealed class StateReader
                     int length = checked(entry.GetProperty("count").GetInt32() * StateBlob.ElementSize(type));
                     at = (at + StateBlob.Alignment - 1) / StateBlob.Alignment * StateBlob.Alignment;
                     if (payloadStart + at + length > span.Length) return Broken(data, blocks, diagnostics, $"'{path}' runs past the end.");
-                    blocks[path] = new BlockInfo(type, payloadStart + at, length);
+                    blocks[keys?.Invoke(path) ?? path] = new BlockInfo(type, payloadStart + at, length);
                     at += length;
                 }
             }

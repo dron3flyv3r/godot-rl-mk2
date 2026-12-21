@@ -538,8 +538,10 @@ your game.
 | `network.data_branch` | Error | A network script used a traced value as a number or a condition. A network is traced once, before training, so there are no values yet. | Branch on the network's settings (its exported fields) only, never on what a layer computes. |
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |
 | `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
+| `network.not_a_network` | Error | A behavior's Network field holds a resource that is not a network script. | Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
 | `network.stale_rename` | Warning | A network script renames a path that no loaded model has. | Remove the rename once no model you use was trained before it. |
+| `network.trace_failed` | Error | A GDScript network script stopped with a script error while it was traced, or answered something that is not a trace. | Read the script error in the Output panel (it names the line), fix the network script, and start again. |
 
 ### nn
 

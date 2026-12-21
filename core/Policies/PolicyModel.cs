@@ -163,6 +163,8 @@ public sealed class GraphPolicy : PolicyModel
     /// <summary>From the graph's memory nodes (<c>LayerReport.StateSize</c> of each); <see cref="StateSpec.None"/> without any.</summary>
     public override StateSpec State => _network.StateSize > 0 ? new StateSpec(_network.StateSize) : StateSpec.None;
     public override NetworkGraph Graph => _exported;
+    /// <summary>The network script's renames (old module path to today's), which a saved model or checkpoint is loaded through.</summary>
+    public IReadOnlyList<NN.Networks.PathRename> Renames { get; init; } = [];
 
     public override IReadOnlyList<Tensor> ParametersOf(BranchGroup group)
     {
@@ -200,7 +202,7 @@ public sealed class GraphPolicy : PolicyModel
     }
 
     /// <summary>The exported heads and every node they read, in graph order.</summary>
-    static NetworkGraph Exported(NetworkGraph graph)
+    public static NetworkGraph Exported(NetworkGraph graph)
     {
         var outputs = graph.Outputs.Where(o => o.Head.Exported).ToArray();
         var keep = new HashSet<string>(StringComparer.Ordinal);

@@ -5,7 +5,7 @@ namespace GodotRL.Policies;
 
 /// <summary>
 /// A policy from a network script, in any language: <see cref="Trace"/> gives the graph, which builds a
-/// <see cref="GraphPolicy"/>. The renames it traced are kept for the model loader.
+/// <see cref="GraphPolicy"/>, which keeps the traced renames for the model and checkpoint loaders.
 /// </summary>
 public abstract class TracedPolicySource : PolicySource
 {
@@ -18,6 +18,6 @@ public abstract class TracedPolicySource : PolicySource
     {
         ArgumentNullException.ThrowIfNull(context);
         Traced = Trace(context);
-        return new GraphPolicy(Traced.Graph, context);
+        return new GraphPolicy(Traced.Graph, context) { Renames = Traced.Renames };
     }
 }

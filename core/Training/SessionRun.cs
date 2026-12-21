@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using GodotRL.Models.Renaming;
+using GodotRL.Policies;
 using GodotRL.State;
 using GodotRL.Training.Session;
 
@@ -30,6 +32,7 @@ internal sealed class SessionRun : IStateful, IDisposable
 
         State.Add("trainer", trainer.State);
         State.Add("session", this);
+        if (trainer.Get<GraphPolicy>() is { } policy) State.Add(StoredNetwork.StateName, new StoredNetwork(policy.Network.Graph), optional: true);
         if (options.Curriculum is { } curriculum && options.SaveCurriculum) State.Add("curriculum", curriculum);
         AddStatefulCallbacks(callbacks);
         Checkpoints = folder is null ? null : new CheckpointWriter(folder, State, options.KeepCheckpoints);

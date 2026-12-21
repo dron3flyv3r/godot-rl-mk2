@@ -6,6 +6,7 @@ extends RefCounted
 const FIXES: Dictionary[StringName, String] = {
 	&"academy.needs_dotnet": "Train in the .NET build of Godot with the C# project built (the Build button). A game that only plays a model needs no Academy.",
 	&"academy.no_training_agents": "Give each agent that should learn a Behavior (New RLBehavior, or a saved behavior file) whose Mode is Train; the message names the agents. Agents that join later still train.",
+	&"action.unread": "Fix the errors the script editor shows for the agent's script.",
 	&"actions.all_masked": "Leave at least one choice of each action allowed when you forbid choices.",
 	&"actions.bad_branch": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"actions.head_kind_mismatch": "Pick an action head made for that kind of action, or leave the head to the default.",

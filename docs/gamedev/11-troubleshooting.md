@@ -217,7 +217,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -225,6 +225,12 @@ your game.
 |---|---|---|---|
 | `academy.needs_dotnet` | Error | The scene has an RLAcademy, but this Godot build has no .NET, so nothing trains; the agents play as their behaviors say. | Train in the .NET build of Godot with the C# project built (the Build button). A game that only plays a model needs no Academy. |
 | `academy.no_training_agents` | Warning | The training scene has run for a moment, but none of its agents has a behavior in Train mode, so nothing trains and the run waits. | Give each agent that should learn a Behavior (New RLBehavior, or a saved behavior file) whose Mode is Train; the message names the agents. Agents that join later still train. |
+
+### action
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `action.unread` | Error | An agent's actions cannot be read in the editor: its script does not compile. | Fix the errors the script editor shows for the agent's script. |
 
 ### actions
 

@@ -34,7 +34,7 @@ var nodes: Array[NetworkNode] = []
 var outputs := {}
 ## The streams in the order their first node comes.
 var streams := PackedStringArray()
-var hash := ""
+var network_hash := ""
 var renames: Array[NetworkRename] = []
 ## Weights the model file holds; -1 when the network was not saved (then it is the sum of the nodes' parameters).
 var weight_count := -1
@@ -47,14 +47,14 @@ var _by_id := {}
 var _stream_nodes := {}
 
 
-## Adds `node` after the ones added before; the stream list follows.
-func add(node: NetworkNode) -> void:
-	node.index = nodes.size()
-	nodes.append(node)
-	_by_id[node.id] = node
+## Adds `added` after the ones added before; the stream list follows.
+func add(added: NetworkNode) -> void:
+	added.index = nodes.size()
+	nodes.append(added)
+	_by_id[added.id] = added
 	_stream_nodes.clear()
-	if not node.stream.is_empty() and not streams.has(node.stream):
-		streams.append(node.stream)
+	if not added.stream.is_empty() and not streams.has(added.stream):
+		streams.append(added.stream)
 
 
 func node(id: String) -> NetworkNode:

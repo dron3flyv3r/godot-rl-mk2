@@ -50,8 +50,8 @@ var _closed := false
 func _init(request: Dictionary) -> void:
 	stream = String(request.get(Keys.STREAM, ""))
 	branch = _branch_of(stream)
-	for input: Dictionary in request.get(Keys.INPUTS, []):
-		_inputs.append(input)
+	for entry: Dictionary in request.get(Keys.INPUTS, []):
+		_inputs.append(entry)
 	if request.get(Keys.HAS_ACTION, false) and not has_input(RLInputs.ACTION):
 		_inputs.append({Keys.ID: String(RLInputs.ACTION)})
 
@@ -62,38 +62,38 @@ static func _branch_of(name: String) -> String:
 
 
 func has_input(id: StringName) -> bool:
-	return _inputs.any(func(input: Dictionary) -> bool: return StringName(input[Keys.ID]) == id)
+	return _inputs.any(func(entry: Dictionary) -> bool: return StringName(entry[Keys.ID]) == id)
 
 
 ## Every observation input (the vector first, then each tensor, as the agents declare them), not the action.
 func observation_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for input in _inputs:
-		if StringName(input[Keys.ID]) != RLInputs.ACTION:
-			ids.append(StringName(input[Keys.ID]))
+	for entry in _inputs:
+		if StringName(entry[Keys.ID]) != RLInputs.ACTION:
+			ids.append(StringName(entry[Keys.ID]))
 	return ids
 
 
 ## The shape of the input `id` in this stream, without reading it.
 func input_shape(id: StringName) -> PackedInt32Array:
-	for input in _inputs:
-		if StringName(input[Keys.ID]) == id:
-			return PackedInt32Array(input.get(Keys.SHAPE, []))
+	for entry in _inputs:
+		if StringName(entry[Keys.ID]) == id:
+			return PackedInt32Array(entry.get(Keys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The shape a graph input has in this stream; empty for a recorded node (GDScript records, C# works out shapes).
 func shape_of(value: RLTensor) -> PackedInt32Array:
-	for input in _inputs:
-		if owns(value) and String(input[Keys.ID]) == value._node:
-			return PackedInt32Array(input.get(Keys.SHAPE, []))
+	for entry in _inputs:
+		if owns(value) and String(entry[Keys.ID]) == value._node:
+			return PackedInt32Array(entry.get(Keys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The value of a graph input; reading it lists it in the answer's "inputs_read".
 func input(id: StringName, missing_code: StringName = BAD_NODE) -> RLTensor:
 	if not has_input(id):
-		var known := _inputs.map(func(input: Dictionary) -> String: return String(input[Keys.ID]))
+		var known := _inputs.map(func(entry: Dictionary) -> String: return String(entry[Keys.ID]))
 		fail(missing_code, "", "The %s stream has no input '%s' (it has %s)." % [stream, id, ", ".join(known)], Source.caller())
 		return stand_in()
 	_read[id] = true
@@ -180,10 +180,13 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 			moves.append({Keys.FROM: rename.old_path, Keys.TO: rename.module._rl_path})
 	if not _error.is_empty():
 		return {Keys.ERROR: _error}
+	var features_id: Variant = null
+	if heads == null:
+		features_id = features._node
 	return {
 		Keys.INPUTS_READ: _inputs_read(),
 		Keys.NODES: _nodes,
-		Keys.FEATURES: features._node if heads == null else null,
+		Keys.FEATURES: features_id,
 		Keys.HEADS: head_ids,
 		Keys.RENAMES: moves,
 	}
@@ -237,9 +240,9 @@ func _tensor(node: String) -> RLTensor:
 
 func _inputs_read() -> Array[String]:
 	var ids: Array[String] = []
-	for input in _inputs:
-		if _read.has(StringName(input[Keys.ID])):
-			ids.append(String(input[Keys.ID]))
+	for entry in _inputs:
+		if _read.has(StringName(entry[Keys.ID])):
+			ids.append(String(entry[Keys.ID]))
 	return ids
 
 

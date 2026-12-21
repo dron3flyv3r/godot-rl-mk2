@@ -14,6 +14,7 @@ extends RefCounted
 const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
 ## The id of the graph input or node that makes this value.
+@warning_ignore("unused_private_class_variable")
 var _node := ""
 var _recorder: Recorder
 

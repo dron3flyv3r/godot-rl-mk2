@@ -12,7 +12,7 @@ class Keys:
 	const GRAPH := "graph"
 
 
-var hash := ""
+var network_hash := ""
 var graph := {}
 
 
@@ -21,7 +21,7 @@ func key() -> StringName:
 
 
 func read(data: Dictionary) -> void:
-	hash = text_of(data, Keys.HASH)
+	network_hash = text_of(data, Keys.HASH)
 	var value: Variant = data.get(Keys.GRAPH)
 	graph = value if value is Dictionary else {}
 

@@ -153,12 +153,12 @@ func _show_start() -> void:
 		canvas.show_actual_size()
 
 
-## Shows the stream `name` ("actor", "critic"); the selected layer's twin there stays selected.
-func show_stream(name: String) -> void:
-	if document == null or not document.streams.has(name) or name == stream:
+## Shows the stream `shown` ("actor", "critic"); the selected layer's twin there stays selected.
+func show_stream(shown: String) -> void:
+	if document == null or not document.streams.has(shown) or shown == stream:
 		return
-	stream = name
-	stream_switch.select(document.streams.find(name))
+	stream = shown
+	stream_switch.select(document.streams.find(shown))
 	if selected != null:
 		selected = document.node_at(selected.path, stream)
 	_relayout()
@@ -169,11 +169,11 @@ func _relayout() -> void:
 		return
 	var shown := document.nodes_in(stream)
 	tree = ModuleTree.of(shown)
-	var visible := {}
+	var shown_ids := {}
 	for node in shown:
-		visible[node.id] = true
+		shown_ids[node.id] = true
 	canvas.selected = selected
-	canvas.show_layout(NetworkLayout.of(tree, visible, open, canvas.metrics()), document)
+	canvas.show_layout(NetworkLayout.of(tree, shown_ids, open, canvas.metrics()), document)
 	detail_label.text = _detail()
 	detail_label.tooltip_text = detail_label.text
 	var selection: NetworkSelection = NetworkSelection.make(document, stream, selected, tree)
@@ -206,8 +206,8 @@ func _show_streams() -> void:
 		stream_switch.select(0)
 	else:
 		var next := SegmentedControl.new()
-		for name in names:
-			next.add_option(name)
+		for option in names:
+			next.add_option(option)
 		next.selected_changed.connect(func(index: int) -> void: show_stream(document.streams[index]))
 		if stream_switch != null:
 			_toolbar.remove_child(stream_switch)

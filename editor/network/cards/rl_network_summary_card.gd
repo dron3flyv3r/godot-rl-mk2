@@ -51,10 +51,10 @@ func show(selection: NetworkSelection) -> void:
 		grid.remove_row(RENAMES)
 	else:
 		grid.set_value(RENAMES, ", ".join(PackedStringArray(document.renames.map(func(r: RefCounted) -> String: return "%s → %s" % [r.from, r.to]))))
-	if document.hash.is_empty():
+	if document.network_hash.is_empty():
 		grid.remove_row(HASH)
 	else:
-		grid.set_value(HASH, _hash_text(document.hash), document.hash)
+		grid.set_value(HASH, _hash_text(document.network_hash), document.network_hash)
 	grid.arrange([SCRIPT, SHARING, WEIGHTS, MEMORY, OBSERVATIONS, RENAMES, HASH],
 			{SCRIPT: SCRIPT, SHARING: SHARING, WEIGHTS: WEIGHTS, MEMORY: MEMORY, OBSERVATIONS: OBSERVATIONS, RENAMES: RENAMES, HASH: HASH})
 
@@ -70,6 +70,6 @@ static func _weights_text(document: NetworkDocument) -> String:
 
 
 ## "3f9a1c07 e2b4…".
-static func _hash_text(hash: String) -> String:
-	var shown := hash.substr(0, HASH_SHOWN)
+static func _hash_text(full: String) -> String:
+	var shown := full.substr(0, HASH_SHOWN)
 	return "%s %s…" % [shown.substr(0, HASH_GROUP), shown.substr(HASH_GROUP)]

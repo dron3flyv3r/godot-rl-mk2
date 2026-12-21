@@ -33,7 +33,7 @@ func show(entry: RunEntry) -> void:
 	var document := NetworkReader.of_model_file(entry.run.of(RunFolder.MODEL))
 	if document == null or document == view.document:
 		return
-	if view.document != null and view.document.hash == document.hash and view.document.behavior == document.behavior:
+	if view.document != null and view.document.network_hash == document.network_hash and view.document.behavior == document.behavior:
 		return
 	view.show_document(document)
 

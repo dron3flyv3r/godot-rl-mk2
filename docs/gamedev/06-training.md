@@ -159,7 +159,7 @@ ranges, such as a throttle or a joystick.
 SAC on the coin game does not start, because `move` is a choice. The scene check fails and says why:
 
 ```text
-failed: the trainer could not be built: actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
+coin_chaser.actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
 ```
 
 Give the coin game PPO or A2C. [Troubleshooting](11-troubleshooting.md#training) lists this and the other messages of a

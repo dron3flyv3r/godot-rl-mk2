@@ -126,9 +126,9 @@ static func of_group(group: ModuleGroup, document: NetworkDocument) -> BoxWords:
 static func inputs_of(node: NetworkNode, document: NetworkDocument) -> String:
 	var parts := PackedStringArray()
 	for id in node.inputs:
-		var source := document.node(id)
-		if source != null:
-			parts.append("%s from %s" % [shape(source.shape), source.path])
+		var from := document.node(id)
+		if from != null:
+			parts.append("%s from %s" % [shape(from.shape), from.path])
 	return ", ".join(parts)
 
 
@@ -136,8 +136,8 @@ static func _detail(node: NetworkNode, document: NetworkDocument) -> String:
 	if node.inputs.size() > 1 and node.parameters <= 0:
 		var shapes := PackedStringArray()
 		for id in node.inputs:
-			var source := document.node(id)
-			shapes.append(shape(source.shape) if source != null else UNKNOWN)
+			var from := document.node(id)
+			shapes.append(shape(from.shape) if from != null else UNKNOWN)
 		return "%s → %s" % [" + ".join(shapes), shape(node.shape)]
 	var parts := PackedStringArray([shape(node.shape)])
 	if node.parameters > 0:

@@ -186,11 +186,11 @@ func _shape_texts() -> void:
 
 func _lines(words: NetworkWords.BoxWords, room: float) -> Array[TextLine]:
 	var m := metrics()
-	var name := _line(words.name, RLTheme.bold_font(self), m.name_font_size, room)
-	var kind_room := room - name.get_size().x
+	var title := _line(words.name, RLTheme.bold_font(self), m.name_font_size, room)
+	var kind_room := room - title.get_size().x
 	var kind := _line(NetworkWords.SEPARATOR + words.kind if not words.kind.is_empty() else "", RLTheme.font(self), m.name_font_size,
 			maxf(kind_room, 0.0))
-	return [name, kind, _line(words.detail, RLTheme.font(self), m.detail_font_size, room)]
+	return [title, kind, _line(words.detail, RLTheme.font(self), m.detail_font_size, room)]
 
 
 func _line(text: String, font: Font, font_size: int, width: float) -> TextLine:
@@ -264,13 +264,13 @@ func _draw_box(box: LayoutBox) -> void:
 	var lines: Array = _texts.get(box, [])
 	if lines.is_empty():
 		return
-	var name: TextLine = lines[0]
+	var title: TextLine = lines[0]
 	var detail: TextLine = lines[2]
-	var text_height := name.get_size().y + detail.get_size().y
+	var text_height := title.get_size().y + detail.get_size().y
 	var top := box.rect.position.y + (box.rect.size.y - text_height) * 0.5
-	name.draw(get_canvas_item(), Vector2(at.x, top), _colors[Tone.TEXT])
-	(lines[1] as TextLine).draw(get_canvas_item(), Vector2(at.x + name.get_size().x, top), _colors[Tone.TEXT])
-	detail.draw(get_canvas_item(), Vector2(at.x, top + name.get_size().y), _colors[Tone.DIM_TEXT])
+	title.draw(get_canvas_item(), Vector2(at.x, top), _colors[Tone.TEXT])
+	(lines[1] as TextLine).draw(get_canvas_item(), Vector2(at.x + title.get_size().x, top), _colors[Tone.TEXT])
+	detail.draw(get_canvas_item(), Vector2(at.x, top + title.get_size().y), _colors[Tone.DIM_TEXT])
 
 
 ## What `box` says: its name, kind and the line under them.

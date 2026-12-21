@@ -97,7 +97,7 @@ static func of_model(model: RLModel) -> NetworkDocument:
 	document.behavior = String(header.metadata.get(ModelKeys.BEHAVIOR, ""))
 	var stored_hash := String(header.signature.get(ModelKeys.NETWORK_HASH, ""))
 	if not stored_hash.is_empty():
-		document.hash = stored_hash
+		document.network_hash = stored_hash
 	return document
 
 
@@ -131,7 +131,7 @@ static func of_trace(answer: Dictionary, behavior_name := "") -> NetworkDocument
 	document.description = String(answer.get(TraceKeys.DESCRIPTION, ""))
 	var traced_hash := String(answer.get(TraceKeys.HASH, ""))
 	if not traced_hash.is_empty():
-		document.hash = traced_hash
+		document.network_hash = traced_hash
 	var script := String(answer.get(TraceKeys.SCRIPT, ""))
 	if not script.is_empty():
 		document.script_path = script
@@ -228,7 +228,7 @@ static func _analyze(document: NetworkDocument, graph: Dictionary) -> void:
 		node.state_size = int(facts.get(NetworkInspection.Keys.STATE, 0))
 		if node.parameters < 0:
 			node.parameters = int(facts.get(NetworkInspection.Keys.PARAMETERS, 0))
-	document.hash = String(answer.get(NetworkInspection.Keys.HASH, ""))
+	document.network_hash = String(answer.get(NetworkInspection.Keys.HASH, ""))
 	for problem: Dictionary in answer.get(NetworkInspection.Keys.PROBLEMS, []):
 		var diagnostic := RLDiagnostic.from_dict(problem)
 		if diagnostic.severity == RLDiagnostic.Severity.ERROR and document.problem == null:

@@ -26,11 +26,7 @@ func order() -> int:
 	return 20
 
 
-func follows_live_run() -> bool:
-	return true
-
-
-func build(context: RLEditorContext) -> Control:
+func build_body(context: RLEditorContext) -> Control:
 	var column := VBoxContainer.new()
 	column.add_child(super(context))
 	floor_note = InfoBox.new()
@@ -39,8 +35,8 @@ func build(context: RLEditorContext) -> Control:
 	return column
 
 
-func fill(entry: RunEntry) -> void:
-	var description: RLRunDescription = EntryReading.section(entry, RLRunDescription)
+func show(entry: RunEntry) -> void:
+	var description: RLRunDescription = entry.section(RLRunDescription)
 	var captions := PackedStringArray(description.algorithm_summary.keys())
 	if entry != _shown or captions != _summary_captions:
 		grid.clear_rows()
@@ -49,7 +45,7 @@ func fill(entry: RunEntry) -> void:
 	set_or_remove(ALGORITHM, description.algorithm_label)
 	for caption in captions:
 		set_or_remove(caption, description.algorithm_summary[caption])
-	var size: RLRunUpdateSize = EntryReading.section(entry, RLRunUpdateSize)
+	var size: RLRunUpdateSize = entry.section(RLRunUpdateSize)
 	if size.steps_per_update != null:
 		UpdateSizeRows.show_in(grid, size)
 	grid.set_value(SEED, str(description.seed) if description.seed != null else UNKNOWN)

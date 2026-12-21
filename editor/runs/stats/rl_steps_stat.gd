@@ -10,8 +10,8 @@ func label() -> String:
 	return "Steps"
 
 
-func value_text(live: LiveRun) -> String:
-	return LiveText.steps(live.progress())
+func value_text(entry: RunEntry) -> String:
+	return LiveText.steps(entry.progress())
 
 
 func width_chars() -> int:

@@ -28,7 +28,7 @@ func export_order() -> int:
 	return 20
 
 
-func is_listed_in_files() -> bool:
+func is_listed_in_models_card() -> bool:
 	return false
 
 

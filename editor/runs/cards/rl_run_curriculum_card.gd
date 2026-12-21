@@ -29,18 +29,14 @@ func order() -> int:
 	return 40
 
 
-func follows_live_run() -> bool:
-	return true
-
-
 func is_relevant(entry: RunEntry) -> bool:
-	var progress: RLRunProgress = EntryReading.section(entry, RLRunProgress)
+	var progress: RLRunProgress = entry.section(RLRunProgress)
 	return progress.lessons > 0 and progress.lesson != null
 
 
-func fill(entry: RunEntry) -> void:
-	var progress: RLRunProgress = EntryReading.section(entry, RLRunProgress)
-	var curriculum: RLRunCurriculum = EntryReading.section(entry, RLRunCurriculum)
+func show(entry: RunEntry) -> void:
+	var progress: RLRunProgress = entry.section(RLRunProgress)
+	var curriculum: RLRunCurriculum = entry.section(RLRunCurriculum)
 	_show_row(Row.LESSON, "%d of %d" % [int(progress.lesson) + 1, progress.lessons])
 	_show_row(Row.IN_LESSON, "%s steps" % RunText.count(curriculum.steps_in_lesson) if curriculum.steps_in_lesson > 0 else "")
 	var has_goal := curriculum.has_goal()

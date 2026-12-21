@@ -30,11 +30,10 @@ func shows_icon() -> bool:
 
 
 func _update_face() -> void:
-	var has_icon := is_inside_tree() and not icon_name.is_empty() and RLTheme.has_icon(self, icon_name)
-	var next_icon: Texture2D = RLTheme.icon(self, icon_name) if has_icon else null
+	var next_icon: Texture2D = RLTheme.icon_or_null(self, icon_name) if is_inside_tree() else null
 	if icon != next_icon:
 		icon = next_icon
-	var next_text := "" if has_icon else fallback_text
+	var next_text := "" if next_icon != null else fallback_text
 	if text != next_text:
 		text = next_text
 

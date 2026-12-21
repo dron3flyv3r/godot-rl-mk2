@@ -1,67 +1,51 @@
 @tool
 extends VBoxContainer
-## The "Steps per second by worker" chart of the Workers tab: one stacked line per worker, a point for every status the
-## run reports (the workers' heartbeats reach the editor in it). The points are kept while the tab lives and start
-## again with another run. Hidden while the layout is measured. Preloaded, no class_name.
+## The body of the "Steps per second by worker" card of the Workers tab (RLWorkerSpeedCard): one stacked line per
+## worker, from the run's own WorkerSpeeds (RunEntry.worker_speeds, fed by every report of the run whatever is on
+## screen), CHART_LINES text lines tall. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
-const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
+const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
 const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-const TITLE := "Steps per second by worker"
-const HINT := "stacked · from the workers' heartbeats"
+## The chart's height in text lines.
+const CHART_LINES := 9.0
 const SERIES_LABEL := "worker %d"
 
-var card: ChartCard
-## Worker id -> its points.
-var lines := {}
+var chart := RLChart.new()
+var series: Array[ChartSeries] = []
 
-## The metric the chart shows (it is not one a run writes: the points come from the workers' heartbeats).
-var _metric := RLMetric.new(&"workers/steps_per_second", RLMetric.MetricGroup.PERFORMANCE, RLMetric.MetricFormat.COUNT, RLMetric.Reduce.MEAN, TITLE)
-var _folder := ""
-var _last_step := -1
-var _last_ids := PackedInt32Array()
+var _shown: RunEntry
+var _ids := PackedInt32Array()
 
 
 func _init() -> void:
-	card = ChartCard.new(_metric, TITLE, HINT)
-	card.chart.axis = MetricSeries.Axis.TIME
-	card.chart.stacking = RLChart.Stacking.STACKED
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(card)
+	chart.axis = MetricSeries.Axis.TIME
+	chart.stacking = RLChart.Stacking.STACKED
+	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(chart)
 
 
-func show_run(run: LiveRun) -> void:
-	var workers: RLRunWorkers = run.section(RLRunWorkers)
-	visible = not workers.rows.is_empty() and not workers.calibrating
-	if run.folder() != _folder:
-		_folder = run.folder()
-		_last_step = -1
-		_last_ids = PackedInt32Array()
-		lines.clear()
-		card.chart.set_series([] as Array[ChartSeries])
-	var progress := run.progress()
-	if workers.rows.is_empty() or progress.steps == _last_step:
+## Draws the workers' speeds of `entry`: the lines again for another run or another set of workers, else the new
+## points.
+func show_entry(entry: RunEntry) -> void:
+	var ids := entry.worker_speeds.ids()
+	if entry == _shown and ids == _ids:
+		chart.data_changed()
 		return
-	_last_step = progress.steps
-	for row in workers.rows:
-		if not lines.has(row.id):
-			lines[row.id] = MetricSeries.new(_metric)
-		(lines[row.id] as MetricSeries).append(progress.steps, progress.elapsed_seconds, row.steps_per_second)
-	_follow_workers()
-
-
-func _follow_workers() -> void:
-	var ids := PackedInt32Array(lines.keys())
-	ids.sort()
-	if ids == _last_ids:
-		card.chart.data_changed()
-		return
-	_last_ids = ids
-	var series: Array[ChartSeries] = []
+	_shown = entry
+	_ids = ids
+	var next: Array[ChartSeries] = []
 	for id in ids:
-		series.append(ChartSeries.of(SERIES_LABEL % id, RLTheme.run(card, maxi(id - 1, 0)), lines[id]))
-	card.chart.set_series(series)
+		next.append(ChartSeries.of(SERIES_LABEL % id, RLTheme.run(chart, maxi(id - 1, 0)), entry.worker_speeds.lines[id]))
+	series = next
+	chart.set_series(series)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		var height := RLTheme.line_height(self, CHART_LINES)
+		if chart.custom_minimum_size.y != height:
+			chart.custom_minimum_size.y = height

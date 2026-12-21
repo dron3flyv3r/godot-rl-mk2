@@ -12,12 +12,12 @@ func label() -> String:
 	return "Time left"
 
 
-func value_text(live: LiveRun) -> String:
-	if not live.is_active():
+func value_text(entry: RunEntry) -> String:
+	if not entry.is_live():
 		return LiveText.UNKNOWN
-	if live.paused:
+	if entry.is_paused():
 		return ActiveWords.PAUSED
-	return LiveText.time_left(live.progress())
+	return LiveText.time_left(entry.progress())
 
 
 func width_chars() -> int:

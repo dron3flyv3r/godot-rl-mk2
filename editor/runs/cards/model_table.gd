@@ -1,7 +1,7 @@
 @tool
 extends GridContainer
 ## The table of the Models card: a dim header row (Kind, File, Reward) over one row per model file or checkpoint, each
-## ending in a box for its buttons. The file name ends in an ellipsis when there is no room; its tooltip holds the whole
+## ending in its actions (an ActionBar). The file name ends in an ellipsis when there is no room; its tooltip holds the whole
 ## path. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -20,8 +20,8 @@ func _init() -> void:
 		add_child(label)
 
 
-## Adds a row; returns the box its buttons go in.
-func add_row(kind: String, file: String, file_tooltip: String, reward: String) -> HBoxContainer:
+## Adds a row ending in `actions`.
+func add_row(kind: String, file: String, file_tooltip: String, reward: String, actions: Control) -> void:
 	var kind_label := Label.new()
 	kind_label.text = kind
 	add_child(kind_label)
@@ -36,10 +36,8 @@ func add_row(kind: String, file: String, file_tooltip: String, reward: String) -
 	var reward_label := MonoLabel.new()
 	reward_label.text = reward
 	add_child(reward_label)
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.size_flags_horizontal = Control.SIZE_SHRINK_END
 	add_child(actions)
-	return actions
 
 
 ## Removes every row; the header stays.
@@ -60,10 +58,19 @@ func cell(row: int, column: Column) -> String:
 	return (get_child((row + 1) * columns + column) as Label).text
 
 
-## The buttons of a row, in order.
+## Changes the text of a cell of a row.
+func set_cell(row: int, column: Column, text: String) -> void:
+	var label := get_child((row + 1) * columns + column) as Label
+	if label.text != text:
+		label.text = text
+
+
+## The buttons a row shows now, in order.
 func buttons_of(row: int) -> Array[Button]:
 	var found: Array[Button] = []
-	found.assign(get_child((row + 1) * columns + Column.ACTIONS).get_children())
+	for child in get_child((row + 1) * columns + Column.ACTIONS).get_children():
+		if child is Button and child.visible:
+			found.append(child)
 	return found
 
 

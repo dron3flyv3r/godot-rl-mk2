@@ -11,10 +11,10 @@ func label() -> String:
 	return "Speed"
 
 
-func value_text(live: LiveRun) -> String:
-	if live.paused and live.is_active():
+func value_text(entry: RunEntry) -> String:
+	if entry.is_paused():
 		return ActiveWords.PAUSED
-	return LiveText.speed(live.progress())
+	return LiveText.speed(entry.progress())
 
 
 func width_chars() -> int:

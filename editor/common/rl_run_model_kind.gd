@@ -9,7 +9,6 @@ extends RefCounted
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
-const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 
 
 ## The kind's id: snake_case, unique.
@@ -44,14 +43,9 @@ func is_listed_from_runs() -> bool:
 	return false
 
 
-## The Runs page lists this kind's files among the files the run kept.
-func is_listed_in_files() -> bool:
+## The Models card of a run's Overview lists this kind's models among the models the run kept.
+func is_listed_in_models_card() -> bool:
 	return true
-
-
-## The caption of the row that lists this kind among the run's files ("Model").
-func files_caption() -> String:
-	return label()
 
 
 ## The kind in a line of a list ("best").
@@ -62,12 +56,6 @@ func short_name() -> String:
 ## What one model of this kind is called ("Best of lesson 2").
 func name_of(_model: RunModel) -> String:
 	return label()
-
-
-## The row of the Runs page's files for the models of this kind: "best.rlmodel · 35 KB".
-func files_text(models: Array[RunModel]) -> String:
-	var file := FileAccess.open(models[0].path, FileAccess.READ)
-	return "%s · %s" % [models[0].path.get_file(), RunText.size(file.get_length())] if file != null else ""
 
 
 ## The part of a project file name that tells this model from the run's other kinds ("_lesson_2"); empty for none.

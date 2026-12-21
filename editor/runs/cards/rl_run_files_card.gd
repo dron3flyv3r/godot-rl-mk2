@@ -2,7 +2,8 @@
 class_name RLRunFilesCard
 extends RLRunGridCard
 ## The files a run kept: its folder, its metrics, its models and checkpoints, and a row for every other file or folder
-## in it (what an extension writes there shows with no edit here), with a button that opens the folder.
+## in it (what an extension writes there shows with no edit here), with a button that opens the folder in the system's
+## file manager. Read again whenever the run moved, so a training run's files grow here.
 
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
@@ -22,8 +23,6 @@ const SEPARATOR := " · "
 ## Files beside a run's own that the editor makes (Godot's import and uid files), never listed.
 const EDITOR_SUFFIXES: Array[String] = [".import", ".uid"]
 
-## What shows a folder (the operating system's file manager); tests replace it.
-var show_folder: Callable = _show_in_file_manager
 var show_button: Button
 
 var _context: RLEditorContext
@@ -42,7 +41,7 @@ func order() -> int:
 	return 30
 
 
-func build(context: RLEditorContext) -> Control:
+func build_body(context: RLEditorContext) -> Control:
 	_context = context
 	var column_box := VBoxContainer.new()
 	column_box.add_child(super(context))
@@ -51,12 +50,12 @@ func build(context: RLEditorContext) -> Control:
 	show_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	show_button.pressed.connect(func() -> void:
 		if _shown != null:
-			show_folder.call(ProjectSettings.globalize_path(_shown.run.path)))
+			_context.show_in_file_manager(_shown.run.path))
 	column_box.add_child(show_button)
 	return column_box
 
 
-func fill(entry: RunEntry) -> void:
+func show(entry: RunEntry) -> void:
 	_shown = entry
 	var run := entry.run
 	grid.clear_rows()
@@ -99,7 +98,3 @@ static func _size_of(path: String) -> int:
 
 static func _files_word(count: int) -> String:
 	return "1 file" if count == 1 else "%d files" % count
-
-
-func _show_in_file_manager(folder: String) -> void:
-	OS.shell_show_in_file_manager(folder, true)

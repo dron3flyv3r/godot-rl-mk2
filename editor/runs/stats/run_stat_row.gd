@@ -1,13 +1,14 @@
 @tool
 extends HFlowContainer
-## The row of stat tiles above a live run's charts: one StatTile per RLRunStat found, in order, each exactly
+## The row of stat tiles above the charts of a run that trains here: one StatTile per RLRunStat found, in order, each exactly
 ## width_chars() characters of its value font wide (a value too long for it ends in an ellipsis, its tooltip whole), so
-## a growing number never moves the tiles beside it. Shown only for a live run; a tile only while its stat is relevant.
+## a growing number never moves the tiles beside it. Shown only while the game this editor follows trains the run; a
+## tile only while its stat is relevant.
 ## Tiles are made once and then only their text changes. Preloaded, no class_name.
 
 const RunStats := preload("res://addons/godot_rl/editor/runs/stats/run_stats.gd")
 const StatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 ## The width of a character the tiles are measured in.
 const SAMPLE_CHARACTER := "0"
@@ -32,15 +33,15 @@ func _init() -> void:
 		add_child(tile)
 
 
-## Shows what `live` reports, or hides the row when the run is not live (null).
-func show_live(live: LiveRun) -> void:
-	visible = live != null
-	if live == null:
+## Shows what the game that trains `entry` here reports, or hides the row when none does (or `entry` is null).
+func show_entry(entry: RunEntry) -> void:
+	visible = entry != null and entry.is_trained_here()
+	if not visible:
 		return
 	for i in stats.size():
-		tiles[i].visible = stats[i].is_relevant(live)
+		tiles[i].visible = stats[i].is_relevant(entry)
 		if tiles[i].visible:
-			var text := stats[i].value_text(live)
+			var text := stats[i].value_text(entry)
 			tiles[i].set_value(text)
 			tiles[i].value_label().tooltip_text = text
 

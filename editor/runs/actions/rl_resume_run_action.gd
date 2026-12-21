@@ -34,13 +34,9 @@ func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
 
 
 ## Why the run cannot be resumed now; empty when it can.
-func refusal(context: RLEditorContext, entry: RunEntry) -> String:
-	return refusal_of(context, entry.run, entry.is_live())
-
-
-## Why `run` cannot be resumed now (`training`: it still trains); empty when it can.
-static func refusal_of(context: RLEditorContext, run: RunFolder, training: bool) -> String:
-	if training:
+static func refusal(context: RLEditorContext, entry: RunEntry) -> String:
+	var run := entry.run
+	if entry.is_live():
 		return "The run is still training."
 	if context.hub.is_busy():
 		return "A game is already running; stop it first."
@@ -51,5 +47,5 @@ static func refusal_of(context: RLEditorContext, run: RunFolder, training: bool)
 	return ""
 
 
-func activate(context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+func activate(context: RLEditorContext, entry: RunEntry) -> void:
 	EditorLaunches.resume(context, entry.run.scene, entry.run.run_path())

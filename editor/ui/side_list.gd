@@ -5,13 +5,13 @@ extends VBoxContainer
 ## clicking its colour square toggles it. A button collapses the list to a rail one square wide, where a row shows only
 ## its square (its text becomes the tooltip; a row without a colour shows a dim outlined square there, which selects
 ## the row) and groups are thin separators; the filter and the selection are kept for
-## when it opens again. The owner keeps whether it is collapsed (collapsed_changed) and gives it back with
-## set_collapsed(). The rows are made in set_groups() and only their text and state change in refresh_rows().
+## when it opens again. remember_collapsed() keeps whether it is collapsed for this user of the project (or the owner
+## keeps it: collapsed_changed, set_collapsed()). The rows are made in set_groups() and only their text and state change in refresh_rows().
 ## Preloaded, no class_name.
 
 const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
 const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
-const RunRow := preload("res://addons/godot_rl/editor/ui/run_row.gd")
+const SideListButton := preload("res://addons/godot_rl/editor/ui/side_list_button.gd")
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -46,7 +46,7 @@ var expand_tooltip := "Open the list"
 var groups: Array[SideListGroup] = []
 ## Every row, in list order, and the control showing each.
 var rows: Array[SideListRow] = []
-var controls: Array[RunRow] = []
+var controls: Array[SideListButton] = []
 var headers: Array[SectionHeader] = []
 
 var _collapsed := false
@@ -133,13 +133,20 @@ func row_of_item(item: Variant) -> SideListRow:
 	return null
 
 
-func control_of(row: SideListRow) -> RunRow:
+func control_of(row: SideListRow) -> SideListButton:
 	var index := rows.find(row)
 	return controls[index] if index >= 0 else null
 
 
 func is_collapsed() -> bool:
 	return _collapsed
+
+
+## Collapses the list as this user of the project left it (the project state `key` of `editor`) and keeps it there from
+## now on.
+func remember_collapsed(editor: RLEditorPort, key: RLUiStateKey) -> void:
+	set_collapsed(editor.project_state(key))
+	collapsed_changed.connect(func(collapsed: bool) -> void: editor.set_project_state(key, collapsed))
 
 
 ## Opens the list (false) or collapses it to the rail (true); the collapse button does this and says so.
@@ -164,13 +171,16 @@ func _add_group(group: SideListGroup) -> void:
 
 
 func _add_row(row: SideListRow) -> void:
-	var control := RunRow.new()
+	var control := SideListButton.new()
 	control.button_group = _button_group
 	control.toggled.connect(func(on: bool) -> void:
 		if on:
 			_selected = row
 			row_selected.emit(row))
 	control.shown_changed.connect(func(on: bool) -> void:
+		if not row.swatch_toggles:
+			control.set_shown(row.toggled)
+			return
 		row.toggled = on
 		row_toggled.emit(row))
 	_column.add_child(control)
@@ -182,10 +192,10 @@ func _add_row(row: SideListRow) -> void:
 func _show_row(index: int) -> void:
 	var row := rows[index]
 	var control := controls[index]
-	control.set_run(row.text, row.swatch if row.has_swatch else RLTheme.dim_text(self), row.detail)
+	control.set_row(row.text, row.swatch if row.has_swatch else RLTheme.dim_text(self), row.detail)
 	control.set_shown(row.toggled and row.has_swatch)
 	control.swatch.visible = row.has_swatch or _collapsed
-	control.swatch.mouse_filter = Control.MOUSE_FILTER_STOP if row.has_swatch else Control.MOUSE_FILTER_IGNORE
+	control.swatch.mouse_filter = Control.MOUSE_FILTER_STOP if row.has_swatch and row.swatch_toggles else Control.MOUSE_FILTER_IGNORE
 	control.name_label.visible = not _collapsed
 	control.detail_label.visible = not _collapsed and not row.detail.is_empty()
 	control.tooltip_text = _rail_tooltip(row) if _collapsed else _open_tooltip(row)

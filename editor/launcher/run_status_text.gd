@@ -14,6 +14,7 @@ const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labe
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
+const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 
 const SEPARATOR := " · "
 ## A problem longer than this is cut in the chip (the tooltip keeps it all).
@@ -62,9 +63,8 @@ static func figures(launcher: LauncherStatus) -> String:
 		parts.append("eval %s" % ChartMath.value_label(float(progress.evaluation_reward)))
 	if progress.steps_per_second != null and not launcher.paused:
 		parts.append("%s sps" % ChartMath.steps_label(float(progress.steps_per_second)))
-	var done: Variant = progress.fraction_done()
-	if done != null:
-		parts.append("%d %%" % roundi(float(done) * 100.0))
+	if progress.fraction_done() != null:
+		parts.append(LiveText.percent(progress))
 	if not WorkerWords.chip(workers).is_empty():
 		parts.append(WorkerWords.chip(workers))
 	return SEPARATOR.join(parts)

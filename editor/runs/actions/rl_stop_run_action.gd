@@ -31,5 +31,5 @@ func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
 			else "The run trains outside this editor: stop it where it runs."
 
 
-func activate(context: RLEditorContext, _entry: RunEntry, _anchor: Node) -> void:
+func activate(context: RLEditorContext, _entry: RunEntry) -> void:
 	context.hub.stop()

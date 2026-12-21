@@ -7,7 +7,6 @@ extends RLRunGridCard
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
-const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 
 enum Row { STEPS, DURATION, EPISODES, FINAL_REWARD, BEST_REWARD, LESSON, ENDED }
 
@@ -34,13 +33,9 @@ func order() -> int:
 	return 10
 
 
-func follows_live_run() -> bool:
-	return true
-
-
-func fill(entry: RunEntry) -> void:
-	var progress: RLRunProgress = EntryReading.section(entry, RLRunProgress)
-	var training := EntryReading.is_training(entry)
+func show(entry: RunEntry) -> void:
+	var progress: RLRunProgress = entry.section(RLRunProgress)
+	var training := entry.is_live()
 	_show_row(Row.STEPS, RunText.count(progress.steps) if progress.budget == null
 			else "%s of %s" % [RunText.count(progress.steps), RunText.count(int(progress.budget))])
 	_show_row(Row.DURATION, RunText.duration(progress.elapsed_seconds))
@@ -48,7 +43,7 @@ func fill(entry: RunEntry) -> void:
 	_show_row(Row.FINAL_REWARD, reward_text(progress.reward) + (SO_FAR if training and progress.reward != null else ""))
 	_show_row(Row.BEST_REWARD, _best_text(entry, progress))
 	_show_row(Row.LESSON, _lesson_text(progress, training))
-	_show_row(Row.ENDED, "" if training else _ended_text(entry.run))
+	_show_row(Row.ENDED, "" if training else _ended_text(entry))
 	grid.arrange(ORDER, CAPTIONS)
 
 
@@ -78,6 +73,7 @@ static func _lesson_text(progress: RLRunProgress, training: bool) -> String:
 	return "%d of %d%s" % [int(progress.lesson) + 1, progress.lessons, " (final)" if last and not training else ""]
 
 
-static func _ended_text(run: RunFolder) -> String:
-	var word := FinishWords.of_run(run)
-	return word + SEPARATOR + run.finished_detail if not run.finished_detail.is_empty() else word
+static func _ended_text(entry: RunEntry) -> String:
+	var word := entry.state_word()
+	var detail := entry.run.finished_detail
+	return word + SEPARATOR + detail if not detail.is_empty() else word

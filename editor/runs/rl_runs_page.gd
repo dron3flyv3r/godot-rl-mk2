@@ -6,13 +6,17 @@ extends RLScreenPage
 ## charts; the list collapses to a rail of squares, and stays so for this user), and the chosen run beside it (its header
 ## and actions over its tabs). A run that trains is a run with live data: its game's reports (the run set follows the
 ## hub) and, while the page is shown, a timer that reads what it wrote since move its numbers, and a finished run looks
-## the same as a live one. The run of a training launch from the editor is chosen and the page comes forward as soon as
-## the run has a folder. With no run at all the page offers the launcher's default entry (Train) instead.
+## the same as a live one. While the page is not on screen nothing is drawn; it catches up when it comes back. The run
+## of a training launch from the editor is chosen and the page comes forward as soon as the run has a folder;
+## context.show_run() chooses a run, at a tab and a target of that tab. An action that changed files on disk
+## (context.files_changed) has the runs read again. With no run at all the page offers the launcher's default entry
+## (Train) instead.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
 const RunView := preload("res://addons/godot_rl/editor/runs/run_view.gd")
 const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const RefreshToolbar := preload("res://addons/godot_rl/editor/ui/refresh_toolbar.gd")
 const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 const RunsEmptyState := preload("res://addons/godot_rl/editor/runs/runs_empty_state.gd")
 const LauncherEntries := preload("res://addons/godot_rl/editor/shell/launcher_entries.gd")
@@ -22,8 +26,6 @@ const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_st
 const POLL_SECONDS := 1.0
 ## Every this many polls the runs folder is scanned again, for a run another process started.
 const POLLS_PER_SCAN := 10
-const REFRESH_ICON := &"Reload"
-const REFRESH_TEXT := "Refresh"
 const REFRESH_TOOLTIP := "Read the runs folder again"
 
 ## Whether this user collapsed the run list to its rail.
@@ -59,13 +61,11 @@ func icon_name() -> StringName:
 func build(context: RLEditorContext) -> Control:
 	_context = context
 	side_list = SideList.new()
-	side_list.set_collapsed(context.editor.project_state(list_collapsed))
-	side_list.collapsed_changed.connect(func(collapsed: bool) -> void:
-		context.editor.set_project_state(list_collapsed, collapsed))
+	side_list.remember_collapsed(context.editor, list_collapsed)
 	list = RunList.new(run_set, side_list)
 	view = RunView.new(run_set, context)
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view.runs_changed.connect(refresh)
+	context.files_changed.connect(refresh)
 	empty = RunsEmptyState.new()
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.train_requested.connect(_train)
@@ -90,34 +90,35 @@ func build(context: RLEditorContext) -> Control:
 
 
 func build_toolbar(_context_: RLEditorContext) -> Control:
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_END
-	refresh_button = IconButton.new(REFRESH_ICON, REFRESH_TEXT, REFRESH_TOOLTIP)
-	refresh_button.pressed.connect(refresh)
-	bar.add_child(refresh_button)
+	var bar := RefreshToolbar.new(REFRESH_TOOLTIP, refresh)
+	refresh_button = bar.refresh_button
 	return bar
 
 
 func shown() -> void:
 	refresh()
-	poll_timer.start()
+	list.set_active(true)
 	view.set_active(true)
+	poll_timer.start()
 
 
 func hidden() -> void:
 	poll_timer.stop()
+	list.set_active(false)
 	view.set_active(false)
 
 
 ## Chooses the run whose behavior folder is `run_path` and makes this page the screen's (the run list is read again
-## first, for a run that just started).
-func show_run(run_path: String) -> void:
+## first, for a run that just started), at its tab of script `tab` (null: the tab on screen), which brings `target`
+## forward (null: nothing).
+func show_run(run_path: String, tab: Script = null, target: Variant = null) -> void:
 	refresh()
 	var entry := run_set.entry_of(run_path)
 	if entry == null:
 		return
 	run_set.select(entry)
 	_context.show_page(get_script())
+	view.open(tab, target)
 
 
 ## Reads the runs folder again.
@@ -129,7 +130,7 @@ func refresh() -> void:
 func poll() -> void:
 	_polls += 1
 	if _polls % POLLS_PER_SCAN == 0:
-		refresh()
+		run_set.rescan()
 	run_set.poll()
 	view.poll()
 

@@ -4,7 +4,9 @@ extends RLScreenPage
 ## The Models page of the GodotRL screen. The side list lists the models in the project and the models the runs kept that
 ## are not in the project, with a filter; it collapses to a rail (and stays so for this user). The model view beside it
 ## shows the selected model: its header with the model's actions over its tabs (every RLModelTab, Details first). The
-## page scans the project when it is shown and reads one model's file when it is selected, never every frame.
+## page scans the project (context.project_root) when it is shown, and again when an action changed files on disk
+## (context.files_changed), and reads one model's file when it is selected, never every frame. context.show_model()
+## selects a model, at a tab and a target of that tab.
 
 const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
@@ -15,25 +17,21 @@ const ProjectDependencies := preload("res://addons/godot_rl/editor/common/projec
 const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
 const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
 const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
+const RefreshToolbar := preload("res://addons/godot_rl/editor/ui/refresh_toolbar.gd")
 const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-const DEFAULT_PROJECT_ROOT := "res://"
 const FILTER_PLACEHOLDER := "Filter models"
 const PROJECT_TITLE := "In the project"
 const RUNS_TITLE := "From runs"
 const RUNS_HINT := "not in the project"
-const FROM_RUNS_HINT := "Models from runs are copied into the project with Export… on the run."
+const FROM_RUNS_HINT := "Models from runs are copied into the project with Use Model… on the run."
 const COLLAPSE_TOOLTIP := "Collapse the model list"
 const EXPAND_TOOLTIP := "Open the model list"
-const REFRESH_ICON := &"Reload"
-const REFRESH_TEXT := "Refresh"
 const REFRESH_TOOLTIP := "Scan the project and the runs for models again"
 
 ## Whether this user collapsed the model list to its rail.
 static var list_collapsed := RLUiStateKey.new(&"models/list_collapsed", false)
-## The folder the page scans for models and what uses them.
-static var project_root := DEFAULT_PROJECT_ROOT
 
 var listing: ModelListing
 var details: ModelDetails
@@ -62,20 +60,16 @@ func icon_name() -> StringName:
 func build(context: RLEditorContext) -> Control:
 	_context = context
 	side_list = SideList.new()
-	side_list.set_collapsed(context.editor.project_state(list_collapsed))
-	side_list.collapsed_changed.connect(func(collapsed: bool) -> void:
-		context.editor.set_project_state(list_collapsed, collapsed))
+	side_list.remember_collapsed(context.editor, list_collapsed)
 	side_list.filter.placeholder_text = FILTER_PLACEHOLDER
 	side_list.collapse_tooltip = COLLAPSE_TOOLTIP
 	side_list.expand_tooltip = EXPAND_TOOLTIP
 	side_list.row_selected.connect(func(row: SideListRow) -> void: select(row.item))
-	side_list.row_toggled.connect(func(row: SideListRow) -> void:
-		row.toggled = true
-		side_list.refresh_rows())
 	side_list.theme_applied.connect(_update_rows)
-	view = ModelView.new(context, project_root)
+	view = ModelView.new(context)
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view.models_changed.connect(refresh)
+	context.files_changed.connect(_on_files_changed)
+	context.model_requested.connect(show_model)
 	context.hub.launch_changed.connect(_on_launch_changed)
 	var area := HBoxContainer.new()
 	area.add_child(side_list)
@@ -85,11 +79,8 @@ func build(context: RLEditorContext) -> Control:
 
 
 func build_toolbar(_context_: RLEditorContext) -> Control:
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_END
-	refresh_button = IconButton.new(REFRESH_ICON, REFRESH_TEXT, REFRESH_TOOLTIP)
-	refresh_button.pressed.connect(refresh)
-	bar.add_child(refresh_button)
+	var bar := RefreshToolbar.new(REFRESH_TOOLTIP, refresh)
+	refresh_button = bar.refresh_button
 	return bar
 
 
@@ -109,8 +100,8 @@ func hidden() -> void:
 func refresh() -> void:
 	var runs: RunLibrary = _context.runs.copy()
 	runs.refresh()
-	_dependencies = ProjectDependencies.scan(project_root)
-	listing = ModelListing.read(project_root, runs, _dependencies)
+	_dependencies = ProjectDependencies.scan(_context.project_root)
+	listing = ModelListing.read(_context.project_root, runs, _dependencies)
 	var kept := selected.path if selected != null else ""
 	_rebuild_list()
 	var entry := listing.entry_at(kept)
@@ -127,7 +118,19 @@ func select(entry: ModelEntry) -> void:
 	if entry != null:
 		details = ModelDetails.read(entry, _dependencies, problems)
 	side_list.select_item(entry)
-	view.show_model(entry, details, _dependencies, problems)
+	view.show_model(entry, details, problems)
+
+
+## Selects the model file at `path` and makes this page the screen's (the models are read again first), at its tab of
+## script `tab` (null: the tab on screen), which brings `target` forward (null: nothing).
+func show_model(path: String, tab: Script = null, target: Variant = null) -> void:
+	refresh()
+	var entry := listing.entry_at(path)
+	if entry == null:
+		return
+	select(entry)
+	_context.show_page(get_script())
+	view.open(tab, target)
 
 
 ## The row of `entry`, or null.
@@ -159,13 +162,19 @@ func _fill(row: SideListRow, entry: ModelEntry) -> void:
 	row.tooltip = entry.tooltip
 	row.keywords = entry.title
 	if not entry.is_in_project():
-		row.with_swatch(RLTheme.run(side_list, entry.color_index))
+		row.with_swatch(RLTheme.run(side_list, entry.color_index), true, false)
 
 
 func _update_rows() -> void:
 	for row in side_list.rows:
 		_fill(row, row.item)
 	side_list.refresh_rows()
+
+
+## An action changed files on disk: the lists are read again while the page is on screen, else when it comes back.
+func _on_files_changed() -> void:
+	if _is_shown:
+		refresh()
 
 
 ## A run started or ended: the run models change, so the lists are read again while the page is on screen.

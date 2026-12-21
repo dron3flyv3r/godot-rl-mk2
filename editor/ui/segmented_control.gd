@@ -83,3 +83,14 @@ func index_of_id(id: int) -> int:
 		if id_at(i) == id:
 			return i
 	return -1
+func set_option_icon(index: int, icon: Texture2D) -> void:
+	(_row.get_child(index) as Button).icon = icon
+
+
+## Hides the option `index` (it leaves no gap) or shows it again.
+func set_option_hidden(index: int, hidden: bool) -> void:
+	(_row.get_child(index) as Button).visible = not hidden
+
+
+func is_option_hidden(index: int) -> bool:
+	return not (_row.get_child(index) as Button).visible

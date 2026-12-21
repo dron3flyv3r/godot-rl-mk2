@@ -11,16 +11,16 @@ func label() -> String:
 	return "Evaluation reward"
 
 
-func value_text(live: LiveRun) -> String:
-	return LiveText.reward(live.progress().evaluation_reward)
+func value_text(entry: RunEntry) -> String:
+	return LiveText.reward(entry.progress().evaluation_reward)
 
 
 func width_chars() -> int:
 	return 16
 
 
-func is_relevant(live: LiveRun) -> bool:
-	return live.progress().evaluation_reward != null
+func is_relevant(entry: RunEntry) -> bool:
+	return entry.progress().evaluation_reward != null
 
 
 func order() -> int:

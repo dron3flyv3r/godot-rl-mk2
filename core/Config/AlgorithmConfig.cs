@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using GodotRL.Algorithms;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
-using GodotRL.NN.Graphs;
+using GodotRL.NN.Networks;
 using GodotRL.Policies;
+using GodotRL.Tensors;
 using GodotRL.Training;
 
 namespace GodotRL.Config;
@@ -36,10 +37,11 @@ public abstract record AlgorithmConfig : ITrainerFactory
     [CodeOnly] public List<LossTerm> LossTerms { get; init; } = [];
 
     /// <summary>
-    /// The network when neither the behavior nor <see cref="Policy"/> names one. A template converts implicitly;
-    /// an algorithm with its own default graph (twin critics) returns any <see cref="PolicySource"/>.
+    /// The network when neither the behavior nor <see cref="Policy"/> names one: two layers of 64 with tanh, the actor
+    /// and the critic on bodies of their own. A <see cref="NN.Networks.Network"/> converts implicitly; an algorithm
+    /// with its own default (twin critics) returns any <see cref="PolicySource"/>.
     /// </summary>
-    [CodeOnly] public virtual PolicySource DefaultNetwork => NetworkTemplate.Mlp(64, 64);
+    [CodeOnly] public virtual PolicySource DefaultNetwork => new MlpNetwork([64, 64], Ops.Tanh);
 
     /// <summary>The declared checks, then <see cref="CheckRules"/>. Not virtual: a subclass cannot skip the base.</summary>
     public void Check(DiagnosticList diagnostics)

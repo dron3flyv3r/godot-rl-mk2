@@ -9,6 +9,11 @@ namespace GodotRL.NN.Networks;
 public interface IStreamBody
 {
     Sharing Sharing { get; }
+    /// <summary>
+    /// The script defines <c>heads()</c>, so it is traced once, as the stream <c>shared</c> with every head's extra
+    /// inputs. A body that answers heads without saying so here is traced again that way.
+    /// </summary>
+    bool DefinesHeads => false;
     /// <summary>Records one stream: builds the script, runs <c>forward()</c> (or <c>heads()</c>) on the request's inputs.</summary>
     StreamTrace TraceStream(StreamRequest request);
 }

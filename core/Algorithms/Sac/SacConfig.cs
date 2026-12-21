@@ -1,6 +1,7 @@
 using GodotRL.Config;
 using GodotRL.Diagnostics;
 using GodotRL.NN.Graphs;
+using GodotRL.NN.Networks;
 using GodotRL.Optim;
 using GodotRL.Policies;
 using GodotRL.Tensors;
@@ -39,8 +40,8 @@ public sealed record SacConfig : AlgorithmConfig
 
     static AdamConfig DefaultOptimizer => new() { LearningRate = 3e-4, MaxGradNorm = null, Epsilon = 1e-8f };
 
-    /// <summary>Two layers of 256 with ReLU (SB3's); the actor and each Q critic on a torso of their own.</summary>
-    public override PolicySource DefaultNetwork => NetworkTemplate.Mlp([256, 256], Ops.Relu, Sharing.PerHead);
+    /// <summary>Two layers of 256 with ReLU (SB3's); the actor and each Q critic on a torso of their own, a critic's action joined before it.</summary>
+    public override PolicySource DefaultNetwork => new MlpNetwork([256, 256], Ops.Relu) { Sharing = Sharing.PerHead };
 
     public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
 

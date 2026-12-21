@@ -5,6 +5,7 @@ using GodotRL.Actions;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.NN.Layers;
+using GodotRL.NN.Networks;
 using GodotRL.Observations;
 using GodotRL.Tensors;
 
@@ -50,22 +51,11 @@ public sealed record NetworkTemplate(
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(diagnostics);
         var compiler = new Compiler(this, inputs, actions);
-        foreach (var head in heads) compiler.Add(head, StreamOf(head));
+        foreach (var head in heads) compiler.Add(head, Streams.Of(head, Sharing));
         var graph = compiler.Graph();
         graph.Analyze(heads, diagnostics);
         return graph;
     }
-
-    /// <summary>The stream a head is computed in; a head with extra inputs always gets one of its own.</summary>
-    string StreamOf(Head head) =>
-        head.ExtraInputs.Count > 0 ? NodeName(head)
-        : Sharing == Sharing.Shared ? "shared"
-        : head.Branch != BranchGroup.Critic ? "actor"
-        : Sharing == Sharing.Separate ? "critic"
-        : NodeName(head);
-
-    /// <summary>A head's node id: its name with '.' and '/' as '_' (node ids are weight path parts).</summary>
-    internal static string NodeName(Head head) => head.Name.Replace('.', '_').Replace('/', '_');
 
     /// <summary>The template a graph was compiled from, read from its tags only; null when it is not one.</summary>
     public static NetworkTemplate? FromGraph(NetworkGraph graph)
@@ -116,38 +106,15 @@ public sealed record NetworkTemplate(
                 end = BuildStream(stream, head);
                 _streamEnds[stream] = end;
             }
-            string id = NodeName(head);
             var tag = new NodeTag(NodeRole.Head, head.Branch, stream);
-            if (head.Size is { } size) _nodes.Add(Node(id, new LinearSettings(size), [end], tag));
-            else AddActionHead(id, end, tag);
-            _outputs.Add(new GraphOutput(head, id));
-        }
-
-        void AddActionHead(string id, string end, NodeTag tag)
-        {
-            var parts = new List<string>();
-            foreach (var slot in actions.Slots)
-            {
-                var branch = actions.Spec.Branches[slot.Index];
-                var source = slot.Head.ParameterSource(branch);
-                string part = id + "_" + (branch.Name ?? "b" + slot.Index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                if (source.Computed > 0)
-                {
-                    _nodes.Add(Node(part, new LinearSettings(source.Computed), [end], tag));
-                    parts.Add(part);
-                }
-                if (source.Learned > 0)
-                {
-                    _nodes.Add(Node(part + "_learned", new ConstantSettings(source.Learned, Trainable: true), [], tag));
-                    parts.Add(part + "_learned");
-                }
-            }
-            _nodes.Add(Node(id, new ConcatSettings(), parts, tag));
+            var nodes = PluginHeads.For(head, end, actions);
+            foreach (var node in nodes) _nodes.Add(Node(node.Id, node.Settings, node.Inputs, tag));
+            _outputs.Add(new GraphOutput(head, nodes[^1].Id));
         }
 
         string BuildStream(string stream, Head head)
         {
-            var group = stream == "shared" ? BranchGroup.Shared : head.Branch;
+            var group = Streams.BranchOf(stream, head);
             var joined = new List<string>();
             foreach (var key in observations.Inputs) joined.Add(Encode(stream, key, group));
             foreach (var extra in head.ExtraInputs) joined.Add(ExtraInput(extra));
@@ -188,10 +155,6 @@ public sealed record NetworkTemplate(
         }
 
         static GraphNode Node(string id, LayerSettings settings, IReadOnlyList<string> inputs, NodeTag tag) =>
-            new(id, LayerFor(settings), settings, inputs, tag);
-
-        static LayerType LayerFor(LayerSettings settings) =>
-            Discovery.Catalog<LayerType>.All.FirstOrDefault(l => l.SettingsType == settings.GetType())
-            ?? throw DiagnosticException.Of(BadTemplate, settings.GetType().Name, $"No layer type takes {settings.GetType().Name}.");
+            new(id, LayerType.Of(settings), settings, inputs, tag);
     }
 }

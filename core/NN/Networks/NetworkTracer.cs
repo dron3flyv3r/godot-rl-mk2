@@ -1,5 +1,4 @@
 using System;
-using GodotRL.NN.Tracing;
 using GodotRL.Policies;
 
 namespace GodotRL.NN.Networks;
@@ -19,6 +18,6 @@ public static class NetworkTracer
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(context);
-        throw TraceRecorder.NotBuilt();
+        return StreamAssembly.Assemble(body, context);
     }
 }

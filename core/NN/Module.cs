@@ -289,7 +289,7 @@ public abstract class Module : IStateful
     }
 
     /// <summary>The field's name, or its property's for an auto-property, or its parameter's for a captured primary constructor parameter.</summary>
-    static string MemberName(FieldInfo field)
+    internal static string MemberName(FieldInfo field)
     {
         string name = field.Name;
         if (name.StartsWith('<'))

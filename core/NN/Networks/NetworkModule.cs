@@ -11,5 +11,7 @@ public abstract class NetworkModule
     public string Path { get; internal set; } = "";
 
     /// <summary>Makes the children. Called by the tracer once the module's settings are final (after Godot sets exports).</summary>
-    protected internal virtual void Build() { }
+    protected virtual void Build() { }
+
+    internal void BuildForTrace() => Build();
 }

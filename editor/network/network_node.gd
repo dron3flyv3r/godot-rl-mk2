@@ -47,6 +47,8 @@ var source_file := ""
 var source_line := 0
 ## Parameter name -> how many values it holds, where the model file says ({"weight": 896, "bias": 64}).
 var weights := {}
+## Parameter name -> its shape, in the layer's order, where the core's analysis found it ({"weight": [7212, 128]}).
+var weight_shapes := {}
 ## The output shape of one row; empty while unknown.
 var shape := PackedInt32Array()
 ## Trained values in the node; -1 while unknown.

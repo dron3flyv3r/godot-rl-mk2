@@ -8,13 +8,18 @@ const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
 const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
 
-const SCRIPT := "Script"
-const SHARING := "Sharing"
-const WEIGHTS := "Weights"
-const MEMORY := "Memory"
-const OBSERVATIONS := "Observations"
-const RENAMES := "Renames"
-const HASH := "Hash"
+enum Row { SCRIPT, SHARING, WEIGHTS, MEMORY, OBSERVATIONS, RENAMES, HASH }
+
+const CAPTIONS := {
+	Row.SCRIPT: "Script",
+	Row.SHARING: "Sharing",
+	Row.WEIGHTS: "Weights",
+	Row.MEMORY: "Memory",
+	Row.OBSERVATIONS: "Observations",
+	Row.RENAMES: "Renames",
+	Row.HASH: "Hash",
+}
+const ORDER: Array[Row] = [Row.SCRIPT, Row.SHARING, Row.WEIGHTS, Row.MEMORY, Row.OBSERVATIONS, Row.RENAMES, Row.HASH]
 ## The hash shows its first characters, in groups of HASH_GROUP.
 const HASH_SHOWN := 12
 const HASH_GROUP := 8
@@ -42,21 +47,22 @@ func build_body(_context: RLEditorContext) -> Control:
 
 func show(selection: NetworkSelection) -> void:
 	var document := selection.document
-	grid.set_value(SCRIPT, document.title if not document.title.is_empty() else DEFAULT_SCRIPT, document.script_path)
-	grid.set_value(SHARING, NetworkWords.sharing(document.sharing()))
-	grid.set_value(WEIGHTS, _weights_text(document))
-	grid.set_value(MEMORY, NetworkWords.memory(document))
-	grid.set_value(OBSERVATIONS, NetworkWords.observations(document))
-	if document.renames.is_empty():
-		grid.remove_row(RENAMES)
+	_show_row(Row.SCRIPT, document.title if not document.title.is_empty() else DEFAULT_SCRIPT, document.script_path)
+	_show_row(Row.SHARING, NetworkWords.sharing(document.sharing()))
+	_show_row(Row.WEIGHTS, _weights_text(document))
+	_show_row(Row.MEMORY, NetworkWords.memory(document))
+	_show_row(Row.OBSERVATIONS, NetworkWords.observations(document))
+	_show_row(Row.RENAMES, ", ".join(PackedStringArray(document.renames.map(func(r: RefCounted) -> String: return "%s → %s" % [r.from, r.to]))))
+	_show_row(Row.HASH, _hash_text(document.network_hash) if not document.network_hash.is_empty() else "", document.network_hash)
+	grid.arrange(ORDER, CAPTIONS)
+
+
+## Shows `value` in `row`; an empty value removes the row.
+func _show_row(row: Row, value: String, tooltip := "") -> void:
+	if value.is_empty():
+		grid.remove_row(CAPTIONS[row])
 	else:
-		grid.set_value(RENAMES, ", ".join(PackedStringArray(document.renames.map(func(r: RefCounted) -> String: return "%s → %s" % [r.from, r.to]))))
-	if document.network_hash.is_empty():
-		grid.remove_row(HASH)
-	else:
-		grid.set_value(HASH, _hash_text(document.network_hash), document.network_hash)
-	grid.arrange([SCRIPT, SHARING, WEIGHTS, MEMORY, OBSERVATIONS, RENAMES, HASH],
-			{SCRIPT: SCRIPT, SHARING: SHARING, WEIGHTS: WEIGHTS, MEMORY: MEMORY, OBSERVATIONS: OBSERVATIONS, RENAMES: RENAMES, HASH: HASH})
+		grid.set_value(CAPTIONS[row], value, tooltip)
 
 
 static func _weights_text(document: NetworkDocument) -> String:

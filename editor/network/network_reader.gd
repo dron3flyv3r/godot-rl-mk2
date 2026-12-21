@@ -240,6 +240,9 @@ static func _analyze(document: NetworkDocument, graph: Dictionary) -> void:
 		node.summary = String(facts.get(NetworkInspection.Keys.SUMMARY, ""))
 		node.shape = _shape(facts.get(NetworkInspection.Keys.SHAPE, []))
 		node.state_size = int(facts.get(NetworkInspection.Keys.STATE, 0))
+		var shapes: Dictionary = facts.get(NetworkInspection.Keys.WEIGHTS, {})
+		for parameter: String in shapes:
+			node.weight_shapes[parameter] = _shape(shapes[parameter])
 		if node.parameters < 0:
 			node.parameters = int(facts.get(NetworkInspection.Keys.PARAMETERS, 0))
 	document.network_hash = String(answer.get(NetworkInspection.Keys.HASH, ""))

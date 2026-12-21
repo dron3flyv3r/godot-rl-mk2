@@ -18,6 +18,7 @@ class Keys:
 	const SUMMARY := "summary"
 	const SHAPE := "shape"
 	const PARAMETERS := "parameters"
+	const WEIGHTS := "weights"
 	const STATE := "state"
 	const HASH := "hash"
 	const PROBLEMS := "problems"
@@ -41,8 +42,8 @@ static func instance() -> Object:
 	return _inspection
 
 
-## {nodes: {id: {layer, summary, shape, parameters, state}}, hash, problems} for the canonical graph `graph`; empty
-## without .NET.
+## {nodes: {id: {layer, summary, shape, parameters, weights, state}}, hash, problems} for the canonical graph `graph`
+## (weights: each trainable parameter's shape by its name); empty without .NET.
 static func analyze(graph: Dictionary) -> Dictionary:
 	var inspection := instance()
 	if inspection == null:

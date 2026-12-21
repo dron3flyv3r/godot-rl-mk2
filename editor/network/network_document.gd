@@ -19,6 +19,8 @@ enum Sharing {
 }
 
 const SHARED_STREAM := "shared"
+## The head the actions come from.
+const POLICY_HEAD := "policy"
 
 ## The network script's name ("ShooterNetwork"); empty when unknown.
 var title := ""
@@ -104,11 +106,14 @@ func weights_in(stream: String) -> int:
 	return total
 
 
-## Values of state kept per agent between decisions: the memory of every stream.
+## Values of state an agent keeps between decisions: the memory of the stream that gives the policy (a critic's memory
+## of its own is kept only while it trains); of every stream when no node gives a policy.
 func state_size() -> int:
+	var policy := node(outputs.get(POLICY_HEAD, ""))
 	var total := 0
 	for n in nodes:
-		total += n.state_size
+		if policy == null or policy.stream.is_empty() or n.stream == policy.stream:
+			total += n.state_size
 	return total
 
 

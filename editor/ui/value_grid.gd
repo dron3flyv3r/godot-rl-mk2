@@ -87,14 +87,16 @@ func row_count() -> int:
 ## Puts the rows of `order` first, in that order; a row without a value is skipped and other rows follow. `order` holds
 ## the caller's own typed row keys (an enum) and `caption_of` maps each key to the caption its row was given.
 func arrange(order: Array, caption_of: Dictionary) -> void:
-	var index := 0
-	for key: Variant in order:
-		var row: Array = _rows.get(caption_of.get(key, ""), [])
-		if row.is_empty():
-			continue
-		move_child(row[0], index)
-		move_child(row[1], index + 1)
-		index += 2
+	_put_first(PackedStringArray(order.map(func(key: Variant) -> String: return caption_of.get(key, ""))))
+
+
+## Shows only the rows of `captions`, in that order: the others are removed. For rows that come from data (a layer's
+## settings), where arrange() takes the caller's typed keys.
+func keep_only(captions: PackedStringArray) -> void:
+	for caption in self.captions():
+		if not captions.has(caption):
+			remove_row(caption)
+	_put_first(captions)
 
 
 func remove_row(caption: String) -> void:
@@ -108,6 +110,18 @@ func remove_row(caption: String) -> void:
 func clear_rows() -> void:
 	for caption in _rows.keys():
 		remove_row(caption)
+
+
+## Puts the rows of `captions` first, in that order; a caption without a row is skipped.
+func _put_first(captions: PackedStringArray) -> void:
+	var index := 0
+	for caption in captions:
+		var row: Array = _rows.get(caption, [])
+		if row.is_empty():
+			continue
+		move_child(row[0], index)
+		move_child(row[1], index + 1)
+		index += 2
 
 
 static func _tooltip_of(value: String, tooltip: String) -> String:

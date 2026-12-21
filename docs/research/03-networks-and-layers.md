@@ -35,8 +35,8 @@ code generation gives it a class in both languages, and the GDScript runtime fin
 | `PreluKernel.cs` | The C# kernel that plays a model. | `LayerNormKernel` |
 | `prelu_kernel.gd` | The GDScript kernel for web and non-.NET builds. | `norm_kernels.gd` |
 
-The code is in the GodotRL repository: the networks in `tests/godot/guide/research/networks/` and the layer in
-`tests/godot/guide/research/layers/`. Tests trace the networks, train with the layer and compare both runtimes.
+The code comes from examples that GodotRL's own tests run: they trace the networks, train with the layer and compare
+both runtimes.
 
 ## Before you start
 
@@ -563,7 +563,7 @@ lists every kit and its tolerances.
 
 ### 16. Train with it and export the model
 
-**Generate code** (`tools/codegen.sh`) gives every layer a class for network code, from its settings record: `Prelu` in
+**Generate code** gives every layer a class for network code, from its settings record: `Prelu` in
 C# and `RLPrelu` in GDScript, both in `godot_rl_generated/networks/`. The short name is the one network code uses, so
 the module that computes a layer ends in `Layer` (`PreluLayer`, and the built-in `LinearLayer`, `Conv2DLayer`, …): a
 file can use both namespaces without a clash. Use it in a network:

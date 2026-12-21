@@ -435,8 +435,7 @@ the Academy. That is the next chapter.
   `research.plateau`, next to the status.
 - The Academy run finishes the same way, and `run_folder` points at a folder with the same files.
 
-Every snippet here is run by `tests/GodotRL.Core.Tests/Research/TrainingLoop/TrainingLoopGuideTests.cs` (the C# parts) and
-`tests/godot/guide/research/training_loop/test_training_loop.gd` (the Academy part).
+GodotRL's own tests run every snippet here, the C# parts and the Academy part.
 
 ## Next
 

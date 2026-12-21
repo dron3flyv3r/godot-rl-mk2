@@ -1,6 +1,7 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
 
-# Repository-only files stay out of the release zip (tools/package.sh in the main repo runs git archive).
-/.gitignore export-ignore
-/.gitattributes export-ignore
+# Only the addon is in a downloaded zip (GitHub's, or the release zip of git archive).
+/** export-ignore
+/addons !export-ignore
+/addons/** !export-ignore

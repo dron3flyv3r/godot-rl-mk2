@@ -24,7 +24,7 @@ To add an algorithm, add these files. Nothing else changes: no list, no registry
 | `PenaltySurrogate.cs`, `KlPenalty.cs` | The loss terms it sums. | `A2cPolicyLoss`, `PpoPolicyLoss` |
 | `RLPenaltyPpoConfig.cs` | The Inspector resource. A tool generates it. | `RLPpoConfig` |
 
-The code is in `tests/godot/guide/research/algorithms/` in the GodotRL repository, with a test that runs it.
+The code of these files comes from an example that GodotRL's own tests build and train.
 
 ## Before you start
 

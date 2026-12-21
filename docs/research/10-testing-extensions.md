@@ -33,14 +33,11 @@ The kits themselves need no Godot: the plugin's own core tests run them in plain
 only the marked assemblies, so an op in an unmarked test assembly still passes the op kit, but `LayerType.Of` and
 loading a model do not find what that assembly declares.
 
-The test files here use the small runner of the GodotRL repository (`tests/godot/run_tests.gd`). It runs every `test_*`
-method of every `test_*.gd` file under `res://tests/godot/` and its subfolders. A test file anywhere else is not found:
-the run reports `0 passed, 0 failed`. Each test file must extend the base script `res://tests/godot/gd_test.gd`. The
-base script gives the test `tree` (the running scene tree), `scene_root` (a node for the test's nodes, freed after the
-test), `failures` (the messages of the failed checks), `assert_eq(actual, expected)` and `assert_true(condition)`. The
-runner sets these members, so a test file that extends anything else breaks the run. The two scripts are not part of the
-plugin: to use them in your game, copy `run_tests.gd` and `gd_test.gd` into your project's `tests/godot/` folder. Any
-GDScript test framework works the same way.
+The GDScript tests here are written for GodotRL's own small test runner, which is not part of the plugin. Use the
+GDScript test framework you like, and change the `extends` line and the asserts to match it. The base script the examples
+extend, `res://tests/godot/gd_test.gd`, gives a test `tree` (the running scene tree), `scene_root` (a node for the
+test's nodes, freed after the test), `failures` (the messages of the failed checks), `assert_eq(actual, expected)` and
+`assert_true(condition)`. Each `test_*` method is one test.
 
 ## Steps
 
@@ -259,40 +256,25 @@ func test_the_generated_files_are_current() -> void:
 ```
 <!-- /snippet -->
 
-In the GodotRL repository itself, `tools/codegen.sh` regenerates the plugin's own files, and the suites fail when one
-is stale.
-
 ### 7. Look at editor views
 
 Editor views are tested headless: a view test builds the view with a test context and checks its labels, buttons and
 that it fits its space. See [Extending the editor](09-extending-the-editor.md).
 
-Every change to the editor's look also gets a visual check. In the GodotRL repository, `tests/visual/capture.sh` opens
-the real editor on a virtual display (with `xvfb-run`), on a copy of the project with private settings, and saves one
-PNG per screen. The shots are listed in `tests/visual/driver/shoots.gd`; add one for a new view. Look at every shot
-before you call the change done.
-
-```sh
-GODOT=/usr/bin/godot-mono-rc tests/visual/capture.sh /tmp/shots
-```
+A change to the editor's look also needs a visual check: open the view in the real editor, or save screenshots of it on
+a virtual display (`xvfb-run`), and look at every one before you call the change done.
 
 ## Run the tests
 
-Run the GDScript tests of one folder. The last argument keeps the tests whose `<folder>/<file>.<method>` under
-`tests/godot/` contains it (`guide/research/testing_extensions` keeps every test of that folder):
+Run the tests with your framework's command, headless and with a fixed frame rate, so a training run does not wait for
+real time:
 
 ```sh
-godot --headless --fixed-fps 60 --path . --script res://tests/godot/run_tests.gd -- guide/research/testing_extensions
+godot --headless --fixed-fps 60 --path . --script <your framework's runner>
 ```
 
-In the GodotRL repository, run every suite, the C# and the GDScript ones, with:
-
-```sh
-GODOT=/usr/bin/godot-mono-rc tests/run_all.sh
-```
-
-Training from scratch is slow, so tests that do it are named `slow_test_*` and run only with `--slow`. Keep a real-path
-test fast enough for the default run: a small environment, a short budget. The example trains for 8192 steps.
+Training from scratch is slow. Keep a real-path test fast enough to run every time: a small environment, a short budget.
+The example trains for 8192 steps.
 
 ## What you see
 

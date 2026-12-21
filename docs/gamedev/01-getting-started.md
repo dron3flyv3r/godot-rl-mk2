@@ -32,7 +32,12 @@ CoinChase (Node2D)                Training (RLAcademy)
 You need the .NET build of Godot 4.8. Training runs in C#. A trained model also plays in the standard build and on the
 web ([Shipping a model](11-shipping-a-model.md)).
 
-1. Copy the `addons/godot_rl` folder into your project's `addons` folder.
+1. Get the plugin, in one of these ways:
+   - **From the Godot Asset Store:** download the zip and unzip it into your project folder (the one with
+     `project.godot`). The files land in `addons/godot_rl`.
+   - **From GitHub:** download [the repository](https://github.com/dron3flyv3r/godot-rl-mk2) and copy its
+     `addons/godot_rl` folder into your project's `addons` folder.
+   - **As a git submodule:** see [Install as a git submodule](../../README.md#install-as-a-git-submodule).
 2. Turn the plugin on: **Project > Project Settings > Plugins**, tick **GodotRL**. A **GodotRL** tab appears at the top
    of the editor, and a **Train** menu at the top right.
 3. If your project has no `.csproj` file yet, make one: **Project > Tools > C# > Create C# solution**.

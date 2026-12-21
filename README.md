@@ -19,7 +19,12 @@ outside tools are needed.
 
 ## Install
 
-1. Copy the `addons/godot_rl` folder into your project's `addons` folder.
+1. Get the plugin, in one of these ways:
+   - **From the Godot Asset Store:** download the zip and unzip it into your project folder (the one with
+     `project.godot`). The files land in `addons/godot_rl`.
+   - **From GitHub:** download [the repository](https://github.com/dron3flyv3r/godot-rl-mk2) and copy its
+     `addons/godot_rl` folder into your project's `addons` folder.
+   - **As a git submodule:** see [below](#install-as-a-git-submodule).
 2. Turn the plugin on: **Project > Project Settings > Plugins**, tick **GodotRL**. A **GodotRL** tab appears at the top
    of the editor, and a **Train** menu at the top right.
 3. If your project has no `.csproj` file yet, make one: **Project > Tools > C# > Create C# solution**.
@@ -40,11 +45,42 @@ outside tools are needed.
 A game that only plays a trained model needs no .NET, also on the web.
 [Shipping a model](docs/gamedev/11-shipping-a-model.md#7-ship-to-any-platform-including-the-web) shows which parts to copy.
 
+### Install as a git submodule
+
+The plugin sits in the `addons/godot_rl` folder of its repository, so the repository cannot be the `addons/godot_rl`
+folder of your project itself. Put it beside your game and link the folder. On Linux or macOS, in your project folder:
+
+```sh
+git submodule add https://github.com/dron3flyv3r/godot-rl-mk2.git plugin/godot-rl-mk2
+touch plugin/.gdignore
+mkdir -p addons
+ln -s ../plugin/godot-rl-mk2/addons/godot_rl addons/godot_rl
+```
+
+`.gdignore` keeps Godot from importing the plugin a second time. Tell the C# build the same: add this line to the
+`<ItemGroup>` of step 4.
+
+<!-- snippet: install.csproj_submodule -->
+```xml
+<Compile Remove="plugin/**" />
+```
+<!-- /snippet -->
+
+Commit the link and `.gdignore` with the submodule. On Windows, git makes the link only with symbolic links turned on
+(Developer Mode and `git config core.symlinks true`); copying the folder is simpler there.
+
+To update, run `git submodule update --remote plugin/godot-rl-mk2`, build the C# project again, and commit.
+
 ## Learn
 
 - [Game developer guide](docs/gamedev/README.md): start here. From an empty scene to a trained agent in your game.
 - [Research guide](docs/research/README.md): extend GodotRL (algorithms, layers, value kinds, callbacks, modules, editor
   views) or drive training from C#.
+
+## Made with Claude
+
+[Claude](https://claude.com), Anthropic's AI model, was used to create this plugin: it helped write the code, the tests
+and the documentation, under the direction of the author.
 
 ## License
 

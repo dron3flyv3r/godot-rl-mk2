@@ -35,11 +35,9 @@ internal static class ScriptErrors
 
     static bool IsPlugin(StackFrame frame) =>
         frame.GetMethod()?.DeclaringType?.Assembly == typeof(ScriptErrors).Assembly
-        || frame.GetFileName() is { Length: > 0 } file && Normalized(file).StartsWith(PluginFolder, StringComparison.Ordinal);
+        || frame.GetFileName() is { Length: > 0 } file && SourcePaths.Linked(file).StartsWith(SourcePaths.Linked(PluginFolder), StringComparison.Ordinal);
 
     /// <summary>The plugin's folder as this file was compiled from (<c>…/addons/godot_rl/</c>).</summary>
     static string PluginFolderOf([CallerFilePath] string file = "") =>
-        Normalized(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", "..", ".."))).TrimEnd('/') + "/";
-
-    static string Normalized(string path) => path.Replace('\\', '/');
+        ProjectSources.AsFolder(Path.Combine(Path.GetDirectoryName(file)!, "..", "..", ".."));
 }

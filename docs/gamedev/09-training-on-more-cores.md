@@ -10,7 +10,7 @@ You train the coin chase from [Getting started](01-getting-started.md) on more c
 with one extra node, `GameLoad`, that does some work every physics tick. It stands in for a real game's physics and
 scripts: the plain coin chase is so light that one process trains it in seconds and more cores cannot help.
 
-For a game whose weight is real physics, see the `crate_push_3d` sample in the GodotRL repository: a pusher shoves a crate
+For a game whose weight is real physics, take GodotRL's own sample `crate_push_3d`: a pusher shoves a crate
 onto a pad between 40 loose props, and its training scene runs on **Auto** workers with an evaluation and a stop reward.
 
 ```text

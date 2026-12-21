@@ -219,16 +219,14 @@ func how_to_fix(_diagnostic: RLDiagnostic) -> String:
 
 ### 5. Test a view
 
-The test base classes build a view on a real editor context, with no editor running.
+A view can be built on a real editor context with no editor running, so its test is an ordinary headless test. GodotRL's
+own test helpers are not part of the plugin; these are the checks worth copying:
 
-- `tests/godot/editor/view_test.gd` opens the screen, the dock, the run bar or an Inspector for an object, and finds
-  what they show with `labels`, `buttons` and `find_all`. `assert_fits` fails when a control is clipped at the dock's
-  width.
-- `tests/godot/editor/runs/live_test.gd` adds `session(...)`, a status the way the Academy reports it (a dictionary of
-  sections), `report(...)`, `launched(name)` for a launch the hub follows, and, from `runs_test.gd`, `open_runs` and `card_of(page, Card)`, which finds
-  the card a page made. The test sends a status on a loopback channel, as a running game would, and reads the grid.
-- A test that logs an error fails, unless it declares the error with `expect_error(text)`. `after_each()` runs after
-  every test, also a failed one: undo what the test changed there, and call `super()`.
+- Build the view, then look for the labels and buttons it should show, and check that no control is clipped at the
+  dock's width.
+- For a card of a run, send a status on a loopback channel the way the Academy reports it (a dictionary of sections), as
+  a running game would, and read what the card shows.
+- Fail a test that logs an error it does not expect, and undo what a test changed even when it failed.
 
 The card test sends two statuses. One has no `research.plateau` section, so the card is hidden. The other holds
 the object a real training run wrote: the test trains the staircase scene of chapter 6 first, then reads its
@@ -247,8 +245,6 @@ The rule test runs the real launcher in check mode on two scenes: the line scene
 
 When you add a view file in the editor, the editor lists it the next time it scans the project. In a test or a script,
 run `godot --headless --import` once so the new `class_name` is known.
-
-The tests are in `tests/godot/guide/research/editor_views/test_editor_views.gd`.
 
 ## Next
 

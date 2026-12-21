@@ -19,7 +19,7 @@ ended. Then you:
 ## Before you start
 
 You need the coin chase from [Getting started](01-getting-started.md) and its training scene. The agent used here is the
-chapter 1 agent with the extra metric of step 3. The screenshots show the `reach_target` sample in the GodotRL repository, not
+chapter 1 agent with the extra metric of step 3. The screenshots show a sample game named `reach_target`, not
 the coin chase. The pages look the same for every game.
 
 ## Steps

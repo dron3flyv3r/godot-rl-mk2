@@ -12,25 +12,19 @@ public static class SourcePaths
 {
     public const string ProjectPrefix = "res://";
 
-    static string? _project;
+    static ProjectSources? _project;
 
     /// <summary>Files below <paramref name="folder"/> are named <c>res://</c> and their path from it.</summary>
-    public static void UseProject(string folder)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(folder);
-        _project = Normalized(Path.GetFullPath(folder)).TrimEnd('/') + "/";
-    }
+    public static void UseProject(string folder) => _project = new ProjectSources(folder);
 
     /// <summary>The name of the source file a <c>[CallerFilePath]</c> gave.</summary>
     public static string Of(string file)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (file.StartsWith(ProjectPrefix, StringComparison.Ordinal)) return file;
-        string normalized = Normalized(file);
-        return _project is { } project && normalized.StartsWith(project, StringComparison.Ordinal)
-            ? ProjectPrefix + normalized[project.Length..]
-            : Path.GetFileName(normalized);
+        return _project?.PathOf(file) is { } path ? ProjectPrefix + path : Path.GetFileName(ProjectSources.Normalized(file));
     }
 
-    static string Normalized(string path) => path.Replace('\\', '/');
+    /// <summary><paramref name="file"/> as the project reaches it: through the link of a linked addon.</summary>
+    internal static string Linked(string file) => _project?.Linked(file) ?? ProjectSources.Normalized(file);
 }

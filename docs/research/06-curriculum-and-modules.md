@@ -351,8 +351,7 @@ The run folder's `run.json` holds a `curriculum` section and your `research.plat
 lessons with the built-in Curriculum card, because the staircase is a curriculum like any other
 ([chapter 9](09-extending-the-editor.md) adds the plateau).
 
-The C# examples are run by `tests/GodotRL.Core.Tests/Research/Modules/StaircaseTests.cs`. The module scene is trained for
-real by `tests/godot/guide/research/academy_modules/test_academy_modules.gd`: the lessons go up one at a time, the
+GodotRL's own tests run the C# examples and train the module scene for real: the lessons go up one at a time, the
 agents draw only the distances of the staircase, and the run ends at the goal.
 
 ## Next

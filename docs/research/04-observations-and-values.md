@@ -27,7 +27,7 @@ type is read through it.
 | `AngleKind.cs` | The kind: derives from `ValueKind<Angle>`. | `FloatKind`, `Vector2Kind` |
 | `CompassSensor.cs` | A sensor that writes values of the kind. | `RLRayCastSensor2D` (GDScript) |
 
-The code is in `tests/godot/guide/research/values/` in the GodotRL repository.
+The code comes from an example that GodotRL's own tests run.
 
 ## Before you start
 

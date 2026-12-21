@@ -15,8 +15,8 @@ namespace GodotRL.Codegen;
 /// </summary>
 public sealed class DocSectionEmitter : CodegenEmitter
 {
-    /// <summary>The guide pages, relative to the project root.</summary>
-    public const string Folder = "addons/godot_rl/docs";
+    /// <summary>The guide pages, relative to the root of the project the plugin is developed in.</summary>
+    public const string Folder = "plugin/godot-rl-mk2/docs";
     public const string BeginPrefix = "<!-- generated: ";
     public const string BeginSuffix = " -->";
     public const string End = "<!-- /generated -->";

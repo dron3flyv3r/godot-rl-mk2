@@ -205,9 +205,9 @@ static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
 ```
 <!-- /snippet -->
 
-The repository's own goldens are in `tests/fixtures/goldens/`. `GoldenTests` regenerates each one and fails when the committed
-file is stale (`GODOTRL_UPDATE_GOLDEN=1` rewrites them). `tests/godot/inference/test_goldens.gd` replays every file
-on the GDScript runtime. To check a new op or layer, add a golden that uses it and replay it the same way. A layer of your
+GodotRL keeps goldens of its own in the same way: one test regenerates each file and fails when the committed one is
+stale, another replays every file on the GDScript runtime. To check a new op or layer, write a golden that uses it and
+replay it as above. A layer of your
 own needs a GDScript kernel first ([Networks and layers](03-networks-and-layers.md#14-write-the-gdscript-kernel)), and
 [Testing extensions](10-testing-extensions.md) shows the other checks.
 
@@ -220,10 +220,9 @@ own needs a GDScript kernel first ([Networks and layers](03-networks-and-layers.
 - The GDScript player walks to the target on the right or on the left, in at least 80% of 30 episodes, and the golden
   replay finds no mismatch.
 
-The C# parts run in `tests/GodotRL.Core.Tests/Research/Models/ModelGuideTests.cs`. The GDScript parts run in
-`tests/godot/guide/research/models/test_models.gd`: it trains a model with a real Academy, loads it with the player,
-plays it in an agent, and replays a golden. The test also shows that a broken file is a diagnostic and that a golden
-that disagrees is reported.
+GodotRL's own tests run every part: they train a model with a real Academy, load it with the player, play it in an
+agent, and replay a golden. They also check that a broken file is a diagnostic and that a golden that disagrees is
+reported.
 
 ## Next
 

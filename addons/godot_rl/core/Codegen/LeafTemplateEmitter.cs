@@ -20,6 +20,7 @@ public sealed class LeafTemplateEmitter : CodegenEmitter
     public const string CsFolder = "addons/godot_rl/runtime_cs/Generated";
     const string GdExtension = ".gd.template";
     const string CsExtension = ".cs.template";
+    const string GodotIgnoreFile = ".gdignore";
     static readonly string[] BuildFolders = ["bin", "obj"];
 
     public static readonly DiagnosticCode DuplicateLeaf = new("codegen.duplicate_leaf", Severity.Error,
@@ -47,7 +48,7 @@ public sealed class LeafTemplateEmitter : CodegenEmitter
 
     /// <summary>
     /// Every usable template of <paramref name="target"/>, in path order: the addon's for the Plugin target, every other
-    /// one in the project (hidden and build folders left out) for the Project target.
+    /// one in the project for the Project target (hidden and build folders, and those Godot ignores, left out).
     /// </summary>
     public static IReadOnlyList<LeafTemplate> Templates(string projectRoot, GenerateTarget target, DiagnosticList diagnostics)
     {
@@ -82,7 +83,7 @@ public sealed class LeafTemplateEmitter : CodegenEmitter
         foreach (var child in Directory.EnumerateDirectories(folder))
         {
             string name = Path.GetFileName(child);
-            bool skipped = name.StartsWith('.') || BuildFolders.Contains(name)
+            bool skipped = name.StartsWith('.') || BuildFolders.Contains(name) || File.Exists(Path.Combine(child, GodotIgnoreFile))
                 || (target == GenerateTarget.Project && Path.GetRelativePath(projectRoot, child).Replace('\\', '/') == Folder);
             if (skipped) continue;
             foreach (var file in TemplateFilesUnder(projectRoot, child, target)) yield return file;

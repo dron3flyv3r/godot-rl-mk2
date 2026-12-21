@@ -16,7 +16,7 @@ A play scene for the coin chase that:
 ## Before you start
 
 You need a trained coin chase from [Getting started](01-getting-started.md): a run on the **Runs** page. The screenshots
-show the `reach_target` sample in the GodotRL repository, not the coin chase. The pages look the same for every game.
+show a sample game named `reach_target`, not the coin chase. The pages look the same for every game.
 
 ## Steps
 

@@ -225,6 +225,11 @@ func show_in_file_manager(path: String) -> bool:
 
 
 ## Brings the editor's Output panel forward; false without one.
+## Opens the script at `path` at `line` in the editor; false without an editor or a script there.
+func open_script(path: String, line: int) -> bool:
+	return editor.edit_script(path, line)
+
+
 func show_output() -> bool:
 	return editor.show_output()
 

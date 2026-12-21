@@ -93,10 +93,19 @@ public sealed class NetworkGraph
     /// The per-row output shape of every input and node by id, in graph order; a node whose inputs are unknown or
     /// whose layer rejects them is reported (<c>network.bad_node</c> or the layer's code) and left out.
     /// </summary>
-    internal Dictionary<string, Shape> Shapes(DiagnosticList diagnostics)
+    internal Dictionary<string, Shape> Shapes(DiagnosticList diagnostics) => Walk(diagnostics).Shapes;
+
+    /// <summary>
+    /// What each node's layer says about it (output shape, parameter count, state size, summary) by node id, in graph
+    /// order; the same walk and problems as the shapes. The editor's network view reads it.
+    /// </summary>
+    public IReadOnlyDictionary<string, LayerReport> Reports(DiagnosticList diagnostics) => Walk(diagnostics).Reports;
+
+    (Dictionary<string, Shape> Shapes, Dictionary<string, LayerReport> Reports) Walk(DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         var shapes = new Dictionary<string, Shape>(StringComparer.Ordinal);
+        var reports = new Dictionary<string, LayerReport>(StringComparer.Ordinal);
         foreach (var input in Inputs)
             if (!shapes.TryAdd(input.Id, input.Shape))
                 diagnostics.Error(BadNode, "inputs." + input.Id, $"Two inputs or nodes are named '{input.Id}'.");
@@ -122,12 +131,13 @@ public sealed class NetworkGraph
             if (!known) continue;
             var report = node.Layer.Analyze(node.Settings, new ShapeList(inputs));
             diagnostics.Under(path).AddRange(report.Diagnostics);
+            reports[node.Id] = report;
             if (report.Output is { } output) shapes[node.Id] = output;
         }
         foreach (var output in Outputs)
             if (!shapes.ContainsKey(output.Node))
                 diagnostics.Error(BadNode, "outputs." + output.Head.Name, $"No node is named '{output.Node}'.");
-        return shapes;
+        return (shapes, reports);
     }
 
     /// <summary>Hash of the canonical JSON without tags: the network part of a policy signature.</summary>

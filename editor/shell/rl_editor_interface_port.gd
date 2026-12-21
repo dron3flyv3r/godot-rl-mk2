@@ -5,6 +5,8 @@ extends RLEditorPort
 
 ## The title of the editor's Output dock.
 const OUTPUT_DOCK := "Output"
+## The main screen the script editor is.
+const SCRIPT_SCREEN := "Script"
 ## The project metadata section that holds the per-user UI state (RLUiStateKey).
 const UI_STATE_SECTION := "godot_rl"
 
@@ -76,6 +78,18 @@ func show_in_filesystem(path: String) -> bool:
 	if dock == null:
 		return false
 	dock.navigate_to_path(path)
+	return true
+
+
+func edit_script(path: String, line: int) -> bool:
+	var local := ProjectSettings.localize_path(path)
+	if not local.begins_with("res://") or not ResourceLoader.exists(local):
+		return false
+	var script := load(local) as Script
+	if script == null:
+		return false
+	EditorInterface.edit_script(script, line)
+	EditorInterface.set_main_screen_editor(SCRIPT_SCREEN)
 	return true
 
 

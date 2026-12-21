@@ -10,6 +10,8 @@ const EDITOR_FONTS := &"EditorFonts"
 const EDITOR_ICONS := &"EditorIcons"
 ## The golden angle as a share of a turn: consecutive run hues sit as far apart as they can.
 const HUE_STEP := 0.381966
+## How far round the colour wheel from the accent the memory colour is.
+const MEMORY_HUE_SHIFT := 0.15
 
 
 static func color(control: Control, name: StringName) -> Color:
@@ -49,6 +51,13 @@ static func field(control: Control) -> Color:
 ## Chart grid lines and separators.
 static func grid(control: Control) -> Color:
 	return color(control, &"separator_color")
+
+
+## A layer that keeps memory between decisions (the network view's loop mark): a violet a fifth of a turn round from the
+## accent, at its saturation and value.
+static func memory(control: Control) -> Color:
+	var base := accent(control)
+	return Color.from_hsv(fposmod(base.h + MEMORY_HUE_SHIFT, 1.0), maxf(base.s, 0.35), maxf(base.v, 0.75), 1.0)
 
 
 ## A lesson change in a chart.

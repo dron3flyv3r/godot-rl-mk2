@@ -1,0 +1,149 @@
+@tool
+extends RefCounted
+## A network as the network view shows it, from a stored graph (a model file) or a traced one (the behavior being
+## edited): its inputs and layer nodes in graph order, the streams they belong to, which node gives each head, and what
+## is known about the network script (its name and file, renames, hash). problem says why a trace failed; a document
+## with a problem may have no nodes. NetworkReader makes one. Preloaded, no class_name.
+
+const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const NetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
+const NetworkRename := preload("res://addons/godot_rl/editor/network/network_rename.gd")
+
+enum Sharing {
+	## One stream gives every head.
+	SHARED,
+	## The actor and the critic each have their own trace of forward(), with their own weights.
+	SEPARATE,
+	## The actor and one stream per critic head.
+	PER_HEAD,
+}
+
+const SHARED_STREAM := "shared"
+
+## The network script's name ("ShooterNetwork"); empty when unknown.
+var title := ""
+## The script that defines it; empty when unknown.
+var script_path := ""
+## The behavior it was trained or traced for; empty when unknown.
+var behavior := ""
+## What the source says about the network in words ("PPO's default network: MLP 64, 64"); may be empty.
+var description := ""
+## Inputs first, then layer nodes in graph order.
+var nodes: Array[NetworkNode] = []
+## Head name -> the id of the node that gives it.
+var outputs := {}
+## The streams in the order their first node comes.
+var streams := PackedStringArray()
+var hash := ""
+var renames: Array[NetworkRename] = []
+## Weights the model file holds; -1 when the network was not saved (then it is the sum of the nodes' parameters).
+var weight_count := -1
+## The action branches, in order, where known: they name what the policy head gives ("gaussian 2").
+var branches: Array[RLActionBranch] = []
+## Why the network could not be traced or sized; null when it could.
+var problem: NetworkProblem
+
+var _by_id := {}
+var _stream_nodes := {}
+
+
+## Adds `node` after the ones added before; the stream list follows.
+func add(node: NetworkNode) -> void:
+	node.index = nodes.size()
+	nodes.append(node)
+	_by_id[node.id] = node
+	_stream_nodes.clear()
+	if not node.stream.is_empty() and not streams.has(node.stream):
+		streams.append(node.stream)
+
+
+func node(id: String) -> NetworkNode:
+	return _by_id.get(id)
+
+
+func has_nodes() -> bool:
+	return not nodes.is_empty()
+
+
+func inputs() -> Array[NetworkNode]:
+	return nodes.filter(func(n: NetworkNode) -> bool: return n.is_input())
+
+
+func sharing() -> Sharing:
+	if streams.size() <= 1:
+		return Sharing.SHARED
+	return Sharing.SEPARATE if streams.size() == 2 else Sharing.PER_HEAD
+
+
+## What one stream draws: its own nodes and what they read (inputs, preprocessing); every node for "" or a network of
+## one stream.
+func nodes_in(stream: String) -> Array[NetworkNode]:
+	if stream.is_empty() or streams.size() <= 1:
+		return nodes
+	if not _stream_nodes.has(stream):
+		_stream_nodes[stream] = _reached_from(stream)
+	return _stream_nodes[stream]
+
+
+## Every weight of the network.
+func weights() -> int:
+	if weight_count >= 0:
+		return weight_count
+	var total := 0
+	for n in nodes:
+		total += maxi(n.parameters, 0)
+	return total
+
+
+## The weights of the nodes of one stream (not what streams share, such as the preprocessing).
+func weights_in(stream: String) -> int:
+	var total := 0
+	for n in nodes:
+		if n.stream == stream:
+			total += maxi(n.parameters, 0)
+	return total
+
+
+## Values of state kept per agent between decisions: the memory of every stream.
+func state_size() -> int:
+	var total := 0
+	for n in nodes:
+		total += n.state_size
+	return total
+
+
+## The node whose module path is `path` in `stream` (any stream for ""), or null.
+func node_at(path: String, stream := "") -> NetworkNode:
+	for n in nodes:
+		if n.path == path and (stream.is_empty() or n.stream == stream or n.stream.is_empty()):
+			return n
+	return null
+
+
+## The ids of the nodes that read `id`'s output.
+func readers_of(id: String) -> PackedStringArray:
+	var readers := PackedStringArray()
+	for n in nodes:
+		if n.inputs.has(id):
+			readers.append(n.id)
+	return readers
+
+
+## Whether the core's analysis sized the nodes (false without .NET or for a graph it rejected).
+func has_shapes() -> bool:
+	return nodes.any(func(n: NetworkNode) -> bool: return not n.is_input() and n.has_shape())
+
+
+func _reached_from(stream: String) -> Array[NetworkNode]:
+	var reached := {}
+	var pending: Array[String] = []
+	for n in nodes:
+		if n.stream == stream:
+			pending.append(n.id)
+	while not pending.is_empty():
+		var id: String = pending.pop_back()
+		if reached.has(id) or not _by_id.has(id):
+			continue
+		reached[id] = true
+		pending.append_array(Array((_by_id[id] as NetworkNode).inputs))
+	return nodes.filter(func(n: NetworkNode) -> bool: return reached.has(n.id))

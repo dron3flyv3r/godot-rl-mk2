@@ -30,6 +30,27 @@ func set_value(caption: String, value: String, tooltip := "") -> void:
 	label.tooltip_text = _tooltip_of(value, tooltip)
 
 
+## Shows `text` beside `caption` as a link (a LinkButton, returned so the caller connects its press once); the row is
+## made the first time and later only its text changes.
+func set_link(caption: String, text: String, tooltip := "") -> LinkButton:
+	var row: Array = _rows.get(caption, [])
+	if row.is_empty():
+		var link := LinkButton.new()
+		link.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row = [_label(caption, true), link]
+		_rows[caption] = row
+		add_child(row[0])
+		add_child(link)
+	var button := row[1] as LinkButton
+	if button == null:
+		return null
+	if button.text != text:
+		button.text = text
+	button.tooltip_text = _tooltip_of(text, tooltip)
+	return button
+
+
 ## Marks a value as a warning (the editor's warning colour) or not.
 func set_warning(caption: String, warning: bool) -> void:
 	var row: Array = _rows.get(caption, [])
@@ -44,11 +65,19 @@ func set_warning(caption: String, warning: bool) -> void:
 
 func value_of(caption: String) -> String:
 	var row: Array = _rows.get(caption, [])
-	return (row[1] as Label).text if not row.is_empty() else ""
+	return row[1].text if not row.is_empty() else ""
 
 
 func has_row(caption: String) -> bool:
 	return _rows.has(caption)
+
+
+## The rows' captions, top to bottom.
+func captions() -> PackedStringArray:
+	var shown := PackedStringArray()
+	for i in range(0, get_child_count(), columns):
+		shown.append((get_child(i) as Label).text)
+	return shown
 
 
 func row_count() -> int:
@@ -70,7 +99,8 @@ func arrange(order: Array, captions: Dictionary) -> void:
 
 func remove_row(caption: String) -> void:
 	var row: Array = _rows.get(caption, [])
-	for label in row:
+	for label: Control in row:
+		remove_child(label)
 		label.queue_free()
 	_rows.erase(caption)
 

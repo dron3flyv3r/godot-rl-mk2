@@ -86,6 +86,12 @@ func show_in_file_manager(_folder: String) -> bool:
 	return false
 
 
+## Opens the script at `path` (res:// or a file inside the project) at `line` in the editor's script editor (or the
+## external editor the user set); false without an editor or a script there.
+func edit_script(_path: String, _line: int) -> bool:
+	return false
+
+
 func has_output_panel() -> bool:
 	return false
 

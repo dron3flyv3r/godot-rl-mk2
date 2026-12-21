@@ -217,8 +217,27 @@ public override Symbol Forward(NetworkInputs inputs)
 ```
 <!-- /snippet -->
 
-Using a symbol as a condition throws `network.data_branch` at the trace, before any weight exists. The other mistakes a
-trace finds:
+Using a symbol as a condition throws `network.data_branch` at the trace, before any weight exists. Math on a symbol is
+its methods, named after the ops as `torch.Tensor` names them: `Abs`, `Clamp(low, high)`, `Exp`, `Log`, `Sqrt`,
+`Square`, `Pow(exponent)`, `Affine(scale, shift)`, the activations (`Relu`, `Tanh`, `Sigmoid`, `Gelu`, `Silu`,
+`Identity`), and with a second symbol `Add`, `Sub`, `Mul`, `Div` (also `+ - * /`), `Minimum` and `Maximum`. Each is one
+`map` or `binary` node, so it trains, exports and runs on the GDScript runtime; a choice by value becomes math:
+
+<!-- snippet: research_networks.tensor_methods -->
+```csharp
+public override Symbol Forward(NetworkInputs inputs)
+{
+    var x = _torso.Forward(inputs.Vector);
+    var bounded = _careful.Forward(x).Clamp(-1f, 1f);
+    return bounded.Abs().Maximum(x);
+}
+```
+<!-- /snippet -->
+
+There is one method per elementwise and binary op of the catalog (`Ops`), and a test keeps it so; `Map(op)` and
+`Map(MapSettings)` reach an op by its kind. `Math.Abs(x)` does not compile on a symbol. GDScript's `RLTensor` has the
+same methods in snake case (`x.abs()`, `x.clamp(-1.0, 1.0)`); its number functions (`abs(x)`) stop the script with
+`network.script_error`, whose message names the method. The other mistakes a trace finds:
 
 | Code | What happened |
 |---|---|

@@ -98,7 +98,15 @@ public sealed class TraceRecorder
     public Symbol Map(OpKind op, Symbol input)
     {
         ArgumentNullException.ThrowIfNull(op);
-        return Op(op.Id, new MapSettings(op), [input]);
+        return Map(new MapSettings(op), input);
+    }
+
+    /// <summary>One map node of <c>settings.Op</c> with its arguments (a clamp's bounds), named after the op.</summary>
+    public Symbol Map(MapSettings settings, Symbol input)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(settings.Op);
+        return Op(settings.Op.Id, settings, [input]);
     }
 
     public Symbol Binary(OpKind op, Symbol a, Symbol b)

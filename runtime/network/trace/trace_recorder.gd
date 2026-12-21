@@ -28,10 +28,13 @@ const FLATTEN_OP := &"flatten"
 const SHARED_STREAM := "shared"
 const ACTOR_STREAM := "actor"
 
-## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions, a
-## number function such as abs(x) or max(x, 0)).
+## The texts of the script errors a traced value used as a number or a condition gives (operators, conversions).
 const DATA_BRANCH_ERRORS: Array[String] = ["Invalid operands 'Object'", "and 'Object' in operator", "Nonexistent 'float' constructor",
-	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to", "Error calling utility function"]
+	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to"]
+## The text of the script error a GDScript number function (abs, clamp, max, ...) gives for an argument it cannot take.
+## GDScript does not say which type it got, so it stays a script error; the hint below names the fix for a traced value.
+const NUMBER_FUNCTION_ERROR := "Error calling utility function"
+const NUMBER_FUNCTION_HINT := "A traced value cannot go into a GDScript number function: call its RLTensor method instead (x.abs(), x.clamp(low, high), x.maximum(y), x.exp())."
 
 var stream: String
 ## Where a problem with no line of its own points: the network's script.
@@ -131,9 +134,12 @@ func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 	return value
 
 
-## One map node: `op` applied to every value of `x`.
-func map(op: RLOpKind, x: RLTensor) -> RLTensor:
-	return _op(RLOpKind.id_of(op), MAP_OP, {"fn": String(RLOpKind.id_of(op))}, [x])
+## One map node: `settings.op` applied to every value of `x`, with the arguments `settings` holds (a clamp's bounds).
+func map(settings: RLMap, x: RLTensor) -> RLTensor:
+	if settings.op == null:
+		fail(BAD_NODE, "", "A map op needs an op (such as RLOp.ABS); it got null.")
+		return stand_in()
+	return _op(settings.op.id, MAP_OP, settings._rl_settings(), [x])
 
 
 ## One binary node of `a` and `b`.
@@ -174,9 +180,12 @@ func stand_in() -> RLTensor:
 func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], script_error: Dictionary) -> Dictionary:
 	if not script_error.is_empty():
 		_error = {}
-		var code := DATA_BRANCH if _is_data_branch(script_error["message"]) else SCRIPT_ERROR
-		fail(code, "", "%s (in %s)" % [script_error["message"], script_error["function"]],
-			{Keys.FILE: script_error["file"], Keys.LINE: script_error["line"]})
+		var text: String = script_error["message"]
+		var code := DATA_BRANCH if _is_data_branch(text) else SCRIPT_ERROR
+		var message := "%s (in %s)" % [text, script_error["function"]]
+		if text.contains(NUMBER_FUNCTION_ERROR):
+			message += " " + NUMBER_FUNCTION_HINT
+		fail(code, "", message, {Keys.FILE: script_error["file"], Keys.LINE: script_error["line"]})
 	var head_ids: Variant = null
 	if heads != null:
 		head_ids = {}

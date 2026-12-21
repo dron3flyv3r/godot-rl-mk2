@@ -190,7 +190,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"network.no_call_stack": "Turn on debug/settings/gdscript/always_track_call_stacks in the Project Settings of the build that trains, or train from the editor or a debug export.",
 	&"network.not_a_network": "Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default.",
 	&"network.not_traced": "Make layers in _build() and use them only inside forward() or heads().",
-	&"network.script_error": "Fix the script error the message names, at its line.",
+	&"network.script_error": "Fix the script error the message names, at its line. A GDScript number function (abs, clamp, max, exp) cannot take a traced value: call the value's method instead (x.abs(), x.clamp(low, high), x.maximum(y), x.exp()).",
 	&"network.stale_rename": "Remove the rename once no run you resume was saved before it.",
 	&"network.trace_failed": "Read the script error in the Output panel (it names the line), fix the network script, and start again.",
 	&"nn.mutable_child": "Make the field readonly (or a get-only property) (in code that extends GodotRL).",

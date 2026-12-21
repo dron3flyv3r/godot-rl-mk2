@@ -1,4 +1,4 @@
-# 11. Troubleshooting
+# 12. Troubleshooting
 
 When something is wrong, GodotRL tells you in a message that ends with a code in square brackets, such as
 `[behavior.no_algorithm]`. This chapter shows where those messages appear and how to act on them. It then helps with

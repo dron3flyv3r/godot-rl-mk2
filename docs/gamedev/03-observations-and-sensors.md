@@ -43,10 +43,13 @@ An agent writes its observations every time it decides. These rules hold for all
 - **Write at least one value.** An agent that writes none reports `agent.no_observations`.
 - **Every value has a name and a range.** The name shows in the editor and is saved in the model. The range is how
   GodotRL scales the value for training.
+- **Declare every value before the game runs.** The plugin reads the declarations from your scripts to build the
+  network before the first decision. If an agent writes a value it does not declare, or declares one it does not write,
+  training stops at the start with `observation.undeclared`, naming the key.
 - **A trained model fits only agents that write the same number of values.** If you change what an agent sees, train
   again. A model that does not fit is refused with `binding.observation_size`.
 
-[Troubleshooting](11-troubleshooting.md#agent) explains every code this chapter names.
+[Troubleshooting](12-troubleshooting.md#agent) explains every code this chapter names.
 
 To choose what to write, ask what a player would look at to decide. Give the agent an arrow to the target instead of two
 positions: it then does not have to work out the difference.
@@ -54,7 +57,8 @@ positions: it then does not have to work out the difference.
 ### 2. Declare the values you write
 
 Declare each value once, as a key. A key has a name, a kind, and a range. Declare it as a `static var` on the agent, on
-one line, so the Inspector can read it (step 5):
+one line. The `static var` is the declaration: the plugin reads it without running the game, to show the values in the
+Inspector (step 5) and to size the network ([Change the network](10-change-the-network.md)):
 
 <!-- snippet: observations.keys -->
 ```gdscript
@@ -264,14 +268,68 @@ name of a sensor node is turned into lowercase words joined by underscores, so `
 
 Keep to these rules:
 
-- Declare its keys as `static var` once, like the agent does. Two sensors may use the same key name: the node name tells
-  them apart.
+- Declare its keys as `static var` once, like the agent does. A sensor declares its `static var` keys by itself. Two
+  sensors may use the same key name: the node name tells them apart.
 - Write the same number of values every time. The sensor above writes 3 even when `targets` is empty.
 - The node has the property `agent`, the agent it writes for. It is set before every `_write`.
 - A sensor under another agent belongs to that agent, not to the outer one.
 
 To write a sensor yourself, leave **Auto Collect** off and call `obs.add_sensor(sensor)` from `_collect_observations`.
 A sensor that was already written for this row is skipped, so nothing is written twice.
+
+#### Keys that follow the settings
+
+A `static var` has one size. When the number of values follows a setting, such as how many coins a sensor reports,
+build the key from the setting and declare it in `_declare(declaration)`:
+
+<!-- snippet: observations.coin_distances_sensor -->
+```gdscript
+class_name CoinDistancesSensor
+extends RLSensor2D
+
+const MAX_DISTANCE := 600.0
+
+@export var targets: Array[Node2D]
+@export_range(1, 8) var slots := 2
+
+var distances: RLObservationKey
+
+
+func _declare(declaration: RLObservationDeclaration) -> void:
+	declaration.add(_distances_key())
+
+
+func _write(obs: RLObservationWriter) -> void:
+	var found := PackedFloat32Array()
+	for target in targets:
+		found.append(global_position.distance_to(target.global_position))
+	found.sort()
+	var nearest := PackedFloat32Array()
+	nearest.resize(slots)
+	nearest.fill(MAX_DISTANCE)
+	for i in mini(slots, found.size()):
+		nearest[i] = found[i]
+	obs.add(_distances_key(), nearest)
+
+
+func _distances_key() -> RLObservationKey:
+	if distances == null or distances.size != slots:
+		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
+	return distances
+```
+<!-- /snippet -->
+
+`_declare` runs before the game runs, in the editor and at the start of training, with the settings the node has then.
+It and `_write` use the same key, so the two always agree: with **Slots** at 3 the sensor declares and writes
+`coins/distances/0` to `coins/distances/2`. The ray sensors do the same for their **Ray Count**.
+
+A sensor that overrides `_declare` and leaves a key out stops training at the start:
+
+```text
+Agent 'Agent' writes 'coins/distances' (2 values), which it does not declare.
+```
+
+The agent itself has no `_declare`: its keys are its `static var`s. Put values whose number follows a setting in a sensor.
 
 ### 8. Write the same sensor in C#
 
@@ -310,7 +368,9 @@ public partial class NearestCoinSensorCs : RLSensor2D
 ```
 <!-- /snippet -->
 
-It writes the same values as the GDScript sensor, under the same key names. **Targets** shows in the Inspector as it does
+It writes the same values as the GDScript sensor, under the same key names. Its `static readonly` keys are its
+declaration. For keys that follow the settings, override `Declare(RLObservationDeclaration declaration)`, the C# twin of
+`_declare`. **Targets** shows in the Inspector as it does
 for the GDScript sensor; set it to the two coins.
 
 ## What you see

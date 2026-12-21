@@ -10,7 +10,7 @@ each kind of extension. Then read the chapter for what you want to add, and fini
 
 1. [Overview](01-overview.md): the parts of the plugin, the two API levels, how extensions are found, and every seam.
 2. [Algorithms](02-algorithms.md): add an algorithm: its config, loss terms, knobs, optimizers and Inspector resource.
-3. [Networks and layers](03-networks-and-layers.md): ops, layers, action heads, and the networks built from them.
+3. [Networks and layers](03-networks-and-layers.md): networks in C#, how they are traced, named and hashed, and the ops, layers and action heads they are built from.
 4. [Observations and values](04-observations-and-values.md): value kinds, field schemas and C# sensors.
 5. [Training loop](05-training-loop.md): sessions, trainers, callbacks, run sections and headless training.
 6. [Curriculum and modules](06-curriculum-and-modules.md): Academy modules, lesson plans and curriculum controllers of your own.

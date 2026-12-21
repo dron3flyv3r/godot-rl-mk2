@@ -90,13 +90,13 @@ func arrange(order: Array, caption_of: Dictionary) -> void:
 	_put_first(PackedStringArray(order.map(func(key: Variant) -> String: return caption_of.get(key, ""))))
 
 
-## Shows only the rows of `captions`, in that order: the others are removed. For rows that come from data (a layer's
+## Shows only the rows of `kept`, in that order: the others are removed. For rows that come from data (a layer's
 ## settings), where arrange() takes the caller's typed keys.
-func keep_only(captions: PackedStringArray) -> void:
-	for caption in self.captions():
-		if not captions.has(caption):
+func keep_only(kept: PackedStringArray) -> void:
+	for caption in captions():
+		if not kept.has(caption):
 			remove_row(caption)
-	_put_first(captions)
+	_put_first(kept)
 
 
 func remove_row(caption: String) -> void:
@@ -112,10 +112,10 @@ func clear_rows() -> void:
 		remove_row(caption)
 
 
-## Puts the rows of `captions` first, in that order; a caption without a row is skipped.
-func _put_first(captions: PackedStringArray) -> void:
+## Puts the rows of `first` first, in that order; a caption without a row is skipped.
+func _put_first(first: PackedStringArray) -> void:
 	var index := 0
-	for caption in captions:
+	for caption in first:
 		var row: Array = _rows.get(caption, [])
 		if row.is_empty():
 			continue

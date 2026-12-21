@@ -99,13 +99,13 @@ static func sources(of: Array[ObservationSource]) -> String:
 		var only := of[0]
 		return "%s, %s" % [only.node, _a(sensor_kind(only.script_name))] if only.is_sensor() else "%s.%s" % [only.script_name, only.member]
 	var parts := PackedStringArray()
-	var keys := of.filter(func(source: ObservationSource) -> bool: return not source.is_sensor()).size()
+	var keys := of.filter(func(declared: ObservationSource) -> bool: return not declared.is_sensor()).size()
 	if keys > 0:
 		parts.append(_counted(keys, "key"))
 	var sensors_by_kind := {}
-	for source in of:
-		if source.is_sensor():
-			var kind := sensor_kind(source.script_name)
+	for declared in of:
+		if declared.is_sensor():
+			var kind := sensor_kind(declared.script_name)
 			sensors_by_kind[kind] = int(sensors_by_kind.get(kind, 0)) + 1
 	for kind: String in sensors_by_kind:
 		parts.append(_counted(sensors_by_kind[kind], _sensor_noun(kind)))

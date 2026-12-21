@@ -137,7 +137,9 @@ static func release(copy: Node, node: Node) -> void:
 
 
 static func _cached_copy(script: GDScript) -> GDScript:
-	var key: Variant = script.resource_path if not script.resource_path.is_empty() else script.get_instance_id()
+	var key: Variant = script.get_instance_id()
+	if not script.resource_path.is_empty():
+		key = script.resource_path
 	var version := _version_of(script)
 	if _versions.get(key) != version:
 		_forget(key)

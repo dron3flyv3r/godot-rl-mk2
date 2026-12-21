@@ -85,6 +85,12 @@ func show_in_filesystem(_path: String) -> bool:
 	return false
 
 
+## Saves every open scene before a launch runs them from disk, as the editor's own Play does: only while the editor's
+## Save Before Running setting is on. Nothing without an editor.
+func save_before_running() -> void:
+	pass
+
+
 ## Opens `folder` (an absolute path) in the operating system's file manager; false without an editor.
 func show_in_file_manager(_folder: String) -> bool:
 	return false

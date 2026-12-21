@@ -206,7 +206,9 @@ static func _game_classes() -> Dictionary:
 
 
 ## Writes the copies of `script` and of its members that are not @tool into the version's folder, and compiles the
-## script's copy from there; the members' copies load as it compiles.
+## script's copy from there; the members' copies load as it compiles. The copy has its file's path but stays out of
+## the resource cache: a script made in memory reads as an unsaved edit, and saving a scene writes every cached one
+## again, so a cached copy would be rewritten at each save (and fail once its folder is gone).
 static func _copy(script: GDScript, version: String) -> GDScript:
 	if not _cleared:
 		_remove_folder(COPIES_FOLDER)
@@ -226,7 +228,7 @@ static func _copy(script: GDScript, version: String) -> GDScript:
 		_origins[files[member]] = member.resource_path
 	var copy := GDScript.new()
 	copy.source_code = ScriptSource.copy_text(script, files)
-	copy.take_over_path(files[script])
+	copy.set_path_cache(files[script])
 	if copy.reload() != OK:
 		return null
 	return copy

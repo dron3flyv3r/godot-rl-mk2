@@ -3,7 +3,8 @@ extends RefCounted
 ## The launches the editor starts, for every view that starts one (the Train menu, the Runs page's Resume, the Models
 ## page's Play): each request is made by the RLLaunchRequest factories and started through the hub, in a game window or
 ## without one. A run is written where the scene's Academy says (its Runs Folder); the editor's run library follows it
-## there from the run's status. Preloaded, no class_name.
+## there from the run's status. Every open scene is saved first, as the editor's Play does (its Save Before Running
+## setting), so a launch runs the scenes as they are edited. Preloaded, no class_name.
 
 const TrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 
@@ -36,6 +37,7 @@ static func check(context: RLEditorContext, scene: String) -> bool:
 ## Starts `request`, with the Train menu's Workers pick for a training launch (WorkersChoice, this launch only); false
 ## when it could not start.
 static func start(context: RLEditorContext, request: RLLaunchRequest, headless: bool) -> bool:
+	context.save_before_running()
 	var picked := context.workers_choice.apply_to(request)
 	var started := context.hub.start(request, headless)
 	if started and picked:

@@ -9,6 +9,8 @@ const OUTPUT_DOCK := "Output"
 const SCRIPT_SCREEN := "Script"
 ## The project metadata section that holds the per-user UI state (RLUiStateKey).
 const UI_STATE_SECTION := "godot_rl"
+## The editor setting (Run > Auto Save > Save Before Running) that has the editor's Play save every open scene first.
+const SAVE_BEFORE_RUNNING := "run/auto_save/save_before_running"
 
 var _inspector: EditorInspector
 var _filesystem: EditorFileSystem
@@ -70,6 +72,11 @@ func scan() -> void:
 
 func has_filesystem_dock() -> bool:
 	return EditorInterface.get_file_system_dock() != null
+
+
+func save_before_running() -> void:
+	if EditorInterface.get_editor_settings().get_setting(SAVE_BEFORE_RUNNING):
+		EditorInterface.save_all_scenes()
 
 
 func show_in_file_manager(folder: String) -> bool:

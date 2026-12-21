@@ -119,6 +119,11 @@ func scene_to_train() -> String:
 	return training_scene if not training_scene.is_empty() else edited_scene_path()
 
 
+## Saves every open scene before a launch, when the editor's Save Before Running setting is on (RLEditorPort).
+func save_before_running() -> void:
+	editor.save_before_running()
+
+
 ## Shows `object` in the Inspector.
 func inspect(object: Object) -> void:
 	editor.inspect_object(object)

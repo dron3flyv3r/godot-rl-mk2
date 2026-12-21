@@ -15,6 +15,10 @@ signal edited_scene_changed()
 ## The editor finished scanning the project for files.
 @warning_ignore("unused_signal")
 signal scan_finished()
+## The project was edited: the editor's undo history moved (an Inspector edit, also of a nested resource's field, an
+## undo, a redo) or its file system changed (a script saved, a file changed on disk).
+@warning_ignore("unused_signal")
+signal project_edited()
 
 
 ## True when a real editor (or a stand-in for one) answers.

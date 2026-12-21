@@ -145,9 +145,9 @@ reads which. What it records is the network. So `forward()` can never look at a 
 branch on its own settings (`if use_memory:`), because those are known.
 
 To use it, click the behavior's **Network** field and pick **New CoinNetwork**. The script needs no `@tool`: the
-editor runs a copy of it to show the network. The card now says 2,502 weights. Change **Width** to 64 and select the
-behavior again: the card shows the wider network. (The ready networks update their card at once, because their fields
-call `emit_changed()` when they change. Give a field of your own a setter that does the same if you want that.)
+editor runs a copy of it to show the network. The card now says 2,502 weights. Change **Width** to 64: a moment later
+the card shows the wider network. The card traces the network again after every change you make in the Inspector, an
+undo included, and every time you save the script, so your fields need no setters for it.
 
 The example's training scene trains this network to the reward goal of 1.3 in well under a minute, as fast as the
 default network.

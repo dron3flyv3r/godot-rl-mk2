@@ -27,6 +27,8 @@ signal inspected_object_changed(object: Object)
 
 ## The scene a Train entry trains is another: the edited scene changed, or one was chosen under Training scene.
 signal scene_to_train_changed()
+## The project was edited (RLEditorPort.project_edited): what a view traced or read from it may be out of date.
+signal project_edited()
 
 const DEFAULT_RUNS := "user://runs"
 const DEFAULT_PROJECT_ROOT := "res://"
@@ -224,12 +226,12 @@ func show_in_file_manager(path: String) -> bool:
 	return editor.show_in_file_manager(ProjectSettings.globalize_path(path))
 
 
-## Brings the editor's Output panel forward; false without one.
 ## Opens the script at `path` at `line` in the editor; false without an editor or a script there.
 func open_script(path: String, line: int) -> bool:
 	return editor.edit_script(path, line)
 
 
+## Brings the editor's Output panel forward; false without one.
 func show_output() -> bool:
 	return editor.show_output()
 
@@ -245,9 +247,11 @@ func _set_editor(next: RLEditorPort) -> void:
 		_pending_imports.clear()
 		editor.inspected_object_changed.disconnect(_on_inspector_changed)
 		editor.edited_scene_changed.disconnect(scene_to_train_changed.emit)
+		editor.project_edited.disconnect(project_edited.emit)
 	editor = next if next != null else RLEditorPort.new()
 	editor.inspected_object_changed.connect(_on_inspector_changed)
 	editor.edited_scene_changed.connect(scene_to_train_changed.emit)
+	editor.project_edited.connect(project_edited.emit)
 
 
 func _on_message(message: RLDebugMessage) -> void:

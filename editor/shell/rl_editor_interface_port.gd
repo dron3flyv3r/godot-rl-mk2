@@ -19,6 +19,9 @@ func _init() -> void:
 	_inspector.edited_object_changed.connect(inspected_object_changed.emit)
 	_filesystem = EditorInterface.get_resource_filesystem()
 	_filesystem.filesystem_changed.connect(_on_filesystem_changed)
+	var history := EditorInterface.get_editor_undo_redo()
+	history.history_changed.connect(project_edited.emit)
+	history.version_changed.connect(project_edited.emit)
 
 
 func is_attached() -> bool:
@@ -114,5 +117,6 @@ func set_project_state(key: RLUiStateKey, value: Variant) -> void:
 
 
 func _on_filesystem_changed() -> void:
+	project_edited.emit()
 	if not _filesystem.is_scanning():
 		scan_finished.emit()

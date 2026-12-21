@@ -147,9 +147,9 @@ reads which. What it records is the network. So `forward()` can never look at a 
 branch on its own settings (`if use_memory:`), because those are known.
 
 To use it, click the behavior's **Network** field and pick **New CoinNetwork**. The script needs no `@tool`: the
-editor runs a copy of it to show the network. The card now says 2,502 weights. Change **Width** to 64 and select the
-behavior again: the card shows the wider network. (The ready networks update their card at once, because their fields
-call `emit_changed()` when they change. Give a field of your own a setter that does the same if you want that.)
+editor runs a copy of it to show the network. The card now says 2,502 weights. Change **Width** to 64: a moment later
+the card shows the wider network. The card traces the network again after every change you make in the Inspector, an
+undo included, and every time you save the script, so your fields need no setters for it.
 
 The example's training scene trains this network to the reward goal of 1.3 in well under a minute, as fast as the
 default network.
@@ -359,8 +359,8 @@ There are four places to see a network:
 
   ![The network window for a shooter network: a camera input through an eyes module of image layers, joined with the vector, a torso module opened to show its two linear layers, an LSTM with a memory ring, and the dashed policy added by the plugin; on the right the selected layer's settings and the network's script, sharing, weights, memory, observations and hash](images/10-network-dialog.png)
 
-- **The run's Network tab.** On the **Runs** page, a run's **Network** tab shows the network its model was trained
-  with, and **Show network** on the **Overview** tab's network card opens it.
+- **The run's Network tab.** On the **Runs** page, a run's **Network** tab shows the network the run trains, the actor
+  and the critic, from the moment the run starts, and **Show network** on the **Overview** tab's network card opens it.
 - **The Models page.** Select a model and open its **Network** tab.
 
   ![A run's Network tab: the vector input, a dashed preprocessing box, the torso module and the dashed policy (shown for a sample run)](images/10-run-network.png)

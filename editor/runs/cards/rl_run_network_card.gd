@@ -1,12 +1,11 @@
 @tool
 class_name RLRunNetworkCard
 extends RLRunCard
-## The network a run trains, in a few lines (its weights, inputs and memory, read from its model file), with Show
-## network, which opens the run's Network tab. Shown once the run has saved a model.
+## The network a run trains (RunNetworks) in a few lines, its weights, inputs and memory, with Show network, which opens
+## the run's Network tab. Shown whenever the tab is listed.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const NetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
-const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
+const RunNetworks := preload("res://addons/godot_rl/editor/runs/run_networks.gd")
 
 var brief: NetworkBrief
 var _context: RLEditorContext
@@ -22,7 +21,7 @@ func order() -> int:
 
 
 func is_relevant(entry: RunEntry) -> bool:
-	return FileAccess.file_exists(entry.run.of(RunFolder.MODEL))
+	return RunNetworks.has_network(entry)
 
 
 func build_body(context: RLEditorContext) -> Control:
@@ -34,7 +33,7 @@ func build_body(context: RLEditorContext) -> Control:
 
 func show(entry: RunEntry) -> void:
 	_entry = entry
-	brief.show_document(NetworkReader.of_model_file(entry.run.of(RunFolder.MODEL)))
+	brief.show_document(RunNetworks.of(entry))
 
 
 func _show_network() -> void:

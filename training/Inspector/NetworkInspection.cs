@@ -34,6 +34,8 @@ public partial class NetworkInspection : RefCounted
         public const string Summary = "summary";
         public const string Shape = "shape";
         public const string Parameters = "parameters";
+        /// <summary>Each trainable parameter's shape, by its name in the layer, in the layer's order.</summary>
+        public const string Weights = "weights";
         public const string State = "state";
         public const string Hash = "hash";
         public const string Problems = "problems";
@@ -71,7 +73,7 @@ public partial class NetworkInspection : RefCounted
         BehaviorNetworkTrace.Of(root, behavior, algorithm);
 
     /// <summary>
-    /// <c>{nodes: {id: {layer, summary, shape, parameters, state}}, hash, problems}</c> for the canonical graph JSON
+    /// <c>{nodes: {id: {layer, summary, shape, parameters, weights, state}}, hash, problems}</c> for the canonical graph JSON
     /// <paramref name="graphJson"/>. A node the analysis could not size has no <c>shape</c>; problems are the
     /// <c>RLDiagnostic.from_dict</c> forms.
     /// </summary>
@@ -118,6 +120,12 @@ public partial class NetworkInspection : RefCounted
             [Keys.State] = report?.StateSize ?? 0,
         };
         if (report?.Output is { } output) described[Keys.Shape] = DimsOf(output);
+        if (report is { Parameters.Count: > 0 })
+        {
+            var weights = new Godot.Collections.Dictionary();
+            foreach (var parameter in report.Parameters) weights[parameter.Name] = DimsOf(parameter.Shape);
+            described[Keys.Weights] = weights;
+        }
         return described;
     }
 

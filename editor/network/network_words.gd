@@ -122,14 +122,27 @@ static func of_group(group: ModuleGroup, document: NetworkDocument) -> BoxWords:
 	return words
 
 
-## The input shapes a node reads and where from: "7200, from eyes" / "7200 from eyes, 12 from vector".
+## The input shapes a node reads and where from: "7212 from concat" / "7200 from eyes, 12 from vector".
 static func inputs_of(node: NetworkNode, document: NetworkDocument) -> String:
 	var parts := PackedStringArray()
 	for id in node.inputs:
 		var from := document.node(id)
 		if from != null:
-			parts.append("%s from %s" % [shape(from.shape), from.path])
+			parts.append("%s from %s" % [shape(from.shape), _reference(from)])
 	return ", ".join(parts)
+
+
+## "923,264 · weight 7212 × 128, bias 128": a node's parameters, each one's shape where the analysis found it, else its
+## count where the model file says.
+static func parameters_of(node: NetworkNode) -> String:
+	var text := count(node.parameters)
+	var parts := PackedStringArray()
+	for parameter: String in node.weight_shapes:
+		parts.append("%s %s" % [parameter, (" %s " % TIMES).join(Array(node.weight_shapes[parameter]).map(str))])
+	if parts.is_empty() and node.weights.size() > 1:
+		for parameter: String in node.weights:
+			parts.append("%s %s" % [parameter, count(node.weights[parameter])])
+	return text if parts.is_empty() else text + SEPARATOR + ", ".join(parts)
 
 
 static func _detail(node: NetworkNode, document: NetworkDocument) -> String:
@@ -145,6 +158,11 @@ static func _detail(node: NetworkNode, document: NetworkDocument) -> String:
 	if node.state_size > 0:
 		parts.append("state %s" % count(node.state_size))
 	return SEPARATOR.join(parts)
+
+
+## How a node is named where another reads it: its module path, or for an op of forward() what it is ("concat").
+static func _reference(node: NetworkNode) -> String:
+	return node.title() if _is_op_name(node, node.path) else node.path
 
 
 ## "concat_0" is the name the trace gave an op of forward(); it says nothing beside "concat".

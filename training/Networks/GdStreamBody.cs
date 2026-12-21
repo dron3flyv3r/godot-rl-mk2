@@ -8,6 +8,7 @@ using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.NN.Graphs;
 using GodotRL.NN.Networks;
+using GodotRL.Tensors;
 using TraceKeys = GodotRL.Bridge.RLContract.Network.Keys;
 
 namespace GodotRL.Networks;
@@ -52,6 +53,14 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
             throw DiagnosticException.Of(TraceFailed, ScriptPath, $"Tracing the '{request.Stream}' stream gave no answer (a script error stopped it).");
         var data = answer.AsGodotDictionary();
         if (data.TryGetValue(TraceKeys.Error, out var error)) throw Failure(error);
+        var trace = Read(data);
+        CheckExpectedInputs(request, trace.Nodes, data);
+        return trace;
+    }
+
+    /// <summary>The answer as a stream's trace; a part the reader cannot read fails naming the script.</summary>
+    StreamTrace Read(Godot.Collections.Dictionary data)
+    {
         try
         {
             return new StreamTrace(
@@ -67,6 +76,36 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
             foreach (var problem in e.Diagnostics.All)
                 located.Add(problem with { Path = ScriptPath + ": " + problem.Path });
             throw new DiagnosticException(located);
+        }
+    }
+
+    /// <summary>
+    /// Each layer made with an expected input (<c>RLLayer.expected_input</c>) gets that shape, or the trace fails with
+    /// <c>layer.bad_input</c> at the layer's line, as a C# layer's <see cref="NetworkLayer.ExpectedInput"/> does. GDScript
+    /// records no shapes, so they are worked out here, node by node, as the C# recorder does while it records.
+    /// </summary>
+    void CheckExpectedInputs(StreamRequest request, IReadOnlyList<NN.Graphs.GraphNode> nodes, Godot.Collections.Dictionary data)
+    {
+        if (!data.TryGetValue(TraceKeys.ExpectedInputs, out var given) || given.VariantType == Variant.Type.Nil) return;
+        if (given.VariantType != Variant.Type.Dictionary) throw Malformed(TraceKeys.ExpectedInputs, "a Dictionary of node ids to shapes");
+        var expected = given.AsGodotDictionary();
+        if (expected.Count == 0) return;
+        var shapes = request.Inputs.ToDictionary(input => input.Id, input => input.Shape, StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            var inputs = new Shape[node.Inputs.Count];
+            bool known = true;
+            for (int i = 0; i < inputs.Length; i++) known &= shapes.TryGetValue(node.Inputs[i], out inputs[i]!);
+            if (!known) continue;
+            if (expected.TryGetValue(node.Id, out var wanted) && inputs.Length > 0
+                && Shape.Of(wanted.AsInt32Array()) is var want && !want.Equals(inputs[0]))
+            {
+                string path = node.Info?.Path ?? node.Id;
+                var source = node.Info?.Source;
+                throw NetworkTraceException.Of(NN.Layers.LayerCodes.BadInput, request.Stream + "." + path,
+                    $"The layer '{path}'{(source is null ? "" : $" ({source})")} expects the input {want}; it got {inputs[0]}.", path, source);
+            }
+            if (node.Layer.Analyze(node.Settings, new ShapeList(inputs)).Output is { } output) shapes[node.Id] = output;
         }
     }
 

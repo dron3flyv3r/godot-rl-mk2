@@ -45,6 +45,7 @@ var branch: String
 var _inputs: Array[Dictionary] = []
 var _read := {}
 var _nodes: Array[Dictionary] = []
+var _expected_inputs := {}
 var _called := {}
 var _op_counts := {}
 var _error := {}
@@ -127,7 +128,10 @@ func layer(module: RLLayer, x: RLTensor) -> RLTensor:
 		fail(LAYER_CALLED_TWICE, module._rl_path, "The layer '%s' was called twice in the %s stream." % [module._rl_path, stream], source)
 		return stand_in()
 	_called[module.get_instance_id()] = true
-	return _record(module._rl_path, module._rl_op(), module._rl_settings(), [x], module._rl_source)
+	var value := _record(module._rl_path, module._rl_op(), module._rl_settings(), [x], module._rl_source)
+	if not module.expected_input.is_empty():
+		_expected_inputs[value._node] = Array(module.expected_input)
+	return value
 
 
 ## One map node: `op` applied to every value of `x`.
@@ -204,6 +208,7 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		Keys.FEATURES: features_id,
 		Keys.HEADS: head_ids,
 		Keys.RENAMES: moves,
+		Keys.EXPECTED_INPUTS: _expected_inputs,
 	}
 
 

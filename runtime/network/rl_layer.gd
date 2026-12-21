@@ -4,6 +4,13 @@ class_name RLLayer
 extends RLModule
 ## One layer of a network script. The typed layers (RLLinear, RLConv2D, RLLstm, ...) extend it and are generated from
 ## the C# layer catalog; you make them, you do not extend this class.
+##
+##     torso = RLLinear.new(64)
+##     torso.expected_input = PackedInt32Array([12])
+
+## An input shape to check against (C#: NetworkLayer.ExpectedInput); a mismatch is layer.bad_input. Empty, the default,
+## checks nothing: it is never needed for the network to work.
+var expected_input := PackedInt32Array()
 
 
 ## Records this layer's node, reading `x`.

@@ -79,8 +79,11 @@ To update, run `git submodule update --remote plugin/godot-rl-mk2`, build the C#
 
 ## Made with Claude
 
-[Claude](https://claude.com), Anthropic's AI model, was used to create this plugin: it helped write the code, the tests
-and the documentation, under the direction of the author.
+[Claude](https://claude.com), Anthropic's AI model, was used throughout the creation of this plugin: to write and review
+code (C# and GDScript), tests and documentation, and to draw the store thumbnail, under the direction of the author.
+
+The plugin itself contains no generative AI and calls no AI service. It trains small neural networks on your own
+computer.
 
 ## License
 

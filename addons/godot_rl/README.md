@@ -27,6 +27,14 @@ the web.
 - [Game developer guide](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/gamedev/README.md): start here.
 - [Research guide](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/research/README.md): extend GodotRL.
 
-Claude, Anthropic's AI model, was used to create this plugin.
+## Made with Claude
 
-MIT license. See [LICENSE](LICENSE).
+[Claude](https://claude.com), Anthropic's AI model, was used throughout the creation of this plugin: to write and review
+code (C# and GDScript), tests and documentation, and to draw the store thumbnail, under the direction of the author.
+
+The plugin itself contains no generative AI and calls no AI service. It trains small neural networks on your own
+computer.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

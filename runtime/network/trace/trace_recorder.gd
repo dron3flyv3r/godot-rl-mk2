@@ -10,15 +10,12 @@ const Keys := Contract.Keys
 const Source := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 
-## The codes below are described where C# declares them (TraceCodes, NetworkGraph; layer_called_twice is part A's
-## TraceCodes.LayerCalledTwice); this recorder reports them too.
+## The codes below are described where C# declares them (TraceCodes, NetworkGraph); this recorder reports them too.
 const DATA_BRANCH := &"network.data_branch"
 const NO_ACTION := &"network.no_action"
 const NOT_TRACED := &"network.not_traced"
 const BAD_NODE := &"network.bad_node"
 const LAYER_CALLED_TWICE := &"network.layer_called_twice"
-## Error: A network script stopped on a script error while it was traced, so the network it describes is incomplete.
-## Fix: Fix the script error the message names, at its line.
 const SCRIPT_ERROR := &"network.script_error"
 
 const MAP_OP := &"map"

@@ -24,6 +24,8 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
         "A GDScript network script stopped with a script error while it was traced, or answered something that is not a trace.",
         "Read the script error in the Output panel (it names the line), fix the network script, and start again.");
 
+    public NetworkLanguage Language => NetworkLanguage.GdScript;
+
     public Resource Network { get; } = network ?? throw new ArgumentNullException(nameof(network));
 
     public Sharing Sharing

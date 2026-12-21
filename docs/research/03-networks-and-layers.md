@@ -31,7 +31,7 @@ code generation gives it a class in both languages, and the GDScript runtime fin
 | File | What it is | Reference |
 |---|---|---|
 | `PreluSettings.cs` | The settings: a record with `[Hyper]` properties. | `LayerNormSettings` |
-| `Prelu.cs` | The layer: parameters, forward pass, summary. | `LayerNorm` |
+| `PreluLayer.cs` | The layer: parameters, forward pass, summary. | `LayerNormLayer` |
 | `PreluKernel.cs` | The C# kernel that plays a model. | `LayerNormKernel` |
 | `prelu_kernel.gd` | The GDScript kernel for web and non-.NET builds. | `norm_kernels.gd` |
 
@@ -338,14 +338,24 @@ date. The renames come back with the trace (`traced.Renames`) and apply when a s
 <!-- snippet: research_networks.match -->
 ```csharp
 var diagnostics = new DiagnosticList();
-RenamedGraph? match = new NetworkRenames(traced.Graph, traced.Renames).Match(saved, diagnostics);
+RenamedGraph? match = new NetworkRenames(traced.Graph, traced.Renames, traced.Language).Match(saved, diagnostics);
 ```
 <!-- /snippet -->
 
 `Match` moves the saved ids (`actor_body_layers_0` becomes `actor_torso_layers_0`, and its weights with it), then the
 two graphs must be equal node for node. Without the rename it returns null and reports `signature.network`, listing the
-paths on each side and the rename that would fix it. A rename that matches nothing saved is the warning
-`network.stale_rename`.
+paths on each side and the rename that would fix it, written in the script's language (`traced.Language`: `Rename.Of`
+for C#, `RLRename.of` for GDScript). A rename that matches nothing saved is the warning `network.stale_rename`.
+
+The renames are a history. A path one rename moved moves on while a later rename names it, until it is a path of today's
+network: with `Rename.Of("body", _torso)` and `Rename.Of("torso.layers.2", _memory)`, a run saved before both resumes, its
+`body.layers.2` now `memory`. Renames apply where a saved trained network is read: a run's checkpoint, when it resumes.
+A model file needs none, because it carries its own graph, and workers trace today's script as the learner does.
+
+What each hash covers: `graph.Hash()` is the whole trained network (every stream and head), saved with each checkpoint,
+so resuming refuses a run whose critic changed. `GraphPolicy.Exported(graph).Hash()` is what a model plays (the exported
+heads and the nodes they read): the model's `signature.network`, which is the same for two networks that differ only in
+their critics.
 
 ### 10. Give the network to an algorithm
 
@@ -380,13 +390,13 @@ A layer derives from `LayerModule<TSettings>` and carries a `[Layer]` attribute:
 <!-- snippet: research_layers.layer -->
 ```csharp
 [Layer("guide.prelu", Name = "PReLU", Category = LayerCategory.Dense, Export = LayerExport.Node)]
-public sealed class Prelu : LayerModule<PreluSettings>
+public sealed class PreluLayer : LayerModule<PreluSettings>
 {
     public static readonly ParamSpec Slope = ParamSpec.Other("slope");
 
     readonly Tensor _slope;
 
-    public Prelu(PreluSettings settings, ShapeList inputs) : base(settings)
+    public PreluLayer(PreluSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         Width = Flat(inputs[0]);
@@ -432,7 +442,7 @@ with no tensors and no allocation per decision. The kernel gets the weights by t
 public static class PreluKernel
 {
     public static IInferenceKernel Create(PreluSettings settings, KernelContext context) =>
-        new Kernel(context.InputSize, settings.Gain, context.Weights(Prelu.Slope, context.InputSize));
+        new Kernel(context.InputSize, settings.Gain, context.Weights(PreluLayer.Slope, context.InputSize));
 
     sealed class Kernel(int width, float gain, ReadOnlyMemory<float> slope) : IInferenceKernel
     {
@@ -531,7 +541,9 @@ lists every kit and its tolerances.
 ### 16. Train with it and export the model
 
 **Generate code** (`tools/codegen.sh`) gives every layer a class for network code, from its settings record: `Prelu` in
-C# and `RLPrelu` in GDScript, both in `godot_rl_generated/networks/`. Use it in a network:
+C# and `RLPrelu` in GDScript, both in `godot_rl_generated/networks/`. The short name is the one network code uses, so
+the module that computes a layer ends in `Layer` (`PreluLayer`, and the built-in `LinearLayer`, `Conv2DLayer`, …): a
+file can use both namespaces without a clash. Use it in a network:
 
 <!-- snippet: research_layers.network -->
 ```csharp
@@ -657,7 +669,7 @@ y.Sum().Backward();
 <!-- /snippet -->
 
 The GDScript runtime has one function for each built-in map op, listed in `RLCatalog.MAP_FUNCTIONS`. An op of your own
-trains and plays on the C# runtime. To play it on GDScript, wrap it in a layer with a GDScript kernel, as `Prelu` does.
+trains and plays on the C# runtime. To play it on GDScript, wrap it in a layer with a GDScript kernel, as `PreluLayer` does.
 
 ### 18. Go up a level: action heads
 

@@ -13,7 +13,7 @@ public sealed record LinearSettings(
 
 /// <summary><c>y = act(x·W + b)</c> with W laid out <c>[in, out]</c> (the model file and GDScript depend on it).</summary>
 [Layer("linear", Name = "Linear", Category = LayerCategory.Dense, Export = LayerExport.Node)]
-public sealed class Linear : LayerModule<LinearSettings>
+public sealed class LinearLayer : LayerModule<LinearSettings>
 {
     public static readonly ParamSpec Weight = ParamSpec.Weight("weight");
     public static readonly ParamSpec Bias = ParamSpec.Bias("bias");
@@ -21,7 +21,7 @@ public sealed class Linear : LayerModule<LinearSettings>
     readonly Tensor _weight;
     readonly Tensor? _bias;
 
-    public Linear(LinearSettings settings, ShapeList inputs) : base(settings)
+    public LinearLayer(LinearSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         if (settings.Units < 1) throw Problem($"Needs at least one unit; got {settings.Units}.");
@@ -32,7 +32,7 @@ public sealed class Linear : LayerModule<LinearSettings>
         _bias = settings.Bias ? Param(Bias, settings.Units) : null;
     }
 
-    public Linear(int inFeatures, int units, OpKind? activation = null, bool bias = true)
+    public LinearLayer(int inFeatures, int units, OpKind? activation = null, bool bias = true)
         : this(new LinearSettings(units, activation, bias), ShapeList.Of(inFeatures)) { }
 
     public int InFeatures { get; }

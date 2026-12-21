@@ -5,9 +5,9 @@ using GodotRL.Tensors;
 namespace GodotRL.NN;
 
 /// <summary>Modules applied in order; keys <c>layers.0</c>, <c>layers.1</c>, ….</summary>
-public sealed class Sequential : TensorModule
+public sealed class SequentialModule : TensorModule
 {
-    public Sequential(params TensorModule[] layers) => Layers = new ModuleList<TensorModule>(layers);
+    public SequentialModule(params TensorModule[] layers) => Layers = new ModuleList<TensorModule>(layers);
 
     public ModuleList<TensorModule> Layers { get; }
 
@@ -20,16 +20,16 @@ public sealed class Sequential : TensorModule
     }
 
     /// <summary>Linear layers of the given widths with <paramref name="activation"/> between them, none after the last.</summary>
-    public static Sequential Mlp(int inputs, ReadOnlySpan<int> widths, OpKind activation)
+    public static SequentialModule Mlp(int inputs, ReadOnlySpan<int> widths, OpKind activation)
     {
         ArgumentNullException.ThrowIfNull(activation);
         var layers = new TensorModule[widths.Length];
         int features = inputs;
         for (int i = 0; i < widths.Length; i++)
         {
-            layers[i] = new Linear(features, widths[i], i < widths.Length - 1 ? activation : null);
+            layers[i] = new LinearLayer(features, widths[i], i < widths.Length - 1 ? activation : null);
             features = widths[i];
         }
-        return new Sequential(layers);
+        return new SequentialModule(layers);
     }
 }

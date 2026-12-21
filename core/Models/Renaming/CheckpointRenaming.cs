@@ -12,7 +12,7 @@ namespace GodotRL.Models.Renaming;
 /// </summary>
 public sealed class CheckpointRenaming(GraphPolicy policy) : IStateMigration
 {
-    readonly NetworkRenames _renames = new((policy ?? throw new ArgumentNullException(nameof(policy))).Network.Graph, policy.Renames);
+    readonly NetworkRenames _renames = new((policy ?? throw new ArgumentNullException(nameof(policy))).Network.Graph, policy.Renames, policy.Language);
 
     public StateMigration? Migrate(PolicySignature saved, PolicySignature expected, StateReader state, DiagnosticList diagnostics)
     {

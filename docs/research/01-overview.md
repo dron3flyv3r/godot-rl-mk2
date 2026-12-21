@@ -309,7 +309,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ConfigSchema` | `GodotRL.Config` |
 | `ConstantParam` | `GodotRL.Curriculum` |
 | `ContinuousRange` | `GodotRL.Actions` |
-| `Conv2D` | `GodotRL.NN.Layers`, `GodotRL.NN.Networks` |
+| `Conv2D` | `GodotRL.NN.Networks` |
 | `CsvMetrics` | `GodotRL.Training.Callbacks` |
 | `CurriculumContext` | `GodotRL.Curriculum` |
 | `CurriculumDriver` | `GodotRL.Curriculum` |
@@ -326,7 +326,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `FieldSchema` | `GodotRL.Fields` |
 | `FieldSlot` | `GodotRL.Fields` |
 | `FinishKind` | `GodotRL.Training` |
-| `Flatten` | `GodotRL.NN.Layers`, `GodotRL.NN.Networks` |
+| `Flatten` | `GodotRL.NN.Networks` |
 | `ForwardContext` | `GodotRL.NN` |
 | `FragmentPlan` | `GodotRL.Distributed.Sync` |
 | `FramedChannel` | `GodotRL.Distributed.Wire` |
@@ -369,7 +369,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LessonGoal` | `GodotRL.Curriculum` |
 | `LessonPlan` | `GodotRL.Curriculum` |
 | `LessonSource` | `GodotRL.Curriculum` |
-| `Linear` | `GodotRL.NN.Layers`, `GodotRL.NN.Networks` |
+| `Linear` | `GodotRL.NN.Networks` |
 | `LocalWorkerProcess` | `GodotRL.MultiProcess.Launcher` |
 | `LoopbackLink` | `GodotRL.Distributed.Transports` |
 | `LossBatch` | `GodotRL.Algorithms` |
@@ -377,7 +377,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LossGroupKey` | `GodotRL.Algorithms` |
 | `LossTerm` | `GodotRL.Algorithms` |
 | `LossValues` | `GodotRL.Algorithms` |
-| `Lstm` | `GodotRL.NN.Layers`, `GodotRL.NN.Networks` |
+| `Lstm` | `GodotRL.NN.Networks` |
 | `Metric` | `GodotRL.Keys` |
 | `MetricFormat` | `GodotRL.Keys` |
 | `MetricFrame` | `GodotRL.Training` |
@@ -436,7 +436,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `SceneDrive` | `GodotRL.Training` |
 | `Schedule` | `GodotRL.Config` |
 | `SeedSequence` | `GodotRL.Seeding` |
-| `Sequential` | `GodotRL.NN`, `GodotRL.NN.Networks` |
+| `Sequential` | `GodotRL.NN.Networks` |
 | `SessionOptions` | `GodotRL.Training` |
 | `Shape` | `GodotRL.Tensors` |
 | `ShapeList` | `GodotRL.Tensors` |

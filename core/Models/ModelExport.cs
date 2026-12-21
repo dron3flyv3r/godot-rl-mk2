@@ -206,7 +206,7 @@ public static class ModelExport
         var frontGraph = new NetworkGraph(graph.Inputs, front, []);
         if (!diagnostics.HasErrors) CheckFragmentWeights(frontGraph, given, values, diagnostics);
         var nodes = front.Concat(graph.Nodes.Select(n => n with { Inputs = n.Inputs.Select(i => ends.GetValueOrDefault(i, i)).ToArray() }));
-        return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs);
+        return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs) { Sharing = graph.Sharing };
     }
 
     static string WeightPath(FragmentWeight weight) => weight.Node.Id + "." + weight.Param.Name;

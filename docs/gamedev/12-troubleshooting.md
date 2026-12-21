@@ -547,8 +547,9 @@ your game.
 |---|---|---|---|
 | `network.bad_node` | Error | A network graph names an input or node twice, or reads an observation that does not exist. | Give every node and input its own name, and read only observations the agent writes. |
 | `network.data_branch` | Error | A network script used a traced value as a number or a condition. A network is traced once, before training, so there are no values yet. | Branch on the network's settings (its exported fields) only, never on what a layer computes. |
+| `network.head_size` | Error | A head of the network gives another number of values per row than the algorithm needs (a policy head: one per action parameter; a value head: one). | Make the layer that gives the head as wide as the message says. |
 | `network.layer_called_twice` | Error | A network script called one layer twice in one forward(). Each call of a layer is one node with its own weights, so a layer is called once. | Make a second layer for the second call (weight sharing is not supported). |
-| `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |
+| `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Give every head the algorithm needs from heads() (RLStd.Heads / Std.Heads name them), or leave heads() out so the plugin adds them. |
 | `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
 | `network.not_a_network` | Error | A behavior's Network field holds a resource that is not a network script. | Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
@@ -650,7 +651,7 @@ your game.
 |---|---|---|---|
 | `signature.actions` | Error | The saved policy was trained with other actions than the agents have now. | Resume only with the actions the run was trained with, or start a new run. |
 | `signature.format` | Error | The saved policy is in another format version. | Start a new run; a saved policy of another format cannot be resumed. |
-| `signature.network` | Error | The saved policy has another network than the behavior has now. | Resume with the network the run was trained with, or start a new run. |
+| `signature.network` | Error | The saved policy has another network than the behavior has now. | Resume with the network the run was trained with, or start a new run. A field you renamed or a layer you moved loads under its new name when the network lists the rename (_renames() in GDScript, Renames() in C#); the message names the one to add. |
 | `signature.observations` | Error | The saved policy was trained with other observations than the agents have now. | Resume only with the observations the run was trained with, or start a new run. |
 | `signature.settings` | Error | The saved policy was trained with other settings that change what it computes. | Resume with the settings the run was trained with, or start a new run. |
 

@@ -30,6 +30,7 @@ class GraphKeys:
 	const WEIGHTS := "weights"
 	const COUNT := "count"
 	const INFO := "info"
+	const SHARING := "sharing"
 	## Fields of a node that are not its settings.
 	const STRUCTURE: Array[String] = ["id", "op", "inputs", "weights", "info"]
 
@@ -105,6 +106,7 @@ static func of_model(model: RLModel) -> NetworkDocument:
 static func of_graph(graph: Dictionary, branches: Array[RLActionBranch] = []) -> NetworkDocument:
 	var document := NetworkDocument.new()
 	document.branches = branches
+	document.sharing = NetworkDocument.sharing_named(String(graph.get(GraphKeys.SHARING, "")))
 	for input: Dictionary in graph.get(GraphKeys.INPUTS, []):
 		document.add(_input(input))
 	for entry: Dictionary in graph.get(GraphKeys.NODES, []):

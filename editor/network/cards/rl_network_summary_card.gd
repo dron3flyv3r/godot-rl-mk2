@@ -43,7 +43,7 @@ func build_body(_context: RLEditorContext) -> Control:
 func show(selection: NetworkSelection) -> void:
 	var document := selection.document
 	grid.set_value(SCRIPT, document.title if not document.title.is_empty() else DEFAULT_SCRIPT, document.script_path)
-	grid.set_value(SHARING, NetworkWords.sharing(document.sharing()))
+	grid.set_value(SHARING, NetworkWords.sharing(document.sharing))
 	grid.set_value(WEIGHTS, _weights_text(document))
 	grid.set_value(MEMORY, NetworkWords.memory(document))
 	grid.set_value(OBSERVATIONS, NetworkWords.observations(document))

@@ -9,7 +9,8 @@ namespace GodotRL.NN.Networks;
 /// A stream's nodes in an order that depends on the graph alone, not on the order a script happened to record them
 /// (GDScript evaluates a call's arguments before its receiver, so a chained <c>set_head</c> records the last head
 /// first): depth first from the outputs in the order given, each node after the nodes it reads, in the order it reads
-/// them. Nodes no output reads keep their recorded order, after the rest.
+/// them. Nodes no output reads keep their recorded order, after the rest; so does a second node of an id, which
+/// <see cref="NodeIdClashes"/> then reports.
 /// </summary>
 internal static class CanonicalOrder
 {
@@ -20,7 +21,7 @@ internal static class CanonicalOrder
         var ordered = new List<GraphNode>(recorded.Count);
         var placed = new HashSet<string>(StringComparer.Ordinal);
         foreach (string output in outputs) Place(output, byId, placed, ordered);
-        ordered.AddRange(recorded.Where(n => placed.Add(n.Id)));
+        ordered.AddRange(recorded.Where(n => !ReferenceEquals(byId[n.Id], n) || placed.Add(n.Id)));
         return ordered;
     }
 

@@ -28,7 +28,7 @@ public sealed record PolicySignature(ObservationSpec Observations, ActionSpec Ac
         "Resume only with the actions the run was trained with, or start a new run.");
     public static readonly DiagnosticCode NetworkDiffers = new("signature.network", Severity.Error,
         "The saved policy has another network than the behavior has now.",
-        "Resume with the network the run was trained with, or start a new run.");
+        "Resume with the network the run was trained with, or start a new run. A field you renamed or a layer you moved loads under its new name when the network lists the rename (_renames() in GDScript, Renames() in C#); the message names the one to add.");
     public static readonly DiagnosticCode SettingsDiffer = new("signature.settings", Severity.Error,
         "The saved policy was trained with other settings that change what it computes.",
         "Resume with the settings the run was trained with, or start a new run.");

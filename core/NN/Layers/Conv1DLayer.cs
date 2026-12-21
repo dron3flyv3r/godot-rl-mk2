@@ -19,7 +19,7 @@ public sealed record Conv1DSettings(
 /// W laid out <c>[kernel, channels, filters]</c>. Runs as a one-row 2-D convolution.
 /// </summary>
 [Layer("conv1d", Name = "Conv1D", Category = LayerCategory.Convolution, Export = LayerExport.Node)]
-public sealed class Conv1D : LayerModule<Conv1DSettings>
+public sealed class Conv1DLayer : LayerModule<Conv1DSettings>
 {
     public static readonly ParamSpec Weight = ParamSpec.Weight("weight");
     public static readonly ParamSpec Bias = ParamSpec.Bias("bias");
@@ -27,10 +27,10 @@ public sealed class Conv1D : LayerModule<Conv1DSettings>
     readonly Tensor _weight;
     readonly Tensor? _bias;
 
-    public Conv1D(Conv1DSettings settings, ShapeList inputs) : base(settings)
+    public Conv1DLayer(Conv1DSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
-        Conv2D.RequireActivation(settings.Activation);
+        Conv2DLayer.RequireActivation(settings.Activation);
         Geometry = GeometryOf(settings, inputs[0]);
         _weight = Param(Weight, settings.Kernel, Geometry.Channels, settings.Filters);
         _bias = settings.Bias ? Param(Bias, settings.Filters) : null;

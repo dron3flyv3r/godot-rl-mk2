@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using GodotRL.Actions;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
@@ -34,7 +35,10 @@ public sealed class NetworkGraph
 {
     public static readonly DiagnosticCode MissingHead = new("network.missing_head", Severity.Error,
         "The network has no node for a head the algorithm needs (such as the policy or value).",
-        "Add an output for that head to the network graph.");
+        "Give every head the algorithm needs from heads() (RLStd.Heads / Std.Heads name them), or leave heads() out so the plugin adds them.");
+    public static readonly DiagnosticCode HeadSize = new("network.head_size", Severity.Error,
+        "A head of the network gives another number of values per row than the algorithm needs (a policy head: one per action parameter; a value head: one).",
+        "Make the layer that gives the head as wide as the message says.");
     public static readonly DiagnosticCode BadNode = new("network.bad_node", Severity.Error,
         "A network graph names an input or node twice, or reads an observation that does not exist.",
         "Give every node and input its own name, and read only observations the agent writes.");
@@ -58,6 +62,12 @@ public sealed class NetworkGraph
     public IReadOnlyList<GraphInput> Inputs { get; }
     public IReadOnlyList<GraphNode> Nodes { get; }
     public IReadOnlyList<GraphOutput> Outputs { get; }
+    /// <summary>
+    /// How the traced network's streams share weights (a script's own heads are one shared stream); null for a graph made
+    /// by hand. Kept by every graph made from this one (export, renames), so a model's actor-only graph still says it.
+    /// Written as <c>"sharing"</c> with the node info, and like it not part of the hash.
+    /// </summary>
+    public Sharing? Sharing { get; init; }
 
     public GraphOutput? FindOutput(Head head)
     {
@@ -73,14 +83,24 @@ public sealed class NetworkGraph
         return null;
     }
 
-    /// <summary>Shapes and parameter counts per node; every declared head present.</summary>
-    public void Analyze(IReadOnlyList<Head> heads, DiagnosticList diagnostics)
+    /// <summary>Shapes and parameter counts per node; every declared head present, one row of its size (<see cref="Head.Size"/>, else the actions' parameters).</summary>
+    public void Analyze(IReadOnlyList<Head> heads, ActionLayout actions, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(heads);
-        Shapes(diagnostics);
+        ArgumentNullException.ThrowIfNull(actions);
+        var shapes = Shapes(diagnostics);
         foreach (var head in heads)
-            if (FindOutput(head) is null)
+        {
+            if (FindOutput(head) is not { } output)
+            {
                 diagnostics.Error(MissingHead, "outputs", $"No node provides the head '{head.Name}'.");
+                continue;
+            }
+            int size = head.Size ?? actions.ParameterSize;
+            if (shapes.TryGetValue(output.Node, out var shape) && (shape.Rank != 1 || shape[0] != size))
+                diagnostics.Error(HeadSize, "nodes." + output.Node,
+                    $"The head '{head.Name}' gives {shape} per row; the algorithm needs [{size}].");
+        }
     }
 
     /// <summary>
@@ -168,6 +188,7 @@ public sealed class NetworkGraph
         ArgumentNullException.ThrowIfNull(w);
         w.WriteStartObject();
         w.WriteNumber("graph_version", GraphVersion);
+        if (withInfo && Sharing is { } sharing) w.WriteString("sharing", Module.SnakeCase(sharing.ToString()));
         w.WriteStartArray("inputs");
         foreach (var input in Inputs)
         {
@@ -272,7 +293,10 @@ public sealed class NetworkGraph
         var inputs = data.Objects("inputs").Select(ReadInput).ToArray();
         var nodes = data.Objects("nodes").Select(n => ReadNode(n, blocks)).ToArray();
         var outputs = data.Objects("outputs").Select(o => new GraphOutput(HeadNamed(o.Text("head"), o.Path), o.Text("node"))).ToArray();
-        return new NetworkGraph(inputs, nodes, outputs);
+        return new NetworkGraph(inputs, nodes, outputs)
+        {
+            Sharing = data.Has("sharing") ? EnumNamed<Sharing>(data.Text("sharing"), data.Path + ".sharing") : null,
+        };
     }
 
     /// <summary>

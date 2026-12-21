@@ -135,12 +135,28 @@ func forward(obs: RLInputs) -> RLTensor:
 - `_build()` makes the layers. It runs once each time the network is built, after the Inspector's values are set, so
   `width` already holds the value you chose. `RLMlp.new([width, width], RLOp.TANH)` is two hidden layers with the
   `tanh` activation. `RLLinear`, `RLConv2D`, `RLLstm` and the other `RL*` layer classes take their output size and
-  their own settings, never the size of what comes in: that is found from the observations. To check a size you
-  expect, set the layer's `expected_input` (`torso.expected_input = PackedInt32Array([12])`): another size stops with
-  `layer.bad_input` at the line that made the layer.
+  their own settings, never the size of what comes in: that is found from the observations.
 - `forward(obs)` says how the layers connect. `obs.vector()` is every value the agent writes; `obs.tensor(key)` is one
   tensor key: the agent's own, or a sensor's (the key the sensor declares, without the sensor's name in front). Return what the last layer gives. GodotRL adds the actor's and the critic's last layers for you.
 - Each layer is a variable of the script. Its name becomes the name of its weights in the model (`torso.layers.0`).
+
+To check a size you expect, set `expected_input` on a layer (`RLLinear`, `RLConv2D` and the other `RL*` layers; a module
+such as `RLMlp` has none). The coin chase's agent writes two values:
+
+<!-- snippet: networks.expected_input -->
+```gdscript
+var first: RLLinear
+var second: RLLinear
+
+
+func _build() -> void:
+	first = RLLinear.new(width, RLOp.TANH)
+	first.expected_input = PackedInt32Array([2])
+	second = RLLinear.new(width, RLOp.TANH)
+```
+<!-- /snippet -->
+
+Another size stops with `layer.bad_input` at the line that made the layer.
 
 `forward()` does not run at every decision. It runs once, before training, on stand-in values that record which layer
 reads which. What it records is the network. So `forward()` can never look at a value: there is none yet. It can
@@ -304,7 +320,8 @@ func _heads(obs: RLInputs) -> RLHeadMap:
 <!-- /snippet -->
 
 - With `_heads()`, the network is built once and the plugin adds nothing. `forward()` is only what `_heads()` calls.
-  **Sharing** no longer applies: the actor and the critic share whatever both heads read (here `torso`).
+  **Sharing** no longer applies: the actor and the critic share whatever both heads read (here `torso`), and the
+  network view says **Shared** when they share a layer, else **Separate**.
 - `RLSequential.new([...])` runs its layers in order, one after the other: `judge` is a hidden layer of 16 and then one
   number. Its layers are named `judge.layers.0` and `judge.layers.1`.
 - The policy head must give exactly the numbers the actions need. For a choice, that is one per option: `MOVES` is 5

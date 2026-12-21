@@ -55,8 +55,9 @@ static func parameters(value: int) -> String:
 	return "%s params" % count(value)
 
 
+## Empty for a graph that does not say (one saved before graphs recorded it): the network card then has no row for it.
 static func sharing(value: NetworkDocument.Sharing) -> String:
-	return ["Shared", "Separate", "Per head", UNKNOWN][value]
+	return ["Shared", "Separate", "Per head", ""][value]
 
 
 ## "Actor" for the stream "actor".

@@ -338,14 +338,24 @@ date. The renames come back with the trace (`traced.Renames`) and apply when a s
 <!-- snippet: research_networks.match -->
 ```csharp
 var diagnostics = new DiagnosticList();
-RenamedGraph? match = new NetworkRenames(traced.Graph, traced.Renames).Match(saved, diagnostics);
+RenamedGraph? match = new NetworkRenames(traced.Graph, traced.Renames, traced.Language).Match(saved, diagnostics);
 ```
 <!-- /snippet -->
 
 `Match` moves the saved ids (`actor_body_layers_0` becomes `actor_torso_layers_0`, and its weights with it), then the
 two graphs must be equal node for node. Without the rename it returns null and reports `signature.network`, listing the
-paths on each side and the rename that would fix it. A rename that matches nothing saved is the warning
-`network.stale_rename`.
+paths on each side and the rename that would fix it, written in the script's language (`traced.Language`: `Rename.Of`
+for C#, `RLRename.of` for GDScript). A rename that matches nothing saved is the warning `network.stale_rename`.
+
+The renames are a history. A path one rename moved moves on while a later rename names it, until it is a path of today's
+network: with `Rename.Of("body", _torso)` and `Rename.Of("torso.layers.2", _memory)`, a run saved before both resumes, its
+`body.layers.2` now `memory`. Renames apply where a saved trained network is read: a run's checkpoint, when it resumes.
+A model file needs none, because it carries its own graph, and workers trace today's script as the learner does.
+
+What each hash covers: `graph.Hash()` is the whole trained network (every stream and head), saved with each checkpoint,
+so resuming refuses a run whose critic changed. `GraphPolicy.Exported(graph).Hash()` is what a model plays (the exported
+heads and the nodes they read): the model's `signature.network`, which is the same for two networks that differ only in
+their critics.
 
 ### 10. Give the network to an algorithm
 

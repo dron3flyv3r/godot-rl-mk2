@@ -17,18 +17,21 @@ namespace GodotRL.Models.Renaming;
 /// </summary>
 public sealed class NetworkRenames
 {
-    public NetworkRenames(NetworkGraph traced, IReadOnlyList<PathRename> renames)
+    public NetworkRenames(NetworkGraph traced, IReadOnlyList<PathRename> renames, NetworkLanguage language)
     {
         Traced = traced ?? throw new ArgumentNullException(nameof(traced));
         Renames = renames ?? throw new ArgumentNullException(nameof(renames));
+        Language = language ?? throw new ArgumentNullException(nameof(language));
     }
 
     /// <summary>Today's graph, as traced from the script.</summary>
     public NetworkGraph Traced { get; }
     public IReadOnlyList<PathRename> Renames { get; }
+    /// <summary>The script's language: a suggested rename is written in it.</summary>
+    public NetworkLanguage Language { get; }
 
     /// <summary>The saved graph under the renames, without comparing it to <see cref="Traced"/>.</summary>
-    public RenamedGraph Apply(NetworkGraph saved) => GraphRenamer.Apply(saved, Renames, StreamsOf(saved));
+    public RenamedGraph Apply(NetworkGraph saved) => GraphRenamer.Apply(saved, Renames, GraphRenamer.PathsOf(Traced));
 
     /// <summary>The saved graph under today's ids, or null (with the difference in <paramref name="diagnostics"/>) when it is not today's network.</summary>
     public RenamedGraph? Match(NetworkGraph saved, DiagnosticList diagnostics)
@@ -59,8 +62,8 @@ public sealed class NetworkRenames
         if (difference.InputsDiffer) text.Append(" The inputs differ.");
         if (difference.HeadsDiffer) text.Append(" The heads differ.");
         if (suggestions.Count > 0)
-            text.Append(" To load it, _renames() returns: ").AppendJoin(", ", suggestions.Select(s => s.GdScript))
-                .Append(" (C#, in Renames(): ").AppendJoin(", ", suggestions.Select(s => s.CSharp)).Append(").");
+            text.Append(" To load it, ").Append(Language.RenamesMethod).Append(" returns: ")
+                .AppendJoin(", ", suggestions.Select(s => s.In(Language))).Append('.');
         return text.ToString();
     }
 
@@ -85,7 +88,7 @@ public sealed class NetworkRenames
     bool Loads(NetworkGraph saved, IReadOnlyList<RenameSuggestion> suggestions)
     {
         var renames = suggestions.Select(s => new PathRename(s.From, s.To)).ToArray();
-        return GraphRenamer.Apply(saved, renames, StreamsOf(saved)).Graph.Hash() == Traced.Hash();
+        return GraphRenamer.Apply(saved, renames, GraphRenamer.PathsOf(Traced)).Graph.Hash() == Traced.Hash();
     }
 
     static RenameSuggestion Root(RenameSuggestion move)
@@ -96,7 +99,4 @@ public sealed class NetworkRenames
         while (shared < from.Length - 1 && shared < to.Length - 1 && from[^(shared + 1)] == to[^(shared + 1)]) shared++;
         return new RenameSuggestion(string.Join('.', from[..^shared]), string.Join('.', to[..^shared]));
     }
-
-    string[] StreamsOf(NetworkGraph saved) =>
-        GraphRenamer.StreamsOf(saved).Concat(GraphRenamer.StreamsOf(Traced)).Distinct(StringComparer.Ordinal).ToArray();
 }

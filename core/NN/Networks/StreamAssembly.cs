@@ -5,6 +5,7 @@ using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.NN.Graphs;
 using GodotRL.NN.Layers;
+using GodotRL.NN.Tracing;
 using GodotRL.Observations;
 using GodotRL.Policies;
 
@@ -42,7 +43,8 @@ internal sealed class StreamAssembly
         if (_body.DefinesHeads)
         {
             var request = OwnHeadsRequest();
-            return OwnHeads(request, _body.TraceStream(request));
+            var trace = _body.TraceStream(request);
+            if (trace.Heads is not null) return OwnHeads(request, trace);
         }
         foreach (var head in _context.Heads)
         {
@@ -62,7 +64,8 @@ internal sealed class StreamAssembly
 
     /// <summary>
     /// A script with its own heads is traced once, as the stream <c>shared</c> with every head's extra inputs. Its
-    /// nodes are trained by the branch group of the heads that read them (both groups: shared).
+    /// nodes are trained by the branch group of the heads that read them (both groups: shared). A <c>heads()</c> that
+    /// returns nothing means <c>forward()</c> and the plugin's heads, as if the script had none.
     /// </summary>
     TracedNetwork OwnHeads(StreamRequest first, StreamTrace firstTrace)
     {
@@ -70,6 +73,7 @@ internal sealed class StreamAssembly
         var trace = SameInputs(first, request) ? firstTrace : _body.TraceStream(request);
         if (trace.Heads is null)
             throw DiagnosticException.Of(NetworkGraph.MissingHead, "heads", "heads() returned heads in one stream and nothing in another.");
+        CheckActionReach(trace);
         var branches = BranchesByReach(trace);
         var outputs = _context.Heads.Select(h => trace.Heads.GetValueOrDefault(h)).OfType<string>();
         AddBody(trace, outputs, request.Stream, id => branches.GetValueOrDefault(id, BranchGroup.Shared));
@@ -86,23 +90,57 @@ internal sealed class StreamAssembly
     /// <summary>Each node by the heads that read it: one group, or <see cref="BranchGroup.Shared"/> for nodes of both.</summary>
     Dictionary<string, BranchGroup> BranchesByReach(StreamTrace trace)
     {
-        var inputs = trace.Nodes.ToDictionary(n => n.Id, n => n.Inputs, StringComparer.Ordinal);
         var branches = new Dictionary<string, BranchGroup>(StringComparer.Ordinal);
         foreach (var head in _context.Heads)
         {
             if (!trace.Heads!.TryGetValue(head, out var output)) continue;
-            var pending = new Stack<string>([output]);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            while (pending.Count > 0)
-            {
-                string id = pending.Pop();
-                if (!seen.Add(id) || !inputs.TryGetValue(id, out var reads)) continue;
+            foreach (var id in Reach(trace, output))
                 branches[id] = branches.TryGetValue(id, out var other) && other != head.Branch ? BranchGroup.Shared : head.Branch;
-                foreach (var read in reads) pending.Push(read);
-            }
         }
         return branches;
     }
+
+    /// <summary>
+    /// The action is an input of the stream when any head reads it, but only a head that lists it as an extra input
+    /// may depend on it: the policy acts before there is an action. A node of such a head that reads the action is
+    /// <c>network.no_action</c> at its line.
+    /// </summary>
+    void CheckActionReach(StreamTrace trace)
+    {
+        string action = ObservationKey.Action.Name;
+        var nodes = trace.Nodes.GroupBy(n => n.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        foreach (var head in _context.Heads)
+        {
+            if (head.ExtraInputs.Any(k => k.Name == action) || !trace.Heads!.TryGetValue(head, out var output)) continue;
+            var reader = Reach(trace, output).Select(id => nodes.GetValueOrDefault(id)).OfType<GraphNode>()
+                .FirstOrDefault(n => n.Inputs.Contains(action, StringComparer.Ordinal));
+            if (reader is null && output != action) continue;
+            var info = reader?.Info;
+            var located = new[] { info, nodes.GetValueOrDefault(output)?.Info }.FirstOrDefault(i => i?.Source is not null) ?? info;
+            throw NetworkTraceException.Of(TraceCodes.NoAction, reader is null ? "heads." + head.Name : "nodes." + reader.Id,
+                $"The head '{head.Name}' reads the action{(info is null ? "" : $" through '{info.Path}'{At(info.Source)}")}, which it does not have: "
+                + "it is computed before there is an action. Read the action only in the heads that take it (a Q head).",
+                located?.Path ?? "", located?.Source);
+        }
+    }
+
+    /// <summary>Every node id <paramref name="output"/> reads, itself included.</summary>
+    static IEnumerable<string> Reach(StreamTrace trace, string output)
+    {
+        var inputs = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var node in trace.Nodes) inputs.TryAdd(node.Id, node.Inputs);
+        var pending = new Stack<string>([output]);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (pending.Count > 0)
+        {
+            string id = pending.Pop();
+            if (!seen.Add(id) || !inputs.TryGetValue(id, out var reads)) continue;
+            yield return id;
+            foreach (var read in reads) pending.Push(read);
+        }
+    }
+
+    static string At(SourceLocation? source) => source is null ? "" : $" ({source})";
 
     StreamRequest Request(string stream, IReadOnlyList<ObservationKey> extras)
     {
@@ -160,13 +198,20 @@ internal sealed class StreamAssembly
     void AddNode(HeadNode node, NodeInfo info) =>
         _nodes.Add(new GraphNode(node.Id, LayerType.Of(node.Settings), node.Settings, node.Inputs, Info: info with { Path = node.Id }));
 
+    /// <summary>
+    /// The graph: every observation input, read or not (a model's inputs are the observation, in order), then the
+    /// extra inputs a stream read; the nodes, each id once; the shapes analyzed and each head of the size it needs.
+    /// </summary>
     TracedNetwork Finish()
     {
-        var graph = new NetworkGraph(_available.Where(i => _read.Contains(i.Id)).ToArray(), _nodes.ToArray(), _outputs.ToArray());
+        int observed = _context.Observations.Inputs.Count;
+        var inputs = _available.Where((input, i) => i < observed || _read.Contains(input.Id)).ToArray();
+        NodeIdClashes.Check(_nodes);
+        var graph = new NetworkGraph(inputs, _nodes.ToArray(), _outputs.ToArray());
         var diagnostics = new DiagnosticList();
-        graph.Analyze(_context.Heads, diagnostics);
+        graph.Analyze(_context.Heads, _context.Actions, diagnostics);
         if (diagnostics.HasErrors) throw Located(diagnostics, graph);
-        return new TracedNetwork(graph, _renames);
+        return new TracedNetwork(graph, _renames, _body.Language);
     }
 
     /// <summary>Each problem of a node with the line that made it; the first error's module and line are the exception's.</summary>

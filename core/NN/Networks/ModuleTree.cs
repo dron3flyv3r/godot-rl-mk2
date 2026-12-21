@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
+using GodotRL.NN.Graphs;
 
 namespace GodotRL.NN.Networks;
 
@@ -10,7 +11,8 @@ namespace GodotRL.NN.Networks;
 /// The modules of a built network script and their paths. A module's children are its instance fields of module type,
 /// or arrays and <see cref="IReadOnlyList{T}"/>s of them, in declaration order (base class first). Each child is built
 /// when it is reached, then walked, so a child that a parent's build makes is built before it is walked. A module
-/// reached twice keeps its first path. Reflection runs here, at trace time only.
+/// reached twice keeps its first path; two fields of one path name (<c>_torso</c> and <c>torso</c>) are
+/// <c>network.bad_node</c>. Reflection runs here, at trace time only.
 /// </summary>
 internal sealed class ModuleTree
 {
@@ -77,7 +79,7 @@ internal sealed class ModuleTree
             for (var t = type; t is not null && t != typeof(object); t = t.BaseType) chain.Add(t);
             chain.Reverse();
             var fields = new List<(FieldInfo, string)>();
-            var names = new HashSet<string>(StringComparer.Ordinal);
+            var names = new Dictionary<string, FieldInfo>(StringComparer.Ordinal);
             foreach (var t in chain)
             {
                 var declared = t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
@@ -86,7 +88,10 @@ internal sealed class ModuleTree
                 {
                     if (!HoldsModules(field.FieldType)) continue;
                     string name = Module.SnakeCase(Module.MemberName(field));
-                    if (!names.Add(name)) throw new InvalidOperationException($"{type.Name}: two fields give the module name '{name}'.");
+                    if (!names.TryAdd(name, field))
+                        throw NetworkTraceException.Of(NetworkGraph.BadNode, type.Name + "." + name,
+                            $"The fields '{names[name].Name}' and '{field.Name}' of {type.Name} both give the module path '{name}'; rename one of them.",
+                            name, null);
                     fields.Add((field, name));
                 }
             }

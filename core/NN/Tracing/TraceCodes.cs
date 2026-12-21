@@ -14,6 +14,9 @@ public static class TraceCodes
     public static readonly DiagnosticCode NotTraced = new("network.not_traced", Severity.Error,
         "A network script used a layer outside forward() or a value from another trace.",
         "Make layers in _build() and use them only inside forward() or heads().");
+    public static readonly DiagnosticCode ScriptError = new("network.script_error", Severity.Error,
+        "A network script stopped on a script error while it was traced, so the network it describes is incomplete.",
+        "Fix the script error the message names, at its line.");
     public static readonly DiagnosticCode LayerCalledTwice = new("network.layer_called_twice", Severity.Error,
         "A network script called one layer twice in one forward(). Each call of a layer is one node with its own weights, so a layer is called once.",
         "Make a second layer for the second call (weight sharing is not supported).");

@@ -10,7 +10,8 @@ namespace GodotRL.NN.Networks;
 
 /// <summary>
 /// What a network's <c>forward()</c> reads in one stream: the packed vector, each tensor observation, and the action in a
-/// stream whose head reads it (a Q critic). Reading an input makes it a graph input; inputs no stream reads are left out.
+/// stream whose head reads it (a Q critic). Every observation is a graph input, read or not; the action is one when a
+/// stream reads it.
 /// </summary>
 public sealed class NetworkInputs
 {

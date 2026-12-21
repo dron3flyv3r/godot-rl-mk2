@@ -9,6 +9,8 @@ namespace GodotRL.NN.Networks;
 public interface IStreamBody
 {
     Sharing Sharing { get; }
+    /// <summary>The script's language: what a rename suggestion is written in.</summary>
+    NetworkLanguage Language { get; }
     /// <summary>
     /// The script defines <c>heads()</c>, so it is traced once, as the stream <c>shared</c> with every head's extra
     /// inputs. A body that answers heads without saying so here is traced again that way.

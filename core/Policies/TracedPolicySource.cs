@@ -18,6 +18,6 @@ public abstract class TracedPolicySource : PolicySource
     {
         ArgumentNullException.ThrowIfNull(context);
         Traced = Trace(context);
-        return new GraphPolicy(Traced.Graph, context) { Renames = Traced.Renames };
+        return new GraphPolicy(Traced.Graph, context) { Renames = Traced.Renames, Language = Traced.Language };
     }
 }

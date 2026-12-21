@@ -69,7 +69,7 @@ internal static class BehaviorNetworkTrace
     static TracedNetwork Traced(PolicyPlan plan) => plan.Source switch
     {
         TracedPolicySource traced => traced.Trace(plan.Context),
-        var source => new TracedNetwork(source.Build(plan.Context).Graph, []),
+        var source => new TracedNetwork(source.Build(plan.Context).Graph, [], NetworkLanguage.CSharp),
     };
 
     static PolicySource? SourceOf(Resource? network, DiagnosticList diagnostics)

@@ -89,8 +89,8 @@ public sealed class TraceRecorder
         var source = (owner as NetworkLayer)?.Source;
         string path = PathOf(owner) ?? throw NotAField(owner, source);
         if (!_called.Add(owner))
-            throw DiagnosticException.Of(TraceCodes.LayerCalledTwice, path,
-                $"The layer '{path}'{At(source)} was called twice in the stream '{Stream}'; make one layer per call.");
+            throw NetworkTraceException.Of(TraceCodes.LayerCalledTwice, path,
+                $"The layer '{path}'{At(source)} was called twice in the stream '{Stream}'; make one layer per call.", path, source);
         CheckExpectedInput(owner as NetworkLayer, path, inputs);
         return Record(path, settings, inputs, source);
     }
@@ -164,8 +164,8 @@ public sealed class TraceRecorder
     {
         if (layer?.ExpectedInput is not { } expected || inputs.Length == 0 || inputs[0]?.Shape is not { } actual) return;
         if (!expected.Equals(actual))
-            throw DiagnosticException.Of(LayerCodes.BadInput, Stream + "." + path,
-                $"The layer '{path}'{At(layer.Source)} expects the input {expected}; it got {actual}.");
+            throw NetworkTraceException.Of(LayerCodes.BadInput, Stream + "." + path,
+                $"The layer '{path}'{At(layer.Source)} expects the input {expected}; it got {actual}.", path, layer.Source);
     }
 
     Symbol Own(Symbol? symbol, string path)
@@ -181,8 +181,9 @@ public sealed class TraceRecorder
     internal Symbol Own(Symbol? symbol) => Own(symbol, "forward()");
 
     static DiagnosticException NotAField(NetworkModule module, SourceLocation? source) =>
-        DiagnosticException.Of(TraceCodes.NotTraced, module.GetType().Name,
-            $"A {module.GetType().Name}{At(source)} was called but is no field of the network (or of its modules); make it in _build() and keep it in a field.");
+        NetworkTraceException.Of(TraceCodes.NotTraced, module.GetType().Name,
+            $"A {module.GetType().Name}{At(source)} was called but is no field of the network (or of its modules); make it in _build() and keep it in a field.",
+            "", source);
 
     static string At(SourceLocation? source) => source is null ? "" : $" ({source})";
 

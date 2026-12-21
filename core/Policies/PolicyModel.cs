@@ -139,7 +139,7 @@ public sealed class GraphPolicy : PolicyModel
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         var diagnostics = new DiagnosticList();
-        graph.Analyze(context.Heads, diagnostics);
+        graph.Analyze(context.Heads, context.Actions, diagnostics);
         context.Diagnostics.AddRange(diagnostics);
         diagnostics.ThrowIfErrors();
         _network = new GraphNetwork(graph);
@@ -159,6 +159,8 @@ public sealed class GraphPolicy : PolicyModel
     public override NetworkGraph Graph => _exported;
     /// <summary>The network script's renames (old module path to today's), which a saved model or checkpoint is loaded through.</summary>
     public IReadOnlyList<NN.Networks.PathRename> Renames { get; init; } = [];
+    /// <summary>The language of the network script, which a rename suggestion is written in.</summary>
+    public NN.Networks.NetworkLanguage Language { get; init; } = NN.Networks.NetworkLanguage.CSharp;
 
     public override IReadOnlyList<Tensor> ParametersOf(BranchGroup group)
     {
@@ -196,9 +198,13 @@ public sealed class GraphPolicy : PolicyModel
         return (context.Observations.OffsetOf(key), context.Observations.ShapeOf(key).Size, false);
     }
 
-    /// <summary>The exported heads and every node they read, in graph order.</summary>
+    /// <summary>
+    /// The exported heads and every node they read, in graph order. Every observation input stays, read or not: a model's
+    /// inputs are the observation, in order. A head's extra input (the action) stays only when an exported head reads it.
+    /// </summary>
     public static NetworkGraph Exported(NetworkGraph graph)
     {
+        ArgumentNullException.ThrowIfNull(graph);
         var outputs = graph.Outputs.Where(o => o.Head.Exported).ToArray();
         var keep = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<string>(outputs.Select(o => o.Node));
@@ -209,7 +215,8 @@ public sealed class GraphPolicy : PolicyModel
             if (graph.FindNode(id) is { } node)
                 foreach (var source in node.Inputs) pending.Push(source);
         }
-        return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id)).ToArray(),
+        var extras = graph.Outputs.SelectMany(o => o.Head.ExtraInputs).Select(k => k.Name).ToHashSet(StringComparer.Ordinal);
+        return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id) || !extras.Contains(i.Id)).ToArray(),
                                 graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs);
     }
 }

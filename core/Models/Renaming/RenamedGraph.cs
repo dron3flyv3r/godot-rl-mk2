@@ -33,14 +33,6 @@ public sealed class RenamedGraph
 
     public string NodeId(string savedId) => _ids.TryGetValue(savedId, out var id) ? id : savedId;
 
-    /// <summary>A weight path (<c>node.param</c>) under today's node id.</summary>
-    public string WeightPath(string saved)
-    {
-        ArgumentNullException.ThrowIfNull(saved);
-        int dot = saved.IndexOf('.', StringComparison.Ordinal);
-        return dot < 0 ? NodeId(saved) : NodeId(saved[..dot]) + saved[dot..];
-    }
-
     /// <summary>A saved-state key (<c>trainer/policy/network.actor_body_layers_0.weight</c>) with each part that is a moved node id renamed.</summary>
     public string StateKey(string saved)
     {
@@ -56,23 +48,5 @@ public sealed class RenamedGraph
             start = i + 1;
         }
         return key.ToString();
-    }
-
-    /// <summary>
-    /// Another graph that holds the saved nodes (a model's, with observation fragments in front) under today's ids: each
-    /// moved node takes its renamed id and info, every input and head follows, the rest stays.
-    /// </summary>
-    public NetworkGraph Rename(NetworkGraph saved)
-    {
-        ArgumentNullException.ThrowIfNull(saved);
-        if (!Moved) return saved;
-        var renamed = Graph.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
-        var nodes = saved.Nodes.Select(node =>
-        {
-            string id = NodeId(node.Id);
-            var info = id != node.Id && renamed.TryGetValue(id, out var moved) ? moved.Info : node.Info;
-            return node with { Id = id, Inputs = node.Inputs.Select(NodeId).ToArray(), Info = info };
-        }).ToArray();
-        return new NetworkGraph(saved.Inputs, nodes, saved.Outputs.Select(o => o with { Node = NodeId(o.Node) }).ToArray());
     }
 }

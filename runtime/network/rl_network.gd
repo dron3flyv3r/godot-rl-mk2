@@ -25,7 +25,10 @@ const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_rec
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 const ErrorCatcher := preload("res://addons/godot_rl/runtime/network/trace/trace_error_catcher.gd")
 
-@export var sharing: Sharing = Sharing.SEPARATE
+@export var sharing: Sharing = Sharing.SEPARATE:
+	set(value):
+		sharing = value
+		emit_changed()
 
 ## Set while a trace runs: the network is the root of its module paths ("").
 var _rl_path := ""

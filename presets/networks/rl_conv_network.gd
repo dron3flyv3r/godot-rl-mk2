@@ -5,13 +5,25 @@ extends RLMlpNetwork
 ## RLMlpNetwork join, hidden layers and memory. Tune it in the Inspector, or open this script to see how.
 
 ## Filters of each conv layer, in order.
-@export var conv_channels: Array[int] = [16, 32]
+@export var conv_channels: Array[int] = [16, 32]:
+	set(value):
+		conv_channels = value
+		emit_changed()
 ## Window size (rows and columns) of every conv layer.
-@export_range(1, 9) var conv_kernel := 3
+@export_range(1, 9) var conv_kernel := 3:
+	set(value):
+		conv_kernel = value
+		emit_changed()
 ## Step between windows of every conv layer.
-@export_range(1, 4) var conv_stride := 2
+@export_range(1, 4) var conv_stride := 2:
+	set(value):
+		conv_stride = value
+		emit_changed()
 ## The function after each conv layer.
-@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var conv_activation: StringName = RLOp.RELU
+@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var conv_activation: StringName = RLOp.RELU:
+	set(value):
+		conv_activation = value
+		emit_changed()
 
 ## One conv stack per grid observation, in the order the agents declare them.
 var encoders: Array[RLSequential] = []

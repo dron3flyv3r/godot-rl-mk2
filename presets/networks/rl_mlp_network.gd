@@ -6,11 +6,20 @@ extends RLNetwork
 ## MlpNetwork, the algorithms' default.
 
 ## Units of each hidden layer, in order.
-@export var hidden_layers: Array[int] = [64, 64]
+@export var hidden_layers: Array[int] = [64, 64]:
+	set(value):
+		hidden_layers = value
+		emit_changed()
 ## The function after each hidden layer.
-@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = RLOp.TANH
+@export_custom(PROPERTY_HINT_ENUM, RLOp.ACTIVATION_HINT) var activation: StringName = RLOp.TANH:
+	set(value):
+		activation = value
+		emit_changed()
 ## Memory (LSTM) units after the hidden layers; 0 is no memory.
-@export_range(0, 512, 1, "or_greater") var memory_units := 0
+@export_range(0, 512, 1, "or_greater") var memory_units := 0:
+	set(value):
+		memory_units = value
+		emit_changed()
 
 var torso: RLMlp
 var memory: RLLstm

@@ -11,6 +11,9 @@ const SCRIPT := "res://addons/godot_rl/runtime/sensors/sensor_contract.gd"
 const WRITE := &"_rl_sensor_write"
 ## Called with no arguments: whether an agent writes this sensor on its own while the sensor is below it.
 const AUTO_COLLECT := &"_rl_sensor_auto_collect"
+## Called with (declaration: RLObservationDeclaration): adds the keys the sensor writes, from its settings, without
+## running the game.
+const DECLARE := &"_rl_sensor_declare"
 
 
 ## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while
@@ -20,3 +23,20 @@ class Writer:
 	const ADD_SCALED_TENSOR := &"add_scaled_tensor"
 	const RECORD_NAMES := &"record_names"
 	const INSPECT := &"inspect"
+
+
+## Members of RLObservationDeclaration a C# sensor uses to declare its keys (value names, one per value, and tensors
+## with their shapes), the script C# reads an agent's declaration through, the agent property naming its behavior, and
+## the keys its to_spec() adds to the SpecKeys.ObservationSpec form.
+class Declaration:
+	const SCRIPT := "res://addons/godot_rl/runtime/io/rl_observation_declaration.gd"
+	const OF_AGENT := &"of_agent"
+	const TO_SPEC := &"to_spec"
+	const ADD_VALUES := &"add_declared"
+	const ADD_TENSOR := &"add_declared_tensor"
+	const UNDECLARED_SENSORS := "undeclared_sensors"
+	const UNREAD_SCRIPTS := "unread_scripts"
+	## Where each key comes from (ObservationSource.to_dict() entries), which the editor's network view shows.
+	const SOURCES := "sources"
+	## The behavior property every agent leaf exports.
+	const AGENT_BEHAVIOR := &"behavior"

@@ -1,6 +1,7 @@
+using System;
+using System.Linq;
 using GodotRL.Keys;
 using GodotRL.NN;
-using GodotRL.NN.Graphs;
 using GodotRL.Policies;
 using GodotRL.Seeding;
 
@@ -8,7 +9,9 @@ namespace GodotRL.Algorithms;
 
 /// <summary>
 /// The starting weights of a graph policy (Engstrom et al. 2020): orthogonal, gain √2 in the body, 0.01 for the
-/// actor's head nodes, 1 for the critic's.
+/// actor's head layers, 1 for the critic's. The head layers are those <see cref="HeadLayers"/> finds: the plugin's head
+/// nodes, and the layers that make each output of a script's own <c>heads()</c> (they are the script's, so their part
+/// stays the body).
 /// </summary>
 internal static class PolicyInit
 {
@@ -18,11 +21,12 @@ internal static class PolicyInit
     public static void Default(PolicyModel policy, Rng rng)
     {
         if (policy is not GraphPolicy graph) return;
-        foreach (var (id, module) in graph.Network.NamedChildren())
-            module.Initialize(InitScheme.Orthogonal(GainOf(graph.Network.Graph.FindNode(id)?.Tag)), rng);
+        var modules = graph.Network.NamedChildren().ToArray();
+        var weighted = modules.Where(m => m.Value.ParameterCount() > 0).Select(m => m.Key).ToHashSet(StringComparer.Ordinal);
+        var heads = HeadLayers.Of(graph.Network.Graph, weighted);
+        foreach (var (id, module) in modules)
+            module.Initialize(InitScheme.Orthogonal(heads.TryGetValue(id, out var branch) ? HeadGain(branch) : BodyGain), rng);
     }
 
-    static float GainOf(NodeTag? tag) => tag is { Role: NodeRole.Head } head
-        ? head.Branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain
-        : BodyGain;
+    static float HeadGain(BranchGroup branch) => branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain;
 }

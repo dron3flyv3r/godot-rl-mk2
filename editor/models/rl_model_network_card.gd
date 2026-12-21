@@ -1,18 +1,15 @@
 @tool
 class_name RLModelNetworkCard
 extends RLModelCard
-## The model's network, read-only: a chain of boxes from the observations through the layers to each action branch,
-## and the number of weights.
+## The model's network in a few lines (its weights, inputs and memory), with Show network, which opens the model's
+## Network tab.
 
-const ChipView := preload("res://addons/godot_rl/editor/models/chip_view.gd")
-const NetworkSummary := preload("res://addons/godot_rl/editor/models/network_summary.gd")
-const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
+const NetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
+const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
 
-const ARROW := "→"
-
-var chips: Array[ChipView] = []
-var weights_label: Label
-var _chain: HFlowContainer
+var brief: NetworkBrief
+var _context: RLEditorContext
+var _path := ""
 
 
 func title() -> String:
@@ -27,31 +24,13 @@ func row() -> int:
 	return 2
 
 
-func build_body(_context: RLEditorContext) -> Control:
-	var body := HBoxContainer.new()
-	_chain = HFlowContainer.new()
-	weights_label = Label.new()
-	_chain.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(_chain)
-	body.add_child(weights_label)
-	return body
+func build_body(context: RLEditorContext) -> Control:
+	_context = context
+	brief = NetworkBrief.new(context)
+	brief.show_requested.connect(func() -> void: _context.show_model(_path, RLModelNetworkTab))
+	return brief
 
 
 func show(details: ModelDetails) -> void:
-	for child in _chain.get_children():
-		_chain.remove_child(child)
-		child.queue_free()
-	chips.clear()
-	for chip in NetworkSummary.of(details.info):
-		if not chips.is_empty():
-			_chain.add_child(_arrow())
-		var view := ChipView.new(chip)
-		chips.append(view)
-		_chain.add_child(view)
-	weights_label.text = "%s weights" % NumberText.grouped(details.info.weight_count)
-
-
-func _arrow() -> Label:
-	var arrow := Label.new()
-	arrow.text = ARROW
-	return arrow
+	_path = details.entry.path
+	brief.show_document(NetworkReader.of_model_file(_path))

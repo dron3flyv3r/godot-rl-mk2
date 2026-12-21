@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
@@ -82,7 +83,7 @@ public sealed class TrainingSession : IDisposable
         Ranking = options.Ranking ?? callbacks.First<IProgressRanking>() ?? new DefaultRanking(byStage: options.Curriculum?.StageCount > 0);
         if (problems.HasErrors)
         {
-            FailAtStart(new FinishReason(FinishKind.Failed, problems.ToString()));
+            FailAtStart(new FinishReason(FinishKind.Failed, problems.ToString()) { Problems = problems.All.ToArray() });
             return;
         }
         _run = TryBuildRun(context.Seeds, preflight: false);
@@ -445,7 +446,11 @@ public sealed class TrainingSession : IDisposable
         }
         catch (Exception e)
         {
-            FailAtStart(new FinishReason(FinishKind.Failed, $"the trainer could not be built: {e.Message}", ByType: _factory.GetType().Name));
+            var problems = e is DiagnosticException known ? known.Diagnostics.All.ToArray() : [];
+            FailAtStart(new FinishReason(FinishKind.Failed, $"the trainer could not be built: {e.Message}", ByType: _factory.GetType().Name)
+            {
+                Problems = problems,
+            });
             return null;
         }
     }
@@ -472,6 +477,7 @@ public sealed class TrainingSession : IDisposable
     {
         var problems = new DiagnosticList();
         Sections.Describe(new RunShape(_trainerContext), problems);
+        Sections.Describe(new RunNetwork(this), problems);
         foreach (var callback in Callbacks)
             if (callback is IRunSection section) Sections.Describe(section, problems);
         foreach (var problem in problems.All) RLLog.Report(problem);
@@ -486,11 +492,18 @@ public sealed class TrainingSession : IDisposable
         RaiseEnded();
     }
 
+    /// <summary>
+    /// The newest checkpoint, read through the network's renames. Every problem is reported under its own code, scoped to
+    /// the behavior (a stale rename is a warning, never fatal); one that stops the resume fails the session.
+    /// </summary>
     bool Resume()
     {
         var problems = new DiagnosticList();
-        if (Run.Checkpoints!.TryResume(Run.Trainer.Signature, problems)) return true;
-        Finish(new FinishReason(FinishKind.Failed, "cannot resume: " + problems));
+        var renaming = Run.Trainer.Get<GraphPolicy>() is { } policy ? new Models.Renaming.CheckpointRenaming(policy) : null;
+        bool resumed = Run.Checkpoints!.TryResume(Run.Trainer.Signature, problems, renaming);
+        foreach (var problem in problems.All) RLLog.Report(problem with { Path = Behavior + ": " + problem.Path });
+        if (resumed) return true;
+        Finish(new FinishReason(FinishKind.Failed, "cannot resume: " + problems) { Problems = problems.All.ToArray() });
         return false;
     }
 

@@ -8,7 +8,8 @@ extends Resource
 @export var level := &"final"
 @export var observation_size := 0
 @export var observation_names := PackedStringArray()
-## [{"name": StringName, "shape": PackedInt32Array}] in row order; a plain vector is {"name": &"vector", "shape": [size]}.
+## [{"name": StringName, "shape": PackedInt32Array}] in row order (the vector, then the tensors by name, whatever the
+## file lists first); a plain vector is {"name": &"vector", "shape": [size]}.
 @export var observation_inputs: Array[Dictionary] = []
 ## [{"name", "kind", "head", "size", "low", "high", "labels"}]
 @export var actions: Array[Dictionary] = []
@@ -81,6 +82,16 @@ func _read_observation(data: Dictionary, reader: JsonReader) -> void:
 		total += JsonReader.product(shape)
 	if not reader.failed and total != observation_size:
 		reader.fail("observation", "The inputs hold %d values but the size is %d." % [total, observation_size])
+	observation_inputs.sort_custom(_comes_first)
+
+
+## The row's order, as the trainer writes it: the vector first, then the tensors by name.
+static func _comes_first(a: Dictionary, b: Dictionary) -> bool:
+	var a_is_vector: bool = a["name"] == RLInputs.VECTOR
+	var b_is_vector: bool = b["name"] == RLInputs.VECTOR
+	if a_is_vector != b_is_vector:
+		return a_is_vector
+	return String(a["name"]) < String(b["name"])
 
 
 func _read_actions(list: Array, reader: JsonReader) -> void:
@@ -110,6 +121,9 @@ func _read_settings(list: Array, reader: JsonReader) -> void:
 
 func _read_graph(data: Dictionary, reader: JsonReader) -> void:
 	graph = data
+	var graph_version := reader.whole(data, "graph_version", "graph.graph_version")
+	if graph_version != RLCatalog.GRAPH_VERSION and not reader.failed:
+		reader.fail("graph.graph_version", "Graph version %d; this build reads %d." % [graph_version, RLCatalog.GRAPH_VERSION])
 	reader.list(data, "inputs", "graph.inputs")
 	reader.list(data, "outputs", "graph.outputs")
 	var blocks: Array[Vector2i] = []

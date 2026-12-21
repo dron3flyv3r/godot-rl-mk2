@@ -72,6 +72,11 @@ func _write(obs: RLObservationWriter) -> void:
 		_draw_rays()
 
 
+
+## The keys _write() writes for the ray count and groups set now (RLObservationDeclaration).
+func _declare(declaration: RLObservationDeclaration) -> void:
+	RayFan.declare(declaration, ray_count, detect_groups)
+
 ## The directions and the fan follow the exports; rebuilt only when they changed.
 func _sync() -> void:
 	if _directions.size() != ray_count:

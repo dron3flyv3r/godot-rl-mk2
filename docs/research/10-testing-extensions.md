@@ -6,13 +6,13 @@ hot path allocates nothing, and keep generated files current.
 
 ## What you'll build
 
-Tests for two extensions in a game's C#: `Softsign`, an activation op, and `LearnedScale`, a layer that multiplies its
+Tests for two extensions in a game's C#: `Softsign`, an activation op, and `LearnedScaleLayer`, a layer that multiplies its
 input by learned weights. A small C# class holds the checks and a GDScript test calls it:
 
 ```text
 testing_extensions/
 ├── Softsign.cs                     the op
-├── LearnedScale.cs                 the layer
+├── LearnedScaleLayer.cs            the layer
 ├── ExtensionChecks.cs              the checks, in C#
 ├── CoinLinePlayer.cs               plays a model on the overview's CoinLine
 └── test_testing_extensions.gd      the test that calls them
@@ -47,7 +47,7 @@ GDScript test framework works the same way.
 ### 1. Check an op with the op kit
 
 An op is a function of tensors with a backward rule, the gradient autograd uses ([Networks and
-layers](03-networks-and-layers.md#8-go-down-a-level-ops) writes one). `Softsign` computes `x / (1 + |x|)`, and its
+layers](03-networks-and-layers.md#17-go-down-a-level-ops) writes one). `Softsign` computes `x / (1 + |x|)`, and its
 gradient is `(1 - |y|)²`:
 
 <!-- snippet: research_testing.op -->
@@ -124,13 +124,13 @@ input shapes, makes its parameters, and refuses inputs it cannot take:
 public sealed record LearnedScaleSettings : LayerSettings;
 
 [Layer("guide.learned_scale", Name = "LearnedScale", Category = LayerCategory.Dense)]
-public sealed class LearnedScale : LayerModule<LearnedScaleSettings>
+public sealed class LearnedScaleLayer : LayerModule<LearnedScaleSettings>
 {
     public static readonly ParamSpec Scale = ParamSpec.Scale("scale");
 
     readonly Tensor _scale;
 
-    public LearnedScale(LearnedScaleSettings settings, ShapeList inputs) : base(settings)
+    public LearnedScaleLayer(LearnedScaleSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         _scale = Param(Scale, Flat(inputs[0]));
@@ -185,7 +185,7 @@ unit, but never stands in for the real path.
 ```csharp
 public static TrainResult Train(string folder)
 {
-    var config = new PpoConfig { Policy = NetworkTemplate.Mlp([16], Softsign.Op), StepsPerUpdate = 1024, Epochs = 4 };
+    var config = new PpoConfig { Policy = new MlpNetwork([16], Softsign.Op), StepsPerUpdate = 1024, Epochs = 4 };
     return TrainingLoop.Run(new CoinLine(Envs), config, TrainingSteps,
         options: new SessionOptions { Folder = RunFolder.Create(folder) }, seed: Seed);
 }

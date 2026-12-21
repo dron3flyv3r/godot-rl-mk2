@@ -186,7 +186,11 @@ public static class ModelExport
             foreach (var node in fragment.Nodes)
             {
                 if (!ids.Add(node.Id)) diagnostics.Error(NetworkGraph.BadNode, "fragments." + node.Id, $"Two nodes are named '{node.Id}'.");
-                front.Add(node with { Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray() });
+                front.Add(node with
+                {
+                    Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray(),
+                    Info = new NodeInfo(node.Id, "", GraphPart.Preprocessing, BranchGroup.Shared),
+                });
             }
             var own = new HashSet<GraphNode>(fragment.Nodes, ReferenceEqualityComparer.Instance);
             foreach (var weight in fragment.Weights ?? [])
@@ -202,7 +206,7 @@ public static class ModelExport
         var frontGraph = new NetworkGraph(graph.Inputs, front, []);
         if (!diagnostics.HasErrors) CheckFragmentWeights(frontGraph, given, values, diagnostics);
         var nodes = front.Concat(graph.Nodes.Select(n => n with { Inputs = n.Inputs.Select(i => ends.GetValueOrDefault(i, i)).ToArray() }));
-        return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs);
+        return new NetworkGraph(graph.Inputs, nodes.ToArray(), graph.Outputs) { Sharing = graph.Sharing };
     }
 
     static string WeightPath(FragmentWeight weight) => weight.Node.Id + "." + weight.Param.Name;
@@ -332,7 +336,7 @@ public static class ModelExport
         var inputs = new Tensor[graph.Inputs.Count];
         for (int i = 0, at = 0; i < inputs.Length; at += graph.Inputs[i].Shape.Size, i++)
             inputs[i] = observations.SliceLast(at, graph.Inputs[i].Shape.Size);
-        network.Forward(new NetworkInputs(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
+        network.Forward(new GraphNetworkInput(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
         var parts = new Tensor[graph.Inputs.Count];
         for (int i = 0; i < parts.Length; i++) parts[i] = network.ValueOf(PolicyReadOf(graph, policy.Graph, graph.Inputs[i].Id))!;
         return parts.Length == 1 ? parts[0] : Tensor.Concat(parts);

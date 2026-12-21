@@ -12,4 +12,8 @@ public static class LayerCodes
     public static readonly DiagnosticCode Failed = new("layer.failed", Severity.Error,
         "A network layer could not be built; the message holds the error.",
         "Fix the layer's settings the message names.");
+    /// <summary>Settings whose record no installed layer type takes.</summary>
+    public static readonly DiagnosticCode UnknownSettings = new("layer.unknown_settings", Severity.Error,
+        "A network uses layer settings that no installed layer type takes.",
+        "Use settings of an installed layer type (a [Layer] class with that settings record).");
 }

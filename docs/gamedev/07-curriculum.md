@@ -177,7 +177,7 @@ The **Agent** dock names the lesson of the agent you inspect. The Academy sends 
 change; `lesson` is the number of the new lesson, from 0. The run keeps a model for every lesson: the **Use Model…** dialog
 lists them as **Lesson 1 complete**, **Best of lesson 1** and so on. The files count from 0 like `lesson`, so
 `stage_0_complete.rlmodel` is **Lesson 1 complete**. The final model records the lesson it was trained
-in ([Shipping a model](10-shipping-a-model.md#1-know-the-model-files) lists the files). A run you resume goes on in the lesson it stopped in.
+in ([Shipping a model](11-shipping-a-model.md#1-know-the-model-files) lists the files). A run you resume goes on in the lesson it stopped in.
 
 ### 7. Build the lessons in code
 

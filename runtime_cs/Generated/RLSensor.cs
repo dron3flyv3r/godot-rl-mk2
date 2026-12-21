@@ -11,7 +11,8 @@ namespace GodotRL;
 /// place the sensor protocol is written for C#; <c>runtime/sensors/sensor_leaf.gd.template</c> is its GDScript twin.
 /// <para>Override <see cref="Write"/>. A GDScript agent finds the sensor by the protocol, as it finds a GDScript sensor, and
 /// writes it before its own observations; the keys' names get the sensor's node name in front as a key segment (<c>coin_sensor/distance</c>).
-/// Every decision must write the same number of values.</para>
+/// Every decision must write the same number of values. The sensor declares them up front: by default its static
+/// <c>ObservationKey</c> fields; override <see cref="Declare"/> when they follow its settings.</para>
 /// </summary>
 /// <example>
 /// <code>
@@ -35,6 +36,13 @@ public abstract partial class RLSensor : Node
     /// <summary>Writes this sensor's observations.</summary>
     protected abstract void Write(RLObservationWriter obs);
 
+    /// <summary>
+    /// Declares the keys <see cref="Write"/> writes, without running the game: the editor shows the network from them, and a
+    /// session checks them against what is written (<c>observation.undeclared</c>). By default the static
+    /// <c>ObservationKey</c> fields of the sensor's class and its bases; override it when the keys follow the sensor's settings.
+    /// </summary>
+    protected virtual void Declare(RLObservationDeclaration declaration) => declaration.AddStaticKeys(GetType());
+
     /// <summary>The sensor protocol (<c>RLContract.Sensor.Write</c>); the agent's writer calls it, not game code.</summary>
     public void _rl_sensor_write(GodotObject writer, Node agent)
     {
@@ -47,4 +55,7 @@ public abstract partial class RLSensor : Node
 
     /// <summary>The sensor protocol (<c>RLContract.Sensor.AutoCollect</c>).</summary>
     public bool _rl_sensor_auto_collect() => AutoCollect;
+
+    /// <summary>The sensor protocol (<c>RLContract.Sensor.Declare</c>); the agent's declaration calls it, not game code.</summary>
+    public void _rl_sensor_declare(GodotObject declaration) => Declare(new RLObservationDeclaration(declaration));
 }

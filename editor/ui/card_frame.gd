@@ -2,8 +2,8 @@
 extends VBoxContainer
 ## The frame every host puts a card in (RLCard: an Overview card, a Workers card, a model's Details card): a header with
 ## the card's heading(), icon and hint() over the card's body. show_subject() shows the frame only while the card is
-## relevant to the subject and hands it the subject; the hint is read again after, for a card whose hint follows what it
-## shows. Preloaded, no class_name.
+## relevant to the subject and hands it the subject; the heading and the hint are read again after, for a card whose
+## header follows what it shows. Preloaded, no class_name.
 
 const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 
@@ -30,5 +30,6 @@ func show_subject(subject: Variant) -> bool:
 	visible = subject != null and card.is_relevant(subject)
 	if visible:
 		card.show(subject)
+		header.title = card.heading()
 		header.hint = card.hint()
 	return visible

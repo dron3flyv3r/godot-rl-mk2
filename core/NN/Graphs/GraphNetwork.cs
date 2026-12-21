@@ -13,7 +13,7 @@ namespace GodotRL.NN.Graphs;
 /// heads and the nodes they read are computed. An input may be null: the nodes that read it, and the heads they feed,
 /// are not computed (an acting pass leaves out the action a Q head reads).
 /// </summary>
-public readonly record struct NetworkInputs(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null,
+public readonly record struct GraphNetworkInput(LayerInputs Inputs, Tensor? State = null, Tensor? EpisodeStart = null,
                                            IReadOnlyList<Head>? Heads = null);
 
 /// <summary>
@@ -60,7 +60,7 @@ public sealed class GraphOutputs
 /// are <c>node_id.param</c>). Inputs in graph input order. Memory nodes (<see cref="LayerType.IsRecurrent"/>,
 /// built as <c>RecurrentLayerModule</c>s) each own a slice of the state, in node order.
 /// </summary>
-public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
+public sealed class GraphNetwork : Module<GraphNetworkInput, GraphOutputs>
 {
     readonly Module[] _modules;
     readonly int[][] _sources;
@@ -136,7 +136,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
     /// <summary>The last forward pass's value of an input or node.</summary>
     internal Tensor? ValueOf(string id) => _valueOf.TryGetValue(id, out int index) ? _values[index] : null;
 
-    protected override GraphOutputs Compute(NetworkInputs inputs, in ForwardContext ctx)
+    protected override GraphOutputs Compute(GraphNetworkInput inputs, in ForwardContext ctx)
     {
         if (inputs.Inputs.Count != Graph.Inputs.Count)
             throw new ArgumentException($"The graph reads {Graph.Inputs.Count} inputs; got {inputs.Inputs.Count}.", nameof(inputs));
@@ -231,7 +231,7 @@ public sealed class GraphNetwork : Module<NetworkInputs, GraphOutputs>
         return y.BroadcastTo(shape);
     }
 
-    Tensor StartedState(NetworkInputs inputs, int rows)
+    Tensor StartedState(GraphNetworkInput inputs, int rows)
     {
         var state = inputs.State ?? Tensor.Zeros(rows, StateSize);
         if (inputs.EpisodeStart is not { } start) return state;

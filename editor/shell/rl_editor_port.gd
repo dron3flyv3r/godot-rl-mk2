@@ -15,6 +15,10 @@ signal edited_scene_changed()
 ## The editor finished scanning the project for files.
 @warning_ignore("unused_signal")
 signal scan_finished()
+## The project was edited: the editor's undo history moved (an Inspector edit, also of a nested resource's field, an
+## undo, a redo) or its file system changed (a script saved, a file changed on disk).
+@warning_ignore("unused_signal")
+signal project_edited()
 
 
 ## True when a real editor (or a stand-in for one) answers.
@@ -83,6 +87,12 @@ func show_in_filesystem(_path: String) -> bool:
 
 ## Opens `folder` (an absolute path) in the operating system's file manager; false without an editor.
 func show_in_file_manager(_folder: String) -> bool:
+	return false
+
+
+## Opens the script at `path` (res:// or a file inside the project) at `line` in the editor's script editor (or the
+## external editor the user set); false without an editor or a script there.
+func edit_script(_path: String, _line: int) -> bool:
 	return false
 
 

@@ -159,10 +159,10 @@ ranges, such as a throttle or a joystick.
 SAC on the coin game does not start, because `move` is a choice. The scene check fails and says why:
 
 ```text
-failed: the trainer could not be built: actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
+coin_chaser.actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
 ```
 
-Give the coin game PPO or A2C. [Troubleshooting](11-troubleshooting.md#training) lists this and the other messages of a
+Give the coin game PPO or A2C. [Troubleshooting](12-troubleshooting.md#training) lists this and the other messages of a
 run that cannot start.
 
 ### 3. Tune the main numbers
@@ -210,7 +210,7 @@ steps up to 40 agents (2,048 ÷ 51); 96 agents give 4,896. The **Setup** card of
 per update** is your number, **Steps per agent** is what each agent gave (`85 · floor 51 (auto)`), and **Used per update**
 appears only while the floor made the update bigger, with a note that says how. To keep your own number, raise **Steps Per
 Update**, use fewer copies, or set **Step Floor** to **Off** or **Fixed**. SAC has no floor. The same note is the
-`training.floor_raises_update` message of [Troubleshooting](11-troubleshooting.md#training), and
+`training.floor_raises_update` message of [Troubleshooting](12-troubleshooting.md#training), and
 [Training on more cores](09-training-on-more-cores.md#the-step-floor) shows what the floor does to the layouts it can pick.
 
 On the coin chase, 1024 steps per update reached the reward goal in about 9,000 steps. The 2048 of chapter 1 needed
@@ -385,7 +385,7 @@ user://runs/20261217_134539/
 
 A run that uses a curriculum also holds a model per lesson ([Curriculum](07-curriculum.md)). The **Runs** page of the
 **GodotRL** tab lists every run and opens its charts ([Watching training](08-watching-training.md)). To use a model in
-your game, see [Shipping a model](10-shipping-a-model.md).
+your game, see [Shipping a model](11-shipping-a-model.md).
 
 A run ends as **finished** (the budget or the goal was reached), **stopped** (you stopped it) or **failed**. A run that
 still says **running** but has written nothing for two minutes is shown as interrupted.
@@ -403,6 +403,6 @@ still says **running** but has written nothing for two minutes is shown as inter
 - [Curriculum](07-curriculum.md): teach a hard task in easy lessons first.
 - [Watching training](08-watching-training.md): read the charts and debug an agent while it plays.
 - [Training on more cores](09-training-on-more-cores.md): when your game is heavy, train with worker processes.
-- [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
+- [Shipping a model](11-shipping-a-model.md): put the trained model in your game.
 - [The training loop](../research/05-training-loop.md) in the research guide: drive training from C# code instead of a
   scene.

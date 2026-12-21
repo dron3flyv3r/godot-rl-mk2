@@ -272,8 +272,8 @@ A row whose chapter is "this table" has no worked example yet: copy the built-in
 
 How to test each of them: [Testing extensions](10-testing-extensions.md).
 
-Not built yet, and so not in this guide: workers that render, workers on other machines, the network builder in the
-editor, observations whose shape changes, and module layers that export as plain operations.
+Not built yet, and so not in this guide: workers that render, workers on other machines, observations whose shape
+changes, and module layers that export as plain operations.
 
 ## Namespaces
 
@@ -285,6 +285,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | Type | Namespace |
 |---|---|
 | `A2cConfig` | `GodotRL.Algorithms.A2c` |
+| `Act` | `GodotRL.NN.Networks` |
 | `ActionBranch` | `GodotRL.Actions` |
 | `ActionHeadKind` | `GodotRL.Actions` |
 | `ActionKinds` | `GodotRL.Algorithms` |
@@ -307,6 +308,8 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ConfigCodes` | `GodotRL.Config` |
 | `ConfigSchema` | `GodotRL.Config` |
 | `ConstantParam` | `GodotRL.Curriculum` |
+| `ContinuousRange` | `GodotRL.Actions` |
+| `Conv2D` | `GodotRL.NN.Networks` |
 | `CsvMetrics` | `GodotRL.Training.Callbacks` |
 | `CurriculumContext` | `GodotRL.Curriculum` |
 | `CurriculumDriver` | `GodotRL.Curriculum` |
@@ -323,13 +326,16 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `FieldSchema` | `GodotRL.Fields` |
 | `FieldSlot` | `GodotRL.Fields` |
 | `FinishKind` | `GodotRL.Training` |
+| `Flatten` | `GodotRL.NN.Networks` |
 | `ForwardContext` | `GodotRL.NN` |
 | `FragmentPlan` | `GodotRL.Distributed.Sync` |
 | `FramedChannel` | `GodotRL.Distributed.Wire` |
 | `GaeAdvantages` | `GodotRL.Algorithms` |
 | `GoalMeasure` | `GodotRL.Curriculum` |
+| `GraphPolicy` | `GodotRL.Policies` |
 | `HeadCaps` | `GodotRL.Actions` |
 | `HeadConformance` | `GodotRL.Testing` |
+| `HeadMap` | `GodotRL.NN.Networks` |
 | `Hello` | `GodotRL.Distributed.Messages` |
 | `IInferenceKernel` | `GodotRL.Inference` |
 | `IParamController` | `GodotRL.Curriculum` |
@@ -363,7 +369,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LessonGoal` | `GodotRL.Curriculum` |
 | `LessonPlan` | `GodotRL.Curriculum` |
 | `LessonSource` | `GodotRL.Curriculum` |
-| `LinearSettings` | `GodotRL.NN.Layers` |
+| `Linear` | `GodotRL.NN.Networks` |
 | `LocalWorkerProcess` | `GodotRL.MultiProcess.Launcher` |
 | `LoopbackLink` | `GodotRL.Distributed.Transports` |
 | `LossBatch` | `GodotRL.Algorithms` |
@@ -371,17 +377,24 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LossGroupKey` | `GodotRL.Algorithms` |
 | `LossTerm` | `GodotRL.Algorithms` |
 | `LossValues` | `GodotRL.Algorithms` |
+| `Lstm` | `GodotRL.NN.Networks` |
 | `Metric` | `GodotRL.Keys` |
 | `MetricFormat` | `GodotRL.Keys` |
 | `MetricFrame` | `GodotRL.Training` |
 | `MetricGroup` | `GodotRL.Keys` |
+| `Mlp` | `GodotRL.NN.Networks` |
+| `MlpNetwork` | `GodotRL.NN.Networks` |
 | `ModelExport` | `GodotRL.Models` |
 | `ModelFile` | `GodotRL.Models` |
 | `ModuleChannel` | `GodotRL.Distributed` |
 | `ModuleMessage` | `GodotRL.Distributed` |
 | `ModulePlacement` | `GodotRL.Distributed` |
 | `ModuleRouter` | `GodotRL.Distributed` |
-| `NetworkTemplate` | `GodotRL.NN.Graphs` |
+| `Network` | `GodotRL.NN.Networks` |
+| `NetworkGraph` | `GodotRL.NN.Graphs` |
+| `NetworkInputs` | `GodotRL.NN.Networks` |
+| `NetworkRenames` | `GodotRL.Models.Renaming` |
+| `NetworkTracer` | `GodotRL.NN.Networks` |
 | `ObservationKey` | `GodotRL.Observations` |
 | `ObservationSpec` | `GodotRL.Observations` |
 | `OpArgs` | `GodotRL.Tensors` |
@@ -389,6 +402,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `OpConformance` | `GodotRL.Testing` |
 | `OpKind` | `GodotRL.Tensors` |
 | `OpTraits` | `GodotRL.Tensors` |
+| `Ops` | `GodotRL.Tensors` |
 | `Optimizer` | `GodotRL.Optim` |
 | `OptimizerConfig` | `GodotRL.Optim` |
 | `OptimizerSlot` | `GodotRL.Optim` |
@@ -398,6 +412,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ParamSpec` | `GodotRL.NN` |
 | `Policy` | `GodotRL.Inference` |
 | `PolicyAgent` | `GodotRL.Inference` |
+| `PolicyContext` | `GodotRL.Policies` |
 | `PolicyDecider` | `GodotRL.Training` |
 | `PpoConfig` | `GodotRL.Algorithms.Ppo` |
 | `ProcessRole` | `GodotRL.Distributed` |
@@ -409,15 +424,19 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `RLSyncStrategy` | `GodotRL` |
 | `RLWorkerLauncher` | `GodotRL` |
 | `Reduce` | `GodotRL.Keys` |
+| `Rename` | `GodotRL.NN.Networks` |
+| `RenamedGraph` | `GodotRL.Models.Renaming` |
 | `RewardReached` | `GodotRL.Training.Stopping` |
 | `Rng` | `GodotRL.Seeding` |
 | `Rollout` | `GodotRL.Data` |
 | `RunFolder` | `GodotRL.Training.Session` |
 | `RunSectionKey` | `GodotRL.Training.Session` |
 | `RunSetup` | `GodotRL` |
+| `Sac` | `GodotRL.Algorithms.Sac` |
 | `SceneDrive` | `GodotRL.Training` |
 | `Schedule` | `GodotRL.Config` |
 | `SeedSequence` | `GodotRL.Seeding` |
+| `Sequential` | `GodotRL.NN.Networks` |
 | `SessionOptions` | `GodotRL.Training` |
 | `Shape` | `GodotRL.Tensors` |
 | `ShapeList` | `GodotRL.Tensors` |
@@ -433,6 +452,8 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `StopCondition` | `GodotRL.Training.Stopping` |
 | `StopWhen` | `GodotRL.Training.Stopping` |
 | `StoreSpec` | `GodotRL.Data` |
+| `Symbol` | `GodotRL.NN.Tracing` |
+| `SymbolModule` | `GodotRL.NN.Networks` |
 | `SyncCodecs` | `GodotRL.Distributed.Sync` |
 | `SyncKind` | `GodotRL.Distributed.Sync` |
 | `SyncRound` | `GodotRL.Distributed.Sync` |
@@ -443,6 +464,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `SynchronousRollouts` | `GodotRL.Distributed.Sync` |
 | `Tensor` | `GodotRL.Tensors` |
 | `Tolerance` | `GodotRL.Testing` |
+| `TracedNetwork` | `GodotRL.NN.Networks` |
 | `TrainResult` | `GodotRL.Training` |
 | `TrainerContext` | `GodotRL.Training` |
 | `TrainingCallback` | `GodotRL.Training` |

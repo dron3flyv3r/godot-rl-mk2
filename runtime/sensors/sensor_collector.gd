@@ -44,8 +44,7 @@ func disconnect_tree(tree: SceneTree) -> void:
 ## Writes every sensor below the agent that wants to be written on its own.
 func write_into(writer: RLObservationWriter) -> void:
 	if _stale:
-		_sensors.clear()
-		_find_below(_agent)
+		_sensors = sensors_below(_agent)
 		_stale = false
 	for sensor in _sensors:
 		if sensor.call(SensorContract.AUTO_COLLECT):
@@ -57,13 +56,21 @@ func sensors() -> Array[Node]:
 	return _sensors
 
 
-func _find_below(node: Node) -> void:
+## The sensors below `agent` in tree order, not those of an agent below it. The rule the writes follow and the
+## declaration (RLObservationDeclaration.of_agent) reads.
+static func sensors_below(agent: Node) -> Array[Node]:
+	var found: Array[Node] = []
+	_find_below(agent, found)
+	return found
+
+
+static func _find_below(node: Node, found: Array[Node]) -> void:
 	for child in node.get_children():
 		if child.has_method(Contract.Agent.CORE):
 			continue
 		if child.has_method(SensorContract.WRITE):
-			_sensors.append(child)
-		_find_below(child)
+			found.append(child)
+		_find_below(child, found)
 
 
 static func _on_node_changed(node: Node) -> void:

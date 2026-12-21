@@ -46,7 +46,7 @@ copy of the game on its own core, so a heavy game runs several times at once. Th
   best layout takes longer than that.
 - The machine has few cores. The learner needs one, so a machine with four cores gains little.
 - A sensor reads rendered pixels. Workers have no window, so the run stays in one process
-  ([`multiprocess.needs_rendering`](11-troubleshooting.md#multiprocess)).
+  ([`multiprocess.needs_rendering`](12-troubleshooting.md#multiprocess)).
 
 The example's game does extra work every tick:
 
@@ -338,7 +338,7 @@ A worker prints its lines through the learner, with the prefix `worker 4:`. In t
 panel, and **Show Output** opens it. In a terminal they are in the same terminal. Read them for the error: a worker is the
 same game as the one that trains, headless. The **WorkerLost** signal of step 2 gives the reason as a text.
 
-Two more messages come from the workers. [`multiprocess.worker_refused`](11-troubleshooting.md#multiprocess) means a
+Two more messages come from the workers. [`multiprocess.worker_refused`](12-troubleshooting.md#multiprocess) means a
 worker runs other code than the learner: build the project again. `multiprocess.learner_lost` appears in a worker's own
 output when the learner went away; a worker never trains alone.
 
@@ -354,8 +354,9 @@ output when the learner went away; a worker never trains alone.
 
 ## Next
 
-- [Shipping a model](10-shipping-a-model.md): put the trained model in your game.
-- [Troubleshooting](11-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
+- [Change the network](10-change-the-network.md): pick a bigger network, or write your own in GDScript.
+- [Shipping a model](11-shipping-a-model.md): put the trained model in your game.
+- [Troubleshooting](12-troubleshooting.md): every `multiprocess` and `evaluation` message and how to fix it.
 - [Watching training](08-watching-training.md): the rest of the **Runs** page.
 - [Multiple processes](../research/07-multiple-processes.md) in the research guide: how a run is split, modules on
   workers, your own sync strategy and worker launcher, and driving a learner and its workers from C#.

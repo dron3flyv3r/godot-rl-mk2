@@ -5,6 +5,8 @@ extends RLEditorPort
 
 ## The title of the editor's Output dock.
 const OUTPUT_DOCK := "Output"
+## The main screen the script editor is.
+const SCRIPT_SCREEN := "Script"
 ## The project metadata section that holds the per-user UI state (RLUiStateKey).
 const UI_STATE_SECTION := "godot_rl"
 
@@ -17,6 +19,9 @@ func _init() -> void:
 	_inspector.edited_object_changed.connect(inspected_object_changed.emit)
 	_filesystem = EditorInterface.get_resource_filesystem()
 	_filesystem.filesystem_changed.connect(_on_filesystem_changed)
+	var history := EditorInterface.get_editor_undo_redo()
+	history.history_changed.connect(project_edited.emit)
+	history.version_changed.connect(project_edited.emit)
 
 
 func is_attached() -> bool:
@@ -79,6 +84,18 @@ func show_in_filesystem(path: String) -> bool:
 	return true
 
 
+func edit_script(path: String, line: int) -> bool:
+	var local := ProjectSettings.localize_path(path)
+	if not local.begins_with("res://") or not ResourceLoader.exists(local):
+		return false
+	var script := load(local) as Script
+	if script == null:
+		return false
+	EditorInterface.edit_script(script, line)
+	EditorInterface.set_main_screen_editor(SCRIPT_SCREEN)
+	return true
+
+
 func has_output_panel() -> bool:
 	return EditorInterface.get_dock_by_name(OUTPUT_DOCK) != null
 
@@ -100,5 +117,6 @@ func set_project_state(key: RLUiStateKey, value: Variant) -> void:
 
 
 func _on_filesystem_changed() -> void:
+	project_edited.emit()
 	if not _filesystem.is_scanning():
 		scan_finished.emit()

@@ -4,7 +4,7 @@ extends RefCounted
 ## Preloaded, no class_name.
 
 
-## observation_spec(): the packed vector's size and value names, then each tensor key in write order.
+## observation_spec(): the packed vector's size and value names, then each tensor key in name order.
 class ObservationSpec:
 	const SIZE := "size"
 	const NAMES := "names"

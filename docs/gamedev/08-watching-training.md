@@ -86,7 +86,7 @@ From top to bottom:
   trains change as it trains.
 
 A healthy run shows a rising **Episode reward** and **Success rate**, and a **Failure rate** that falls. When the reward
-stays flat for a long time, see [Troubleshooting](11-troubleshooting.md).
+stays flat for a long time, see [Troubleshooting](12-troubleshooting.md).
 
 ### 3. Add a chart of your own
 
@@ -133,16 +133,17 @@ each other. Click the rest of a row to choose the run: its header and its tabs s
 
 The **Overview** tab describes the chosen run:
 
-![The Overview tab of a run: the Results, Setup and Network cards (shown for a sample game)](images/08-run-overview.png)
+![The Overview tab of a run: the Results, Setup and Network cards, and the Network tab beside Overview (shown for a sample game)](images/08-run-overview.png)
 
 It has its **Steps**, **Duration**, **Final reward**, **Best reward** and where it was reached, **Episodes**, the
-**Algorithm** with the settings that were used, the **Network** (`50 → 64 → 64 → 5`: its size from the observations to the
-actions), the **Seed** the run used (also when the Academy picked it), its models and checkpoints with a button on each
-row, the scene, and the files in the run folder.
+**Algorithm** with the settings that were used, the **Network** (`7,849 weights · vector 50 · no memory`, with **Show
+network** to see every layer), the **Seed** the run used (also when the Academy picked it), its models and checkpoints with a button on each
+row, the scene, and the files in the run folder. The **Network** tab beside **Overview** draws the network the run
+trained, layer by layer ([Change the network](10-change-the-network.md)).
 
 The header's buttons:
 
-- **Use Model…** copies a model into your project and sets a behavior to play it ([Shipping a model](10-shipping-a-model.md)).
+- **Use Model…** copies a model into your project and sets a behavior to play it ([Shipping a model](11-shipping-a-model.md)).
 - **Export…** saves a model or the whole run outside the project.
 - **Resume** continues the run from its checkpoint. It shows for a stopped run, and needs a checkpoint and no other game
   running.
@@ -154,7 +155,7 @@ to draw them as lines or stacked, and which group. The charts you add are saved 
 `res://godot_rl/chart_layout.tres`, so everyone on the project sees them. A built-in chart has **Hide** in its **⋮** menu;
 **Chart > Hidden charts** lists the hidden ones and shows one again, and **Reset layout…** returns to the defaults.
 
-The **Models** page lists the models of your project and of your runs. [Shipping a model](10-shipping-a-model.md)
+The **Models** page lists the models of your project and of your runs. [Shipping a model](11-shipping-a-model.md)
 covers it.
 
 ### 5. Debug one agent in the Agent dock
@@ -209,6 +210,6 @@ The dock works for any game the editor plays or launches: your game with a train
 ## Next
 
 - [Training on more cores](09-training-on-more-cores.md): the **Workers** tab of a run.
-- [Shipping a model](10-shipping-a-model.md): export a model from the **Runs** page.
+- [Shipping a model](11-shipping-a-model.md): export a model from the **Runs** page.
 - [Curriculum](07-curriculum.md): the dashed lines on the charts are lesson changes.
-- [Troubleshooting](11-troubleshooting.md): what a flat or noisy chart means.
+- [Troubleshooting](12-troubleshooting.md): what a flat or noisy chart means.

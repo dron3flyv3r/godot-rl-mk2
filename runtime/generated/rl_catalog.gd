@@ -38,3 +38,4 @@ const ACTIVATIONS := [&"gelu", &"identity", &"relu", &"sigmoid", &"silu", &"tanh
 const MAP_FUNCTIONS := [&"abs", &"affine", &"clamp", &"exp", &"gelu", &"identity", &"log", &"pow", &"relu", &"sigmoid", &"silu", &"sqrt", &"square", &"tanh"]
 const BINARY_FUNCTIONS := [&"add", &"div", &"maximum", &"minimum", &"mul", &"sub"]
 const MODEL_FORMAT := 5
+const GRAPH_VERSION := 2

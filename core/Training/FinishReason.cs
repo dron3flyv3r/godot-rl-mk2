@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GodotRL.Diagnostics;
 
 namespace GodotRL.Training;
@@ -23,6 +24,12 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
     /// fail writes them anyway.
     /// </summary>
     public bool TrainerIntact { get; init; }
+
+    /// <summary>
+    /// The problems that stopped a session before it trained (a network that does not trace, a shape error), each with its
+    /// own code and where it is; empty for every other end.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> Problems { get; init; } = [];
 
     /// <summary>Whether the session writes its model and a checkpoint when it ends this way.</summary>
     public bool KeepsTraining => Status != RunStatus.Failed || TrainerIntact;

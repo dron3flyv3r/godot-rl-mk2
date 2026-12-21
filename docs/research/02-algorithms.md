@@ -389,7 +389,7 @@ term of step 2, and keeps every field in the Inspector:
 public partial class RLSmallNetPenaltyPpoConfig : RLPenaltyPpoConfig
 {
     protected override PenaltyPpoConfig CreateCore(DiagnosticList diagnostics) =>
-        base.CreateCore(diagnostics) with { Policy = NetworkTemplate.Mlp(16) };
+        base.CreateCore(diagnostics) with { Policy = new MlpNetwork([16], Ops.Tanh) };
 }
 ```
 <!-- /snippet -->

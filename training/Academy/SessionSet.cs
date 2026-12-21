@@ -232,8 +232,9 @@ internal sealed class SessionSet : IDisposable
         var problems = new DiagnosticList();
         var factory = algorithm.ToCore(problems);
         var components = ComponentsFor(plan.Name, _modules, problems);
+        var network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, problems);
         scoped.AddRange(problems);
-        if (problems.HasErrors) return null;
+        if (problems.HasErrors || !Observations.ObservationCheck.Passes(plan.Agents, scoped)) return null;
 
         var first = plan.Agents[0];
         var context = new TrainerContext(first.Observation, first.Actions, _settings.Seeds.Spawn($"behavior/{plan.Name}"))
@@ -241,6 +242,7 @@ internal sealed class SessionSet : IDisposable
             Behavior = plan.Name,
             Role = Route.Role,
             Transforms = components.Transforms,
+            Network = network,
             TotalSteps = _settings.TotalSteps,
             Conditions = BehaviorConditions.Of(plan, scoped),
         };
@@ -285,7 +287,7 @@ internal sealed class SessionSet : IDisposable
         _sessions.Add(session);
         if (session.State == SessionState.Failed)
         {
-            scoped.Error(SessionNotStarted, plan.Name, session.Finished?.Describe() ?? "the session failed at its start");
+            ReportFailedStart(session.Finished, scoped, plan.Name);
             return built;
         }
         if (CountsClaimed && session.Trainer?.Get<ActiveAgents>() is { } active) active.Total = plan.Agents.Count;
@@ -371,6 +373,14 @@ internal sealed class SessionSet : IDisposable
     internal static readonly DiagnosticCode AlgorithmIgnored = new("behavior.algorithm_ignored", Severity.Warning,
         "The behavior has an Algorithm set, but Override Algorithm is off, so the Academy's Default Algorithm is used instead.",
         "Turn on the behavior's Override Algorithm to use its own algorithm, or clear its Algorithm.");
+    /// <summary>The problems that stopped the session under their own codes (a trace error names its file and line); else <see cref="SessionNotStarted"/>.</summary>
+    static void ReportFailedStart(FinishReason? finished, DiagnosticList scoped, string behavior)
+    {
+        if (finished is { Problems.Count: > 0 })
+            foreach (var problem in finished.Problems) scoped.Add(problem);
+        else scoped.Error(SessionNotStarted, behavior, finished?.Describe() ?? "the session failed at its start");
+    }
+
     internal static readonly DiagnosticCode SessionNotStarted = new("training.session_not_started", Severity.Error,
         "A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains.",
         "Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names.");

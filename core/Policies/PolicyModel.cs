@@ -100,28 +100,23 @@ public abstract class PolicyModel : Module<PolicyInput, PolicyOutput>
     public virtual IReadOnlyList<Tensor> ParametersOf(BranchGroup group) => Parameters();
 }
 
-/// <summary>Where a policy comes from: a network template, a graph, or custom code.</summary>
+/// <summary>Where a policy comes from: a network script, a graph, or custom code.</summary>
 public abstract class PolicySource
 {
     public abstract PolicyModel Build(PolicyContext context);
 
-    public static implicit operator PolicySource(NetworkTemplate template) => new GraphPolicySource(template);
+    public static implicit operator PolicySource(NN.Networks.Network network) => new NetworkPolicySource(network);
 }
 
-/// <summary>Compiles a template (or takes a graph) and builds a <see cref="GraphPolicy"/>.</summary>
-public sealed class GraphPolicySource : PolicySource
+/// <summary>Builds a <see cref="GraphPolicy"/> from a graph made by hand (a test, a tool); a network script is traced instead.</summary>
+public sealed class GraphPolicySource(NetworkGraph graph) : PolicySource
 {
-    public GraphPolicySource(NetworkTemplate template) => Template = template;
-    public GraphPolicySource(NetworkGraph graph) => Graph = graph;
-
-    public NetworkTemplate? Template { get; }
-    public NetworkGraph? Graph { get; }
+    public NetworkGraph Graph { get; } = graph ?? throw new ArgumentNullException(nameof(graph));
 
     public override PolicyModel Build(PolicyContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var graph = Graph ?? Template!.Compile(context.Observations, context.Heads, context.Actions, context.Diagnostics);
-        return new GraphPolicy(graph, context);
+        return new GraphPolicy(Graph, context);
     }
 }
 
@@ -144,7 +139,7 @@ public sealed class GraphPolicy : PolicyModel
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         var diagnostics = new DiagnosticList();
-        graph.Analyze(context.Heads, diagnostics);
+        graph.Analyze(context.Heads, context.Actions, diagnostics);
         context.Diagnostics.AddRange(diagnostics);
         diagnostics.ThrowIfErrors();
         _network = new GraphNetwork(graph);
@@ -162,13 +157,18 @@ public sealed class GraphPolicy : PolicyModel
     /// <summary>From the graph's memory nodes (<c>LayerReport.StateSize</c> of each); <see cref="StateSpec.None"/> without any.</summary>
     public override StateSpec State => _network.StateSize > 0 ? new StateSpec(_network.StateSize) : StateSpec.None;
     public override NetworkGraph Graph => _exported;
+    /// <summary>The network script's renames (old module path to today's), which a saved model or checkpoint is loaded through.</summary>
+    public IReadOnlyList<NN.Networks.PathRename> Renames { get; init; } = [];
+    /// <summary>The language of the network script, which a rename suggestion is written in.</summary>
+    public NN.Networks.NetworkLanguage Language { get; init; } = NN.Networks.NetworkLanguage.CSharp;
 
     public override IReadOnlyList<Tensor> ParametersOf(BranchGroup group)
     {
         var parameters = new List<Tensor>();
         foreach (var (id, module) in _network.NamedChildren())
         {
-            var branch = _network.Graph.FindNode(id)?.Tag?.Branch ?? BranchGroup.Shared;
+            var node = _network.Graph.FindNode(id);
+            var branch = node?.Info?.Branch ?? BranchGroup.Shared;
             if (branch == group) parameters.AddRange(module.Parameters());
         }
         return parameters;
@@ -186,7 +186,7 @@ public sealed class GraphPolicy : PolicyModel
                 : observations.SliceLast(offset, size))!;
         }
         var inputs = _inputValues.Length == 1 ? new LayerInputs(_inputValues[0]) : new LayerInputs(_inputValues);
-        var outputs = _network.Forward(new NetworkInputs(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
+        var outputs = _network.Forward(new GraphNetworkInput(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
         return _outputs.Next().Holding(outputs);
     }
 
@@ -198,9 +198,13 @@ public sealed class GraphPolicy : PolicyModel
         return (context.Observations.OffsetOf(key), context.Observations.ShapeOf(key).Size, false);
     }
 
-    /// <summary>The exported heads and every node they read, in graph order.</summary>
-    static NetworkGraph Exported(NetworkGraph graph)
+    /// <summary>
+    /// The exported heads and every node they read, in graph order. Every observation input stays, read or not: a model's
+    /// inputs are the observation, in order. A head's extra input (the action) stays only when an exported head reads it.
+    /// </summary>
+    public static NetworkGraph Exported(NetworkGraph graph)
     {
+        ArgumentNullException.ThrowIfNull(graph);
         var outputs = graph.Outputs.Where(o => o.Head.Exported).ToArray();
         var keep = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<string>(outputs.Select(o => o.Node));
@@ -211,7 +215,8 @@ public sealed class GraphPolicy : PolicyModel
             if (graph.FindNode(id) is { } node)
                 foreach (var source in node.Inputs) pending.Push(source);
         }
-        return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id)).ToArray(),
-                                graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs);
+        var extras = graph.Outputs.SelectMany(o => o.Head.ExtraInputs).Select(k => k.Name).ToHashSet(StringComparer.Ordinal);
+        return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id) || !extras.Contains(i.Id)).ToArray(),
+                                graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs) { Sharing = graph.Sharing };
     }
 }

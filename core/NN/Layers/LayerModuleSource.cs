@@ -83,7 +83,7 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
             var x = batch.Length == 1 ? new LayerInputs(batch[0]) : new LayerInputs(batch);
             int stateSize = StateSizeOf(module);
             var output = module is TensorModule layer ? layer.Forward(x) : StepOnce(module, x, stateSize);
-            return new LayerReport(Shape.Of(output.Shape[1..]), parameters, stateSize, summary, diagnostics);
+            return new LayerReport(Shape.Of(output.Shape[1..]), parameters, stateSize, summary, diagnostics) { Parameters = ShapesOf(module) };
         }
         catch (DiagnosticException e)
         {
@@ -94,6 +94,18 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
             diagnostics.Error(LayerCodes.Failed, Id, e.Message);
         }
         return new LayerReport(null, 0, 0, summary, diagnostics);
+    }
+
+    static ParameterShape[] ShapesOf(Module module)
+    {
+        var shapes = new List<ParameterShape>();
+        using var specs = module.NamedSpecs().GetEnumerator();
+        foreach (var (path, value) in module.NamedTensors())
+        {
+            specs.MoveNext();
+            if (specs.Current.Value.Trainable) shapes.Add(new ParameterShape(path, Shape.Of(value.Shape)));
+        }
+        return [.. shapes];
     }
 
     static int[] Batched(Shape shape)

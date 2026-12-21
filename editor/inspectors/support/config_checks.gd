@@ -4,6 +4,7 @@ extends RefCounted
 ## run would start with. The check runs in C# (training/Inspector), reached by script path so the plugin's editor code loads
 ## in an editor without .NET too, where there is nothing to say. Preloaded, no class_name.
 
+const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 const CONFIG_INSPECTION := "res://addons/godot_rl/training/Inspector/ConfigInspection.cs"
 const LABEL := &"label"
 const PROBLEMS := &"problems"
@@ -36,18 +37,9 @@ static func _inspect(config: Resource) -> Dictionary:
 
 
 ## The editor loads a scene's non-@tool C# resources as placeholders, which the core cannot read; a fresh instance of the same
-## script with the same values (nested resources too) can be.
+## script with the same values (nested resources too) can be (RunnableScripts).
 static func live_copy(config: Resource) -> Resource:
-	var script: Script = config.get_script()
-	if script == null:
-		return config
-	var copy: Resource = script.new()
-	for property in config.get_property_list():
-		if property["usage"] & PROPERTY_USAGE_STORAGE == 0 or property["name"] == &"script":
-			continue
-		var value: Variant = config.get(property["name"])
-		copy.set(property["name"], live_copy(value) if value is Resource and value.get_script() != null else value)
-	return copy
+	return RunnableScripts.copy_resource(config) if config.get_script() != null else config
 
 
 ## The diagnostics a C# check returned in the RLDiagnostic.from_dict form.

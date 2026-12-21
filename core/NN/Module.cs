@@ -289,7 +289,7 @@ public abstract class Module : IStateful
     }
 
     /// <summary>The field's name, or its property's for an auto-property, or its parameter's for a captured primary constructor parameter.</summary>
-    static string MemberName(FieldInfo field)
+    internal static string MemberName(FieldInfo field)
     {
         string name = field.Name;
         if (name.StartsWith('<'))
@@ -334,7 +334,7 @@ public abstract class Module<TIn, TOut> : Module
     protected abstract TOut Compute(TIn input, in ForwardContext ctx);
 }
 
-/// <summary>One or more tensors in, one tensor out: base of layer modules and <see cref="Sequential"/>.</summary>
+/// <summary>One or more tensors in, one tensor out: base of layer modules and <see cref="SequentialModule"/>.</summary>
 public abstract class TensorModule : Module<Layers.LayerInputs, Tensor>
 {
     public Tensor Forward(Tensor input, in ForwardContext ctx = default) => Forward(new Layers.LayerInputs(input), ctx);

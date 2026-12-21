@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Godot;
 using GodotRL.Bridge;
 using GodotRL.Diagnostics;
@@ -38,11 +37,11 @@ public static class DeclaredObservations
     {
         ObservationSpec? spec = null;
         Node? first = null;
-        foreach (var agent in AgentsOf(root, behavior))
+        foreach (var agent in BehaviorAgents.Below(root, behavior))
         {
             var declared = DeclaredObservation.Of(agent);
             var unknowns = ObservationCheck.Unknowns(declared);
-            foreach (string problem in unknowns) diagnostics.Error(ObservationCheck.Undeclared, PathOf(agent, root), $"Agent '{agent.Name}' {problem}.");
+            foreach (string problem in unknowns) diagnostics.Error(ObservationCheck.Undeclared, BehaviorAgents.PathOf(agent, root), $"Agent '{agent.Name}' {problem}.");
             if (unknowns.Count > 0) return null;
             if (spec is null)
             {
@@ -51,7 +50,7 @@ public static class DeclaredObservations
             }
             else if (!SameInputs(spec, declared.Spec))
             {
-                diagnostics.Error(RLContract.DiagnosticCodes.AgentShapeDiffers, PathOf(agent, root),
+                diagnostics.Error(RLContract.DiagnosticCodes.AgentShapeDiffers, BehaviorAgents.PathOf(agent, root),
                     $"Agent '{agent.Name}' declares {declared.Spec.TotalSize} values; '{first!.Name}' of the same behavior declares {spec.TotalSize}.");
                 return null;
             }
@@ -59,22 +58,7 @@ public static class DeclaredObservations
         return spec;
     }
 
-    static IEnumerable<Node> AgentsOf(Node node, Resource behavior)
-    {
-        if (node.HasMethod(RLContract.Agent.Core) && Plays(node, behavior)) yield return node;
-        foreach (var child in node.GetChildren())
-            foreach (var agent in AgentsOf(child, behavior))
-                yield return agent;
-    }
-
-    /// <summary>The same resource, or one with its name (a behavior's identity is its name: an arena copy trains a copy of it).</summary>
-    static bool Plays(Node agent, Resource behavior) =>
-        agent.Get(RLContract.Sensor.Declaration.AgentBehavior).AsGodotObject() is Resource played
-        && (played == behavior || new BehaviorRef(played).Name == new BehaviorRef(behavior).Name);
-
     /// <summary>The same inputs and sizes; value names may come in another order (the declaration's order is the scripts').</summary>
     static bool SameInputs(ObservationSpec a, ObservationSpec b) =>
         ObservationCheck.Compare(DeclaredObservation.Exactly(a), b).Count == 0;
-
-    static string PathOf(Node agent, Node root) => agent == root ? agent.Name : $"{root.Name}/{root.GetPathTo(agent)}";
 }

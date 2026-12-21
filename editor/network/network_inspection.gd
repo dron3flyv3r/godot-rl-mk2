@@ -8,6 +8,7 @@ extends RefCounted
 class Bridge:
 	const SCRIPT := "res://addons/godot_rl/training/Inspector/NetworkInspection.cs"
 	const METHOD := "Analyze"
+	const TRACE := "Trace"
 
 
 ## The answer's keys. Mirrors GodotRL.NetworkInspection.Keys.

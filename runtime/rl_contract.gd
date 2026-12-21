@@ -88,6 +88,9 @@ class ArenaCopies:
 	const COPIES := &"copies"
 	## copy_at(index) -> Node: the root of copy `index` once the copies are built, else null.
 	const COPY_AT := &"copy_at"
+	## The play scene the copies are made of, and the behavior its agents play (the editor traces its network there).
+	const SCENE := &"scene"
+	const PLAY_BEHAVIOR := &"play_behavior"
 
 
 ## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> the

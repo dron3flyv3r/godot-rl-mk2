@@ -165,21 +165,23 @@ internal sealed class StreamAssembly
         var graph = new NetworkGraph(_available.Where(i => _read.Contains(i.Id)).ToArray(), _nodes.ToArray(), _outputs.ToArray());
         var diagnostics = new DiagnosticList();
         graph.Analyze(_context.Heads, diagnostics);
-        if (diagnostics.HasErrors) throw new DiagnosticException(WithSources(diagnostics, graph));
+        if (diagnostics.HasErrors) throw Located(diagnostics, graph);
         return new TracedNetwork(graph, _renames);
     }
 
-    /// <summary>Each problem of a node with the line that made it.</summary>
-    static DiagnosticList WithSources(DiagnosticList diagnostics, NetworkGraph graph)
+    /// <summary>Each problem of a node with the line that made it; the first error's module and line are the exception's.</summary>
+    static NetworkTraceException Located(DiagnosticList diagnostics, NetworkGraph graph)
     {
         const string prefix = "nodes.";
         var located = new DiagnosticList();
+        NodeInfo? first = null;
         foreach (var d in diagnostics.All)
         {
             string? id = d.Path.StartsWith(prefix, StringComparison.Ordinal) ? d.Path[prefix.Length..].Split('.')[0] : null;
             var info = id is null ? null : graph.FindNode(id)?.Info;
+            if (d.Severity == Severity.Error && first is null && info is not null) first = info;
             located.Add(info is { Source: { } source } ? d with { Message = $"{d.Message} ({info.Path} at {source})" } : d);
         }
-        return located;
+        return new NetworkTraceException(located, first?.Path ?? "", first?.Source);
     }
 }

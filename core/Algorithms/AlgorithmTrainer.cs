@@ -98,7 +98,7 @@ public sealed class AlgorithmTrainer : ITrainer
         CheckLossTermGroups(config, traits, _diagnostics);
         var plan = PolicyPlan.For(config, traits, context.Observation, context.Actions, context.Network, _diagnostics);
         _diagnostics.ThrowIfErrors();
-        var (policyContext, source) = plan!;
+        var (policyContext, source, _) = plan!;
         var policy = source.Build(policyContext);
         _diagnostics.ThrowIfErrors();
         traits.CheckMemory(policy.State.Size, _diagnostics);

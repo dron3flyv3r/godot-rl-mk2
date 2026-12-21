@@ -22,6 +22,7 @@ public partial class NetworkInspection : RefCounted
     {
         public const string Script = "res://addons/godot_rl/training/Inspector/NetworkInspection.cs";
         public const string Method = nameof(Analyze);
+        public const string Trace = nameof(NetworkInspection.Trace);
     }
 
     /// <summary>The answer's keys.</summary>
@@ -39,6 +40,35 @@ public partial class NetworkInspection : RefCounted
         /// <summary>A dimension without a fixed size.</summary>
         public const int VariableDim = -1;
     }
+
+    /// <summary>The answer of <see cref="Trace"/>, the form <c>NetworkReader.of_trace</c> reads.</summary>
+    [GdMirror("res://addons/godot_rl/editor/network/network_reader.gd")]
+    public static class TraceKeys
+    {
+        public const string Graph = "graph";
+        /// <summary>The network hash the run's model will have (its exported graph's, as <c>signature.network</c>).</summary>
+        public const string Hash = "hash";
+        public const string Script = "script";
+        public const string Description = "description";
+        public const string Renames = "renames";
+        public const string Actions = "actions";
+        public const string From = "from";
+        public const string To = "to";
+        public const string Error = "error";
+        public const string Code = "code";
+        public const string Message = "message";
+        public const string Path = "path";
+        public const string File = "file";
+        public const string Line = "line";
+    }
+
+    /// <summary>
+    /// The network <paramref name="behavior"/> trains with, traced as a run would trace it from what the agents below
+    /// <paramref name="root"/> declare, with <paramref name="algorithm"/> (the config in force, or null): the
+    /// <see cref="TraceKeys"/> form; <c>{}</c> when no agent plays the behavior.
+    /// </summary>
+    public Godot.Collections.Dictionary Trace(Node root, Resource behavior, Resource? algorithm) =>
+        BehaviorNetworkTrace.Of(root, behavior, algorithm);
 
     /// <summary>
     /// <c>{nodes: {id: {layer, summary, shape, parameters, state}}, hash, problems}</c> for the canonical graph JSON

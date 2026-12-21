@@ -49,6 +49,8 @@ class InfoKeys:
 ## contract's TRACE error form (code, message, path, file, line).
 class TraceKeys:
 	const GRAPH := "graph"
+	## The network hash the run's model will have (signature.network), which the view shows for a trace.
+	const HASH := "hash"
 	const SCRIPT := "script"
 	const DESCRIPTION := "description"
 	const RENAMES := "renames"
@@ -127,6 +129,9 @@ static func of_trace(answer: Dictionary, behavior_name := "") -> NetworkDocument
 	var document := of_graph(graph if graph is Dictionary else {}, branches)
 	document.behavior = behavior_name
 	document.description = String(answer.get(TraceKeys.DESCRIPTION, ""))
+	var traced_hash := String(answer.get(TraceKeys.HASH, ""))
+	if not traced_hash.is_empty():
+		document.hash = traced_hash
 	var script := String(answer.get(TraceKeys.SCRIPT, ""))
 	if not script.is_empty():
 		document.script_path = script

@@ -1,14 +1,22 @@
 @tool
 extends RefCounted
-## Scripts and nodes whose code a declaration runs, also in the editor. The editor runs no game script that is not
-## @tool: its static vars stay empty and a scene's nodes are placeholders without code. So, in the editor only, a
-## script that would not run is replaced by a @tool copy of its source (cached by path and source), whose static vars
-## are initialized as in a game, and a placeholder node by a fresh instance of that copy with the node's stored values.
-## In a game every script runs and both give back what they were given. Preloaded, no class_name.
+## Scripts, nodes and resources whose code the editor runs to read a declaration (observations, actions, a network
+## trace). The editor runs no game script that is not @tool: its static vars stay empty and a scene's nodes (and a
+## resource of such a script) are placeholders without code. So, in the editor only, a script that would not run is
+## replaced by a @tool copy of its source (cached by path and source), whose static vars are initialized as in a game,
+## and a placeholder by a fresh instance of that copy with its stored values. In a game every script runs and all
+## three give back what they were given. The one place that decides how the editor runs game code. Preloaded, no
+## class_name.
 
 const TOOL_ANNOTATION := "@tool\n"
 ## The copy has no class name of its own: the original already holds it.
 const CLASS_NAME := r"(?m)^class_name\s+\w+[ \t]*"
+
+## How C# reaches this script (a behavior's network in the editor's trace). Mirrors GodotRL.Bridge.RunnableScripts.Bridge.
+class Bridge:
+	const SCRIPT := "res://addons/godot_rl/runtime/io/runnable_scripts.gd"
+	const LIVE_RESOURCE := "live_resource"
+
 
 ## script path:source hash -> its @tool copy
 static var _copies := {}
@@ -19,10 +27,7 @@ static var _class_name := RegEx.create_from_string(CLASS_NAME)
 static func runnable(script: Script) -> Script:
 	if not script is GDScript or runs(script):
 		return script
-	var key := "%s:%d" % [script.resource_path, script.source_code.hash()]
-	if not _copies.has(key):
-		_copies[key] = copy_of(script)
-	return _copies[key]
+	return _cached_copy(script)
 
 
 ## Whether the nodes of `script` run its code here: always in a game; in the editor only a @tool script's (the others
@@ -50,9 +55,27 @@ static func live(node: Node) -> Node:
 		return null
 	var copy: Node = source.new()
 	copy.name = node.name
-	for property in node.get_property_list():
-		if property["usage"] & PROPERTY_USAGE_STORAGE != 0 and property["name"] != &"script":
-			copy.set(property["name"], node.get(property["name"]))
+	_copy_stored(node, copy)
+	return copy
+
+
+## `resource` when its code runs here; else copy_resource(resource) (a behavior's network script in the editor).
+static func live_resource(resource: Resource) -> Resource:
+	var script: Script = resource.get_script()
+	if script == null or runs(script):
+		return resource
+	return copy_resource(resource)
+
+
+## A fresh instance of the runnable copy of `resource`'s script with its stored values; null when the copy does not
+## compile. Freed with its last reference.
+static func copy_resource(resource: Resource) -> Resource:
+	var script: Script = resource.get_script()
+	var source: Script = _cached_copy(script) if script is GDScript else script
+	if source == null:
+		return null
+	var copy: Resource = source.new()
+	_copy_stored(resource, copy)
 	return copy
 
 
@@ -60,3 +83,16 @@ static func live(node: Node) -> Node:
 static func release(copy: Node, node: Node) -> void:
 	if copy != null and copy != node:
 		copy.free()
+
+
+static func _cached_copy(script: GDScript) -> GDScript:
+	var key := "%s:%d" % [script.resource_path, script.source_code.hash()]
+	if not _copies.has(key):
+		_copies[key] = copy_of(script)
+	return _copies[key]
+
+
+static func _copy_stored(from: Object, to: Object) -> void:
+	for property in from.get_property_list():
+		if property["usage"] & PROPERTY_USAGE_STORAGE != 0 and property["name"] != &"script":
+			to.set(property["name"], from.get(property["name"]))

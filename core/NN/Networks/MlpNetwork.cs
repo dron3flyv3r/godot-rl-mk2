@@ -28,6 +28,9 @@ public sealed class MlpNetwork : Network
     /// <summary>The LSTM's units; 0 for no memory.</summary>
     public int MemoryUnits { get; }
 
+    public override string Summary =>
+        $"MLP {string.Join(", ", HiddenLayers)}, {Activation.Id}" + (MemoryUnits > 0 ? $", LSTM {MemoryUnits}" : "");
+
     Mlp _torso = null!;
     Lstm? _memory;
 

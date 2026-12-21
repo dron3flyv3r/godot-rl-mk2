@@ -22,6 +22,8 @@ namespace GodotRL.NN.Networks;
 public abstract class Network : NetworkModule, INetworkDefinition
 {
     public Sharing Sharing { get; init; } = Sharing.Separate;
+    /// <summary>The network in a few words, as the editor describes an algorithm's default ("MLP 64, 64, tanh").</summary>
+    public virtual string Summary => GetType().Name;
 
     public abstract Symbol Forward(NetworkInputs inputs);
     public virtual HeadMap? Heads(NetworkInputs inputs) => null;

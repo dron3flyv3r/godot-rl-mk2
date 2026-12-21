@@ -102,11 +102,13 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
         if (error.VariantType != Variant.Type.Dictionary) return DiagnosticException.Of(TraceFailed, ScriptPath, $"The trace failed: {error}.");
         var data = error.AsGodotDictionary();
         string file = Text(data, TraceKeys.File) is { Length: > 0 } f ? f : ScriptPath;
-        string where = data.TryGetValue(TraceKeys.Line, out var line) && line.VariantType == Variant.Type.Int ? $"{file}:{line.AsInt32()}" : file;
+        int line = data.TryGetValue(TraceKeys.Line, out var given) && given.VariantType == Variant.Type.Int ? given.AsInt32() : 0;
+        var source = new SourceLocation(file, line);
         string module = Text(data, TraceKeys.Path) ?? "";
         string message = Text(data, TraceKeys.Message) ?? "The network script failed while it was traced.";
         var code = Text(data, TraceKeys.Code) is { Length: > 0 } name ? DiagnosticCode.Named(name) : TraceFailed;
-        return DiagnosticException.Of(code, where, module.Length > 0 ? $"{module}: {message}" : message);
+        return NetworkTraceException.Of(code, line > 0 ? source.ToString() : file, module.Length > 0 ? $"{module}: {message}" : message, module,
+            line > 0 ? source : null);
     }
 
     IReadOnlyDictionary<Head, string>? HeadsOf(Godot.Collections.Dictionary data)

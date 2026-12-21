@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Godot;
 using GodotRL.Actions;
 using GodotRL.Diagnostics;
@@ -72,8 +71,7 @@ internal sealed class GdAgentProxy : IAgent
     static ActionSpec ReadActions(Godot.Collections.Dictionary spec)
     {
         var diagnostics = new DiagnosticList();
-        using var json = JsonDocument.Parse(Json.Stringify(spec[ActionBranchKeys.Branches]));
-        var actions = ActionSpec.ReadJson(json.RootElement, diagnostics);
+        var actions = ActionSpecDictionary.Read(spec, diagnostics);
         foreach (var diagnostic in diagnostics.All) RLLog.Report(diagnostic);
         return actions;
     }

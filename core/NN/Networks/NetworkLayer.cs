@@ -31,6 +31,10 @@ public abstract class NetworkLayer : SymbolModule
     /// <summary>Records this layer's node on the running trace, reading <paramref name="inputs"/> (none for a constant).</summary>
     public Symbol Call(params ReadOnlySpan<Symbol> inputs) => TraceRecorder.Active.Layer(this, Settings, inputs);
 
-    /// <summary>The source location a <c>[CallerFilePath]</c>/<c>[CallerLineNumber]</c> pair names; null when the caller gave none.</summary>
-    public static SourceLocation? SourceAt(string file, int line) => string.IsNullOrEmpty(file) ? null : new SourceLocation(file, line);
+    /// <summary>
+    /// The source location a <c>[CallerFilePath]</c>/<c>[CallerLineNumber]</c> pair names, the file as the project names it
+    /// (<see cref="SourcePaths"/>); null when the caller gave none.
+    /// </summary>
+    public static SourceLocation? SourceAt(string file, int line) =>
+        string.IsNullOrEmpty(file) ? null : new SourceLocation(SourcePaths.Of(file), line);
 }

@@ -17,6 +17,11 @@ const MODULE_PATH_SEPARATOR := " › "
 ## A module's box names at most this many kinds of layer before "…".
 const MOST_KINDS := 3
 const POLICY_HEAD := "policy"
+## What is cut from a sensor's script name to word its kind: "RLRayCastSensor3D" is a "ray cast" sensor.
+const SCRIPT_PREFIX := "RL"
+const SENSOR_SUFFIXES: Array[String] = ["2d", "3d", "sensor"]
+
+const ObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
 
 
 ## The words of one box: its name in bold, what kind of thing it is, and a dim line under them.
@@ -87,6 +92,51 @@ static func inside(node: NetworkNode, modules: ModuleGroup, document: NetworkDoc
 	return MODULE_PATH_SEPARATOR.join(parts)
 
 
+## Where an input's keys were declared: one agent key by its script and variable ("ShooterAgent.CAMERA"), one sensor by
+## its node and kind ("Rays, a ray cast sensor"), else how many of each ("4 keys, 1 ray cast sensor").
+static func sources(of: Array[ObservationSource]) -> String:
+	if of.size() == 1:
+		var only := of[0]
+		return "%s, %s" % [only.node, _a(sensor_kind(only.script_name))] if only.is_sensor() else "%s.%s" % [only.script_name, only.member]
+	var parts := PackedStringArray()
+	var keys := of.filter(func(source: ObservationSource) -> bool: return not source.is_sensor()).size()
+	if keys > 0:
+		parts.append(_counted(keys, "key"))
+	var sensors_by_kind := {}
+	for source in of:
+		if source.is_sensor():
+			var kind := sensor_kind(source.script_name)
+			sensors_by_kind[kind] = int(sensors_by_kind.get(kind, 0)) + 1
+	for kind: String in sensors_by_kind:
+		parts.append(_counted(sensors_by_kind[kind], _sensor_noun(kind)))
+	return ", ".join(parts)
+
+
+## The kind of sensor a script name says, in words: "ray cast" for RLRayCastSensor3D, "lab sonar" for LabSonar2d.
+static func sensor_kind(script_name: String) -> String:
+	var name := script_name
+	var unprefixed := script_name.trim_prefix(SCRIPT_PREFIX)
+	if unprefixed != script_name and not unprefixed.is_empty() and unprefixed[0] == unprefixed[0].to_upper():
+		name = unprefixed
+	for suffix in SENSOR_SUFFIXES:
+		if name.to_lower().ends_with(suffix):
+			name = name.left(name.length() - suffix.length())
+	return name.to_snake_case().replace("_", " ")
+
+
+static func _sensor_noun(kind: String) -> String:
+	return "sensor" if kind.is_empty() else kind + " sensor"
+
+
+static func _a(kind: String) -> String:
+	var noun := _sensor_noun(kind)
+	return ("an " if "aeiou".contains(noun[0]) else "a ") + noun
+
+
+static func _counted(amount: int, noun: String) -> String:
+	return "%d %s%s" % [amount, noun, "" if amount == 1 else "s"]
+
+
 ## "shooter_network.gd:17".
 static func source(file: String, line: int) -> String:
 	return "%s:%d" % [file.get_file(), line]
@@ -98,6 +148,8 @@ static func of_node(node: NetworkNode, label: String, document: NetworkDocument)
 		words.name = node.id
 		words.kind = "input"
 		words.detail = "%s values" % shape(node.shape) if node.shape.size() == 1 else shape(node.shape)
+		if not node.sources.is_empty():
+			words.detail += SEPARATOR + sources(node.sources)
 		return words
 	words.name = node.title()
 	var kinds := PackedStringArray()

@@ -352,7 +352,8 @@ There are four places to see a network:
 - **The Inspector card** under the behavior's **Network** field (step 1): the weights, the inputs, the memory, and any
   problem.
 - **Show network** on that card opens the whole network in a window. Each box is a layer or a module, with the shape
-  it gives and its weights. Click a module (a box with an arrow) to open it, or use **Expand all** and **Collapse
+  it gives and its weights. An input says where its keys are declared: `ShooterAgent.CAMERA` for one static variable
+  of your agent, or a count such as `4 keys, 1 ray cast sensor`. Click a module (a box with an arrow) to open it, or use **Expand all** and **Collapse
   all**. **Actor** and **Critic** switch between the two parts. Dashed boxes are added by the plugin; a ring marks
   memory. Click a box to see its settings, what it reads, and **Defined at**: the line of your script that made it.
   **Open script** opens that script.

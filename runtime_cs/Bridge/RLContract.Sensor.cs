@@ -41,6 +41,8 @@ internal static partial class RLContract
             public const string Script = "res://addons/godot_rl/runtime/io/rl_observation_declaration.gd";
             public static readonly StringName OfAgent = "of_agent", ToSpec = "to_spec", AddValues = "add_declared", AddTensor = "add_declared_tensor";
             public const string UndeclaredSensors = "undeclared_sensors", UnreadScripts = "unread_scripts";
+            /// <summary>Where each key comes from (the GDScript <c>ObservationSource</c> form), passed to the editor's network view as it is.</summary>
+            public const string Sources = "sources";
             /// <summary>The behavior property every agent leaf exports, read from a scene's agents (placeholders in the editor).</summary>
             public static readonly StringName AgentBehavior = "behavior";
         }

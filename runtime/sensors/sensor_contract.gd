@@ -36,5 +36,7 @@ class Declaration:
 	const ADD_TENSOR := &"add_declared_tensor"
 	const UNDECLARED_SENSORS := "undeclared_sensors"
 	const UNREAD_SCRIPTS := "unread_scripts"
+	## Where each key comes from (ObservationSource.to_dict() entries), which the editor's network view shows.
+	const SOURCES := "sources"
 	## The behavior property every agent leaf exports.
 	const AGENT_BEHAVIOR := &"behavior"

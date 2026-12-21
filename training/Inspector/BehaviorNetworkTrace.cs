@@ -29,7 +29,8 @@ internal static class BehaviorNetworkTrace
     {
         var diagnostics = new DiagnosticList();
         using var scene = BehaviorScene.Of(root, behavior);
-        var observations = DeclaredObservations.ForBehavior(scene.Root, behavior, diagnostics);
+        var declared = DeclaredObservations.DeclarationForBehavior(scene.Root, behavior, diagnostics);
+        var observations = declared?.Spec;
         var actions = observations is null ? null : DeclaredActions.ForBehavior(scene.Root, behavior, diagnostics);
         if (observations is null || actions is null)
             return diagnostics.HasErrors ? Failed(diagnostics) : [];
@@ -41,7 +42,7 @@ internal static class BehaviorNetworkTrace
         }
         var config = leaf.ToCore(diagnostics);
         var network = new BehaviorRef(behavior).Network;
-        var answer = new Godot.Collections.Dictionary { [TraceKeys.Script] = ScriptOf(network) };
+        var answer = new Godot.Collections.Dictionary { [TraceKeys.Script] = ScriptOf(network), [TraceKeys.Sources] = declared!.Sources };
         var plan = diagnostics.HasErrors ? null : PolicyPlan.For(config, observations, actions, SourceOf(network, diagnostics), diagnostics);
         if (plan is null) return Failed(diagnostics, answer);
         answer[TraceKeys.Actions] = Json.ParseString(JsonOf(plan.Actions.WriteJson));

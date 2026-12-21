@@ -11,6 +11,7 @@ const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.
 const NetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
 const NetworkRename := preload("res://addons/godot_rl/editor/network/network_rename.gd")
 const NetworkInspection := preload("res://addons/godot_rl/editor/network/network_inspection.gd")
+const ObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
 
 ## The module the plugin's input preprocessing is shown in.
 const PREPROCESSING := "preprocessing"
@@ -57,6 +58,8 @@ class TraceKeys:
 	const SCRIPT := "script"
 	const DESCRIPTION := "description"
 	const RENAMES := "renames"
+	## Where each observation key was declared (ObservationSource.to_dict() entries); no part of the graph or its hash.
+	const SOURCES := "sources"
 	## The action branches, as a model header lists them (name, kind, head, size).
 	const ACTIONS := "actions"
 	const FROM := "from"
@@ -145,6 +148,10 @@ static func of_trace(answer: Dictionary, behavior_name := "") -> NetworkDocument
 	var document := of_graph(graph if graph is Dictionary else {}, branches)
 	document.behavior = behavior_name
 	document.description = String(answer.get(TraceKeys.DESCRIPTION, ""))
+	var sources: Array[ObservationSource] = []
+	for entry: Dictionary in answer.get(TraceKeys.SOURCES, []):
+		sources.append(ObservationSource.from_dict(entry))
+	add_sources(document, sources)
 	var traced_hash := String(answer.get(TraceKeys.HASH, ""))
 	if not traced_hash.is_empty():
 		document.network_hash = traced_hash
@@ -159,6 +166,12 @@ static func of_trace(answer: Dictionary, behavior_name := "") -> NetworkDocument
 		document.problem = NetworkProblem.make(StringName(error.get(TraceKeys.CODE, "")), String(error.get(TraceKeys.MESSAGE, "")),
 				String(error.get(TraceKeys.PATH, "")), String(error.get(TraceKeys.FILE, "")), int(error.get(TraceKeys.LINE, 0)))
 	return document
+
+
+## Gives each input of `document` the sources of the keys it reads (by its observation key name).
+static func add_sources(document: NetworkDocument, sources: Array[ObservationSource]) -> void:
+	for input in document.inputs():
+		input.sources.assign(sources.filter(func(source: ObservationSource) -> bool: return source.input == input.input_name))
 
 
 ## "ShooterNetwork" for res://shooter_network.gd and for ShooterNetwork.cs.

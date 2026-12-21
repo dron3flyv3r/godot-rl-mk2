@@ -33,9 +33,16 @@ public static class DeclaredObservations
     /// agent plays it, an agent's sensors or scripts cannot be read (<c>observation.undeclared</c>), or two agents declare
     /// different specs (<c>agent.shape_differs</c>).
     /// </summary>
-    public static ObservationSpec? ForBehavior(Node root, Resource behavior, DiagnosticList diagnostics)
+    public static ObservationSpec? ForBehavior(Node root, Resource behavior, DiagnosticList diagnostics) =>
+        DeclarationForBehavior(root, behavior, diagnostics)?.Spec;
+
+    /// <summary>
+    /// As <see cref="ForBehavior(Node, Resource, DiagnosticList)"/>, the first agent's whole declaration: the spec every
+    /// agent of the behavior declares and where the first agent's keys come from.
+    /// </summary>
+    internal static DeclaredObservation? DeclarationForBehavior(Node root, Resource behavior, DiagnosticList diagnostics)
     {
-        ObservationSpec? spec = null;
+        DeclaredObservation? spec = null;
         Node? first = null;
         foreach (var agent in BehaviorAgents.Below(root, behavior))
         {
@@ -45,13 +52,13 @@ public static class DeclaredObservations
             if (unknowns.Count > 0) return null;
             if (spec is null)
             {
-                spec = declared.Spec;
+                spec = declared;
                 first = agent;
             }
-            else if (!SameInputs(spec, declared.Spec))
+            else if (!SameInputs(spec.Spec, declared.Spec))
             {
                 diagnostics.Error(RLContract.DiagnosticCodes.AgentShapeDiffers, BehaviorAgents.PathOf(agent, root),
-                    $"Agent '{agent.Name}' declares {declared.Spec.TotalSize} values; '{first!.Name}' of the same behavior declares {spec.TotalSize}.");
+                    $"Agent '{agent.Name}' declares {declared.Spec.TotalSize} values; '{first!.Name}' of the same behavior declares {spec.Spec.TotalSize}.");
                 return null;
             }
         }

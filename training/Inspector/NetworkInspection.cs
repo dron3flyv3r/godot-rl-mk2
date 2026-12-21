@@ -53,6 +53,8 @@ public partial class NetworkInspection : RefCounted
         public const string Script = "script";
         public const string Description = "description";
         public const string Renames = "renames";
+        /// <summary>Where each observation key comes from (<see cref="DeclaredObservation.Sources"/>); no part of the graph or its hash.</summary>
+        public const string Sources = "sources";
         public const string Actions = "actions";
         public const string From = "from";
         public const string To = "to";

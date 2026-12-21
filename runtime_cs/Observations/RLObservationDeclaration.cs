@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Godot;
+using GodotRL.Bridge;
+using GodotRL.Observations;
+
+namespace GodotRL;
+
+/// <summary>
+/// What a C# sensor declares its keys into (<c>Declare(RLObservationDeclaration declaration)</c>): the keys its
+/// <c>Write</c> writes, known without running the game. Each key crosses to the agent's GDScript declaration as the
+/// writer names it, so a declared key and a written one compare by name. Used once, when a declaration is made.
+/// </summary>
+/// <example>
+/// <code>
+/// protected override void Declare(RLObservationDeclaration declaration)
+/// {
+///     for (int i = 0; i &lt; Count; i++) declaration.Add(Distances[i]);
+/// }
+/// </code>
+/// </example>
+public sealed class RLObservationDeclaration
+{
+    static readonly MethodInfo AddValueKey = typeof(RLObservationDeclaration).GetMethod(nameof(Add))!;
+
+    readonly GodotObject _target;
+    readonly List<string> _names = [];
+
+    internal RLObservationDeclaration(GodotObject target) => _target = target;
+
+    /// <summary>A value key, packed into the vector.</summary>
+    public void Add<T>(ObservationKey<T> key) where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        _names.Clear();
+        ObservationValueNames.Append(_names, key.Name, key.ObservedSize);
+        _target.Call(RLContract.Sensor.Declaration.AddValues, _names.ToArray());
+    }
+
+    /// <summary>A tensor key, its own network input with the key's fixed shape.</summary>
+    public void AddTensor(ObservationKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        _target.Call(RLContract.Sensor.Declaration.AddTensor, key.Name, key.DeclaredShape!.ToArray());
+    }
+
+    /// <summary>
+    /// Every static <see cref="ObservationKey{T}"/> and tensor <see cref="ObservationKey"/> field of <paramref name="type"/>
+    /// and its bases, a base class's first, each class's in the order written.
+    /// </summary>
+    public void AddStaticKeys(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (type.BaseType is { } baseType) AddStaticKeys(baseType);
+        foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                     .OrderBy(f => f.MetadataToken))
+            AddField(field.GetValue(null));
+    }
+
+    void AddField(object? value)
+    {
+        if (value is ObservationKey { DeclaredShape: not null } tensor)
+        {
+            AddTensor(tensor);
+            return;
+        }
+        var type = value?.GetType();
+        if (type is not { IsGenericType: true } || type.GetGenericTypeDefinition() != typeof(ObservationKey<>)) return;
+        AddValueKey.MakeGenericMethod(type.GetGenericArguments()[0]).Invoke(this, [value]);
+    }
+}

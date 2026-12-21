@@ -200,6 +200,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"observation.out_of_range": "Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the value into the range before adding it.",
 	&"observation.tensor_shape": "Give the tensor key at least one dimension, each at least 1.",
 	&"observation.tensor_size": "Write exactly as many values as the key's dimensions multiply to.",
+	&"observation.undeclared": "Declare every key the agent writes: a static RLObservationKey var on the agent or on the sensor, or a sensor's _declare() (Declare() in C#) built from its settings. Write every declared key at every decision.",
 	&"observation.variable_dims_unsupported": "Give every dimension of the tensor key a fixed size.",
 	&"optim.device_changed": "Make the optimizer after moving the model (in code that extends GodotRL).",
 	&"optim.not_trainable": "Pass Module.Parameters() to the optimizer (in code that extends GodotRL).",

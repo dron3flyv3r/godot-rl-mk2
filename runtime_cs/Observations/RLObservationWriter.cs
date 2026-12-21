@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Godot;
 using GodotRL.Bridge;
 using GodotRL.Diagnostics;
@@ -49,7 +48,7 @@ public sealed class RLObservationWriter
             if (_count + size > _raw.Length) GrowInspection(_count + size);
             key.Inspect(value, _raw.AsSpan(_count, size), _low.AsSpan(_count, size), _high.AsSpan(_count, size));
         }
-        if (_recording) RecordNames(key.Name, size);
+        if (_recording) ObservationValueNames.Append(_names, key.Name, size);
         _count += size;
     }
 
@@ -136,13 +135,6 @@ public sealed class RLObservationWriter
     }
 
     void Send(StringName method, Variant[] arguments) => _target!.Call(method, arguments).Dispose();
-
-    void RecordNames(string name, int size)
-    {
-        if (size == 1) _names.Add(name);
-        else
-            for (int i = 0; i < size; i++) _names.Add($"{name}/{i.ToString(CultureInfo.InvariantCulture)}");
-    }
 
     /// <summary>A tensor key's buffer and the arguments that never change between rows: its name and shape as engine values.</summary>
     sealed class TensorBuffer(ObservationKey key)

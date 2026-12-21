@@ -234,7 +234,7 @@ internal sealed class SessionSet : IDisposable
         var components = ComponentsFor(plan.Name, _modules, problems);
         var network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, problems);
         scoped.AddRange(problems);
-        if (problems.HasErrors) return null;
+        if (problems.HasErrors || !Observations.ObservationCheck.Passes(plan.Agents, scoped)) return null;
 
         var first = plan.Agents[0];
         var context = new TrainerContext(first.Observation, first.Actions, _settings.Seeds.Spawn($"behavior/{plan.Name}"))

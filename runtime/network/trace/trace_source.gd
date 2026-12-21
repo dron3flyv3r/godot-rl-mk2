@@ -5,6 +5,8 @@ extends RefCounted
 ## ops sit in the network's own scope. Preloaded, no class_name.
 
 ## The network API's own scripts: a place is the first frame outside them.
+const Keys := preload("res://addons/godot_rl/runtime/network/network_contract.gd").Keys
+
 const API_FOLDER := "res://addons/godot_rl/runtime/network/"
 ## The tracer's entry (RLNetwork): a module made below it, by a parent's _build() during the trace, takes its parent's place.
 const TRACE_ENTRY := &"_rl_network_trace"
@@ -17,7 +19,7 @@ static func caller() -> Dictionary:
 	for frame: Dictionary in get_stack():
 		var file: String = frame["source"]
 		if not file.begins_with(API_FOLDER):
-			return {"file": file, "line": frame["line"]}
+			return {Keys.FILE: file, Keys.LINE: frame["line"]}
 		if frame["function"] == TRACE_ENTRY:
 			return {}
 	return {}
@@ -26,19 +28,19 @@ static func caller() -> Dictionary:
 ## Where an op is being recorded: "path", the module of `recorder`'s trace whose code runs (the innermost such frame;
 ## "" for the network itself), and "file"/"line" of the first frame outside the network API.
 static func op_site(recorder: Object) -> Dictionary:
-	var site := {"path": ""}
+	var site := {Keys.PATH: ""}
 	var scoped := false
 	for backtrace in Engine.capture_script_backtraces(true):
 		for frame in backtrace.get_frame_count():
-			if not site.has("file") and not backtrace.get_frame_file(frame).begins_with(API_FOLDER):
-				site["file"] = backtrace.get_frame_file(frame)
-				site["line"] = backtrace.get_frame_line(frame)
+			if not site.has(Keys.FILE) and not backtrace.get_frame_file(frame).begins_with(API_FOLDER):
+				site[Keys.FILE] = backtrace.get_frame_file(frame)
+				site[Keys.LINE] = backtrace.get_frame_line(frame)
 			if not scoped:
 				var path: Variant = _module_path(backtrace, frame, recorder)
 				if path != null:
-					site["path"] = path
+					site[Keys.PATH] = path
 					scoped = true
-			if scoped and site.has("file"):
+			if scoped and site.has(Keys.FILE):
 				return site
 	return site
 

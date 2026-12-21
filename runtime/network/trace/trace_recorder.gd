@@ -5,6 +5,8 @@ extends RefCounted
 ## first problem makes the answer an "error"; recording goes on with stand-in values so the script runs to its end.
 ## Preloaded, no class_name.
 
+const Contract := preload("res://addons/godot_rl/runtime/network/network_contract.gd")
+const Keys := Contract.Keys
 const Source := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 
@@ -31,7 +33,10 @@ const DATA_BRANCH_ERRORS: Array[String] = ["Invalid operands 'Object'", "and 'Ob
 	"Nonexistent 'int' constructor", "Nonexistent 'bool' constructor", "from Object to"]
 
 var stream: String
-## The branch group of this stream's nodes, as NetworkGraph writes it (shared, actor, critic).
+## Where a problem with no line of its own points: the network's script.
+var script_path := ""
+## The branch group of this stream's nodes, as NetworkGraph writes it (shared, actor, critic); the C# tracer sets the
+## final one from the heads that reach each node.
 var branch: String
 var _inputs: Array[Dictionary] = []
 var _read := {}
@@ -43,12 +48,12 @@ var _closed := false
 
 
 func _init(request: Dictionary) -> void:
-	stream = String(request.get("stream", ""))
-	branch = String(request.get("branch", _branch_of(stream)))
-	for input: Dictionary in request.get("inputs", []):
+	stream = String(request.get(Keys.STREAM, ""))
+	branch = _branch_of(stream)
+	for input: Dictionary in request.get(Keys.INPUTS, []):
 		_inputs.append(input)
-	if request.get("has_action", false) and not has_input(RLInputs.ACTION):
-		_inputs.append({"id": String(RLInputs.ACTION)})
+	if request.get(Keys.HAS_ACTION, false) and not has_input(RLInputs.ACTION):
+		_inputs.append({Keys.ID: String(RLInputs.ACTION)})
 
 
 ## The streams the plugin names: "shared" is the shared group's, "actor" the actor's, any other a critic's.
@@ -57,38 +62,38 @@ static func _branch_of(name: String) -> String:
 
 
 func has_input(id: StringName) -> bool:
-	return _inputs.any(func(input: Dictionary) -> bool: return StringName(input["id"]) == id)
+	return _inputs.any(func(input: Dictionary) -> bool: return StringName(input[Keys.ID]) == id)
 
 
 ## Every observation input (the vector first, then each tensor, as the agents declare them), not the action.
 func observation_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for input in _inputs:
-		if StringName(input["id"]) != RLInputs.ACTION:
-			ids.append(StringName(input["id"]))
+		if StringName(input[Keys.ID]) != RLInputs.ACTION:
+			ids.append(StringName(input[Keys.ID]))
 	return ids
 
 
 ## The shape of the input `id` in this stream, without reading it.
 func input_shape(id: StringName) -> PackedInt32Array:
 	for input in _inputs:
-		if StringName(input["id"]) == id:
-			return PackedInt32Array(input.get("shape", []))
+		if StringName(input[Keys.ID]) == id:
+			return PackedInt32Array(input.get(Keys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The shape a graph input has in this stream; empty for a recorded node (GDScript records, C# works out shapes).
 func shape_of(value: RLTensor) -> PackedInt32Array:
 	for input in _inputs:
-		if owns(value) and String(input["id"]) == value._node:
-			return PackedInt32Array(input.get("shape", []))
+		if owns(value) and String(input[Keys.ID]) == value._node:
+			return PackedInt32Array(input.get(Keys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The value of a graph input; reading it lists it in the answer's "inputs_read".
 func input(id: StringName, missing_code: StringName = BAD_NODE) -> RLTensor:
 	if not has_input(id):
-		var known := _inputs.map(func(input: Dictionary) -> String: return String(input["id"]))
+		var known := _inputs.map(func(input: Dictionary) -> String: return String(input[Keys.ID]))
 		fail(missing_code, "", "The %s stream has no input '%s' (it has %s)." % [stream, id, ", ".join(known)], Source.caller())
 		return stand_in()
 	_read[id] = true
@@ -140,8 +145,8 @@ func owns(value: RLTensor) -> bool:
 func fail(code: StringName, path: String, message: String, source := {}) -> void:
 	if not _error.is_empty():
 		return
-	_error = {"code": String(code), "path": path, "message": message}
-	_error.merge(source)
+	_error = {Keys.CODE: String(code), Keys.PATH: path, Keys.MESSAGE: message, Keys.FILE: script_path, Keys.LINE: 0}
+	_error.merge(source, true)
 
 
 ## A value for the script to go on with after a problem; it is never part of an answer.
@@ -156,7 +161,7 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		_error = {}
 		var code := DATA_BRANCH if _is_data_branch(script_error["message"]) else SCRIPT_ERROR
 		fail(code, "", "%s (in %s)" % [script_error["message"], script_error["function"]],
-			{"file": script_error["file"], "line": script_error["line"]})
+			{Keys.FILE: script_error["file"], Keys.LINE: script_error["line"]})
 	var head_ids: Variant = null
 	if heads != null:
 		head_ids = {}
@@ -172,15 +177,15 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		if rename == null or rename.module == null or not is_same(rename.module._rl_recorder, self):
 			fail(NOT_TRACED, "", "A rename from '%s' names a module the trace did not find." % (rename.old_path if rename else ""))
 		else:
-			moves.append({"from": rename.old_path, "to": rename.module._rl_path})
+			moves.append({Keys.FROM: rename.old_path, Keys.TO: rename.module._rl_path})
 	if not _error.is_empty():
-		return {"error": _error}
+		return {Keys.ERROR: _error}
 	return {
-		"inputs_read": _inputs_read(),
-		"nodes": _nodes,
-		"features": features._node if heads == null else null,
-		"heads": head_ids,
-		"renames": moves,
+		Keys.INPUTS_READ: _inputs_read(),
+		Keys.NODES: _nodes,
+		Keys.FEATURES: features._node if heads == null else null,
+		Keys.HEADS: head_ids,
+		Keys.RENAMES: moves,
 	}
 
 
@@ -202,9 +207,9 @@ func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> 
 	var site := Source.op_site(self)
 	for part: RLTensor in parts:
 		if not owns(part) or _closed:
-			fail(NOT_TRACED, site["path"], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))
+			fail(NOT_TRACED, site[Keys.PATH], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))
 			return stand_in()
-	var scope: String = site["path"]
+	var scope: String = site[Keys.PATH]
 	var counter := scope + "|" + name
 	var k: int = _op_counts.get(counter, 0)
 	_op_counts[counter] = k + 1
@@ -212,7 +217,7 @@ func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> 
 
 
 func _record(path: String, op: StringName, fields: Dictionary, parts: Array, source: Dictionary) -> RLTensor:
-	var node := {"id": id_of(path), "op": String(op)}
+	var node := {Keys.ID: id_of(path), "op": String(op)}
 	node.merge(fields)
 	if not parts.is_empty():
 		node["inputs"] = parts.map(func(part: RLTensor) -> String: return part._node)
@@ -220,7 +225,7 @@ func _record(path: String, op: StringName, fields: Dictionary, parts: Array, sou
 	info.merge(source)
 	node["info"] = info
 	_nodes.append(node)
-	return _tensor(node["id"])
+	return _tensor(node[Keys.ID])
 
 
 func _tensor(node: String) -> RLTensor:
@@ -233,10 +238,10 @@ func _tensor(node: String) -> RLTensor:
 func _inputs_read() -> Array[String]:
 	var ids: Array[String] = []
 	for input in _inputs:
-		if _read.has(StringName(input["id"])):
-			ids.append(String(input["id"]))
+		if _read.has(StringName(input[Keys.ID])):
+			ids.append(String(input[Keys.ID]))
 	return ids
 
 
 static func _location(site: Dictionary) -> Dictionary:
-	return {"file": site["file"], "line": site["line"]} if site.has("file") else {}
+	return {Keys.FILE: site[Keys.FILE], Keys.LINE: site[Keys.LINE]} if site.has(Keys.FILE) else {}

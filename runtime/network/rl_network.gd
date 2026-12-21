@@ -62,6 +62,7 @@ func traced_inputs() -> RLInputs:
 ## gives each its path, runs _heads() or else forward() on recording values, and returns the recorded nodes.
 func _rl_network_trace(request: Dictionary) -> Dictionary:
 	var recorder := Recorder.new(request)
+	recorder.script_path = (get_script() as Script).resource_path
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
 	_rl_recorder = recorder

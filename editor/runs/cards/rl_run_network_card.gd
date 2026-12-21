@@ -30,16 +30,16 @@ func is_relevant(entry: RunEntry) -> bool:
 	return FileAccess.file_exists(entry.run.of(RunFolder.MODEL))
 
 
-func build(_context: RLEditorContext) -> Control:
-	var column := VBoxContainer.new()
+func build_body(_context: RLEditorContext) -> Control:
+	var body := VBoxContainer.new()
 	chain = NetworkChain.new()
 	weights_label = Label.new()
-	column.add_child(chain)
-	column.add_child(weights_label)
-	return column
+	body.add_child(chain)
+	body.add_child(weights_label)
+	return body
 
 
-func fill(entry: RunEntry) -> void:
+func show(entry: RunEntry) -> void:
 	var info := _info(entry)
 	chain.show_chips(NetworkSummary.of(info) if info != null else [] as Array[RefCounted])
 	weights_label.text = "%s weights" % NumberText.grouped(info.weight_count) if info != null else ""

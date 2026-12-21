@@ -362,9 +362,12 @@ with the 16 copies, at 16 times normal speed. At first the players move at rando
 for their coins.
 
 While it trains, a chip left of the **Train** menu shows the behavior, its speed and how far it is. To watch the run,
-open the **GodotRL** tab and its **Live** page:
+open the **GodotRL** tab. Its **Runs** page lists the run under **Training now**, and the run opens beside the list:
 
-![The Live page while training: steps, speed, updates, the episode reward chart and the reward figures](images/01-live-training.png)
+![The Runs page while a run trains: Training now in the list, the run's header with Pause and Stop, tiles for steps, speed and time left, and the episode reward chart](images/01-live-training.png)
+
+- The header shows **Training** with how far the run is. **Pause** freezes the game, and **Stop** ends the run and saves its model.
+- The tiles show **Steps** (done of **Total Steps**), **Speed**, **Elapsed**, **Time left** and **Updates**.
 
 - **Episode reward** is the mean reward per episode. Here it climbs from about 0.2 to past 1.3.
 - **Success rate** is the share of episodes that ended in success: reaching the coin.
@@ -380,16 +383,16 @@ trained policy as a file (`.rlmodel`) that agents can play.
 
 ### 8. Play the trained model
 
-1. Open the **GodotRL** tab's **Runs** page and click your run (clicking the chip opens it there too). Then click
-   **Use Model…**.
+1. Open the **GodotRL** tab's **Runs** page and click your run in the list (clicking the chip opens it there too). Then
+   click **Use Model…** in the run's header.
 
-   ![A run on the Runs page, with its Export, Use Model and Resume buttons](images/01-use-model.png)
+   ![A run on the Runs page, with its Use Model, Export and Resume buttons](images/01-use-model.png)
 
-2. The dialog copies the run's best model into your project. Check that **Use it for behavior** is ticked and names
-   `coin_chaser.tres` and click **Export**. The behavior's **Mode** becomes **Inference** and its **Model** the new
-   file.
+2. The dialog copies the run's best model into your project. Check that **Model** is **Best model** and **Behavior**
+   names `coin_chaser.tres`, and click **Use Model**. The behavior's **Mode** becomes **Inference** and its **Model** the
+   new file. **Copied to** shows where the file goes.
 
-   ![The Use Model dialog: which model, where it goes in the project, and the behavior that will play it](images/01-use-model-dialog.png)
+   ![The Use Model dialog: the model, the behavior that will play it, and where the model is copied to](images/01-use-model-dialog.png)
 
 3. Open `coin_chase.tscn` and run it (F6). The player now goes for the coin on its own, at normal speed.
 

@@ -1,11 +1,11 @@
 @tool
 @abstract
 class_name RLScreenPage
-extends RLEditorView
+extends RLTabView
 ## A page of the GodotRL main screen (Runs, Models), picked with the segmented control in the screen's top bar. build()
 ## makes the page's content, which owns the whole area under the top bar; build_toolbar() what the page adds to the top
 ## bar after the page switch. The page keeps the controls it made and updates them when its data changes;
-## shown()/hidden() tell it when to start and stop watching.
+## shown()/hidden() tell it when to start and stop watching. A page has no subject: it shows the project.
 
 
 ## The page's area under the top bar.
@@ -16,11 +16,3 @@ extends RLEditorView
 ## gets the rest of the bar's width.
 func build_toolbar(_context: RLEditorContext) -> Control:
 	return null
-
-
-func shown() -> void:
-	pass
-
-
-func hidden() -> void:
-	pass

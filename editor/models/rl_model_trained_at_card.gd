@@ -24,7 +24,7 @@ func row() -> int:
 	return 1
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	var info := details.info
 	if info.decision_period == null:
 		grid.set_value(DECISION_RATE, NOT_RECORDED)

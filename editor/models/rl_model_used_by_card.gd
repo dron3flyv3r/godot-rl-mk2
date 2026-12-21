@@ -20,7 +20,7 @@ func order() -> int:
 	return 20
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	grid.clear_rows()
 	if not details.entry.is_in_project():
 		grid.set_value(NOT_IN_PROJECT, "Export it to the project to use it")

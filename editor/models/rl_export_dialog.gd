@@ -12,6 +12,9 @@ const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelPicker := preload("res://addons/godot_rl/editor/models/run_model_picker.gd")
 const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 
+const SAVE_LABELS := {ExportPlan.Save.MODEL_FILE: "Model file", ExportPlan.Save.WHOLE_RUN: "Whole run"}
+const SAVES_OUTSIDE := "Saves outside the project. To play the model in this project, use Use Model."
+
 var run: RunFolder
 
 var save_control := SegmentedControl.new()
@@ -42,8 +45,8 @@ func _init(context_: RLEditorContext = null) -> void:
 	super(context_)
 	title = "Export"
 	ok_button_text = "Export"
-	save_control.add_option("Model file")
-	save_control.add_option("Whole run")
+	for save_kind: ExportPlan.Save in SAVE_LABELS:
+		save_control.add_option(SAVE_LABELS[save_kind], null, save_kind)
 	save_control.selected_changed.connect(func(_index: int) -> void:
 		_target_edited = false
 		_changed())
@@ -65,7 +68,7 @@ func _init(context_: RLEditorContext = null) -> void:
 	_model_row = add_row("Model", model_picker)
 	add_row("Save to", target_box)
 	_run_rows.append(add_row("Contents", run_box))
-	note_label.text = "Saves outside the project. To play the model in this project, use Use Model."
+	note_label.text = SAVES_OUTSIDE
 	finish_rows()
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -78,7 +81,7 @@ func _init(context_: RLEditorContext = null) -> void:
 
 
 ## The plan the dialog's choices make.
-func plan() -> RefCounted:
+func plan() -> RLPlan:
 	var made := ExportPlan.new()
 	made.run = run
 	made.save = save()
@@ -90,7 +93,7 @@ func plan() -> RefCounted:
 
 
 func save() -> ExportPlan.Save:
-	return ExportPlan.Save.WHOLE_RUN if save_control.selected() == 1 else ExportPlan.Save.MODEL_FILE
+	return save_control.selected_id() as ExportPlan.Save
 
 
 func _fill_run() -> void:
@@ -110,14 +113,20 @@ func _changed() -> void:
 	_file_dialog.filters = PackedStringArray(["*.zip ; Run archive"] if whole_run else ["*.rlmodel ; GodotRL models"])
 	if not _target_edited:
 		target_edit.text = _default_target()
+	note_label.text = SAVES_OUTSIDE + ("\n" + OVERWRITES if _would_replace(target_edit.text) else "")
 	refresh()
 
 
-## Where the file goes unless the user types a place: the Documents folder, named after the run and the model.
+## Whether `path` is a file the export would write over.
+func _would_replace(path: String) -> bool:
+	return path.is_absolute_path() and FileAccess.file_exists(path)
+
+
+## Where the file goes unless the user types a place: the default export folder, named after the run and the model.
 func _default_target() -> String:
-	var documents := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-	var name := run.run_name.validate_filename() if not run.run_name.is_empty() else "run"
+	var documents := ExportPlan.default_folder()
+	var file_name := run.run_name.validate_filename() if not run.run_name.is_empty() else "run"
 	if save() == ExportPlan.Save.WHOLE_RUN:
-		return documents.path_join("%s_%s%s" % [name, Time.get_date_string_from_system(), ExportPlan.ARCHIVE_EXTENSION])
+		return documents.path_join("%s_%s%s" % [file_name, Time.get_date_string_from_system(), ExportPlan.ARCHIVE_EXTENSION])
 	var model := model_picker.selected_model()
-	return documents.path_join(name + (model.kind.export_suffix(model) if model != null else "") + RunFolder.MODEL_EXTENSION)
+	return documents.path_join(file_name + (model.kind.export_suffix(model) if model != null else "") + RunFolder.MODEL_EXTENSION)

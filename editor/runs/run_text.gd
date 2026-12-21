@@ -34,15 +34,6 @@ static func duration(seconds: float) -> String:
 	return "%d h %02d m" % [whole / SECONDS_PER_HOUR, whole % SECONDS_PER_HOUR / SECONDS_PER_MINUTE]
 
 
-## An ISO 8601 UTC time as the user's local "2026-12-16 11:08"; empty when it is empty or cannot be read.
-static func local_time(iso_utc: String) -> String:
-	if iso_utc.length() < ISO_SECONDS_LENGTH:
-		return ""
-	var unix := Time.get_unix_time_from_datetime_string(iso_utc.left(ISO_SECONDS_LENGTH))
-	var offset_minutes: int = Time.get_time_zone_from_system()["bias"]
-	return Time.get_datetime_string_from_unix_time(int(unix) + offset_minutes * SECONDS_PER_MINUTE, true).left(DATE_TIME_LENGTH)
-
-
 ## 18432 -> "18 KB".
 static func size(bytes: int) -> String:
 	if bytes >= MEGABYTE:

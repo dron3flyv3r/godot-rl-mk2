@@ -4,36 +4,31 @@ extends "res://addons/godot_rl/editor/runs/charts/chart_frame.gd"
 ## a companion metric beside it, dotted, one more series per run that has it (the big Episode reward chart draws the
 ## evaluation reward). The big chart and every small chart are the same card. Preloaded, no class_name.
 
-const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 
-## The metric the chart shows (an RLMetric name).
-var metric_name: StringName
-## A second metric drawn dotted on the same chart (an RLMetric name), or empty.
-var companion_name: StringName
-## The metric's group (RLMetric.MetricGroup), the Charts tab group it is shown in.
-var group := RLMetric.MetricGroup.GAME
+## The metric the chart shows.
+var metric: RLMetric
+## A second metric drawn dotted on the same chart, or null.
+var companion: RLMetric
 var chart := RLChart.new()
-var series: Array[ChartSeries] = []
+## The metric's group (RLMetric.MetricGroup), the Charts tab group the card is shown in.
+var group: RLMetric.MetricGroup:
+	get:
+		return metric.group
+## The lines drawn now, one per shown run.
+var series: Array[ChartSeries]:
+	get:
+		return chart.series()
 
 
-func _init(metric_name_: StringName, title_: String, hint := "", companion_name_ := &"") -> void:
+func _init(metric_: RLMetric, title_: String, hint := "", companion_: RLMetric = null) -> void:
 	super(title_, hint)
-	metric_name = metric_name_
-	companion_name = companion_name_
+	metric = metric_
+	companion = companion_
 	set_body(chart)
 
 
 ## True for the card's metric and its companion: the metrics it charts.
-func charts(metric: StringName) -> bool:
-	return metric == metric_name or (not companion_name.is_empty() and metric == companion_name)
-
-
-## The lines drawn now, one per shown run (a new list after runs were shown or hidden).
-func set_series(next: Array[ChartSeries]) -> void:
-	series = next
-	chart.set_series(next)
-
-
-func data_changed() -> void:
-	chart.data_changed()
+func charts(metric_name: StringName) -> bool:
+	return metric_name == metric.name or (companion != null and metric_name == companion.name)

@@ -55,6 +55,5 @@ func _groups_but(current: RLMetric.MetricGroup) -> PopupMenu:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
-		var has_icon := RLTheme.has_icon(self, ICON)
-		icon = RLTheme.icon(self, ICON) if has_icon else null
-		text = "" if has_icon else FALLBACK_TEXT
+		icon = RLTheme.icon_or_null(self, ICON)
+		text = "" if icon != null else FALLBACK_TEXT

@@ -71,6 +71,12 @@ static func has_icon(control: Control, name: StringName) -> bool:
 	return control.has_theme_icon(name, EDITOR_ICONS)
 
 
+## The editor's icon `name` where the theme has it (in the editor), else null: a control then shows its fallback text.
+## An empty name is no icon.
+static func icon_or_null(control: Control, name: StringName) -> Texture2D:
+	return icon(control, name) if not name.is_empty() and has_icon(control, name) else null
+
+
 static func font(control: Control) -> Font:
 	return control.get_theme_font(&"main", EDITOR_FONTS)
 
@@ -88,11 +94,11 @@ static func font_size(control: Control) -> int:
 
 
 
-## The width `label` needs to show `text` whole: the text in the label's font and its box's side margins (the editor's
+## The width `label` needs to show `shown` whole: the text in the label's font and its box's side margins (the editor's
 ## labels have margins of their own).
-static func label_width(label: Label, text: String) -> float:
+static func label_width(label: Label, shown: String) -> float:
 	var font_ := label.get_theme_font(&"font")
-	var text_width := font_.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
+	var text_width := font_.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
 	return ceilf(text_width + label.get_theme_stylebox(&"normal").get_minimum_size().x)
 
 

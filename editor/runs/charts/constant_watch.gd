@@ -33,7 +33,9 @@ func _value_of(series: MetricSeries) -> Variant:
 		elif not is_equal_approx(value, reading.value):
 			reading.constant = false
 		reading.read += 1
-	return reading.value if reading.constant and reading.read > 0 else null
+	if reading.constant and reading.read > 0:
+		return reading.value
+	return null
 
 
 ## How far a series was read and whether its points so far share one value.

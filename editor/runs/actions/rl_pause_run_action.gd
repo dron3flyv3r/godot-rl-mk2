@@ -32,7 +32,7 @@ func tooltip(_context: RLEditorContext, entry: RunEntry) -> String:
 	return "Let the training go on." if entry.is_paused() else "Pause the game that trains this run."
 
 
-func activate(context: RLEditorContext, entry: RunEntry, _anchor: Node) -> void:
+func activate(context: RLEditorContext, entry: RunEntry) -> void:
 	var command := RLPauseCommand.new()
 	command.paused = not entry.is_paused()
 	context.hub.send(command)

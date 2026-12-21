@@ -24,6 +24,8 @@ var stacking_choice := OptionButton.new()
 var title_field := LineEdit.new()
 
 var _captions: Array[Label] = []
+## Metric name -> its label, as the shown runs define them.
+var _labels := {}
 
 
 ## The form over `chart_`, offering the metrics `shown` has.
@@ -75,6 +77,7 @@ func _fill_list(shown: Array[RunEntry]) -> void:
 			var data := reader.series_of(metric)
 			if not offered.has(metric.name) and data != null and not data.is_empty():
 				offered[metric.name] = metric
+				_labels[metric.name] = metric.label
 	var metrics: Array = offered.values()
 	metrics.sort_custom(func(a: RLMetric, b: RLMetric) -> bool:
 		return a.group < b.group if a.group != b.group else a.label.naturalnocasecmp_to(b.label) < 0)
@@ -124,7 +127,7 @@ func _on_title_typed(text: String) -> void:
 
 
 func _show_default_title() -> void:
-	title_field.placeholder_text = chart.default_title()
+	title_field.placeholder_text = chart.default_title(_labels)
 
 
 func _captioned(text: String, control: Control) -> HBoxContainer:

@@ -14,8 +14,14 @@ const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_ch
 
 ## A view asked to show the GodotRL screen, at the page of the RLScreenPage script `page` (null: as it is).
 signal page_requested(page: Script)
-## A view asked to show a run on the GodotRL screen: its behavior folder (RunFolder.path, absolute).
-signal run_requested(run_path: String)
+## A view asked to show a run on the GodotRL screen: its behavior folder (RunFolder.path, absolute), the RLRunTab script
+## to show (null: as it is) and what that tab is to bring forward (null: nothing; RLTabView.focus).
+signal run_requested(run_path: String, tab: Script, target: Variant)
+## A view asked to show a model on the Models page: its file, the RLModelTab script to show (null: as it is) and what
+## that tab is to bring forward (null: nothing).
+signal model_requested(path: String, tab: Script, target: Variant)
+## An action changed files on disk (a model copied into the project, a run deleted): the pages read again what they show.
+signal files_changed()
 ## The Inspector shows another object (null: nothing).
 signal inspected_object_changed(object: Object)
 
@@ -23,9 +29,13 @@ signal inspected_object_changed(object: Object)
 signal scene_to_train_changed()
 
 const DEFAULT_RUNS := "user://runs"
+const DEFAULT_PROJECT_ROOT := "res://"
 
 var hub: EditorHub
 var runs: RunLibrary
+## The folder of the project the views read and write (behavior files, models, what uses them); tests point it at a
+## project of their own.
+var project_root := DEFAULT_PROJECT_ROOT
 ## The newest scene check of every scene, from every check that ran in this editor.
 var checks := SceneCheckLog.new()
 ## The Train menu's Workers pick for the next training launch (WorkersChoice); EditorLaunches applies it once.
@@ -39,6 +49,9 @@ var training_scene := "":
 		if value != training_scene:
 			training_scene = value
 			scene_to_train_changed.emit()
+## Where the project's chart layout (RLChartLayout) is kept; a test gives its own, so the project's file is never read or
+## written by one.
+var chart_layout_path := RLChartLayout.PATH
 ## The scene the editor shows; set by tests when there is no editor.
 var edited_scene := "":
 	set(value):
@@ -66,11 +79,24 @@ func show_screen() -> void:
 	page_requested.emit(null)
 
 
-## Shows the run whose behavior folder is `run_path` on the GodotRL screen: the Runs page comes forward with it chosen.
-func show_run(run_path: String) -> void:
+## Shows the run whose behavior folder is `run_path` on the GodotRL screen: the Runs page comes forward with it chosen, at
+## its tab of script `tab` (an RLRunTab; null: the tab on screen), which brings `target` forward (null: nothing).
+func show_run(run_path: String, tab: Script = null, target: Variant = null) -> void:
 	runs.follow(run_path)
-	run_requested.emit(run_path)
+	run_requested.emit(run_path, tab, target)
 	show_screen()
+
+
+## Shows the model file at `path` on the Models page, at its tab of script `tab` (an RLModelTab; null: the tab on
+## screen), which brings `target` forward (null: nothing).
+func show_model(path: String, tab: Script = null, target: Variant = null) -> void:
+	model_requested.emit(path, tab, target)
+	show_screen()
+
+
+## Says that an action changed files on disk (files_changed).
+func notify_files_changed() -> void:
+	files_changed.emit()
 
 
 ## The scene the editor shows (res:// path); empty when none is open.
@@ -191,6 +217,11 @@ func show_in_filesystem(path: String) -> bool:
 
 func has_filesystem_dock() -> bool:
 	return editor.has_filesystem_dock()
+
+
+## Opens `path` (a folder, res://, user:// or absolute) in the operating system's file manager; false without an editor.
+func show_in_file_manager(path: String) -> bool:
+	return editor.show_in_file_manager(ProjectSettings.globalize_path(path))
 
 
 ## Brings the editor's Output panel forward; false without one.

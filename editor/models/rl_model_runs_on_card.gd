@@ -21,7 +21,7 @@ func order() -> int:
 	return 10
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	var info := details.info
 	if info.gdscript_verified:
 		grid.set_value(GDSCRIPT, "verified, no .NET needed")

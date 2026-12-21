@@ -13,7 +13,7 @@ func title() -> String:
 	return "Origin"
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	var info := details.info
 	grid.set_value("Behavior", info.origin_behavior if not info.origin_behavior.is_empty() else NOT_RECORDED)
 	grid.set_value("Run", info.origin_run if not info.origin_run.is_empty() else NOT_RECORDED)

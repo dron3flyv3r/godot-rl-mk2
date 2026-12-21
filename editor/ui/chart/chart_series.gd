@@ -29,3 +29,20 @@ static func of(label_: String, color_: Color, data_: MetricSeries, line_ := Line
 	series.line = line_
 	series.stack = stack_
 	return series
+
+
+## Whether `other` draws the same line: the same points (the series object), colour, label, line style and stack. A run's
+## lines are the same after new points arrived, so the chart only reads them again.
+func same_as(other: RefCounted) -> bool:
+	return data == other.data and color == other.color and label == other.label and line == other.line \
+			and stack == other.stack
+
+
+## Whether two lists of lines draw the same lines, in the same order.
+static func all_same(current: Array, next: Array) -> bool:
+	if current.size() != next.size():
+		return false
+	for i in current.size():
+		if not current[i].same_as(next[i]):
+			return false
+	return true

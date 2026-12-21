@@ -262,7 +262,7 @@ The built-in to copy is the smallest one that does the same job.
 | an evaluation runner | an `IEvaluationRunner`, made by an `EvaluationPlan.Runner` | `RunSetup.Evaluation` | `EvaluationOnWorkers` | [7](multiple-processes-reference.md#evaluation) |
 | a curriculum distribution | a `ParamDistributionKind` with its param (C#) and an `RLParamValue` script | `Catalog<ParamDistributionKind>` | range | this table |
 | a GDScript kernel | an `RLLayerKernel`, `RLRecurrentKernel` or `RLHeadKernel` script whose `id()` is the C# id | its `class_name` | the built-in kernels in `runtime/inference/` | [8](08-models-and-inference.md) |
-| an editor page, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLLivePage`, `RLTrainEntry`, `RLGenerateCodeAction` | [9](09-extending-the-editor.md) |
+| an editor page, tab, card, action, dock section, Train menu entry, Inspector section or Tools action | one `class_name` script on the view's base | its `class_name` | `RLRunsPage`, `RLTrainEntry`, `RLGenerateCodeAction` | [9](09-extending-the-editor.md) |
 | a scene-check rule | an `RLSceneCheckRule` script (and an `RLCheckAdvice` for its fix text) | its `class_name` | `RLRewardFiniteRule` | [9](09-extending-the-editor.md) |
 | a debug message | an `RLDebugReport` or `RLDebugCommand` script with an `id()` | its `class_name` | `RLPauseCommand` | this table |
 | a family of leaf classes | a `*.gd.template` or `*.cs.template`; then generate code | `LeafTemplateEmitter` | `runtime/sensors/sensor_leaf.gd.template` | this chapter |

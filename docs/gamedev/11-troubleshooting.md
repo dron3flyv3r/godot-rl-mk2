@@ -2,8 +2,8 @@
 
 When something is wrong, GodotRL tells you in a message that ends with a code in square brackets, such as
 `[behavior.no_algorithm]`. This chapter shows where those messages appear and how to act on them. It then helps with
-the problems that give no message at all: an agent that trains but does not learn, training that is slow, and a Live
-page that stays empty. The last part lists every code with what it means and how to fix it.
+the problems that give no message at all: an agent that trains but does not learn, training that is slow, and a Runs
+page that shows no run. The last part lists every code with what it means and how to fix it.
 
 ## What you'll build
 
@@ -36,8 +36,8 @@ GodotRL reports a problem where you are working when it happens:
   it found, each with where it comes from and how to fix it.
 - **In the Launch failed dialog.** When **Train** cannot start the scene, a dialog says why and how to fix it, for
   example a scene without an Academy (`launch.no_academy`).
-- **On the Live page.** While a run trains, its problems appear under **Diagnostics** on the **GodotRL** tab's
-  **Live** page.
+- **On the Runs page.** While a run trains, its problems appear in the **Diagnostics** card of the run's **Overview** tab
+  on the **GodotRL** tab.
 - **In the Output panel.** When you play a scene from the editor, its messages start with `GodotRL:`.
 
 Every message has the same parts: where the problem is (a node path or a file), what went wrong, and the code. The code
@@ -100,7 +100,7 @@ when you play a scene whose behavior is in **Train** mode without an Academy.
 
 ### 3. When the agent does not learn
 
-The run gives no error, but the **Episode reward** chart on the **Live** page stays flat. Go through this list in order.
+The run gives no error, but the **Episode reward** chart on the **Runs** page stays flat. Go through this list in order.
 
 1. **The episode never ends.** An episode is one attempt, from start to end. It ends when your code calls
    `end_episode()`, or after the agent's **Max Steps** decisions. **Max Steps** is 0 by default, which means no limit:
@@ -127,7 +127,7 @@ The run gives no error, but the **Episode reward** chart on the **Live** page st
 
 ### 4. When training is slow
 
-A step is what happens between two decisions. The chip next to the **Train** menu and the **Live** page show how many
+A step is what happens between two decisions. The chip next to the **Train** menu and the **Speed** tile of the **Runs** page show how many
 steps the run makes per second. To raise it:
 
 - **Train headless.** **Train > Train headless** trains without a window, as fast as the machine allows.
@@ -139,11 +139,11 @@ steps the run makes per second. To raise it:
 - **Keep the scene light.** Training runs your game's physics and scripts at every tick: heavy work in
   `_physics_process()` slows it as much as it slows the game.
 
-### 5. When the Live page shows nothing
+### 5. When the Runs page shows no run
 
-The **Live** page shows the run that trains now. When it is empty, its text says why:
+A run that trains is pinned under **Training now** on the **Runs** page. When the page has no run to show, its text says why:
 
-- **Nothing is training.** No run started, or the last one ended. **Check scene** never shows here. A scene you play
+- **No runs yet.** No run started, or the Runs Folder is empty. **Check scene** never shows here. A scene you play
   with **Run Current Scene** (F6) shows here only when it trains: it has an **RLAcademy** and a behavior in **Train**
   mode. Click **Train** on the page to start the scene to train.
 - **Starting the run…** The game process started but has not reported yet. If it stays, the process may have stopped:
@@ -217,7 +217,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -416,9 +416,6 @@ your game.
 |---|---|---|---|
 | `export.archive_failed` | Error | The archive of a run could not be written. | Check that the target folder exists and can be written, then export again. |
 | `export.bad_fragment_weights` | Error | Exported network fragments give weights that do not fit their nodes. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
-| `export.behavior_not_saved` | Error | Use Model set the model on the behavior, but the behavior file could not be saved. | Check that the behavior file can be written (not read-only), then use the model again. |
-| `export.behavior_unreadable` | Error | The behavior to give the model to cannot be loaded. | Pick an existing behavior file (.tres) in the Use Model dialog. |
-| `export.copy_failed` | Error | The model could not be copied into the project. | Check that the target folder exists and can be written, then try again. |
 | `export.mismatch` | Error | The exported model acts unlike the trained policy when checked. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `export.model_not_saved` | Error | The model file could not be written. | Check that the target folder exists and can be written, then export again. |
 | `export.no_gdscript_kernel` | Warning | The model uses an operation the GDScript runtime cannot run, so it plays only in .NET builds, not on the web. | To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports. |
@@ -691,6 +688,14 @@ your game.
 | `training.session_not_started` | Error | A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains. | Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names. |
 | `training.would_finish` | Info | The scene check found that this training would finish (for example a goal is already met). | Nothing to fix: it tells you what a real run would do. |
 
+### use_model
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `use_model.behavior_not_saved` | Error | Use Model set the model on the behavior, but the behavior file could not be saved. | Check that the behavior file can be written (not read-only), then use the model again. |
+| `use_model.behavior_unreadable` | Error | The behavior to give the model to cannot be loaded. | Pick an existing behavior file (.tres) in the Use Model dialog. |
+| `use_model.copy_failed` | Error | The model could not be copied into the project. | Check that the target folder exists and can be written, then try again. |
+
 ### value_kind
 
 | Code | Severity | What it means | How to fix |
@@ -702,4 +707,4 @@ your game.
 
 - [Getting started](01-getting-started.md): build and train a first agent, step by step.
 - [Training](06-training.md): the Academy, the algorithm and the training scene in depth.
-- [Watching training](08-watching-training.md): the Live and Runs pages and their charts.
+- [Watching training](08-watching-training.md): the Runs page and its charts.

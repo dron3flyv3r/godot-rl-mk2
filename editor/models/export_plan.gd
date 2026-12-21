@@ -1,5 +1,5 @@
 @tool
-extends RefCounted
+extends RLPlan
 ## What the Export dialog does when confirmed, as data: save one model of a run as a file, or the whole run as a zip
 ## archive, at a path outside the project. It never writes under res:// and never touches a behavior (that is the Use
 ## Model dialog's UseModelPlan). perform() returns the problems; none means the file was written. Preloaded, no
@@ -33,10 +33,13 @@ var target_path := ""
 var include_checkpoints := false
 
 
-## Why the plan cannot run (no target, a target in the project, the wrong kind of file); empty when it can.
+## Why the plan cannot run (no target, a relative target, a target in the project, the wrong kind of file); empty when it
+## can.
 func problem() -> String:
 	if target_path.is_empty():
 		return "Choose where to save the file."
+	if not target_path.is_absolute_path():
+		return "Give the whole path of the file (it starts with / or a drive letter), not one relative to the project."
 	if is_in_project(target_path):
 		return "Export saves outside the project. To use the model in this project, use Use Model."
 	if save == Save.MODEL_FILE:
@@ -65,7 +68,28 @@ static func is_in_project(path: String) -> bool:
 	if path.begins_with("res://"):
 		return true
 	var project := ProjectSettings.globalize_path("res://").trim_suffix("/") + "/"
-	return ProjectSettings.globalize_path(path).simplify_path().begins_with(project)
+	return (ProjectSettings.globalize_path(path).simplify_path().trim_suffix("/") + "/").begins_with(project)
+
+
+## The first of `candidates` that is a whole path outside the project, where an export goes unless the user types a
+## place; empty when there is none. A system folder the platform does not know comes back as "" or ".", which is the
+## project's own folder to the editor.
+static func first_folder_outside_project(candidates: PackedStringArray) -> String:
+	for candidate in candidates:
+		if not candidate.is_empty() and candidate.is_absolute_path() and not is_in_project(candidate):
+			return candidate
+	return ""
+
+
+## Where an export goes unless the user types a place: the Documents folder, else the home folder, else the editor's own
+## data folder.
+static func default_folder() -> String:
+	return first_folder_outside_project(PackedStringArray([
+		OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS),
+		OS.get_environment("HOME"),
+		OS.get_environment("USERPROFILE"),
+		OS.get_user_data_dir(),
+	]))
 
 
 ## The run's folder as <run folder>/<behavior folder>/..., the layout of a runs folder, so unpacking the archive into

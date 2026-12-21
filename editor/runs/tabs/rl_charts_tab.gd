@@ -10,8 +10,6 @@ const RunCharts := preload("res://addons/godot_rl/editor/runs/run_charts.gd")
 const RunStatRow := preload("res://addons/godot_rl/editor/runs/stats/run_stat_row.gd")
 const ChartLayoutStore := preload("res://addons/godot_rl/editor/runs/chart_layout/chart_layout_store.gd")
 
-## Where the project's chart layout is kept (tests set one of their own before build()).
-var layout_path := RLChartLayout.PATH
 ## The controls, made by build().
 var stat_row: RunStatRow
 var charts: RunCharts
@@ -34,15 +32,15 @@ func build(context: RLEditorContext, runs: RunSet) -> Control:
 	var column := VBoxContainer.new()
 	stat_row = RunStatRow.new()
 	column.add_child(stat_row)
-	layout_store = ChartLayoutStore.new(layout_path, context)
+	layout_store = ChartLayoutStore.new(context.chart_layout_path, context)
 	charts = RunCharts.new(runs, context, layout_store)
 	charts.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(charts)
 	return column
 
 
-func show_run(entry: RunEntry) -> void:
-	stat_row.show_live(entry.live if entry != null else null)
+func show(entry: RunEntry) -> void:
+	stat_row.show_entry(entry)
 
 
 func shown() -> void:

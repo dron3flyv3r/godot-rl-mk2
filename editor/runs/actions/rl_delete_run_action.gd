@@ -28,12 +28,12 @@ func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
 	return "Remove the run's files from disk." if is_enabled(context, entry) else "The run is still training."
 
 
-func activate(_context: RLEditorContext, entry: RunEntry, anchor: Node) -> void:
-	ConfirmDialog.ask(anchor, "Delete run",
+func activate(context: RLEditorContext, entry: RunEntry) -> void:
+	ConfirmDialog.ask(context.dialog_parent(), "Delete run",
 			"Delete run \"%s\" (%s) from disk? Its models, checkpoints and metrics are removed for good." % [entry.run.run_name, entry.run.behavior],
 			"Delete", func() -> void:
 				delete(entry.run)
-				runs_changed.emit())
+				files_changed.emit())
 
 
 ## Removes the behavior folder, then the run folder when no other behavior's run is left in it.

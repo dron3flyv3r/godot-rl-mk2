@@ -18,5 +18,5 @@ each kind of extension. Then read the chapter for what you want to add, and fini
    sync strategies, worker launchers, calibration, and a run in plain C#. Its lookup pages (the wire, calibration,
    evaluation, a run in plain C#) are in [Reference: multiple processes](multiple-processes-reference.md).
 8. [Models and inference](08-models-and-inference.md): the model file, C# and GDScript inference, and golden checks between them.
-9. [Extending the editor](09-extending-the-editor.md): every view base, a Live page section and a scene-check rule.
+9. [Extending the editor](09-extending-the-editor.md): every view base, an Overview card and a scene-check rule.
 10. [Testing extensions](10-testing-extensions.md): conformance kits, real-path and allocation tests, staleness.

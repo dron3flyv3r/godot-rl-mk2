@@ -81,6 +81,11 @@ func show_in_filesystem(_path: String) -> bool:
 	return false
 
 
+## Opens `folder` (an absolute path) in the operating system's file manager; false without an editor.
+func show_in_file_manager(_folder: String) -> bool:
+	return false
+
+
 func has_output_panel() -> bool:
 	return false
 

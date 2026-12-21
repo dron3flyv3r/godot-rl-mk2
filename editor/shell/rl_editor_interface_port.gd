@@ -67,6 +67,10 @@ func has_filesystem_dock() -> bool:
 	return EditorInterface.get_file_system_dock() != null
 
 
+func show_in_file_manager(folder: String) -> bool:
+	return OS.shell_show_in_file_manager(folder, true) == OK
+
+
 func show_in_filesystem(path: String) -> bool:
 	var dock := EditorInterface.get_file_system_dock()
 	if dock == null:

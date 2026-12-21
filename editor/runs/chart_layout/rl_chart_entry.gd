@@ -6,20 +6,18 @@ extends Resource
 ## (RLChartLayout). A kind of chart is one subclass (a chart of chosen metrics, RLMetricChart; a chart a C# analysis
 ## computes, later): + Chart offers one menu item per subclass found that is_available(), and the layout file stores
 ## the entries as resources, so a new kind is one new class_name file. The chart is drawn in a chart card at the end of
-## its group, its body made by build(); it is told the shown runs with show_runs() when they change or their metrics
-## grow. Adding or editing one opens a dialog that hosts build_editor()'s form over the entry (a copy, when editing)
-## with a Group choice under it; OK is enabled while problem() is empty.
+## its group, its body (an RLChartView, which keeps what is drawn) made by build(); the entry itself stays plain data.
+## Adding or editing one opens a dialog that hosts build_editor()'s form over the entry (a copy, when editing) with a
+## Group choice under it; OK is enabled while problem() is empty.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const ChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
 
+## Names the entry in the layout file: edits find their entry by it, however the layout was read again meanwhile. Made
+## by the layout when the entry is added.
+@export var id := ""
 ## The group of the Charts tab the chart is shown in.
 @export var group := RLMetric.MetricGroup.GAME
-
-
-## The chart card's title.
-@abstract func title() -> String
 
 
 ## The menu item of + Chart that adds a chart of this kind ("Chart of metrics…").
@@ -42,9 +40,5 @@ func problem() -> String:
 
 
 ## The chart card's body. Every line chart in it follows `sync` (sync.follow(chart)), so it shares the tab's axis,
-## smoothing, raw values and zoom. Each call makes new controls, which the entry keeps for show_runs().
-@abstract func build(context: RLEditorContext, runs: RunSet, sync: ChartSync) -> Control
-
-
-## The runs shown in the charts changed, or their metrics grew: show `shown` in the body build() made last.
-@abstract func show_runs(shown: Array[RunEntry]) -> void
+## smoothing, raw values and zoom. Each call makes a new view; the tab keeps it and tells it the shown runs.
+@abstract func build(context: RLEditorContext, runs: RunSet, sync: ChartSync) -> RLChartView

@@ -164,14 +164,14 @@ without a window: the first lesson ended after about 6 thousand steps, the secon
 passed 0.7 in the last lesson at about 50 thousand. A model trained like this reaches the flag in about 7 of 10 episodes
 of the real game.
 
-Open the **GodotRL** tab's **Live** page. While a run has lessons it shows a **Curriculum** section:
-
-![The Live page in the second lesson: the Curriculum section with the lesson, the goal and its window, beside the episode reward chart](images/07-live-curriculum.png)
+Open the **GodotRL** tab's **Runs** page and the **Overview** tab of the run. While a run has lessons it has a **Curriculum** card:
 
 - **Lesson** is the lesson that plays now, of how many (`2 of 3`), and **In this lesson** the steps it has run.
 - **Goal** is what the lesson measures against its threshold (`success rate ≥ 80%`), **Now** its value, and **Window** how
   many of the window's episodes it holds (`0 of 100`). **Now** says `(met)` when the goal is met.
 - The **Episode reward** chart has a dashed line at each lesson change. The chip at the top says `lesson 2/3`.
+
+![The Overview tab of a run in its second lesson: the Curriculum card shows Lesson 2 of 3, the steps in this lesson and the goal, success rate at least 80%, and the chip at the top says lesson 2/3](images/07-curriculum-card.png)
 
 The **Agent** dock names the lesson of the agent you inspect. The Academy sends `lesson_changed(behavior, lesson)` at each
 change; `lesson` is the number of the new lesson, from 0. The run keeps a model for every lesson: the **Use Model…** dialog
@@ -239,7 +239,7 @@ describe the same lessons.
 
 - The Academy has an **RLCurriculumLearning** child, and the Inspector shows the lessons of `flag_lessons.tres`.
 - The scene check says the curriculum has 3 lessons and its parameters match the parameter script.
-- Training goes through the lessons, the **Live** page shows where it is, and it stops in the last lesson at **Stop at
+- Training goes through the lessons, the **Curriculum** card of the run shows where it is, and it stops in the last lesson at **Stop at
   Reward** 0.7.
 - The model plays the real game, with no lessons, because the game's own script holds its real values.
 
@@ -338,5 +338,5 @@ func _heuristic() -> void:
 ## Next
 
 - [Training](06-training.md): the Academy and the training scene.
-- [Watching training](08-watching-training.md): the Live and Runs pages in depth.
+- [Watching training](08-watching-training.md): the Runs page in depth.
 - [Rewards and episodes](05-rewards-and-episodes.md): the success rate that most lessons use as their goal.

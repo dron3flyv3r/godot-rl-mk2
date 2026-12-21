@@ -2,7 +2,8 @@
 extends RefCounted
 ## The part of the Charts tab that comes from the project's chart layout (a ChartLayoutStore): a card per layout entry
 ## at the end of its group (LayoutCard: Edit…, Move to group ▸, Remove), the + Chart menu and the dialog a kind opens,
-## Hide in the built-in charts' menus, and Reset layout… (after a confirmation). Every change goes through the store,
+## Hide in the built-in charts' menus, the Hidden charts ▸ that shows one again, and Reset layout… (after a
+## confirmation). Every change goes through the store,
 ## which saves it and announces it; the cards are then made again from the layout. Preloaded, no class_name.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
@@ -36,17 +37,19 @@ var _groups: Dictionary
 var _anchor: Control
 
 
-## `groups` maps each RLMetric.MetricGroup to its ChartGroup; `anchor` is where the confirmation goes.
+## `groups` maps each RLMetric.MetricGroup to its ChartGroup; `anchor` is where the confirmation goes; `hidden_titles`
+## answers (metric name -> title) for the built-in charts hidden now.
 func _init(store_: ChartLayoutStore, context: RLEditorContext, runs: RunSet, sync: ChartSync, groups: Dictionary,
-		anchor: Control) -> void:
+		anchor: Control, hidden_titles: Callable) -> void:
 	store = store_
 	_context = context
 	_runs = runs
 	_sync = sync
 	_groups = groups
 	_anchor = anchor
-	add_menu = AddChartMenu.new(context)
+	add_menu = AddChartMenu.new(context, hidden_titles)
 	add_menu.kind_chosen.connect(open_add)
+	add_menu.unhide_chosen.connect(store.unhide_chart)
 	add_menu.reset_chosen.connect(ask_reset)
 
 
@@ -87,7 +90,7 @@ func open_add(kind: Script) -> ChartEntryDialog:
 ## Opens the dialog that edits `entry`, on a copy: Save puts the copy in its place.
 func open_edit(entry: RLChartEntry) -> ChartEntryDialog:
 	return _open(entry.duplicate(true), ChartEntryDialog.Purpose.EDIT,
-			func(edited: RLChartEntry) -> void: store.replace(entry, edited))
+			store.replace)
 
 
 ## Asks before the layout goes back to the defaults; returns the question.
@@ -96,10 +99,9 @@ func ask_reset() -> ConfirmationDialog:
 
 
 func _open(entry: RLChartEntry, purpose: ChartEntryDialog.Purpose, on_finished: Callable) -> ChartEntryDialog:
-	dialog = ChartEntryDialog.new(entry, _context, _runs, purpose)
-	dialog.finished.connect(on_finished)
+	dialog = ChartEntryDialog.new(entry, _context, _runs, purpose, on_finished)
 	dialog.tree_exited.connect(func() -> void: dialog = null)
-	dialog.open(_context)
+	dialog.open()
 	return dialog
 
 

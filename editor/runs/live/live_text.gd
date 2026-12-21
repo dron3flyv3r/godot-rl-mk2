@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## How the editor words a training session's numbers ("41%", "4.2k steps/s", "1 m 35 s left", "lesson 2/4"), and the
+## How the editor words a training session's numbers ("41 %", "4.2k steps/s", "1 m 35 s left", "lesson 2/4"), and the
 ## one line that summarises the run for the top of the GodotRL screen. Preloaded, no class_name.
 
 const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
@@ -13,6 +13,9 @@ const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_word
 const UNKNOWN := "-"
 const SEPARATOR := " · "
 const OTHERS_FORMAT := "%s +%d"
+const PERCENT := "%d %%"
+## The widest percent: what a label of fixed width is measured with.
+const WIDEST_PERCENT := "100 %"
 
 
 ## "61,500 / 150,000", or just the steps without a budget.
@@ -22,10 +25,10 @@ static func steps(progress: RLRunProgress) -> String:
 	return "%s / %s" % [RunText.count(progress.steps), RunText.count(int(progress.budget))]
 
 
-## "41%"; unknown without a budget.
+## "41 %" (a run past its budget says "100 %"); unknown without a budget.
 static func percent(progress: RLRunProgress) -> String:
 	var done: Variant = progress.fraction_done()
-	return "%d%%" % roundi(float(done) * 100.0) if done != null else UNKNOWN
+	return PERCENT % roundi(clampf(float(done), 0.0, 1.0) * 100.0) if done != null else UNKNOWN
 
 
 ## "4.2k steps/s"; unknown before the first update.
@@ -66,8 +69,8 @@ static func reward(value: Variant) -> String:
 	return ChartMath.value_label(float(value)) if value != null else UNKNOWN
 
 
-## The summary line of a training run: "reach_discrete training · lesson 2/4 · 41% · 4.2k steps/s" ("reach_discrete
-## paused · lesson 2/4 · 41%": a paused run has no speed). Empty when no session trains (nothing is reported, or every
+## The summary line of a training run: "reach_discrete training · lesson 2/4 · 41 % · 4.2k steps/s" ("reach_discrete
+## paused · lesson 2/4 · 41 %": a paused run has no speed). Empty when no session trains (nothing is reported, or every
 ## session ended).
 static func summary(status: AcademyStatus, paused: bool) -> String:
 	var active: Array[SessionStatus] = []

@@ -1,10 +1,11 @@
 @tool
 @abstract
 class_name RLModelTab
-extends RLEditorView
+extends RLTabView
 ## A tab of the model view on the Models page (Details; Analyze later): one way of looking at the selected model. The
-## view makes every RLModelTab it finds (one new class_name file adds a tab), orders them by order(), shows a tab only
-## while is_relevant() holds, and hands it the model whenever another is selected.
+## view makes every RLModelTab it finds (one new class_name file adds a tab), orders them by order(), lists a tab only
+## while is_relevant() holds, and hands it the model (show) whenever another is selected. context.show_model(path, tab,
+## target) opens a tab at a target of its own (focus).
 
 const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 
@@ -17,13 +18,5 @@ func is_relevant(_details: ModelDetails) -> bool:
 	return true
 
 
-## Another model was selected (null: none, or its file could not be read).
-@abstract func show_model(details: ModelDetails) -> void
-
-
-func shown() -> void:
-	pass
-
-
-func hidden() -> void:
-	pass
+## Another model was selected: show `details`.
+@abstract func show(details: ModelDetails) -> void

@@ -1,63 +1,47 @@
 @tool
 extends VBoxContainer
 ## The chosen run on the Runs page: the run header over a TabBar and the chosen tab's content. Every RLRunTab found is
-## built once, in order(); a tab is in the bar only while it is_relevant() for the chosen run. The tab on screen is
-## handed the run when another run is chosen and when the run's live state moves (the run set's live_updated, which its
-## game's reports and the page's poll emit); a tab off screen is handed it when it comes on screen. The tab the user
-## picked is kept from run to run while it is relevant. While the page is shown the tab on screen is told shown(),
-## polled with the page and told hidden() when it leaves. Preloaded, no class_name.
+## built once and hosted by a ViewTabs (relevance, the tab the user picked, shown/hidden/poll, focus). The tabs are
+## handed the run when another run is chosen and when it moved (its RunEntry.revision grew, or it started or stopped
+## training); a run that did not move is not shown again. While the page is not on screen nothing is shown: the view
+## catches up when it comes back. Preloaded, no class_name.
 
 const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RunHeader := preload("res://addons/godot_rl/editor/runs/run_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-
-## An action changed what is on disk: the runs are to be read again.
-signal runs_changed()
+const ViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
 
 var header: RunHeader
 var tab_bar := TabBar.new()
-var tabs: Array[RLRunTab] = []
+var tabs: ViewTabs
 
 var _set: RunSet
-var _contents: Array[Control] = []
 var _body := VBoxContainer.new()
-## The tab on screen (an index into tabs), -1 for none.
-var _current := -1
-## The tab the user picked last; null until one was.
-var _picked: RLRunTab
-## The tabs that have not been handed the chosen run as it is now.
-var _stale: Array[bool] = []
-var _active := false
-## Whether the run shown trained when it was shown: its last update (the one that ends it) is shown too.
+## The run shown, its revision and whether it trained when it was shown.
+var _shown: RunEntry
+var _shown_revision := -1
 var _shown_live := false
-var _syncing := false
+## A run moved while the page was not on screen.
+var _behind := false
 
 
 func _init(set_: RunSet, context: RLEditorContext) -> void:
 	_set = set_
 	header = RunHeader.new(context)
-	header.runs_changed.connect(runs_changed.emit)
 	add_child(header)
-	tab_bar.clip_tabs = true
-	tab_bar.tab_changed.connect(_on_tab_changed)
 	add_child(tab_bar)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_body)
+	tabs = ViewTabs.with_tab_bar(tab_bar)
 	for view in ViewCatalog.create(RLRunTab, context):
-		var tab: RLRunTab = view
-		tabs.append(tab)
-		tab_bar.add_tab(tab.title())
-		var content := tab.build(context, set_)
+		var content := (view as RLRunTab).build(context, set_)
 		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		content.visible = false
 		_body.add_child(content)
-		_contents.append(content)
-		_stale.append(true)
+		tabs.add(view as RLTabView, [content])
 	_set.selection_changed.connect(show_selected)
-	_set.list_changed.connect(show_selected)
-	_set.live_updated.connect(_on_live_updated)
+	_set.list_changed.connect(_on_moved)
+	_set.live_updated.connect(_on_moved)
 	context.hub.launch_changed.connect(header.refresh_actions)
 	show_selected()
 
@@ -65,132 +49,37 @@ func _init(set_: RunSet, context: RLEditorContext) -> void:
 ## Shows the chosen run: the header, the tabs relevant to it, and the tab on screen handed the run.
 func show_selected() -> void:
 	var entry := _set.selected
+	_shown = entry
+	_shown_revision = entry.revision if entry != null else -1
 	_shown_live = entry != null and entry.is_live()
 	header.show_run(entry)
-	_stale.fill(true)
-	var relevant := PackedInt32Array()
-	for i in tabs.size():
-		var is_relevant := entry != null and tabs[i].is_relevant(entry)
-		_set_tab_hidden(i, not is_relevant)
-		if is_relevant:
-			relevant.append(i)
-	tab_bar.visible = not relevant.is_empty()
-	_body.visible = not relevant.is_empty()
-	_select_tab(_tab_to_show(relevant))
+	tabs.set_subject(entry)
+	tab_bar.visible = tabs.has_listed()
+	_body.visible = tab_bar.visible
 
 
-## The page came on screen (true) or left it: the tab on screen is told so.
+## The page came on screen (true) or left it: the tab on screen is told so, and a run that moved meanwhile is shown.
 func set_active(active: bool) -> void:
-	if active == _active:
-		return
-	_active = active
-	if _current < 0:
-		return
-	if active:
-		tabs[_current].shown()
-	else:
-		tabs[_current].hidden()
+	tabs.set_active(active)
+	if active and _behind:
+		_on_moved()
 
 
 ## The page's poll: the tab on screen reads what the run wrote since.
 func poll() -> void:
-	if _active and _current >= 0:
-		tabs[_current].poll()
+	tabs.poll()
 
 
-## The tab on screen; null for none.
-func current_tab() -> RLRunTab:
-	return tabs[_current] if _current >= 0 else null
+## Shows the tab of script `tab` (null: the one on screen) and has it bring `target` forward (null: nothing).
+func open(tab: Script, target: Variant = null) -> void:
+	tabs.open(tab, target)
 
 
-## The tab of script `script`, or null.
-func tab_of(script: Script) -> RLRunTab:
-	for tab in tabs:
-		if tab.get_script() == script:
-			return tab
-	return null
-
-
-## Whether the tab of script `script` is in the bar for the chosen run.
-func is_tab_listed(script: Script) -> bool:
-	var index := tabs.find(tab_of(script))
-	return index >= 0 and tab_bar.visible and not tab_bar.is_tab_hidden(index)
-
-
-## The titles of the tabs in the bar, left to right.
-func listed_titles() -> PackedStringArray:
-	var titles := PackedStringArray()
-	for i in tabs.size():
-		if not tab_bar.is_tab_hidden(i):
-			titles.append(tab_bar.get_tab_title(i))
-	return titles
-
-
-## Shows the tab of script `script` as a click on it would.
-func pick(script: Script) -> void:
-	var index := tabs.find(tab_of(script))
-	if index >= 0 and not tab_bar.is_tab_hidden(index):
-		tab_bar.current_tab = index
-
-
-## The tab the user picked when it is relevant, else the first relevant one; -1 when none is.
-func _tab_to_show(relevant: PackedInt32Array) -> int:
-	var picked := tabs.find(_picked)
-	if picked >= 0 and relevant.has(picked):
-		return picked
-	return relevant[0] if not relevant.is_empty() else -1
-
-
-func _select_tab(index: int) -> void:
-	if index != _current:
-		if _current >= 0:
-			_contents[_current].visible = false
-			if _active:
-				tabs[_current].hidden()
-		_current = index
-		if index >= 0:
-			_contents[index].visible = true
-			_hand_run(index)
-			if _active:
-				tabs[index].shown()
-	if index < 0:
+func _on_moved() -> void:
+	if not tabs.is_active():
+		_behind = true
 		return
-	if tab_bar.current_tab != index:
-		_syncing = true
-		tab_bar.current_tab = index
-		_syncing = false
-	_hand_run(index)
-
-
-func _hand_run(index: int) -> void:
-	if _stale[index] and _set.selected != null:
-		_stale[index] = false
-		tabs[index].show_run(_set.selected)
-
-
-func _set_tab_hidden(index: int, hidden: bool) -> void:
-	if tab_bar.is_tab_hidden(index) != hidden:
-		_syncing = true
-		tab_bar.set_tab_hidden(index, hidden)
-		_syncing = false
-
-
-func _on_tab_changed(index: int) -> void:
-	if _syncing or index < 0 or index >= tabs.size():
-		return
-	_picked = tabs[index]
-	_select_tab(index)
-
-
-func _on_live_updated() -> void:
+	_behind = false
 	var entry := _set.selected
-	if entry != null and (entry.is_live() or entry.run.is_running() or _shown_live):
+	if entry != _shown or (entry != null and (entry.revision != _shown_revision or entry.is_live() != _shown_live)):
 		show_selected()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED:
-		for i in tabs.size():
-			var icon_name := tabs[i].icon_name()
-			var has_icon := not icon_name.is_empty() and RLTheme.has_icon(self, icon_name)
-			tab_bar.set_tab_icon(i, RLTheme.icon(self, icon_name) if has_icon else null)

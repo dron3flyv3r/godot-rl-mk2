@@ -36,7 +36,8 @@ const BIG_CHART_LINES := 14.0
 const COMPANION_LABEL := "%s · evaluation"
 
 var toolbar: ChartToolbar
-var big := ChartCard.new(RLStd.Metrics.EPISODE_REWARD, "Episode reward", BIG_HINT, RLStd.Metrics.EVAL_REWARD)
+var big := ChartCard.new(_std_metric(RLStd.Metrics.EPISODE_REWARD, RLMetric.MetricGroup.EPISODE, "Episode reward"),
+		"Episode reward", BIG_HINT, _std_metric(RLStd.Metrics.EVAL_REWARD, RLMetric.MetricGroup.EVALUATION, "Evaluation reward"))
 ## Metric name -> the small chart of that metric.
 var cards := {}
 ## Metric name -> the tile of a metric with one value.
@@ -51,6 +52,7 @@ var layout: LayoutCharts
 
 var _groups_column := VBoxContainer.new()
 var _set: RunSet
+var _store: ChartLayoutStore
 var _editor: RLEditorPort
 var _constants := ConstantWatch.new()
 
@@ -59,6 +61,7 @@ var _constants := ConstantWatch.new()
 ## time. `store` is the project's chart layout; without one only the built-in charts show.
 func _init(set_: RunSet, context: RLEditorContext = null, store: ChartLayoutStore = null) -> void:
 	_set = set_
+	_store = store
 	_editor = context.editor if context != null else RLEditorPort.new()
 	toolbar = ChartToolbar.new(_editor)
 	sync.axis = toolbar.axis()
@@ -83,7 +86,7 @@ func _init(set_: RunSet, context: RLEditorContext = null, store: ChartLayoutStor
 	sync.follow(big.chart)
 	(groups[BIG_GROUP] as ChartGroup).set_lead(big)
 	if store != null:
-		layout = LayoutCharts.new(store, context, _set, sync, groups, self)
+		layout = LayoutCharts.new(store, context, _set, sync, groups, self, _hidden_titles)
 		toolbar.add_tool(layout.add_menu)
 		store.changed.connect(_on_layout_changed)
 		layout.rebuild()
@@ -164,8 +167,7 @@ func _metrics_of(shown: Array[RunEntry]) -> Dictionary:
 
 func _card_of(metric: RLMetric) -> ChartCard:
 	if not cards.has(metric.name):
-		var card := ChartCard.new(metric.name, metric.label)
-		card.group = metric.group
+		var card := ChartCard.new(metric, metric.label)
 		sync.follow(card.chart)
 		if layout != null:
 			layout.add_hide_menu(card, metric.name)
@@ -176,11 +178,11 @@ func _card_of(metric: RLMetric) -> ChartCard:
 
 func _show_tile(metric: RLMetric, value: float) -> void:
 	if not tiles.has(metric.name):
-		var tile := ConstantTile.new(metric.name, metric.label)
+		var tile := ConstantTile.new(metric)
 		tiles[metric.name] = tile
 		(groups[metric.group] as ChartGroup).add_tile(tile)
 	tiles[metric.name].show_value(LiveText.metric_value(value, metric.format))
-	tiles[metric.name].visible = true
+	tiles[metric.name].visible = not _is_hidden(metric.name)
 
 
 func _notification(what: int) -> void:
@@ -193,38 +195,42 @@ func _notification(what: int) -> void:
 func _update_card(card: ChartCard, shown: Array[RunEntry]) -> void:
 	var next: Array[ChartSeries] = []
 	for entry in shown:
-		var data := _data_of(entry, card.metric_name)
+		var data := _data_of(entry, card.metric.name)
 		if data != null:
 			next.append(ChartSeries.of(entry.name(), RLTheme.run(self, entry.color_index), data))
 	var companions := 0
-	if not card.companion_name.is_empty():
+	if card.companion != null:
 		for entry in shown:
-			var data := _data_of(entry, card.companion_name)
+			var data := _data_of(entry, card.companion.name)
 			if data != null:
 				next.append(ChartSeries.of(COMPANION_LABEL % entry.name(), RLTheme.run(self, entry.color_index), data,
 						ChartSeries.Line.DOTTED))
 				companions += 1
 	if card == big:
 		card.header.hint = BIG_HINT_EVALUATED if companions > 0 else BIG_HINT
-	if _same_lines(card.series, next):
-		card.data_changed()
-	else:
-		card.set_series(next)
-	card.visible = card == big or (not next.is_empty() and not _is_hidden(card.metric_name))
+	card.chart.show_series(next)
+	card.visible = card == big or (not next.is_empty() and not _is_hidden(card.metric.name))
 
 
 func _is_hidden(metric_name: StringName) -> bool:
-	return layout != null and layout.is_hidden(metric_name)
+	return _store != null and _store.is_hidden(metric_name)
 
 
-static func _same_lines(current: Array[ChartSeries], next: Array[ChartSeries]) -> bool:
-	if current.size() != next.size():
-		return false
-	for i in current.size():
-		if current[i].data != next[i].data or current[i].color != next[i].color or current[i].label != next[i].label \
-				or current[i].line != next[i].line:
-			return false
-	return true
+## The built-in charts the layout hides: metric name -> the title of its chart (or its tile).
+func _hidden_titles() -> Dictionary:
+	var titles := {}
+	for metric_name in _store.layout.hidden:
+		if cards.has(metric_name):
+			titles[metric_name] = (cards[metric_name] as ChartCard).header.title
+		elif tiles.has(metric_name):
+			titles[metric_name] = (tiles[metric_name] as ConstantTile).metric.label
+		else:
+			titles[metric_name] = RLMetric.label_of(metric_name)
+	return titles
+
+
+static func _std_metric(metric_name: StringName, group: RLMetric.MetricGroup, label: String) -> RLMetric:
+	return RLMetric.new(metric_name, group, RLMetric.MetricFormat.NUMBER, RLMetric.Reduce.MEAN, label)
 
 
 static func _data_of(entry: RunEntry, metric_name: StringName) -> MetricSeries:

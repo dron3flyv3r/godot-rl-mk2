@@ -59,6 +59,8 @@ var run_name := ""
 var short_name := ""
 var behavior := ""
 var scene := ""
+## How many times run.json read differently from the time before: what changed it is read again.
+var reads_changed := 0
 
 var _json := {}
 var _sections: RunSections
@@ -72,11 +74,18 @@ static func open(folder: String) -> RefCounted:
 	return run if run.reload() else null
 
 
+## Whether `other`'s run.json read the same as this one's.
+func reads_like(other: RefCounted) -> bool:
+	return other._json == _json
+
+
 ## Reads run.json again; false when it cannot be read (it is replaced atomically, so this is rare).
 func reload() -> bool:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.path_join(RUN_JSON)))
 	if not data is Dictionary:
 		return false
+	if data != _json:
+		reads_changed += 1
 	_json = data
 	status = _enum_of(RunStatus, _json.get(StatusKeys.STATUS, ""), RunStatus.RUNNING)
 	updated = _text(_json, StatusKeys.UPDATED, "")

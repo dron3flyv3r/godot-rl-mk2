@@ -1,14 +1,13 @@
 @tool
 extends VBoxContainer
-## The Layout card of the Workers tab: the layout and where it came from, with Recalibrate and Fix this layout (which
+## The body of the Layout card of the Workers tab (RLWorkerLayoutCard): the layout and where it came from, with Recalibrate and Fix this layout (which
 ## writes the run's layout into the RLMultiProcess node as Fixed numbers); what Auto's step floor held back, with
 ## Allow larger updates; what a restart dropped and a worker that gave up, with Show Output. While the layout is
 ## measured it shows the trials so far instead. Everything it says is worded by WorkerWords. Preloaded, no class_name.
 
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
 const TextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
@@ -16,7 +15,6 @@ const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_ch
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
 
-const HEADING := "Layout"
 const RECALIBRATE := "Recalibrate"
 const RECALIBRATE_HINT := "Measure the layout again before the next run. The run that goes now keeps its layout."
 const ALLOW_LARGER := "Allow larger updates"
@@ -31,7 +29,6 @@ const SHOW_OUTPUT := "Show Output"
 const SHOW_OUTPUT_HINT := "Opens the editor's Output panel, where the worker's last lines are printed as \"worker n: …\"."
 const NO_OUTPUT_HINT := "This editor has no Output panel to open: look for the \"worker n: …\" lines in the Output panel."
 
-var header: SectionHeader
 var layout_label: Label
 var recalibrate_button: Button
 var fix_button: Button
@@ -53,9 +50,6 @@ var _shown_layout: Array[int] = []
 func _init(context: RLEditorContext) -> void:
 	_context = context
 	_choice = WorkersChoice.of(context) as WorkersChoice
-	header = SectionHeader.new(HEADING)
-	header.icon_name = &"Groups"
-	add_child(header)
 	var top := HBoxContainer.new()
 	layout_label = Label.new()
 	layout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -93,20 +87,20 @@ func _init(context: RLEditorContext) -> void:
 	_sync_recalibrate()
 
 
-func show_run(run: LiveRun) -> void:
-	var workers: RLRunWorkers = run.section(RLRunWorkers)
-	var size: RLRunUpdateSize = run.section(RLRunUpdateSize)
+func show_entry(entry: RunEntry) -> void:
+	var workers: RLRunWorkers = entry.section(RLRunWorkers)
+	var update_size: RLRunUpdateSize = entry.section(RLRunUpdateSize)
 	var calibrating := workers.calibrating
 	_text(layout_label, WorkerWords.layout(workers) if not calibrating else "")
 	layout_label.tooltip_text = layout_label.text
 	recalibrate_button.visible = not calibrating
-	_show_fix(run, workers)
+	_show_fix(entry, workers)
 	_text(origin_label, WorkerWords.origin(workers) if not calibrating else "")
 	for label in [origin_label, trials_note]:
 		_tint(label, RLTheme.dim_text(label))
 	_show_status(workers)
 	_show_trials(workers)
-	_show_floor(workers, size)
+	_show_floor(workers, update_size)
 	_show_notes(workers)
 
 
@@ -119,14 +113,14 @@ func _side_button(text: String, pressed: Callable) -> Button:
 	return button
 
 
-func _show_fix(run: LiveRun, workers: RLRunWorkers) -> void:
+func _show_fix(entry: RunEntry, workers: RLRunWorkers) -> void:
 	var known := not workers.calibrating and workers.workers != null and workers.copies != null
 	fix_button.visible = known
 	_shown_layout.clear()
 	if not known:
 		return
 	_shown_layout.append_array([int(workers.workers), int(workers.copies)])
-	var scene := run.description().scene
+	var scene := entry.description().scene
 	var refusal := MultiProcessNode.fix_refusal(_node_of(scene), FIX_NO_NODE_HINT % scene)
 	fix_button.disabled = not refusal.is_empty()
 	fix_button.tooltip_text = MultiProcessNode.FIX_LAYOUT_HINT if refusal.is_empty() else refusal
@@ -176,8 +170,8 @@ func _show_trials(workers: RLRunWorkers) -> void:
 	_text(trials_note, TRIALS_NOTE)
 
 
-func _show_floor(workers: RLRunWorkers, size: RLRunUpdateSize) -> void:
-	var note := WorkerWords.floor_note(workers, size)
+func _show_floor(workers: RLRunWorkers, update_size: RLRunUpdateSize) -> void:
+	var note := WorkerWords.floor_note(workers, update_size)
 	floor_box.visible = not note.is_empty()
 	allow_larger_button.visible = not note.is_empty()
 	if note.is_empty():

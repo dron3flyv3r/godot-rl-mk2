@@ -34,10 +34,6 @@ func short_name() -> String:
 	return "latest"
 
 
-func files_caption() -> String:
-	return "Model"
-
-
 func export_suffix(_model: RunModel) -> String:
 	return "_latest"
 

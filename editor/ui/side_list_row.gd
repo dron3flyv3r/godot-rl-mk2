@@ -14,8 +14,11 @@ var tooltip := ""
 ## Whether the row has a colour square; a row without one shows no square, open or in the rail.
 var has_swatch := false
 var swatch := Color()
-## Whether the colour square is filled; the user flips it by clicking the square.
+## Whether the colour square is filled; the user flips it by clicking the square when swatch_toggles.
 var toggled := true
+## Whether a click on the colour square flips it (a run shown in the charts or not); false: the square only shows the
+## colour, and a click on it selects the row.
+var swatch_toggles := true
 ## Words the filter matches besides the text (a run's whole name, its behavior, its scene).
 var keywords := ""
 
@@ -26,11 +29,12 @@ func _init(item_: Variant = null, text_ := "", detail_ := "") -> void:
 	detail = detail_
 
 
-## Gives the row a colour square in `color`, filled when `on`.
-func with_swatch(color: Color, on := true) -> RefCounted:
+## Gives the row a colour square in `color`, filled when `on`, flipped by a click when `toggles`.
+func with_swatch(color: Color, on := true, toggles := true) -> RefCounted:
 	has_swatch = true
 	swatch = color
 	toggled = on
+	swatch_toggles = toggles
 	return self
 
 

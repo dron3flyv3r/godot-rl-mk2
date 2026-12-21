@@ -133,7 +133,7 @@ public static Hello SendHello(Hello hello)
 When a layout number is Auto, the learner gets its layout from an `ILayoutSource` (namespace
 `GodotRL.Distributed.Layout`). `LearnerRoute` asks it every tick with a `LayoutRequest` (a `LayoutKey` of scene, policy
 signatures, cores and plugin version, and the strictest `CalibrationBudget` of the behaviors) until it answers; null
-means not known yet. Its `Origin` (`Fixed`, `Auto` or `Mixed`) is what the Live page shows. In plain C#, pass a source
+means not known yet. Its `Origin` (`Fixed`, `Auto` or `Mixed`) is what the Workers tab of a run shows. In plain C#, pass a source
 of your own to `new LearnerRoute(learner, scene, layouts)` with a `Learner` built without a layout. The node always uses
 the built-in sources: `ChosenLayouts` keeps the numbers set by hand, and `CalibratingLayoutSource` answers from the
 cache (`LayoutCache`) or measures with a `LayoutCalibrator`.

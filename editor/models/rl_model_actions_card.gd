@@ -18,7 +18,7 @@ func row() -> int:
 	return 1
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	grid.clear_rows()
 	for branch in details.info.actions:
 		grid.set_value(String(branch.name), _describe(branch))

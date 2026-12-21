@@ -150,7 +150,7 @@ var next = driver.AfterUpdate("chaser", totalSteps: 1_024);
 ```
 <!-- /snippet -->
 
-`GoalProgress` says where the goal stands (`Value`, `Count`, `Met`). The editor shows it on the Live page.
+`GoalProgress` says where the goal stands (`Value`, `Count`, `Met`). The editor shows it on the Overview tab of the run, in the Curriculum card.
 
 ### 3. Write a controller
 
@@ -347,8 +347,8 @@ Start training the scene. The console line of each update names the lesson (`sta
 move farther out each lesson. In this example the first lesson passes in a couple of updates, and the run ends in
 lesson 5 when the mean reward reaches its **RLStopAtReward** (0.9).
 
-The run folder's `run.json` holds a `curriculum` section and your `research.plateau` section. The Live page shows the
-lessons with the built-in lesson view, because the staircase is a curriculum like any other
+The run folder's `run.json` holds a `curriculum` section and your `research.plateau` section. The Overview tab shows the
+lessons with the built-in Curriculum card, because the staircase is a curriculum like any other
 ([chapter 9](09-extending-the-editor.md) adds the plateau).
 
 The C# examples are run by `tests/GodotRL.Core.Tests/Research/Modules/StaircaseTests.cs`. The module scene is trained for

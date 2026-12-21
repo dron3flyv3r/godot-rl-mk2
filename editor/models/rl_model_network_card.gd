@@ -37,7 +37,7 @@ func build_body(_context: RLEditorContext) -> Control:
 	return body
 
 
-func show_model(details: ModelDetails) -> void:
+func show(details: ModelDetails) -> void:
 	for child in _chain.get_children():
 		_chain.remove_child(child)
 		child.queue_free()

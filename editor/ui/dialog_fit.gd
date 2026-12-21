@@ -11,7 +11,9 @@ static func fit_later(dialog: Window) -> void:
 		_fit.call_deferred(dialog)
 
 
-static func _fit(dialog: Window) -> void:
+## `dialog` is untyped on purpose: the dialog may be freed before the deferred call runs, and a freed object cannot be
+## passed as a Window.
+static func _fit(dialog: Variant) -> void:
 	if is_instance_valid(dialog) and dialog.visible:
 		dialog.reset_size()
 		dialog.move_to_center()

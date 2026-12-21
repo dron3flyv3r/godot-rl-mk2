@@ -8,7 +8,7 @@ const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd"
 
 static func create_all() -> Array[RLRunStat]:
 	var stats: Array[RLRunStat] = []
-	for script in GlobalClasses.extending(&"RLRunStat"):
+	for script in GlobalClasses.of_kind(RLRunStat):
 		stats.append(script.new())
 	stats.sort_custom(func(a: RLRunStat, b: RLRunStat) -> bool:
 		return a.order() < b.order() or (a.order() == b.order() and a.label() < b.label()))

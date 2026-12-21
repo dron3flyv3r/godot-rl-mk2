@@ -21,9 +21,16 @@ extends Resource
 ## Mirrors GodotRL.NN.Graphs.Sharing: which heads share a body. Apart means apart weights.
 enum Sharing { SHARED, SEPARATE, PER_HEAD }
 
-const _NotBuilt := "Not built yet: part B (the GDScript network API)."
+const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
+const ErrorCatcher := preload("res://addons/godot_rl/runtime/network/trace/trace_error_catcher.gd")
 
 @export var sharing: Sharing = Sharing.SEPARATE
+
+## Set while a trace runs: the network is the root of its module paths ("").
+var _rl_path := ""
+var _rl_recorder: Recorder
+var _rl_inputs: RLInputs
 
 
 ## Makes the network's layers. Called once per trace, after the Inspector's values are set.
@@ -45,7 +52,27 @@ func _renames() -> Array[RLRename]:
 	return []
 
 
-## The network contract (network_contract.gd TRACE): records this network for one stream.
-func _rl_network_trace(_request: Dictionary) -> Dictionary:
-	push_error(_NotBuilt)
-	return {}
+## The inputs of the stream being traced, for a _build() that sizes its layer lists by them (one encoder per tensor
+## observation); null outside a trace.
+func traced_inputs() -> RLInputs:
+	return _rl_inputs
+
+
+## The network contract (network_contract.gd TRACE): records this network for one stream. Builds the modules afresh,
+## gives each its path, runs _heads() or else forward() on recording values, and returns the recorded nodes.
+func _rl_network_trace(request: Dictionary) -> Dictionary:
+	var recorder := Recorder.new(request)
+	var catcher := ErrorCatcher.new()
+	OS.add_logger(catcher)
+	_rl_recorder = recorder
+	_rl_inputs = RLInputs._of(recorder)
+	ModuleTree.clear(self)
+	_build()
+	ModuleTree.adopt_children(self, _rl_path, {}, recorder)
+	var heads := _heads(_rl_inputs)
+	var features: RLTensor = forward(_rl_inputs) if heads == null else null
+	var answer := recorder.answer(features, heads, _renames(), catcher.first())
+	OS.remove_logger(catcher)
+	recorder.close()
+	_rl_inputs = null
+	return answer

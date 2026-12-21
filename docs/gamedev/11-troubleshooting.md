@@ -330,11 +330,13 @@ your game.
 | `codegen.duplicate_wire_id` | Error | Two protocol messages have the same id, so neither can be told apart on the wire. | Give one of the messages a free id (and raise WireProtocol.Version). |
 | `codegen.gd_kernel_without_id` | Warning | A GDScript kernel has no id() returning a literal, so it is not listed. | Add 'func id() -> StringName: return &"<id>"' to the kernel. |
 | `codegen.generated` | Info | Generate code wrote the files the message lists. | Nothing to fix. |
+| `codegen.layer_class_collision` | Error | Two layer types would get the same GDScript class, because their settings records have the same name. | Rename one of the settings records: the GDScript class is named after it. |
 | `codegen.leaf_keys_differ` | Error | The variants of a leaf template set different keys. | Give every '#leaf' line of the template the same keys. |
 | `codegen.missing_gd_kernel` | Warning | A built-in layer or op has no GDScript kernel, so models using it need .NET. | Add the GDScript kernel, or keep such models to .NET builds. |
 | `codegen.name_collision` | Error | Two settings of a config would get the same Inspector name. | Rename one of the settings. |
 | `codegen.nested_slot` | Error | A config slot sits inside a part or another slot. | Put slots directly on the config. |
 | `codegen.problem` | Warning | Generate code found a problem; the message says what. | Fix what the message names, then run Project > Tools > GodotRL: Generate code again. |
+| `codegen.reserved_layer_setting` | Error | A layer setting's GDScript name is a GDScript keyword or a member every layer class has. | Rename the setting. |
 | `codegen.schedule_default` | Error | A schedule's default cannot be shown in the Inspector. | Use a constant or a linear schedule from a non-zero start as the default. |
 | `codegen.stale` | Warning | GodotRL's generated files are out of date with your C# code. | Run Project > Tools > GodotRL: Generate code. |
 | `codegen.template_without_leaves` | Error | A leaf template has no '#leaf' lines. | Start the template with one '#leaf <Class> extends <Base>' line per variant. |
@@ -343,6 +345,7 @@ your game.
 | `codegen.unknown_doc_section` | Error | A guide page marks a generated section whose id no DocSection has. | Fix the id in the page's '<!-- generated: <id> -->' line, or add the DocSection that renders it. |
 | `codegen.unknown_gd_kernel` | Error | A GDScript kernel serves an id that no built-in C# descriptor has. | Fix the kernel's id, or remove the kernel. |
 | `codegen.unknown_placeholder` | Error | A leaf template uses a placeholder no '#leaf' line fills. | Add the key to every '#leaf' line, or remove the placeholder. |
+| `codegen.unsupported_layer_setting` | Error | A layer's settings record has a field a GDScript layer class cannot hold, so the layer has no GDScript class. | Give layer settings int, float, bool, string, enum or op (OpKind) fields. |
 
 ### config
 
@@ -539,6 +542,7 @@ your game.
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |
 | `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
 | `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
+| `network.script_error` | Error | A network script stopped on a script error while it was traced, so the network it describes is incomplete. | Fix the script error the message names, at its line. |
 | `network.stale_rename` | Warning | A network script renames a path that no loaded model has. | Remove the rename once no model you use was trained before it. |
 
 ### nn

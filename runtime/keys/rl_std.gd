@@ -1,7 +1,7 @@
 class_name RLStd
 extends RefCounted
 ## Twin of GodotRL.Keys.Std: the standard keys by name, for GDScript that reads metrics, settings and reward
-## sources. Same names as C#; tests/godot/keys/test_keys.gd compares them with a golden the C# tests write.
+## sources, and for a network script's _heads(). Same names as C#; tests/godot/keys/test_keys.gd compares them with a golden the C# tests write.
 
 class Metrics:
 	const EPISODE_REWARD := &"episode/reward"
@@ -32,3 +32,10 @@ class Settings:
 class Rewards:
 	const UNLABELED := &"unlabeled"
 	const STEP_PENALTY := &"step_penalty"
+
+
+## The heads an algorithm asks a network for, as RLHeadMap keys in a network script's _heads().
+class Heads:
+	const POLICY := &"policy"
+	const VALUE := &"value"
+	const Q := &"q"

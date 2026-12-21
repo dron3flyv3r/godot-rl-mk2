@@ -25,6 +25,11 @@ var bars: Array[ActionBar] = []
 var _context: RLEditorContext
 var _shown: RunEntry
 var _row_paths := PackedStringArray()
+## How often the run folder was scanned for rows (a run is scanned once per revision, however often the card asks).
+var scan_count := 0
+var _scanned: RunEntry
+var _scanned_revision := -1
+var _scanned_rows: Array[ModelRow] = []
 
 
 func title() -> String:
@@ -40,7 +45,7 @@ func order() -> int:
 
 
 func is_relevant(entry: RunEntry) -> bool:
-	return not rows_of(entry).is_empty()
+	return not _rows_of_revision(entry).is_empty()
 
 
 func build_body(context: RLEditorContext) -> Control:
@@ -53,7 +58,7 @@ func build_body(context: RLEditorContext) -> Control:
 
 
 func show(entry: RunEntry) -> void:
-	var next := rows_of(entry)
+	var next := _rows_of_revision(entry)
 	var paths := PackedStringArray(next.map(func(row: ModelRow) -> String: return row.path()))
 	if entry != _shown or paths != _row_paths:
 		_shown = entry
@@ -74,6 +79,16 @@ static func rows_of(entry: RunEntry) -> Array[ModelRow]:
 		var update: Variant = RunFolder.number_between(path.get_file(), RunFolder.CHECKPOINT_PREFIX, RunFolder.CHECKPOINT_EXTENSION)
 		found.append(ModelRow.of_checkpoint(entry, path, int(update)))
 	return found
+
+
+## The rows of the run as of its revision: the folder is scanned again only when the run moved.
+func _rows_of_revision(entry: RunEntry) -> Array[ModelRow]:
+	if entry != _scanned or entry.revision != _scanned_revision:
+		_scanned = entry
+		_scanned_revision = entry.revision
+		_scanned_rows = rows_of(entry)
+		scan_count += 1
+	return _scanned_rows
 
 
 func _show_rows(next: Array[ModelRow]) -> void:

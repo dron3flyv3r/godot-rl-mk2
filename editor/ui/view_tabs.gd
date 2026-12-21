@@ -246,8 +246,8 @@ func pick(script: Script) -> bool:
 
 ## Shows the view of script `script` (null: the one on screen) and has it bring `target` forward (null: nothing).
 func open(script: Script, target: Variant = null) -> void:
-	if script != null:
-		pick(script)
+	if script != null and not pick(script):
+		return
 	if target != null and current() != null:
 		current().focus(target)
 

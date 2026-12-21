@@ -27,7 +27,7 @@ const FOOTER_ONE := "1 run · %d in the charts"
 var side_list: SideList
 
 var _set: RunSet
-var _active := true
+var _active := false
 ## The runs moved while the page was not on screen.
 var _behind := false
 

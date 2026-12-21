@@ -27,6 +27,9 @@ var show_button: Button
 
 var _context: RLEditorContext
 var _shown: RunEntry
+var _shown_revision := -1
+## The names of the other files and folders listed now, so a row of one that is gone can be removed.
+var _other_names := PackedStringArray()
 
 
 func title() -> String:
@@ -56,9 +59,11 @@ func build_body(context: RLEditorContext) -> Control:
 
 
 func show(entry: RunEntry) -> void:
+	if entry == _shown and entry.revision == _shown_revision:
+		return
 	_shown = entry
+	_shown_revision = entry.revision
 	var run := entry.run
-	grid.clear_rows()
 	grid.set_value(CAPTIONS[Row.FOLDER], _context.runs.display_path(run), ProjectSettings.globalize_path(run.path))
 	var metrics := run.metrics_path()
 	set_or_remove(CAPTIONS[Row.METRICS], "%s%s%s" % [RunFolder.METRICS, SEPARATOR, RunText.size(_size_of(metrics))] if FileAccess.file_exists(metrics) else "")
@@ -69,7 +74,12 @@ func show(entry: RunEntry) -> void:
 	set_or_remove(CAPTIONS[Row.MODELS], "%s%s%s" % [_files_word(models.size()), SEPARATOR, RunText.size(bytes)] if not models.is_empty() else "")
 	var checkpoints := run.checkpoints().size()
 	grid.set_value(CAPTIONS[Row.CHECKPOINTS], str(checkpoints) if checkpoints > 0 else NONE)
-	for name in other_files(run):
+	var others := other_files(run)
+	for name in _other_names:
+		if not others.has(name):
+			grid.remove_row(name)
+	_other_names = others
+	for name in others:
 		var path := run.of(name)
 		grid.set_value(name, _files_word(DirAccess.get_files_at(path).size()) if DirAccess.dir_exists_absolute(path) else RunText.size(_size_of(path)))
 	grid.arrange(ORDER, CAPTIONS)

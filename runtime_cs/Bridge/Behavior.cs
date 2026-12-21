@@ -25,6 +25,8 @@ internal readonly record struct BehaviorRef(Resource Resource)
     public bool AlgorithmIgnored => Resource.Call(RLContract.Behavior.AlgorithmIgnored).AsBool();
     public Resource? Model => Resource.Get(RLContract.Behavior.Model).AsGodotObject() as Resource;
     public bool Deterministic => Resource.Get(RLContract.Behavior.Deterministic).AsBool();
+    /// <summary>The network script resource (<c>RLNetwork</c> or <c>RLCsNetwork</c>), or null for the algorithm's default.</summary>
+    public Resource? Network => Resource.Get(RLContract.Behavior.Network).AsGodotObject() as Resource;
 
     BehaviorMode ModeOf(int value) => Enum.IsDefined((BehaviorMode)value)
         ? (BehaviorMode)value

@@ -54,7 +54,7 @@ internal static partial class RLContract
     {
         public static readonly StringName Mode = "mode", Model = "model", Deterministic = "deterministic",
             Name = "behavior_name", DisplayName = "get_display_name", Algorithm = "algorithm",
-            AlgorithmOr = "algorithm_or", AlgorithmIgnored = "algorithm_ignored";
+            AlgorithmOr = "algorithm_or", AlgorithmIgnored = "algorithm_ignored", Network = "network";
     }
 
     public static class Meta

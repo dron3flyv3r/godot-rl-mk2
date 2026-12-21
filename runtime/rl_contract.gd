@@ -57,6 +57,7 @@ class Behavior:
 	const ALGORITHM := &"algorithm"
 	const ALGORITHM_OR := &"algorithm_or"
 	const ALGORITHM_IGNORED := &"algorithm_ignored"
+	const NETWORK := &"network"
 
 
 class Meta:

@@ -100,12 +100,13 @@ public abstract class PolicyModel : Module<PolicyInput, PolicyOutput>
     public virtual IReadOnlyList<Tensor> ParametersOf(BranchGroup group) => Parameters();
 }
 
-/// <summary>Where a policy comes from: a network template, a graph, or custom code.</summary>
+/// <summary>Where a policy comes from: a network script, a network template, a graph, or custom code.</summary>
 public abstract class PolicySource
 {
     public abstract PolicyModel Build(PolicyContext context);
 
     public static implicit operator PolicySource(NetworkTemplate template) => new GraphPolicySource(template);
+    public static implicit operator PolicySource(NN.Networks.Network network) => new NetworkPolicySource(network);
 }
 
 /// <summary>Compiles a template (or takes a graph) and builds a <see cref="GraphPolicy"/>.</summary>
@@ -186,7 +187,7 @@ public sealed class GraphPolicy : PolicyModel
                 : observations.SliceLast(offset, size))!;
         }
         var inputs = _inputValues.Length == 1 ? new LayerInputs(_inputValues[0]) : new LayerInputs(_inputValues);
-        var outputs = _network.Forward(new NetworkInputs(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
+        var outputs = _network.Forward(new GraphNetworkInput(inputs, input.State, input.EpisodeStart, input.Heads), ctx);
         return _outputs.Next().Holding(outputs);
     }
 

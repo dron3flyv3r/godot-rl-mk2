@@ -23,8 +23,12 @@ public readonly record struct NodeTag(NodeRole Role, BranchGroup Branch, string?
 /// <summary>One input of a graph: what it reads and its per-sample shape. An observation input's id is its key's name.</summary>
 public sealed record GraphInput(string Id, InputSource Source, string Name, Shape Shape);
 
-/// <summary>One layer node: id (the weight path prefix), layer type, settings and input node ids.</summary>
-public sealed record GraphNode(string Id, LayerType Layer, LayerSettings Settings, IReadOnlyList<string> Inputs, NodeTag? Tag = null);
+/// <summary>
+/// One layer node: id (the weight path prefix), layer type, settings and input node ids. <see cref="Tag"/> is the
+/// template compiler's (removed with <see cref="NetworkTemplate"/>); <see cref="Info"/> is the tracer's.
+/// </summary>
+public sealed record GraphNode(string Id, LayerType Layer, LayerSettings Settings, IReadOnlyList<string> Inputs, NodeTag? Tag = null,
+                               NodeInfo? Info = null);
 
 /// <summary>Which node provides a head.</summary>
 public sealed record GraphOutput(Head Head, string Node);
@@ -208,6 +212,7 @@ public sealed class NetworkGraph
             if (tag.Stream is { } stream) w.WriteString("stream", stream);
             w.WriteEndObject();
         }
+        if (withTags && node.Info is { } info) WriteInfo(w, info);
         if (weights is not null)
         {
             string prefix = node.Id + ".";
@@ -224,6 +229,28 @@ public sealed class NetworkGraph
             if (any) w.WriteEndObject();
         }
         w.WriteEndObject();
+    }
+
+    static void WriteInfo(Utf8JsonWriter w, NodeInfo info)
+    {
+        w.WriteStartObject("info");
+        w.WriteString("path", info.Path);
+        w.WriteString("stream", info.Stream);
+        w.WriteString("part", Module.SnakeCase(info.Part.ToString()));
+        w.WriteString("branch", Module.SnakeCase(info.Branch.ToString()));
+        if (info.Source is { } source)
+        {
+            w.WriteString("file", source.File);
+            w.WriteNumber("line", source.Line);
+        }
+        w.WriteEndObject();
+    }
+
+    static NodeInfo ReadInfo(HeaderJson info)
+    {
+        var source = info.Has("file") ? new SourceLocation(info.Text("file"), info.Whole("line")) : null;
+        return new NodeInfo(info.Text("path"), info.Text("stream"), EnumNamed<GraphPart>(info.Text("part"), info.Path),
+            EnumNamed<BranchGroup>(info.Text("branch"), info.Path), source);
     }
 
     /// <summary>File boundary: layer ids resolve through the layer catalog here.</summary>
@@ -274,13 +301,14 @@ public sealed class NetworkGraph
             var t = node.Child("tag");
             tag = new NodeTag(EnumNamed<NodeRole>(t.Text("role"), t.Path), EnumNamed<BranchGroup>(t.Text("branch"), t.Path), t.Text("stream", null));
         }
+        var info = node.Has("info") ? ReadInfo(node.Child("info")) : null;
         if (blocks is not null && node.Has("weights"))
             foreach (var (parameter, block) in node.Child("weights").Properties())
             {
                 var b = HeaderJson.Object(block, path + ".weights." + parameter);
                 blocks[id + "." + parameter] = (b.Whole("offset"), b.Whole("count"));
             }
-        return new GraphNode(id, layer, settings, inputs, tag);
+        return new GraphNode(id, layer, settings, inputs, tag, info);
     }
 
     static T EnumNamed<T>(string text, string path) where T : struct, Enum

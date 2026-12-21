@@ -11,6 +11,9 @@ const SCRIPT := "res://addons/godot_rl/runtime/sensors/sensor_contract.gd"
 const WRITE := &"_rl_sensor_write"
 ## Called with no arguments: whether an agent writes this sensor on its own while the sensor is below it.
 const AUTO_COLLECT := &"_rl_sensor_auto_collect"
+## Called with (declaration: RLObservationDeclaration): adds the keys the sensor writes, from its settings, without
+## running the game.
+const DECLARE := &"_rl_sensor_declare"
 
 
 ## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while

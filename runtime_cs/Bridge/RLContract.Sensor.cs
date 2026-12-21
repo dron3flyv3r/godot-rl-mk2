@@ -18,6 +18,8 @@ internal static partial class RLContract
         public static readonly StringName Write = "_rl_sensor_write";
         /// <summary>Called with no arguments: whether an agent writes this sensor on its own while the sensor is below it.</summary>
         public static readonly StringName AutoCollect = "_rl_sensor_auto_collect";
+        /// <summary>Called with (declaration: RLObservationDeclaration): adds the keys the sensor writes, from its settings, without running the game.</summary>
+        public static readonly StringName Declare = "_rl_sensor_declare";
 
         /// <summary>
         /// Members of the GDScript <c>RLObservationWriter</c> a C# sensor uses to hand over its values, scaled to -1..1:

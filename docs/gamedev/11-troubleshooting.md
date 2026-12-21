@@ -535,7 +535,11 @@ your game.
 |---|---|---|---|
 | `network.bad_node` | Error | A network graph names an input or node twice, or reads an observation that does not exist. | Give every node and input its own name, and read only observations the agent writes. |
 | `network.bad_template` | Error | A network template names layer settings no layer type takes. | Use settings of an installed layer type. |
+| `network.data_branch` | Error | A network script used a traced value as a number or a condition. A network is traced once, before training, so there are no values yet. | Branch on the network's settings (its exported fields) only, never on what a layer computes. |
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |
+| `network.no_action` | Error | A network script read the action in a part of the network that has no action input. | Read the action only where it exists (a Q critic's body); check HasAction first. |
+| `network.not_traced` | Error | A network script used a layer outside forward() or a value from another trace. | Make layers in _build() and use them only inside forward() or heads(). |
+| `network.stale_rename` | Warning | A network script renames a path that no loaded model has. | Remove the rename once no model you use was trained before it. |
 
 ### nn
 

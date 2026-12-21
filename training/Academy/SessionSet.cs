@@ -241,6 +241,7 @@ internal sealed class SessionSet : IDisposable
             Behavior = plan.Name,
             Role = Route.Role,
             Transforms = components.Transforms,
+            Network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, scoped),
             TotalSteps = _settings.TotalSteps,
             Conditions = BehaviorConditions.Of(plan, scoped),
         };

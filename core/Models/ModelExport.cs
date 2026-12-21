@@ -332,7 +332,7 @@ public static class ModelExport
         var inputs = new Tensor[graph.Inputs.Count];
         for (int i = 0, at = 0; i < inputs.Length; at += graph.Inputs[i].Shape.Size, i++)
             inputs[i] = observations.SliceLast(at, graph.Inputs[i].Shape.Size);
-        network.Forward(new NetworkInputs(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
+        network.Forward(new GraphNetworkInput(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
         var parts = new Tensor[graph.Inputs.Count];
         for (int i = 0; i < parts.Length; i++) parts[i] = network.ValueOf(PolicyReadOf(graph, policy.Graph, graph.Inputs[i].Id))!;
         return parts.Length == 1 ? parts[0] : Tensor.Concat(parts);

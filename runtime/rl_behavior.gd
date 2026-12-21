@@ -29,6 +29,9 @@ enum BehaviorMode { TRAIN, INFERENCE, HEURISTIC }
 ## non-.NET and web builds; the hint names the C# base, so the Inspector offers only configs, and the script still
 ## loads without .NET.
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var algorithm: Resource
+## The network trained for this behavior: a script that extends RLNetwork (GDScript) or RLCsNetwork (C#). Empty: the
+## algorithm's default network.
+@export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLNetwork,RLCsNetwork") var network: Resource
 
 
 ## A value whose override flag is off is read-only in the Inspector (RLInherit).

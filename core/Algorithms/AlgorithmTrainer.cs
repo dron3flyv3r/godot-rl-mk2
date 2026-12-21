@@ -102,7 +102,7 @@ public sealed class AlgorithmTrainer : ITrainer
         var actions = context.Actions.ResolveHeads(traits.RequiredCaps, _diagnostics);
         _diagnostics.ThrowIfErrors();
         var policyContext = new PolicyContext(context.Observation, actions.Layout, traits.Heads, PolicySettings, _diagnostics);
-        var source = config.Policy ?? (context.Network is { } network ? new GraphPolicySource(network) : config.DefaultNetwork);
+        var source = config.Policy ?? context.Network ?? config.DefaultNetwork;
         var policy = source.Build(policyContext);
         _diagnostics.ThrowIfErrors();
         traits.CheckMemory(policy.State.Size, _diagnostics);

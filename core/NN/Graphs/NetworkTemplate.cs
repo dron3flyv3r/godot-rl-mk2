@@ -11,13 +11,6 @@ using GodotRL.Tensors;
 namespace GodotRL.NN.Graphs;
 
 /// <summary>
-/// Which heads share a torso: all (<see cref="Shared"/>), actor apart from critics (<see cref="Separate"/>), or
-/// every critic head on a torso of its own (<see cref="PerHead"/>: twin Q critics). Mirrored as
-/// <c>RLTemplateNetwork.Sharing</c> when that resource lands.
-/// </summary>
-public enum Sharing : byte { Shared = 0, Separate = 1, PerHead = 2 }
-
-/// <summary>
 /// One observation input's encoder layers. Any layer settings work (a conv layer from outside, found by the
 /// catalog); a tensor input without an encoder is flattened. The vector input feeds the join directly.
 /// </summary>

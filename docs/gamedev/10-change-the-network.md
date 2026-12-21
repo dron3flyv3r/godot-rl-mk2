@@ -388,6 +388,7 @@ These are the codes you meet:
 | `network.bad_node` | `forward()` reads an observation no agent writes. | Read only keys the agents write. |
 | `layer.bad_input` | A layer cannot take what comes in, such as a window larger than the grid. | Change the layer's settings, or the observation. |
 | `network.script_error` | The script stopped on an error while it was built. | Fix the error at the line the message names. |
+| `network.no_call_stack` | The game was exported as a release build, which tracks no script call stacks. | Train from the editor or a debug export, or turn on **Always Track Call Stacks** (`debug/settings/gdscript`). |
 | `network.not_a_network` | The **Network** field holds a resource that is no network. | Pick a network, or clear the field. |
 | `signature.network` | A stopped run's network differs from the behavior's now. | Add the renames the message names (step 8), or start a new run. |
 
@@ -405,8 +406,11 @@ func forward(obs: RLInputs) -> RLTensor:
 
 It fails with `network.data_branch` at the `if` line. There is no value to look at while the network is recorded,
 and a network does the same math for every decision. To let the network choose, give it both paths as layers and let
-training weigh them. Writing `if x:` without a comparison is the same mistake, and GDScript cannot report it: the
-condition is always true, so the network silently takes one path.
+training weigh them. Writing `if x:` without a comparison, or `x in [...]`, is the same mistake, and GDScript cannot
+report it: the condition always comes out the same, so the network silently takes one path.
+
+An error inside a statement written over several lines points at the statement's first line: GDScript reports no
+other. Put a call on a line of its own to find which one failed.
 
 [Troubleshooting](12-troubleshooting.md#network) lists every `network` code.
 

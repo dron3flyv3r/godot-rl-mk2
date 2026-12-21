@@ -4,6 +4,9 @@ extends RefCounted
 ## field without a finite range has low = -INF or high = INF.
 
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
+const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
+
+const BAD_RANGE := &"field.bad_range"
 
 var name: StringName
 var label: String
@@ -21,13 +24,45 @@ var offset := 0
 var mask_offset := 0
 var labels := PackedStringArray()
 var choice_values := PackedInt64Array()
-## An RLChoice / RLToggle handle (masks); an RLRange handle is continuous and not maskable.
+## The field's handle has a mask (a choice or a toggle).
 var maskable := false
-## The field holds a handle object (RLChoice, RLToggle, RLRange); its value lives in handle.value.
+## The field holds an RLActionHandle, which holds the value.
 var is_handle := false
 ## The head id chosen through RLActionSet._rl_head_for(); empty = the default head for the branch kind.
 var head: StringName
 var default_value: Variant
+
+
+func set_discrete(kind_id: StringName, labels_: PackedStringArray, values: PackedInt64Array) -> void:
+	kind = ValueKinds.find(kind_id)
+	space_discrete = true
+	choices = labels_.size()
+	labels = labels_
+	choice_values = values
+	size = 1
+
+
+## Off or on, as an action.
+func set_toggle() -> void:
+	set_discrete(&"bool", PackedStringArray(["off", "on"]), PackedInt64Array())
+
+
+func set_continuous(kind_id: StringName, low_: float, high_: float) -> void:
+	var value_kind := ValueKinds.find(kind_id)
+	kind = value_kind
+	size = value_kind.size() if value_kind != null else 1
+	low = low_
+	high = high_
+
+
+## A continuous action: the policy's output is scaled into the range, so both ends must be finite. Returns what is
+## wrong with the range, or null.
+func set_action_range(kind_id: StringName, low_: float, high_: float, path: String) -> RLDiagnostic:
+	set_continuous(kind_id, low_, high_)
+	if is_finite(low_) and is_finite(high_) and low_ < high_:
+		return null
+	return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_RANGE, path,
+			"An action's range needs two finite ends with low < high; this one is %s to %s." % [low_, high_])
 
 
 func mask_size() -> int:

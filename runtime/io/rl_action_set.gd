@@ -1,8 +1,9 @@
 class_name RLActionSet
 extends RefCounted
-## An agent's actions as typed script fields. Subclass it and declare fields: an enum or RLChoice is a
-## discrete branch, a bool or RLToggle a two-way branch, a float with @export_range a continuous value,
-## an RLRange a continuous float or vector (RLRange.vector2(-1, 1): @export_range cannot annotate a Vector2).
+## An agent's actions as typed script fields. Subclass it and declare fields. Plain variables: an enum is a discrete
+## branch, a bool a two-way branch, a float with @export_range a continuous value, a Vector2 or Vector3 one value per
+## axis, each -1 to 1 (or the range of @export_custom(PROPERTY_HINT_RANGE, "low,high")). Handles (RLActionHandle):
+## RLChoice, RLEnumChoice and RLToggle add a mask, RLRange, RLRange2 and RLRange3 a range written as numbers.
 ## The runtime writes the decided values into the fields before _on_actions().
 
 var _values := PackedFloat32Array()
@@ -26,7 +27,7 @@ func set_values(values: PackedFloat32Array, offset := 0) -> void:
 	for field in schema().fields:
 		var value: Variant = field.kind.decode(values, offset + field.offset, field)
 		if field.is_handle:
-			get(field.name).value = value
+			_handle(field)._rl_set(value)
 		else:
 			set(field.name, value)
 
@@ -36,7 +37,7 @@ func get_values() -> PackedFloat32Array:
 	var fields := schema().fields
 	_values.resize(schema().size())
 	for field in fields:
-		var value: Variant = get(field.name).value if field.is_handle else get(field.name)
+		var value: Variant = _handle(field)._rl_get() if field.is_handle else get(field.name)
 		field.kind.encode(value, field, _values, field.offset)
 	return _values
 
@@ -49,7 +50,7 @@ func write_mask(into: PackedByteArray) -> void:
 		if not field.space_discrete:
 			continue
 		if field.maskable:
-			var mask: PackedByteArray = get(field.name).mask()
+			var mask: PackedByteArray = _handle(field)._rl_mask()
 			for c in field.choices:
 				into[field.mask_offset + c] = mask[c]
 		else:
@@ -61,4 +62,8 @@ func write_mask(into: PackedByteArray) -> void:
 func allow_all() -> void:
 	for field in schema().fields:
 		if field.maskable:
-			get(field.name).allow_all()
+			_handle(field)._rl_allow_all()
+
+
+func _handle(field: RLField) -> RLActionHandle:
+	return get(field.name)

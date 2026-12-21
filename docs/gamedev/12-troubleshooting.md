@@ -255,6 +255,7 @@ your game.
 | `agent.random_without_training` | Warning | An agent's behavior is in Train mode, but no training session runs, so it acts at random. | Train from the Train menu (or play a scene with an RLAcademy), or set the behavior's Mode to Inference or Heuristic to play. |
 | `agent.reward_outside_episode` | Warning | A reward came in outside an episode (in _on_episode_begin() or during a reset) and is ignored. | Give rewards between an episode's start and its end only, for example in _on_actions(); end the previous episode before rewarding the next. |
 | `agent.shape_differs` | Error | An agent sees a different number of values than the other agents of its behavior. | Agents of one behavior must observe the same values and take the same actions: give the odd agent the same observations, sensors and action set, or its own behavior. |
+| `agent.unknown_choice` | Error | forbid(), forbid_if() or is_allowed() got a choice the action does not have; the call does nothing. | Pass a member of the action's own enum, or a number from 0 to one less than its number of choices. |
 | `agent.unknown_in_batch` | Error | An agent group handed the training a row for an agent it never claimed; that row is skipped. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `agent.unknown_mode` | Error | A behavior's Mode holds a value that is not Train, Inference or Heuristic. | Open the behavior and pick its Mode again in the Inspector. |
 
@@ -634,9 +635,11 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `schema.ambiguous_member` | Error | The agent has more than one member holding an action set (or parameter set), so it cannot tell which one is meant. | Keep one member of that type on the agent (var act := Actions.new()). |
+| `schema.enum_choice_without_enum` | Error | A choice that extends RLEnumChoice does not say which enum it chooses from. | Declare its value with the enum's type, for example 'var value: Move'. |
+| `schema.incomplete_handle` | Error | An action object of your own (a class that extends RLActionHandle) does not describe itself fully. | In _rl_describe(), call field.set_discrete(), set_toggle() or set_action_range() with a kind id of RLCatalog.VALUE_KINDS. If you set field.maskable, return one byte per choice from _rl_mask(). |
 | `schema.missing_member` | Error | The agent has no member holding its action set (or parameter set). | Declare one, for example 'var act := Actions.new()' where Actions extends RLActionSet. |
-| `schema.missing_range` | Error | A float action has no range. | Declare the range with @export_range(low, high), or use an RLRange field. |
-| `schema.unsupported_field` | Error | A field of an action set or parameter script has a type GodotRL cannot use. | Use a supported type: for actions a bool, a script enum, a float with @export_range, RLChoice, RLToggle or RLRange; for parameters a bool, int, float, script enum, Vector2 or Vector3. |
+| `schema.missing_range` | Error | A float action has no range. | Declare the range with @export_range(low, high), or use an RLRange field. Only a Vector2 or Vector3 has a range of its own, -1 to 1. |
+| `schema.unsupported_field` | Error | A field of an action set or parameter script has a type GodotRL cannot use. | Use a supported type: for actions a bool, a script enum, a float with @export_range, a Vector2, a Vector3, or an action object (RLChoice, RLEnumChoice, RLToggle, RLRange, RLRange2, RLRange3); for parameters a bool, int, float, script enum, Vector2 or Vector3. |
 
 ### session
 

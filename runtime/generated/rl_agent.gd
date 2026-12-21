@@ -91,7 +91,7 @@ func _collect_observations(_obs: RLObservationWriter) -> void:
 	pass
 
 
-## Forbid actions for this step (RLChoice/RLToggle handles).
+## Forbid actions for this step (RLChoice, RLEnumChoice and RLToggle fields).
 func _write_action_mask() -> void:
 	pass
 

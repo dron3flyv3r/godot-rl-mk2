@@ -40,7 +40,7 @@ the runner's:
 ```gdscript
 class Actions:
 	extends RLActionSet
-	var move := RLRange.vector2(-1.0, 1.0)
+	var move := Vector2.ZERO
 	var gait := RLChoice.from_enum(Gait)
 	var grab := RLToggle.new()
 
@@ -62,42 +62,76 @@ One set may hold both kinds.
 
 ### 2. Pick the form of each field
 
-A field takes one of these forms. This set has one of each. In the table, `forms` is an instance of the set:
+A field takes one of these forms. This set has one of each:
 
 <!-- snippet: actions.forms -->
 ```gdscript
-var weapon := RLChoice.from_enum(Weapon)
-var spell := RLChoice.new(4)
-var block := RLToggle.new()
-var move := RLRange.vector2(-1.0, 1.0)
-var aim := RLRange.scalar(-45.0, 45.0)
 var jump := false
 var stance: Stance = Stance.LOW
 @export_range(0.0, 1.0) var power := 0.0
+var move := Vector2.ZERO
+@export_custom(PROPERTY_HINT_RANGE, "-2,2") var lean := Vector2.ZERO
+
+var weapon := WeaponChoice.new()
+var armor := RLChoice.from_enum(Armor)
+var spell := RLChoice.new(4)
+var block := RLToggle.new()
+var aim := RLRange.new(-TURN, TURN)
+var steer := RLRange2.new(-TURN, TURN)
 ```
 <!-- /snippet -->
 
+The first five are plain variables: you read the variable itself. Start with these. In the table, `forms` is an
+instance of the set:
+
+| Field | Kind | You read it as |
+|---|---|---|
+| `var jump := false` | discrete, off or on | `forms.jump`, a `bool` |
+| `var stance: Stance = Stance.LOW` | discrete, one option per member | `forms.stance`, a `Stance` |
+| `@export_range(0.0, 1.0) var power := 0.0` | continuous, one value | `forms.power`, a `float` |
+| `var move := Vector2.ZERO` | continuous, two values, each -1 to 1 | `forms.move`, a `Vector2` |
+| `@export_custom(PROPERTY_HINT_RANGE, "-2,2") var lean := Vector2.ZERO` | continuous, two values, each -2 to 2 | `forms.lean`, a `Vector2` |
+
+A `Vector3` works like a `Vector2`, with three values. Godot does not allow `@export_range` on a vector, so a vector
+with another range than -1 to 1 uses `@export_custom`.
+
+The others are objects: you read their `value`. Use a choice or a toggle when you want to forbid options with a mask
+(step 4). Use a range object when the range comes from a constant:
+
 | Field | Kind | You read it as | Has a mask |
 |---|---|---|---|
-| `RLChoice.from_enum(Weapon)` | discrete, one option per member | `forms.weapon.value`, a `Weapon` | yes |
+| `WeaponChoice.new()` | discrete, one option per member | `forms.weapon.value`, a `Weapon` | yes |
+| `RLChoice.from_enum(Armor)` | discrete, one option per member | `forms.armor.value`, the member's number (an `int`) | yes |
 | `RLChoice.new(4)` | discrete, four numbered options | `forms.spell.value`, a number from 0 to 3 | yes |
 | `RLToggle.new()` | discrete, off or on | `forms.block.value`, a `bool` | yes |
-| `RLRange.vector2(-1.0, 1.0)` | continuous, two values | `forms.move.value`, a `Vector2` | no |
-| `RLRange.scalar(-45.0, 45.0)` | continuous, one value | `forms.aim.value`, a `float` | no |
-| `var jump := false` | discrete, off or on | `forms.jump`, a `bool` | no |
-| `var stance: Stance = Stance.LOW` | discrete, one option per member | `forms.stance`, a `Stance` | no |
-| `@export_range(0.0, 1.0) var power := 0.0` | continuous, one value | `forms.power`, a `float` | no |
+| `RLRange.new(-TURN, TURN)` | continuous, one value | `forms.aim.value`, a `float` | no |
+| `RLRange2.new(-TURN, TURN)` | continuous, two values | `forms.steer.value`, a `Vector2` | no |
 
-`RLRange.vector3(low, high)` is the three-value form. The first five fields are objects, so you read their `value`. The
-last three are plain variables you read as they are. Use the objects when you want a mask or a range that
-`@export_range` cannot give (a vector). A float field without a range is an error (`schema.missing_range`), and so is
-any other type of field (`schema.unsupported_field`).
+`RLRange3` is the three-value form. The range is read once, so changing it while the game runs does nothing.
+
+`WeaponChoice` is a small class of your own. It extends `RLEnumChoice` and declares `value` with the type of your enum. To
+start from another option, give it one: `var value: Weapon = Weapon.BOW`.
+
+<!-- snippet: actions.enum_choice -->
+```gdscript
+class WeaponChoice:
+	extends RLEnumChoice
+	var value: Weapon
+```
+<!-- /snippet -->
+
+`RLChoice.from_enum()` needs no class, but its `value` is an `int`. You can compare it with a member
+(`forms.armor.value == Armor.PLATE`). Godot warns when you put it in a variable of the enum's type
+without a cast.
+
+A float field without a range is an error (`schema.missing_range`). So is any other type of field
+(`schema.unsupported_field`), and an `RLEnumChoice` whose `value` is not an enum (`schema.enum_choice_without_enum`).
 
 An enum choice takes its option names from the member names, written in lowercase (`SWORD` is `sword`). The editor and the
 model show these names. A plain choice has no names, only numbers.
 
-A continuous value never leaves its range, however the policy picks it. The range of `RLRange.vector2(-1.0, 1.0)` is a
-square: each axis is -1 to 1, so a diagonal move is longer than 1. The runner trims it with `limit_length(1.0)` in the
+A continuous value never leaves its range, however the policy picks it. The range of a vector is a square:
+each axis of `move` is -1 to 1, so a diagonal move is longer than 1. The runner trims it with `limit_length(1.0)` in the
 next step.
 
 ### 3. Carry out the actions
@@ -108,8 +142,7 @@ next step.
 ```gdscript
 func _on_actions() -> void:
 	var running := act.gait.value == Gait.RUN
-	var direction: Vector2 = act.move.value
-	runner.velocity = direction.limit_length(1.0) * (RUN_SPEED if running else WALK_SPEED)
+	runner.velocity = act.move.limit_length(1.0) * (RUN_SPEED if running else WALK_SPEED)
 	runner.move_and_slide()
 	stamina = clampf((stamina - RUN_COST) if running else (stamina + REST_GAIN), 0.0, 1.0)
 	var new_distance := _distance_to_coin()
@@ -147,12 +180,12 @@ func _write_action_mask() -> void:
 ```
 <!-- /snippet -->
 
-- `choice.forbid(option)` forbids one option of an `RLChoice`. For an enum choice, the option is the member. For
+- `choice.forbid(option)` forbids one option of a choice. For an enum choice, the option is the member. For
   `RLChoice.new(n)`, it is a number from 0 to n - 1.
 - `choice.forbid_if(condition, option)` forbids it when the condition is true.
 - `toggle.forbid_if(condition)` forbids "on" for an `RLToggle`.
 
-Only `RLChoice` and `RLToggle` have masks. A plain `bool`, a plain enum variable and the ranges have none.
+Only choices (`RLChoice`, `RLEnumChoice`) and `RLToggle` have masks. The plain variables and the ranges have none.
 
 The mask holds in every mode. In Train mode the agent picks among the allowed options. In Inference mode the trained
 policy does too. In Heuristic mode, if `_heuristic()` asks for a forbidden option, the agent uses the nearest allowed
@@ -169,7 +202,7 @@ fields the policy would:
 <!-- snippet: actions.heuristic -->
 ```gdscript
 func _heuristic() -> void:
-	act.move.value = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	act.move = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	act.gait.value = Gait.RUN if Input.is_key_pressed(KEY_SHIFT) else Gait.WALK
 	act.grab.value = Input.is_action_pressed(&"ui_accept")
 ```

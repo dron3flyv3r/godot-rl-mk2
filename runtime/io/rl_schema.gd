@@ -5,12 +5,12 @@ extends RefCounted
 ## RLActionSet script the schema also reads each field's head from _rl_head_for().
 ##
 ## Two read modes. of() reads action fields: a bool, a typed script enum, a float with @export_range,
-## an RLChoice, RLToggle or RLRange handle. of_params() reads parameter fields: every value kind of
-## the catalog as a plain typed var (bool, int, float, a script enum, Vector2, Vector3), a range
-## optional (@export_range on an int makes it a choice of its whole values, on a float bounds it;
+## a Vector2 or Vector3 (-1 to 1 without a range hint), or an RLActionHandle, which describes itself.
+## of_params() reads parameter fields: every value kind of the catalog as a plain typed var (bool, int,
+## float, a script enum, Vector2, Vector3), a range optional (@export_range on an int makes it a choice of its whole values, on a float bounds it;
 ## "or_less"/"or_greater" open an end). Names starting with "_" are skipped in both.
 
-const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
+const EnumHint := preload("res://addons/godot_rl/runtime/io/enum_hint.gd")
 
 ## Error: The agent has more than one member holding an action set (or parameter set), so it cannot tell which one is
 ## meant.
@@ -20,16 +20,25 @@ const AMBIGUOUS_MEMBER := &"schema.ambiguous_member"
 ## Fix: Declare one, for example 'var act := Actions.new()' where Actions extends RLActionSet.
 const MISSING_MEMBER := &"schema.missing_member"
 ## Error: A field of an action set or parameter script has a type GodotRL cannot use.
-## Fix: Use a supported type: for actions a bool, a script enum, a float with @export_range, RLChoice, RLToggle or
-## RLRange; for parameters a bool, int, float, script enum, Vector2 or Vector3.
+## Fix: Use a supported type: for actions a bool, a script enum, a float with @export_range, a Vector2, a Vector3, or
+## an action object (RLChoice, RLEnumChoice, RLToggle, RLRange, RLRange2, RLRange3); for parameters a bool,
+## int, float, script enum, Vector2 or Vector3.
 const UNSUPPORTED_FIELD := &"schema.unsupported_field"
 ## Error: A float action has no range.
-## Fix: Declare the range with @export_range(low, high), or use an RLRange field.
+## Fix: Declare the range with @export_range(low, high), or use an RLRange field. Only a Vector2 or
+## Vector3 has a range of its own, -1 to 1.
 const MISSING_RANGE := &"schema.missing_range"
-const BAD_RANGE := &"field.bad_range"
+## Error: An action object of your own (a class that extends RLActionHandle) does not describe itself fully.
+## Fix: In _rl_describe(), call field.set_discrete(), set_toggle() or set_action_range() with a kind id of
+## RLCatalog.VALUE_KINDS. If you set field.maskable, return one byte per choice from _rl_mask().
+const INCOMPLETE_HANDLE := &"schema.incomplete_handle"
 
 ## Most whole values an int range may hold (C#'s IntKind.MaxChoices).
 const MAX_CHOICES := 65536
+
+## Each axis of a plain vector action without a range hint.
+const VECTOR_ACTION_LOW := -1.0
+const VECTOR_ACTION_HIGH := 1.0
 
 enum Mode { ACTIONS, PARAMETERS }
 
@@ -197,35 +206,56 @@ func _field_of(property: Dictionary, value: Variant, path: String) -> RLField:
 	var field := RLField.new()
 	field.name = property["name"]
 	field.label = String(field.name).capitalize()
+	var problem: RLDiagnostic = null
 	match property["type"]:
 		TYPE_BOOL:
-			_discrete(field, &"bool", PackedStringArray(["off", "on"]), PackedInt64Array())
+			field.set_toggle()
 		TYPE_INT when property["hint"] == PROPERTY_HINT_ENUM:
-			_enum(field, String(property["hint_string"]))
+			_enum(field, property["hint_string"])
 		TYPE_FLOAT when property["hint"] == PROPERTY_HINT_RANGE:
-			var bounds := String(property["hint_string"]).split(",")
-			_continuous(field, &"float", 1, float(bounds[0]), float(bounds[1]))
+			problem = _action_range(field, &"float", property, path)
 		TYPE_FLOAT:
 			return _refuse(MISSING_RANGE, path, "A float action needs a range: @export_range(low, high).")
-		TYPE_OBJECT when value is RLChoice:
-			var choice: RLChoice = value
-			_discrete(field, &"enum", choice.labels, choice.values)
-			field.choices = choice.count
-			field.maskable = true
-			field.is_handle = true
-		TYPE_OBJECT when value is RLToggle:
-			_discrete(field, &"bool", PackedStringArray(["off", "on"]), PackedInt64Array())
-			field.maskable = true
-			field.is_handle = true
-		TYPE_OBJECT when value is RLRange:
-			var range_handle: RLRange = value
-			_continuous(field, range_handle.kind_id, range_handle.value_size(), range_handle.low, range_handle.high)
+		TYPE_VECTOR2:
+			problem = _action_range(field, &"vector2", property, path)
+		TYPE_VECTOR3:
+			problem = _action_range(field, &"vector3", property, path)
+		TYPE_OBJECT when value is RLActionHandle:
+			var handle: RLActionHandle = value
+			problem = _describe(handle, field, path)
 			field.is_handle = true
 		_:
 			return _refuse(UNSUPPORTED_FIELD, path,
-					"Not an action field: use a bool, a script enum, a float with @export_range, RLChoice, RLToggle or RLRange.")
+					"Not an action field: use a bool, a script enum, a float with @export_range, a Vector2, a Vector3 " +
+					"or an action object such as RLChoice.")
+	if problem != null:
+		diagnostics.append(problem)
+		return null
 	field.default_value = value
 	return field
+
+
+static func _describe(handle: RLActionHandle, field: RLField, path: String) -> RLDiagnostic:
+	var problem := handle._rl_describe(field, path)
+	if problem != null:
+		return problem
+	if field.kind == null:
+		return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, INCOMPLETE_HANDLE, path,
+				"_rl_describe() gave the field no value kind of the catalog.")
+	var mask_bytes := handle._rl_mask().size()
+	if field.maskable and mask_bytes != field.mask_size():
+		return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, INCOMPLETE_HANDLE, path,
+				"_rl_mask() gives %d bytes for a maskable field of %d choices." % [mask_bytes, field.mask_size()])
+	return null
+
+
+## The ends of a range hint as written: "or_less" and "or_greater" only open the Inspector's slider, an action stays
+## inside them.
+static func _action_range(field: RLField, kind_id: StringName, property: Dictionary, path: String) -> RLDiagnostic:
+	if property["hint"] != PROPERTY_HINT_RANGE:
+		return field.set_action_range(kind_id, VECTOR_ACTION_LOW, VECTOR_ACTION_HIGH, path)
+	var bounds := _declared_ends(property["hint_string"])
+	return field.set_action_range(kind_id, bounds[0], bounds[1], path)
 
 
 ## A parameter field: every catalog value kind as a plain typed var; a range is optional.
@@ -236,7 +266,7 @@ func _param_field_of(property: Dictionary, value: Variant, path: String) -> RLFi
 	var ranged: bool = property["hint"] == PROPERTY_HINT_RANGE
 	match property["type"]:
 		TYPE_BOOL:
-			_discrete(field, &"bool", PackedStringArray(["false", "true"]), PackedInt64Array([0, 1]))
+			field.set_discrete(&"bool", PackedStringArray(["false", "true"]), PackedInt64Array([0, 1]))
 		TYPE_INT when property["hint"] == PROPERTY_HINT_ENUM:
 			_enum(field, String(property["hint_string"]))
 		TYPE_INT when ranged:
@@ -245,25 +275,25 @@ func _param_field_of(property: Dictionary, value: Variant, path: String) -> RLFi
 			var high := bounds[1]
 			if not is_finite(low) or not is_finite(high) or floorf(low) != low or floorf(high) != high or low > high \
 					or high - low + 1 > MAX_CHOICES:
-				return _refuse(BAD_RANGE, path,
+				return _refuse(RLField.BAD_RANGE, path,
 						"@export_range on an int needs whole, closed ends with low ≤ high and at most %d values." % MAX_CHOICES)
 			var labels := PackedStringArray()
 			var values := PackedInt64Array()
 			for v in range(int(low), int(high) + 1):
 				labels.append(str(v))
 				values.append(v)
-			_discrete(field, &"int", labels, values)
+			field.set_discrete(&"int", labels, values)
 		TYPE_INT:
-			_continuous(field, &"int", 1, -INF, INF)
+			field.set_continuous(&"int", -INF, INF)
 		TYPE_FLOAT:
 			var bounds := _range_of(String(property["hint_string"])) if ranged else PackedFloat64Array([-INF, INF])
 			if bounds[0] >= bounds[1]:
-				return _refuse(BAD_RANGE, path, "@export_range needs low < high.")
-			_continuous(field, &"float", 1, bounds[0], bounds[1])
+				return _refuse(RLField.BAD_RANGE, path, "@export_range needs low < high.")
+			field.set_continuous(&"float", bounds[0], bounds[1])
 		TYPE_VECTOR2:
-			_continuous(field, &"vector2", 2, -INF, INF)
+			field.set_continuous(&"vector2", -INF, INF)
 		TYPE_VECTOR3:
-			_continuous(field, &"vector3", 3, -INF, INF)
+			field.set_continuous(&"vector3", -INF, INF)
 		_:
 			return _refuse(UNSUPPORTED_FIELD, path,
 					"Not a parameter field: use a bool, an int, a float, a script enum, a Vector2 or a Vector3.")
@@ -276,42 +306,32 @@ func _param_field_of(property: Dictionary, value: Variant, path: String) -> RLFi
 ## "low,high[,step][,or_less][,or_greater]" -> [low, high]; "or_less" opens the low end, "or_greater"
 ## the high one.
 static func _range_of(hint: String) -> PackedFloat64Array:
-	var parts := PackedStringArray()
-	for part in hint.split(",", false):
-		parts.append(part.strip_edges())
+	var bounds := _declared_ends(hint)
+	var parts := _hint_parts(hint)
+	if parts.has("or_less"):
+		bounds[0] = -INF
+	if parts.has("or_greater"):
+		bounds[1] = INF
+	return bounds
+
+
+static func _declared_ends(hint: String) -> PackedFloat64Array:
+	var parts := _hint_parts(hint)
 	var low := float(parts[0]) if parts.size() > 0 else -INF
 	var high := float(parts[1]) if parts.size() > 1 else INF
-	if parts.has("or_less"):
-		low = -INF
-	if parts.has("or_greater"):
-		high = INF
 	return PackedFloat64Array([low, high])
 
 
-func _enum(field: RLField, hint: String) -> void:
-	var labels := PackedStringArray()
-	var values := PackedInt64Array()
-	for entry in hint.split(",", false):
-		var parts := entry.strip_edges().split(":")
-		labels.append(parts[0].to_snake_case())
-		values.append(int(parts[1]) if parts.size() > 1 else values.size())
-	_discrete(field, &"enum", labels, values)
+static func _hint_parts(hint: String) -> PackedStringArray:
+	var parts := PackedStringArray()
+	for part in hint.split(",", false):
+		parts.append(part.strip_edges())
+	return parts
 
 
-func _discrete(field: RLField, kind_id: StringName, labels: PackedStringArray, values: PackedInt64Array) -> void:
-	field.kind = ValueKinds.find(kind_id)
-	field.space_discrete = true
-	field.choices = labels.size()
-	field.labels = labels
-	field.choice_values = values
-	field.size = 1
-
-
-func _continuous(field: RLField, kind_id: StringName, size_: int, low: float, high: float) -> void:
-	field.kind = ValueKinds.find(kind_id)
-	field.size = size_
-	field.low = low
-	field.high = high
+static func _enum(field: RLField, hint: String) -> void:
+	var members := EnumHint.parse(hint)
+	field.set_discrete(&"enum", members.labels, members.values)
 
 
 func _refuse(code: StringName, path: String, message: String) -> RLField:

@@ -8,6 +8,8 @@ extends FoldableContainer
 
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
+const ConstantTile := preload("res://addons/godot_rl/editor/runs/charts/constant_tile.gd")
 const LayoutCard := preload("res://addons/godot_rl/editor/runs/charts/layout_card.gd")
 
 ## Per metric group, whether the user folded it ("charts/folded/episode").
@@ -15,8 +17,7 @@ static var FOLDED := _folded_keys()
 
 var group: RLMetric.MetricGroup
 var count_label := Label.new()
-## The small charts (ChartCard, each with a metric_name, then LayoutCard) and the constant tiles (ConstantTile, each with
-## a metric_name).
+## The small charts (ChartCard, then LayoutCard) and the constant tiles (ConstantTile).
 var cards := GridContainer.new()
 var tiles := GridContainer.new()
 
@@ -53,8 +54,8 @@ func set_lead(lead: Control) -> void:
 	_body.move_child(lead, 0)
 
 
-func add_card(card: Control) -> void:
-	_add_sorted(cards, card)
+func add_card(card: ChartCard) -> void:
+	_add_sorted(cards, card, card.metric)
 
 
 ## A chart of the project's layout, after every chart there is.
@@ -63,8 +64,8 @@ func add_layout_card(card: LayoutCard) -> void:
 	cards.add_child(card)
 
 
-func add_tile(tile: Control) -> void:
-	_add_sorted(tiles, tile)
+func add_tile(tile: ConstantTile) -> void:
+	_add_sorted(tiles, tile, tile.metric)
 
 
 func set_columns(columns: int) -> void:
@@ -91,14 +92,18 @@ func recount() -> void:
 
 
 ## Puts `control` among the grid's metric charts or tiles by metric name (before the layout's charts).
-static func _add_sorted(grid: GridContainer, control: Control) -> void:
+static func _add_sorted(grid: GridContainer, control: Control, metric: RLMetric) -> void:
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(control)
 	var at := 0
 	for child: Control in grid.get_children():
-		if child != control and not child is LayoutCard and String(child.metric_name) < String(control.metric_name):
+		if child != control and not child is LayoutCard and String(_metric_of(child).name) < String(metric.name):
 			at += 1
 	grid.move_child(control, at)
+
+
+static func _metric_of(child: Control) -> RLMetric:
+	return (child as ChartCard).metric if child is ChartCard else (child as ConstantTile).metric
 
 
 func _notification(what: int) -> void:

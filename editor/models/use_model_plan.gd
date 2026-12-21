@@ -1,5 +1,5 @@
 @tool
-extends RefCounted
+extends RLPlan
 ## What the Use Model dialog does when confirmed, as data: put a model file next to the behavior's models (a copy of a
 ## run's model; none when the model is in the project already), then make the behavior play it in Inference mode, an
 ## undoable edit of the behavior resource that is saved afterwards. perform() returns the problems; none means
@@ -12,13 +12,13 @@ const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 ## Error: The model could not be copied into the project.
 ## Fix: Check that the target folder exists and can be written, then try again.
-const COPY_FAILED := &"export.copy_failed"
+const COPY_FAILED := &"use_model.copy_failed"
 ## Error: The behavior to give the model to cannot be loaded.
 ## Fix: Pick an existing behavior file (.tres) in the Use Model dialog.
-const BEHAVIOR_UNREADABLE := &"export.behavior_unreadable"
+const BEHAVIOR_UNREADABLE := &"use_model.behavior_unreadable"
 ## Error: Use Model set the model on the behavior, but the behavior file could not be saved.
 ## Fix: Check that the behavior file can be written (not read-only), then use the model again.
-const BEHAVIOR_NOT_SAVED := &"export.behavior_not_saved"
+const BEHAVIOR_NOT_SAVED := &"use_model.behavior_not_saved"
 const MODELS_FOLDER := "models"
 const IMPORT_EXTENSION := ".import"
 

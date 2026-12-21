@@ -6,6 +6,8 @@ extends PanelContainer
 
 signal selected_changed(index: int)
 
+const ID_META := &"option_id"
+
 var _row := HBoxContainer.new()
 var _group := ButtonGroup.new()
 
@@ -15,8 +17,8 @@ func _init() -> void:
 	add_child(_row)
 
 
-## Adds an option; returns its index. The first option starts chosen.
-func add_option(text: String, icon: Texture2D = null) -> int:
+## Adds an option with the id `id` (its index when none is given); returns its index. The first option starts chosen.
+func add_option(text: String, icon: Texture2D = null, id := -1) -> int:
 	var button := Button.new()
 	button.text = text
 	button.icon = icon
@@ -25,6 +27,7 @@ func add_option(text: String, icon: Texture2D = null) -> int:
 	button.theme_type_variation = &"FlatButton"
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var index := _row.get_child_count()
+	button.set_meta(ID_META, index if id < 0 else id)
 	button.toggled.connect(func(on: bool) -> void:
 		if on:
 			selected_changed.emit(index))
@@ -56,3 +59,27 @@ func select(index: int) -> void:
 
 func set_option_disabled(index: int, disabled: bool) -> void:
 	(_row.get_child(index) as Button).disabled = disabled
+
+
+## The id of the option at `index`.
+func id_at(index: int) -> int:
+	return _row.get_child(index).get_meta(ID_META)
+
+
+## The chosen option's id; -1 before any was added.
+func selected_id() -> int:
+	var index := selected()
+	return id_at(index) if index >= 0 else -1
+
+
+## Chooses the option with the id `id`.
+func select_id(id: int) -> void:
+	select(index_of_id(id))
+
+
+## The index of the option with the id `id`; -1 when none has it.
+func index_of_id(id: int) -> int:
+	for i in option_count():
+		if id_at(i) == id:
+			return i
+	return -1

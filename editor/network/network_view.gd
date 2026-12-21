@@ -44,7 +44,7 @@ var collapse_button := Button.new()
 var fit_button := Button.new()
 var open_script_button := Button.new()
 var note_label := Label.new()
-var warning_line := WarningLine.new()
+var warning_line := WarningLine.new(false)
 var problem_panel: ProblemPanel
 ## The cards, the note and Open script, scrolling.
 var side_panel := ScrollContainer.new()

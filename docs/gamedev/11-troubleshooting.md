@@ -564,6 +564,7 @@ your game.
 | `observation.out_of_range` | Warning | An observation went outside the range its key declares; the policy sees it clamped to the range. | Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the value into the range before adding it. |
 | `observation.tensor_shape` | Error | A tensor observation key has no dimensions, or a dimension below 1. | Give the tensor key at least one dimension, each at least 1. |
 | `observation.tensor_size` | Error | A tensor observation got a different number of values than its key's shape holds. | Write exactly as many values as the key's dimensions multiply to. |
+| `observation.undeclared` | Error | An agent writes observations that differ from what it declares: a key written but not declared, declared but not written, of another size or shape, or a sensor that declares nothing. | Declare every key the agent writes: a static RLObservationKey var on the agent or on the sensor, or a sensor's _declare() (Declare() in C#) built from its settings. Write every declared key at every decision. |
 | `observation.variable_dims_unsupported` | Error | A tensor observation key has a dimension of variable size, which is not supported yet. | Give every dimension of the tensor key a fixed size. |
 
 ### optim

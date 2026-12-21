@@ -17,6 +17,8 @@ internal interface IAgent
     /// <summary>Null when the agent has no behavior (it plays its heuristic).</summary>
     BehaviorRef? Behavior { get; }
     ObservationSpec Observation { get; }
+    /// <summary>What the agent declares it observes, known without running the game; a session checks it against <see cref="Observation"/>.</summary>
+    DeclaredObservation Declared { get; }
     ActionSpec Actions { get; }
     /// <summary>Physics ticks between two decisions of this agent (its own when it overrides, else its behavior's).</summary>
     int DecisionPeriod { get; }

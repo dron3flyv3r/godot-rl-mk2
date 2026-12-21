@@ -24,6 +24,20 @@ static func angle_of(index: int, count: int, spread_degrees: float) -> float:
 	return -spread / 2.0 + spread * share
 
 
+## The keys a fan of `count` rays and `groups` writes: `distance`, then `hit_class` when there are groups.
+static func keys_for(count: int, groups: Array[StringName]) -> Array[RLObservationKey]:
+	var keys: Array[RLObservationKey] = [RLObservationKey.values(&"distance", count, 0.0, 1.0)]
+	if not groups.is_empty():
+		keys.append(RLObservationKey.values(&"hit_class", count * groups.size(), 0.0, 1.0))
+	return keys
+
+
+## Declares what a fan of `count` rays and `groups` writes, without running the game.
+static func declare(declaration: RLObservationDeclaration, count: int, groups: Array[StringName]) -> void:
+	for key in keys_for(count, groups):
+		declaration.add(key)
+
+
 ## True when the fan already has this many rays and these groups.
 func matches(count: int, groups: Array[StringName]) -> bool:
 	if count != _count or groups.size() != _groups.size():
@@ -38,8 +52,9 @@ func matches(count: int, groups: Array[StringName]) -> bool:
 func configure(count: int, groups: Array[StringName]) -> void:
 	_count = count
 	_groups = groups.duplicate()
-	_distance_key = RLObservationKey.values(&"distance", count, 0.0, 1.0)
-	_class_key = RLObservationKey.values(&"hit_class", count * groups.size(), 0.0, 1.0) if not groups.is_empty() else null
+	var keys := keys_for(count, groups)
+	_distance_key = keys[0]
+	_class_key = keys[1] if keys.size() > 1 else null
 	_distances.resize(count)
 	_classes.resize(count * groups.size())
 	begin()

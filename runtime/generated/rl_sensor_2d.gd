@@ -9,7 +9,8 @@ extends Node2D
 ##
 ## Override _write(). An agent finds every sensor below it by this protocol and writes it before its own
 ## _collect_observations(); the keys' names get the sensor's node name in front as a key segment ("coin_sensor/distance"). Every
-## decision must write the same number of values.
+## decision must write the same number of values. The sensor declares them up front: by default its static
+## RLObservationKey variables; override _declare() when they follow its settings (a ray count).
 ## [codeblock]
 ## extends RLSensor3D
 ## static var DISTANCE := RLObservationKey.scalar(&"distance", 0.0, 20.0)
@@ -32,6 +33,13 @@ func _write(_obs: RLObservationWriter) -> void:
 	pass
 
 
+## Declares the keys _write() writes, without running the game: the editor shows the network from them, and a session
+## checks them against what is written (observation.undeclared). By default the sensor's static RLObservationKey
+## variables; override it when the keys follow the sensor's settings.
+func _declare(declaration: RLObservationDeclaration) -> void:
+	declaration.add_static_keys(get_script())
+
+
 ## The sensor protocol (SensorContract.WRITE): called by RLObservationWriter.add_sensor().
 func _rl_sensor_write(writer: RLObservationWriter, for_agent: Node) -> void:
 	agent = for_agent
@@ -41,3 +49,8 @@ func _rl_sensor_write(writer: RLObservationWriter, for_agent: Node) -> void:
 ## The sensor protocol (SensorContract.AUTO_COLLECT).
 func _rl_sensor_auto_collect() -> bool:
 	return auto_collect
+
+
+## The sensor protocol (SensorContract.DECLARE): called by RLObservationDeclaration.add_sensor().
+func _rl_sensor_declare(declaration: RLObservationDeclaration) -> void:
+	_declare(declaration)

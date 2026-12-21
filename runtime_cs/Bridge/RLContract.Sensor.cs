@@ -30,5 +30,19 @@ internal static partial class RLContract
             public static readonly StringName AddScaled = "add_scaled", AddScaledTensor = "add_scaled_tensor", RecordNames = "record_names",
                 Inspect = "inspect";
         }
+
+        /// <summary>
+        /// Members of the GDScript <c>RLObservationDeclaration</c>: what a C# sensor declares through (value names, one per
+        /// value, and tensors with their shapes), the script C# reads an agent's declaration through, the agent property naming its behavior, and the keys its
+        /// <see cref="ToSpec"/> adds to the <see cref="ObservationSpecKeys"/> form.
+        /// </summary>
+        public static class Declaration
+        {
+            public const string Script = "res://addons/godot_rl/runtime/io/rl_observation_declaration.gd";
+            public static readonly StringName OfAgent = "of_agent", ToSpec = "to_spec", AddValues = "add_declared", AddTensor = "add_declared_tensor";
+            public const string UndeclaredSensors = "undeclared_sensors", UnreadScripts = "unread_scripts";
+            /// <summary>The behavior property every agent leaf exports, read from a scene's agents (placeholders in the editor).</summary>
+            public static readonly StringName AgentBehavior = "behavior";
+        }
     }
 }

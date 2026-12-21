@@ -233,7 +233,7 @@ internal sealed class SessionSet : IDisposable
         var factory = algorithm.ToCore(problems);
         var components = ComponentsFor(plan.Name, _modules, problems);
         scoped.AddRange(problems);
-        if (problems.HasErrors) return null;
+        if (problems.HasErrors || !Observations.ObservationCheck.Passes(plan.Agents, scoped)) return null;
 
         var first = plan.Agents[0];
         var context = new TrainerContext(first.Observation, first.Actions, _settings.Seeds.Spawn($"behavior/{plan.Name}"))

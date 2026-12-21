@@ -30,9 +30,8 @@ class GraphKeys:
 	const WEIGHTS := "weights"
 	const COUNT := "count"
 	const INFO := "info"
-	const TAG := "tag"
 	## Fields of a node that are not its settings.
-	const STRUCTURE: Array[String] = ["id", "op", "inputs", "weights", "info", "tag"]
+	const STRUCTURE: Array[String] = ["id", "op", "inputs", "weights", "info"]
 
 
 ## A node's "info" (NodeInfo): where it sits in the network script.
@@ -43,15 +42,7 @@ class InfoKeys:
 	const FILE := "file"
 	const LINE := "line"
 	const HEAD_PART := "head"
-
-
-## A node's "tag", written by the template compiler before networks were traced (models saved before then).
-class TagKeys:
-	const ROLE := "role"
-	const STREAM := "stream"
-	const HEAD_ROLE := "head"
-	const MEMORY_ROLE := "memory"
-	const JOIN_ROLE := "join"
+	const PREPROCESSING_PART := "preprocessing"
 
 
 ## A trace of the edited behavior's network, as the editor's preview source answers it. An error follows the network
@@ -177,36 +168,25 @@ static func _node(entry: Dictionary) -> NetworkNode:
 		node.weights[parameter] = int(weights[parameter].get(GraphKeys.COUNT, 0))
 	if entry.has(GraphKeys.INFO):
 		_place_by_info(node, entry[GraphKeys.INFO])
-	elif entry.has(GraphKeys.TAG):
-		_place_by_tag(node, entry[GraphKeys.TAG])
 	else:
-		node.part = NetworkNode.Part.PREPROCESSING
-		node.path = PREPROCESSING + NetworkNode.PATH_SEPARATOR + node.id
+		node.part = NetworkNode.Part.BODY
+		node.path = node.id
 	return node
 
 
 static func _place_by_info(node: NetworkNode, info: Dictionary) -> void:
 	node.path = String(info.get(InfoKeys.PATH, node.id))
 	node.stream = String(info.get(InfoKeys.STREAM, ""))
-	node.part = NetworkNode.Part.HEAD if info.get(InfoKeys.PART, "") == InfoKeys.HEAD_PART else NetworkNode.Part.BODY
 	node.source_file = String(info.get(InfoKeys.FILE, ""))
 	node.source_line = int(info.get(InfoKeys.LINE, 0))
-
-
-## A model saved before networks were traced: the template compiler's role names the module, the stream prefix of the
-## id is dropped ("actor_0" in the torso is "torso.0").
-static func _place_by_tag(node: NetworkNode, tag: Dictionary) -> void:
-	var role := String(tag.get(TagKeys.ROLE, ""))
-	node.stream = String(tag.get(TagKeys.STREAM, ""))
-	node.part = NetworkNode.Part.HEAD if role == TagKeys.HEAD_ROLE else NetworkNode.Part.BODY
-	var own := node.id.trim_prefix(node.stream + "_") if not node.stream.is_empty() else node.id
-	match role:
-		TagKeys.HEAD_ROLE:
-			node.path = node.id
-		TagKeys.MEMORY_ROLE, TagKeys.JOIN_ROLE:
-			node.path = role
+	match String(info.get(InfoKeys.PART, "")):
+		InfoKeys.HEAD_PART:
+			node.part = NetworkNode.Part.HEAD
+		InfoKeys.PREPROCESSING_PART:
+			node.part = NetworkNode.Part.PREPROCESSING
+			node.path = PREPROCESSING + NetworkNode.PATH_SEPARATOR + node.id
 		_:
-			node.path = role + NetworkNode.PATH_SEPARATOR + own
+			node.part = NetworkNode.Part.BODY
 
 
 ## Every head node goes under the head it gives: "policy.policy_move" for a policy of several nodes, "value" for a head

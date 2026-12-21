@@ -110,6 +110,9 @@ func _read_settings(list: Array, reader: JsonReader) -> void:
 
 func _read_graph(data: Dictionary, reader: JsonReader) -> void:
 	graph = data
+	var version := reader.whole(data, "graph_version", "graph.graph_version")
+	if version != RLCatalog.GRAPH_VERSION and not reader.failed:
+		reader.fail("graph.graph_version", "Graph version %d; this build reads %d." % [version, RLCatalog.GRAPH_VERSION])
 	reader.list(data, "inputs", "graph.inputs")
 	reader.list(data, "outputs", "graph.outputs")
 	var blocks: Array[Vector2i] = []

@@ -7,7 +7,7 @@ namespace GodotRL.Models.Renaming;
 
 /// <summary>
 /// A model's graph as its policy had it before export put the observation fragments (a normalizer) in front: the
-/// fragment nodes (the ones with neither info nor tag: their constants too) left out, and each read of a fragment pointed
+/// fragment nodes (<see cref="GraphPart.Preprocessing"/>) left out, and each read of a fragment pointed
 /// back at the graph input it transforms. Its hash is the network hash in the model's signature.
 /// </summary>
 internal static class ObservationFragments
@@ -19,7 +19,7 @@ internal static class ObservationFragments
         var network = new List<GraphNode>();
         foreach (var node in model.Nodes)
         {
-            if (node.Info is not null || node.Tag is not null) network.Add(node);
+            if (node.Info is not { Part: GraphPart.Preprocessing }) network.Add(node);
             else if (node.Inputs.FirstOrDefault(inputOf.ContainsKey) is { } read) inputOf[node.Id] = inputOf[read];
         }
         if (network.Count == model.Nodes.Count) return model;

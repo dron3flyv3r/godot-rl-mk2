@@ -363,7 +363,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `LessonGoal` | `GodotRL.Curriculum` |
 | `LessonPlan` | `GodotRL.Curriculum` |
 | `LessonSource` | `GodotRL.Curriculum` |
-| `LinearSettings` | `GodotRL.NN.Layers` |
+| `Linear` | `GodotRL.NN.Layers`, `GodotRL.NN.Networks` |
 | `LocalWorkerProcess` | `GodotRL.MultiProcess.Launcher` |
 | `LoopbackLink` | `GodotRL.Distributed.Transports` |
 | `LossBatch` | `GodotRL.Algorithms` |
@@ -375,13 +375,16 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `MetricFormat` | `GodotRL.Keys` |
 | `MetricFrame` | `GodotRL.Training` |
 | `MetricGroup` | `GodotRL.Keys` |
+| `MlpNetwork` | `GodotRL.NN.Networks` |
 | `ModelExport` | `GodotRL.Models` |
 | `ModelFile` | `GodotRL.Models` |
 | `ModuleChannel` | `GodotRL.Distributed` |
 | `ModuleMessage` | `GodotRL.Distributed` |
 | `ModulePlacement` | `GodotRL.Distributed` |
 | `ModuleRouter` | `GodotRL.Distributed` |
-| `NetworkTemplate` | `GodotRL.NN.Graphs` |
+| `Network` | `GodotRL.NN.Networks` |
+| `NetworkInputs` | `GodotRL.NN.Networks` |
+| `NetworkTracer` | `GodotRL.NN.Networks` |
 | `ObservationKey` | `GodotRL.Observations` |
 | `ObservationSpec` | `GodotRL.Observations` |
 | `OpArgs` | `GodotRL.Tensors` |
@@ -389,6 +392,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `OpConformance` | `GodotRL.Testing` |
 | `OpKind` | `GodotRL.Tensors` |
 | `OpTraits` | `GodotRL.Tensors` |
+| `Ops` | `GodotRL.Tensors` |
 | `Optimizer` | `GodotRL.Optim` |
 | `OptimizerConfig` | `GodotRL.Optim` |
 | `OptimizerSlot` | `GodotRL.Optim` |
@@ -398,6 +402,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `ParamSpec` | `GodotRL.NN` |
 | `Policy` | `GodotRL.Inference` |
 | `PolicyAgent` | `GodotRL.Inference` |
+| `PolicyContext` | `GodotRL.Policies` |
 | `PolicyDecider` | `GodotRL.Training` |
 | `PpoConfig` | `GodotRL.Algorithms.Ppo` |
 | `ProcessRole` | `GodotRL.Distributed` |
@@ -421,7 +426,6 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `SessionOptions` | `GodotRL.Training` |
 | `Shape` | `GodotRL.Tensors` |
 | `ShapeList` | `GodotRL.Tensors` |
-| `Sharing` | `GodotRL.NN.Graphs` |
 | `Space` | `GodotRL.Fields` |
 | `StageRef` | `GodotRL.Curriculum` |
 | `StateReader` | `GodotRL.State` |
@@ -433,6 +437,7 @@ GodotRL type it names. This table lists every GodotRL type the guide's C# snippe
 | `StopCondition` | `GodotRL.Training.Stopping` |
 | `StopWhen` | `GodotRL.Training.Stopping` |
 | `StoreSpec` | `GodotRL.Data` |
+| `Symbol` | `GodotRL.NN.Tracing` |
 | `SyncCodecs` | `GodotRL.Distributed.Sync` |
 | `SyncKind` | `GodotRL.Distributed.Sync` |
 | `SyncRound` | `GodotRL.Distributed.Sync` |

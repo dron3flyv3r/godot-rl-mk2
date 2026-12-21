@@ -2,8 +2,11 @@ using GodotRL.Keys;
 
 namespace GodotRL.NN.Graphs;
 
-/// <summary>Whether a node is part of the body a network script wrote, or a head the plugin added for the algorithm.</summary>
-public enum GraphPart : byte { Body = 0, Head = 1 }
+/// <summary>
+/// Whether a node is part of the body a network script wrote, a head the plugin added for the algorithm, or input
+/// preprocessing export put in front of the network (a normalizer; in model files only, every stream reads it).
+/// </summary>
+public enum GraphPart : byte { Body = 0, Head = 1, Preprocessing = 2 }
 
 /// <summary>Where a traced node was called in the network's script: its file (a <c>res://</c> path or a C# file) and line.</summary>
 public sealed record SourceLocation(string File, int Line)

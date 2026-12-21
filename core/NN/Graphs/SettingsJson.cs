@@ -22,7 +22,7 @@ internal sealed class SettingsJson
     static readonly ConcurrentDictionary<Type, SettingsJson> Cache = new();
 
     /// <summary>Node keys a setting field may not use.</summary>
-    public static readonly string[] NodeKeys = ["id", "op", "inputs", "weights", "tag"];
+    public static readonly string[] NodeKeys = ["id", "op", "inputs", "weights", "info"];
 
     sealed record Field(string Key, PropertyInfo Property, ParameterInfo? Parameter)
     {

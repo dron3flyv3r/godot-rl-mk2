@@ -46,18 +46,18 @@ var ids = Catalog<LayerType>.All.Where(layer => layer.IsBuiltin).Select(layer =>
 ```
 <!-- /snippet -->
 
-A `NetworkTemplate` is the simple form of a network: encoders for the observation inputs, a torso, optional memory and a
-sharing rule. `Compile` turns it into a `NetworkGraph`, a list of nodes in order, each tagged with its role:
+A network is code: a `Network` makes its layers in `Build()` and wires them in `Forward()`. `NetworkTracer.Trace` runs
+`Forward()` once on symbols and records a `NetworkGraph`, a list of nodes in order, each named by its module path:
 
 <!-- snippet: research_layers.compile -->
 ```csharp
-var diagnostics = new DiagnosticList();
-var graph = NetworkTemplate.Mlp(32, 32).Compile(observation, [Std.Heads.Policy, Std.Heads.Value], actions.Layout, diagnostics);
+var context = new PolicyContext(observation, actions.Layout, [Std.Heads.Policy, Std.Heads.Value], [], new DiagnosticList());
+var graph = NetworkTracer.Trace(new MlpNetwork([32, 32], Ops.Tanh), context).Graph;
 ```
 <!-- /snippet -->
 
-The nodes for an MLP of 32 and 32 with a policy and a value head are `actor_0`, `actor_1`, `policy_move`, `policy`,
-`critic_0`, `critic_1` and `value`. A node is a layer type plus its settings. To find the layer type of some settings, ask
+The nodes for an MLP of 32 and 32 with a policy and a value head are `actor_torso_layers_0`, `actor_torso_layers_1`,
+`policy_move`, `policy`, `critic_torso_layers_0`, `critic_torso_layers_1` and `value`. A node is a layer type plus its settings. To find the layer type of some settings, ask
 the catalog:
 
 <!-- snippet: research_layers.layer_of -->
@@ -68,10 +68,10 @@ var report = layer.Analyze(new LayerNormSettings(), ShapeList.Of(16));
 <!-- /snippet -->
 
 `Analyze` finds the output shape and the number of parameters from the shapes alone, without building anything. The
-compiler uses it to check a network before it builds the weights.
+tracer uses it to check a network before it builds the weights.
 
 A game gives its network to an algorithm through the config's `Policy` property, in code (chapter 2, step 7). Without
-one the algorithm builds `NetworkTemplate.Mlp(64, 64)`. A visual network builder is planned.
+one the algorithm builds its default network, `new MlpNetwork([64, 64], Ops.Tanh)`.
 
 ### 2. Write the settings
 
@@ -243,7 +243,29 @@ lists every kit and its tolerances.
 
 ### 7. Train with it and export the model
 
-Put the layer in a template and give the template to a config:
+Every layer gets a network class generated from its settings record (`Prelu` from `PreluSettings`, by **Generate
+code**). Use it in a network:
+
+<!-- snippet: research_layers.network -->
+```csharp
+/// <summary>A linear layer, then the outside PReLU layer through its generated network class.</summary>
+public sealed class PreluNetwork : Network
+{
+    Linear _hidden = null!;
+    Prelu _prelu = null!;
+
+    protected override void Build()
+    {
+        _hidden = new(16);
+        _prelu = new(gain: 1.5f);
+    }
+
+    public override Symbol Forward(NetworkInputs inputs) => _prelu.Forward(_hidden.Forward(inputs.Vector));
+}
+```
+<!-- /snippet -->
+
+and give the network to a config:
 
 <!-- snippet: research_layers.template -->
 ```csharp
@@ -252,7 +274,7 @@ var config = new PpoConfig
     StepsPerUpdate = 256,
     BatchSize = 64,
     Epochs = 4,
-    Policy = new NetworkTemplate([], [new LinearSettings(16), new PreluSettings(Gain: 1.5f)], null, Sharing.Separate),
+    Policy = new PreluNetwork(),
 };
 ```
 <!-- /snippet -->

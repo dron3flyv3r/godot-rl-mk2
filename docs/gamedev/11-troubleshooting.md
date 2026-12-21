@@ -493,6 +493,7 @@ your game.
 |---|---|---|---|
 | `layer.bad_input` | Error | A network layer got inputs of a shape it does not take. | Check the network: the layer's input must have the shape it expects (the message says which). |
 | `layer.failed` | Error | A network layer could not be built; the message holds the error. | Fix the layer's settings the message names. |
+| `layer.unknown_settings` | Error | A network uses layer settings that no installed layer type takes. | Use settings of an installed layer type (a [Layer] class with that settings record). |
 
 ### metrics
 
@@ -539,7 +540,6 @@ your game.
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `network.bad_node` | Error | A network graph names an input or node twice, or reads an observation that does not exist. | Give every node and input its own name, and read only observations the agent writes. |
-| `network.bad_template` | Error | A network template names layer settings no layer type takes. | Use settings of an installed layer type. |
 | `network.data_branch` | Error | A network script used a traced value as a number or a condition. A network is traced once, before training, so there are no values yet. | Branch on the network's settings (its exported fields) only, never on what a layer computes. |
 | `network.layer_called_twice` | Error | A network script called one layer twice in one forward(). Each call of a layer is one node with its own weights, so a layer is called once. | Make a second layer for the second call (weight sharing is not supported). |
 | `network.missing_head` | Error | The network has no node for a head the algorithm needs (such as the policy or value). | Add an output for that head to the network graph. |

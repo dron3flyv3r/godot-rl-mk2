@@ -96,13 +96,9 @@ public sealed class AlgorithmTrainer : ITrainer
         var traits = kind.Traits;
         config.Check(_diagnostics);
         CheckLossTermGroups(config, traits, _diagnostics);
-        traits.CheckActions(context.Actions, _diagnostics);
+        var plan = PolicyPlan.For(config, traits, context.Observation, context.Actions, context.Network, _diagnostics);
         _diagnostics.ThrowIfErrors();
-
-        var actions = context.Actions.ResolveHeads(traits.RequiredCaps, _diagnostics);
-        _diagnostics.ThrowIfErrors();
-        var policyContext = new PolicyContext(context.Observation, actions.Layout, traits.Heads, PolicySettings, _diagnostics);
-        var source = config.Policy ?? context.Network ?? config.DefaultNetwork;
+        var (policyContext, source) = plan!;
         var policy = source.Build(policyContext);
         _diagnostics.ThrowIfErrors();
         traits.CheckMemory(policy.State.Size, _diagnostics);

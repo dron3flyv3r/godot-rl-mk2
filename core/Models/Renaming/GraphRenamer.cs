@@ -38,9 +38,9 @@ internal static class GraphRenamer
         return new RenamedGraph(new NetworkGraph(saved.Inputs, nodes, outputs), ids, renames.Where(r => !used.Contains(r)).ToArray());
     }
 
-    /// <summary>Every stream a graph's nodes name (their info's, else their tag's).</summary>
+    /// <summary>Every stream a graph's nodes name.</summary>
     public static IEnumerable<string> StreamsOf(NetworkGraph graph) =>
-        graph.Nodes.Select(n => n.Info?.Stream ?? n.Tag?.Stream).OfType<string>();
+        graph.Nodes.Select(n => n.Info?.Stream).OfType<string>();
 
     static (PathRename Rename, string Id, NodeInfo? Info)? Move(GraphNode node, IReadOnlyList<PathRename> renames, IReadOnlyCollection<string> streams)
     {
@@ -55,8 +55,7 @@ internal static class GraphRenamer
             return (best, NetworkGraph.IdFor(info.Stream + "." + path), info with { Path = path });
         }
         (PathRename Rename, string Stream, string Prefix)? found = null;
-        IEnumerable<string> candidates = node.Tag?.Stream is { } tagged ? [tagged] : streams;
-        foreach (string stream in candidates)
+        foreach (string stream in streams)
             foreach (var rename in renames)
             {
                 string prefix = NetworkGraph.IdFor(stream + "." + rename.From);

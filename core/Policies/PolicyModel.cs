@@ -100,29 +100,23 @@ public abstract class PolicyModel : Module<PolicyInput, PolicyOutput>
     public virtual IReadOnlyList<Tensor> ParametersOf(BranchGroup group) => Parameters();
 }
 
-/// <summary>Where a policy comes from: a network script, a network template, a graph, or custom code.</summary>
+/// <summary>Where a policy comes from: a network script, a graph, or custom code.</summary>
 public abstract class PolicySource
 {
     public abstract PolicyModel Build(PolicyContext context);
 
-    public static implicit operator PolicySource(NetworkTemplate template) => new GraphPolicySource(template);
     public static implicit operator PolicySource(NN.Networks.Network network) => new NetworkPolicySource(network);
 }
 
-/// <summary>Compiles a template (or takes a graph) and builds a <see cref="GraphPolicy"/>.</summary>
-public sealed class GraphPolicySource : PolicySource
+/// <summary>Builds a <see cref="GraphPolicy"/> from a graph made by hand (a test, a tool); a network script is traced instead.</summary>
+public sealed class GraphPolicySource(NetworkGraph graph) : PolicySource
 {
-    public GraphPolicySource(NetworkTemplate template) => Template = template;
-    public GraphPolicySource(NetworkGraph graph) => Graph = graph;
-
-    public NetworkTemplate? Template { get; }
-    public NetworkGraph? Graph { get; }
+    public NetworkGraph Graph { get; } = graph ?? throw new ArgumentNullException(nameof(graph));
 
     public override PolicyModel Build(PolicyContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var graph = Graph ?? Template!.Compile(context.Observations, context.Heads, context.Actions, context.Diagnostics);
-        return new GraphPolicy(graph, context);
+        return new GraphPolicy(Graph, context);
     }
 }
 
@@ -172,7 +166,7 @@ public sealed class GraphPolicy : PolicyModel
         foreach (var (id, module) in _network.NamedChildren())
         {
             var node = _network.Graph.FindNode(id);
-            var branch = node?.Info?.Branch ?? node?.Tag?.Branch ?? BranchGroup.Shared;
+            var branch = node?.Info?.Branch ?? BranchGroup.Shared;
             if (branch == group) parameters.AddRange(module.Parameters());
         }
         return parameters;

@@ -53,7 +53,7 @@ internal sealed class StreamAssembly
                 trace = _body.TraceStream(request);
                 if (trace.Heads is not null) return OwnHeads(request, trace);
                 _streams.Add(stream, trace);
-                AddBody(trace, stream, _ => Streams.BranchOf(stream, head));
+                AddBody(trace, [trace.Features ?? ""], stream, _ => Streams.BranchOf(stream, head));
             }
             AddHead(head, stream, trace);
         }
@@ -71,7 +71,8 @@ internal sealed class StreamAssembly
         if (trace.Heads is null)
             throw DiagnosticException.Of(NetworkGraph.MissingHead, "heads", "heads() returned heads in one stream and nothing in another.");
         var branches = BranchesByReach(trace);
-        AddBody(trace, request.Stream, id => branches.GetValueOrDefault(id, BranchGroup.Shared));
+        var outputs = _context.Heads.Select(h => trace.Heads.GetValueOrDefault(h)).OfType<string>();
+        AddBody(trace, outputs, request.Stream, id => branches.GetValueOrDefault(id, BranchGroup.Shared));
         foreach (var head in _context.Heads)
             if (trace.Heads.TryGetValue(head, out var node)) _outputs.Add(new GraphOutput(head, node));
         return Finish();
@@ -123,9 +124,10 @@ internal sealed class StreamAssembly
         return input;
     }
 
-    void AddBody(StreamTrace trace, string stream, Func<string, BranchGroup> branchOf)
+    /// <summary>The stream's nodes in <see cref="CanonicalOrder"/> from <paramref name="outputs"/>, so the hash is the same in every language.</summary>
+    void AddBody(StreamTrace trace, IEnumerable<string> outputs, string stream, Func<string, BranchGroup> branchOf)
     {
-        foreach (var node in trace.Nodes)
+        foreach (var node in CanonicalOrder.Of(trace.Nodes, outputs))
         {
             var branch = branchOf(node.Id);
             var info = node.Info is { } traced

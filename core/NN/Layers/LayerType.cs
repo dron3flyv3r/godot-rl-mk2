@@ -32,13 +32,13 @@ public abstract class LayerType : Descriptor
     public abstract Module Build(LayerSettings settings, ShapeList inputs);
     public abstract string Summary(LayerSettings settings);
 
-    /// <summary>The layer type that takes <paramref name="settings"/>' type; a miss is <c>network.bad_template</c>.</summary>
+    /// <summary>The layer type that takes <paramref name="settings"/>' type; a miss is <c>layer.unknown_settings</c>.</summary>
     public static LayerType Of(LayerSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         foreach (var layer in Catalog<LayerType>.All)
             if (layer.SettingsType == settings.GetType()) return layer;
-        throw DiagnosticException.Of(NN.Graphs.NetworkTemplate.BadTemplate, settings.GetType().Name, $"No layer type takes {settings.GetType().Name}.");
+        throw DiagnosticException.Of(LayerCodes.UnknownSettings, settings.GetType().Name, $"No layer type takes {settings.GetType().Name}.");
     }
 }
 

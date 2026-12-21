@@ -22,11 +22,8 @@ internal static class PolicyInit
             module.Initialize(InitScheme.Orthogonal(GainOf(graph.Network.Graph.FindNode(id))), rng);
     }
 
-    /// <summary>From the node's <see cref="NodeInfo"/> (a traced network), else its template tag.</summary>
-    static float GainOf(GraphNode? node)
-    {
-        bool isHead = node?.Info is { } info ? info.Part == GraphPart.Head : node?.Tag is { Role: NodeRole.Head };
-        var branch = node?.Info?.Branch ?? node?.Tag?.Branch;
-        return !isHead ? BodyGain : branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain;
-    }
+    /// <summary>From the node's <see cref="NodeInfo"/>; a node without one (a graph written by hand) is body.</summary>
+    static float GainOf(GraphNode? node) =>
+        node?.Info is not { Part: GraphPart.Head } info ? BodyGain
+        : info.Branch == BranchGroup.Critic ? CriticHeadGain : ActorHeadGain;
 }

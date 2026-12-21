@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Config;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
@@ -82,7 +83,7 @@ public sealed class TrainingSession : IDisposable
         Ranking = options.Ranking ?? callbacks.First<IProgressRanking>() ?? new DefaultRanking(byStage: options.Curriculum?.StageCount > 0);
         if (problems.HasErrors)
         {
-            FailAtStart(new FinishReason(FinishKind.Failed, problems.ToString()));
+            FailAtStart(new FinishReason(FinishKind.Failed, problems.ToString()) { Problems = problems.All.ToArray() });
             return;
         }
         _run = TryBuildRun(context.Seeds, preflight: false);
@@ -445,7 +446,11 @@ public sealed class TrainingSession : IDisposable
         }
         catch (Exception e)
         {
-            FailAtStart(new FinishReason(FinishKind.Failed, $"the trainer could not be built: {e.Message}", ByType: _factory.GetType().Name));
+            var problems = e is DiagnosticException known ? known.Diagnostics.All.ToArray() : [];
+            FailAtStart(new FinishReason(FinishKind.Failed, $"the trainer could not be built: {e.Message}", ByType: _factory.GetType().Name)
+            {
+                Problems = problems,
+            });
             return null;
         }
     }

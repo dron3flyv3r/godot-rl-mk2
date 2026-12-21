@@ -14,21 +14,14 @@ using GodotRL.Tensors;
 
 namespace GodotRL.NN.Graphs;
 
-/// <summary>Role of an emitted node; the editor's simple view is a projection by tags.</summary>
-public enum NodeRole : byte { Encoder, Torso, Memory, Head, Join }
-
-/// <summary>Role, branch and stream of a node the template compiler emitted. Not part of the network hash.</summary>
-public readonly record struct NodeTag(NodeRole Role, BranchGroup Branch, string? Stream);
-
 /// <summary>One input of a graph: what it reads and its per-sample shape. An observation input's id is its key's name.</summary>
 public sealed record GraphInput(string Id, InputSource Source, string Name, Shape Shape);
 
 /// <summary>
-/// One layer node: id (the weight path prefix), layer type, settings and input node ids. <see cref="Tag"/> is the
-/// template compiler's (removed with <see cref="NetworkTemplate"/>); <see cref="Info"/> is the tracer's.
+/// One layer node: id (the weight path prefix), layer type, settings and input node ids. <see cref="Info"/> (module path,
+/// stream, part, branch, source) comes from the tracer and is not part of the network hash.
 /// </summary>
-public sealed record GraphNode(string Id, LayerType Layer, LayerSettings Settings, IReadOnlyList<string> Inputs, NodeTag? Tag = null,
-                               NodeInfo? Info = null);
+public sealed record GraphNode(string Id, LayerType Layer, LayerSettings Settings, IReadOnlyList<string> Inputs, NodeInfo? Info = null);
 
 /// <summary>Which node provides a head.</summary>
 public sealed record GraphOutput(Head Head, string Node);
@@ -45,7 +38,8 @@ public sealed class NetworkGraph
     public static readonly DiagnosticCode BadNode = new("network.bad_node", Severity.Error,
         "A network graph names an input or node twice, or reads an observation that does not exist.",
         "Give every node and input its own name, and read only observations the agent writes.");
-    public const int GraphVersion = 1;
+    [GdCatalogConstant("GRAPH_VERSION")]
+    public const int GraphVersion = 2;
 
     /// <summary>
     /// A node id built from any name, a path key's for one (<c>eyes/patch</c> → <c>eyes_patch</c>): a node id is a part
@@ -140,10 +134,10 @@ public sealed class NetworkGraph
         return (shapes, reports);
     }
 
-    /// <summary>Hash of the canonical JSON without tags: the network part of a policy signature.</summary>
+    /// <summary>Hash of the canonical JSON without node info: the network part of a policy signature.</summary>
     public string Hash()
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(withTags: false)));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(withInfo: false)));
         return Convert.ToHexStringLower(hash.AsSpan(0, 16));
     }
 
@@ -158,18 +152,18 @@ public sealed class NetworkGraph
         return sb.ToString();
     }
 
-    string Canonical(bool withTags)
+    string Canonical(bool withInfo)
     {
         using var stream = new MemoryStream();
-        using (var w = new Utf8JsonWriter(stream)) Write(w, null, withTags);
+        using (var w = new Utf8JsonWriter(stream)) Write(w, null, withInfo);
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>Canonical JSON. <paramref name="weights"/>, when given, writes each parameter's block reference.</summary>
     public void WriteJson(Utf8JsonWriter w, IReadOnlyDictionary<string, (int Offset, int Count)>? weights = null) =>
-        Write(w, weights, withTags: true);
+        Write(w, weights, withInfo: true);
 
-    void Write(Utf8JsonWriter w, IReadOnlyDictionary<string, (int Offset, int Count)>? weights, bool withTags)
+    void Write(Utf8JsonWriter w, IReadOnlyDictionary<string, (int Offset, int Count)>? weights, bool withInfo)
     {
         ArgumentNullException.ThrowIfNull(w);
         w.WriteStartObject();
@@ -188,7 +182,7 @@ public sealed class NetworkGraph
         }
         w.WriteEndArray();
         w.WriteStartArray("nodes");
-        foreach (var node in Nodes) WriteNode(w, node, weights, withTags);
+        foreach (var node in Nodes) WriteNode(w, node, weights, withInfo);
         w.WriteEndArray();
         w.WriteStartArray("outputs");
         foreach (var output in Outputs)
@@ -202,7 +196,7 @@ public sealed class NetworkGraph
         w.WriteEndObject();
     }
 
-    static void WriteNode(Utf8JsonWriter w, GraphNode node, IReadOnlyDictionary<string, (int Offset, int Count)>? weights, bool withTags)
+    static void WriteNode(Utf8JsonWriter w, GraphNode node, IReadOnlyDictionary<string, (int Offset, int Count)>? weights, bool withInfo)
     {
         w.WriteStartObject();
         w.WriteString("id", node.Id);
@@ -214,15 +208,7 @@ public sealed class NetworkGraph
             foreach (var input in node.Inputs) w.WriteStringValue(input);
             w.WriteEndArray();
         }
-        if (withTags && node.Tag is { } tag)
-        {
-            w.WriteStartObject("tag");
-            w.WriteString("role", Module.SnakeCase(tag.Role.ToString()));
-            w.WriteString("branch", Module.SnakeCase(tag.Branch.ToString()));
-            if (tag.Stream is { } stream) w.WriteString("stream", stream);
-            w.WriteEndObject();
-        }
-        if (withTags && node.Info is { } info) WriteInfo(w, info);
+        if (withInfo && node.Info is { } info) WriteInfo(w, info);
         if (weights is not null)
         {
             string prefix = node.Id + ".";
@@ -311,12 +297,6 @@ public sealed class NetworkGraph
         if (!Catalog<LayerType>.TryGet(op, out var layer)) throw DiagnosticException.Of(BadNode, path, $"No layer type is named '{op}'.");
         var settings = (LayerSettings)SettingsJson.Of(layer.SettingsType).Read(node.Element, path);
         var inputs = node.Strings("inputs", required: false);
-        NodeTag? tag = null;
-        if (node.Has("tag"))
-        {
-            var t = node.Child("tag");
-            tag = new NodeTag(EnumNamed<NodeRole>(t.Text("role"), t.Path), EnumNamed<BranchGroup>(t.Text("branch"), t.Path), t.Text("stream", null));
-        }
         var info = node.Has("info") ? ReadInfo(node.Child("info")) : null;
         if (blocks is not null && node.Has("weights"))
             foreach (var (parameter, block) in node.Child("weights").Properties())
@@ -324,7 +304,7 @@ public sealed class NetworkGraph
                 var b = HeaderJson.Object(block, path + ".weights." + parameter);
                 blocks[id + "." + parameter] = (b.Whole("offset"), b.Whole("count"));
             }
-        return new GraphNode(id, layer, settings, inputs, tag, info);
+        return new GraphNode(id, layer, settings, inputs, info);
     }
 
     static T EnumNamed<T>(string text, string path) where T : struct, Enum

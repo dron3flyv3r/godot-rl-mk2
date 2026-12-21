@@ -186,7 +186,11 @@ public static class ModelExport
             foreach (var node in fragment.Nodes)
             {
                 if (!ids.Add(node.Id)) diagnostics.Error(NetworkGraph.BadNode, "fragments." + node.Id, $"Two nodes are named '{node.Id}'.");
-                front.Add(node with { Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray() });
+                front.Add(node with
+                {
+                    Inputs = node.Inputs.Select(i => i == input ? ends[input] : i).ToArray(),
+                    Info = new NodeInfo(node.Id, "", GraphPart.Preprocessing, BranchGroup.Shared),
+                });
             }
             var own = new HashSet<GraphNode>(fragment.Nodes, ReferenceEqualityComparer.Instance);
             foreach (var weight in fragment.Weights ?? [])

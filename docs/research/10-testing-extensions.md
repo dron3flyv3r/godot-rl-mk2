@@ -185,7 +185,7 @@ unit, but never stands in for the real path.
 ```csharp
 public static TrainResult Train(string folder)
 {
-    var config = new PpoConfig { Policy = NetworkTemplate.Mlp([16], Softsign.Op), StepsPerUpdate = 1024, Epochs = 4 };
+    var config = new PpoConfig { Policy = new MlpNetwork([16], Softsign.Op), StepsPerUpdate = 1024, Epochs = 4 };
     return TrainingLoop.Run(new CoinLine(Envs), config, TrainingSteps,
         options: new SessionOptions { Folder = RunFolder.Create(folder) }, seed: Seed);
 }

@@ -20,8 +20,8 @@ namespace GodotRL;
 /// <summary>
 /// A behavior's network as a run would train it, traced in the editor without running the game: the observations and
 /// actions the scene's agents declare (<see cref="DeclaredObservations"/>, <see cref="DeclaredActions"/>), the algorithm
-/// in force, and the same <see cref="PolicyPlan"/> the trainer builds from. Network scripts that are not <c>@tool</c>
-/// run through <see cref="RunnableScripts"/>. The answer is the <see cref="TraceKeys"/> form the viewer reads.
+/// in force, and the same <see cref="PolicyPlan"/> the trainer builds from. Scripts the editor does not run (a network
+/// script that is not <c>@tool</c>, a C# config it loaded as a placeholder) run through <see cref="RunnableScripts"/>. The answer is the <see cref="TraceKeys"/> form the viewer reads.
 /// </summary>
 internal static class BehaviorNetworkTrace
 {
@@ -33,7 +33,7 @@ internal static class BehaviorNetworkTrace
         var actions = observations is null ? null : DeclaredActions.ForBehavior(scene.Root, behavior, diagnostics);
         if (observations is null || actions is null)
             return diagnostics.HasErrors ? Failed(diagnostics) : [];
-        if (algorithm is not RLAlgorithmConfig leaf)
+        if ((algorithm is null ? null : RunnableScripts.Live(algorithm)) is not RLAlgorithmConfig leaf)
         {
             diagnostics.Error(RLContract.DiagnosticCodes.BehaviorNoAlgorithm, behavior.ResourcePath,
                 $"Behavior '{new BehaviorRef(behavior).Name}' has no algorithm, so its network is not known; set the Academy's default algorithm, or override the behavior's.");

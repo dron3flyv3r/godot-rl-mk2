@@ -1,7 +1,7 @@
 @tool
 extends EditorInspectorPlugin
 ## The editor's side of the Inspector sections: forwards every object the Inspector lists to the inspector host, and
-## what the sections add to the Inspector. Made only inside the editor. Preloaded, no class_name.
+## what the sections add to the Inspector: rows replaced, controls between the properties and controls under a row. Made only inside the editor. Preloaded, no class_name.
 
 const InspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
 const InspectorSink := preload("res://addons/godot_rl/editor/shell/inspector_sink.gd")
@@ -22,6 +22,8 @@ class PluginSink:
 
 var host: InspectorHost
 var _sink := PluginSink.new()
+## Set while Godot's own row of a property is made here: making it asks the inspector plugins again.
+var _making_row := false
 
 
 func _init(host_: InspectorHost) -> void:
@@ -37,9 +39,22 @@ func _parse_begin(object: Object) -> void:
 	host.parse_begin(object, _sink)
 
 
-func _parse_property(object: Object, _type: Variant.Type, name: String, _hint: PropertyHint, _hint_text: String,
-		_usage: int, _wide: bool) -> bool:
-	return host.parse_property(object, name, _sink)
+## A section may replace the row, or put controls under it: then Godot's own row is made here, so they follow it.
+func _parse_property(object: Object, type: Variant.Type, name: String, hint: PropertyHint, hint_text: String,
+		usage: int, wide: bool) -> bool:
+	if _making_row:
+		return false
+	var replaced := host.parse_property(object, name, _sink)
+	var below := _sink.take_controls_below(name)
+	if replaced or below.is_empty():
+		return replaced
+	_making_row = true
+	var row := EditorInspector.instantiate_property_editor(object, type, name, hint, hint_text, usage, wide)
+	_making_row = false
+	add_property_editor(name, row)
+	for control: Control in below:
+		add_custom_control(control)
+	return true
 
 
 func _parse_end(object: Object) -> void:

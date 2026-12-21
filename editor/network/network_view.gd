@@ -2,8 +2,9 @@
 extends VBoxContainer
 ## The one view of a network, read-only, wherever the editor shows one (a run's Network tab, a model's Network tab,
 ## Show network from the Inspector; Analyze's network analysis later): a toolbar (the Actor / Critic switch when the
-## network has more than one stream, the script's name, Expand all, Collapse all, Fit), the drawing (NetworkCanvas) and a
-## side panel of RLNetworkCards (the selected layer, the network) over a note and Open script. Modules start closed;
+## network has more than one stream, the script's name, Expand all, Collapse all, Fit; on two lines when narrow), the
+## drawing (NetworkCanvas) and a side panel of RLNetworkCards (the selected layer, the network) over a note and Open
+## script, beside the drawing or, on a narrow view, under it. The drawing starts at its own size, so its texts are the editor's. Modules start closed;
 ## selecting a layer opens the modules it is in. A network that cannot be built shows why above the drawing, and the
 ## layer to blame is marked and selected. Preloaded, no class_name.
 
@@ -27,9 +28,11 @@ const FIT := "Fit"
 const OPEN_SCRIPT := "Open script"
 const READ_ONLY := "This view is read-only. Change the network in its script."
 const UNTITLED := "Network"
-## The side panel's width, in font sizes, and the most of the view's width it takes.
+## The side panel's width, in font sizes. A view narrower than STACK_BELOW_EM font sizes puts the panel under the
+## drawing, at full width and STACKED_SHARE of the height, so its values are never cut short.
 const SIDE_EM := 24.0
-const SIDE_SHARE_MAX := 0.4
+const STACK_BELOW_EM := 45.0
+const STACKED_SHARE := 0.45
 
 var canvas: NetworkCanvas
 var stream_switch: SegmentedControl
@@ -41,6 +44,8 @@ var fit_button := Button.new()
 var open_script_button := Button.new()
 var note_label := Label.new()
 var problem_panel: ProblemPanel
+## The cards, the note and Open script, scrolling.
+var side_panel := ScrollContainer.new()
 var cards: Array[RLNetworkCard] = []
 var frames: Array[CardFrame] = []
 
@@ -52,9 +57,10 @@ var open := {}
 var tree: ModuleGroup
 
 var _context: RLEditorContext
-var _toolbar := HBoxContainer.new()
+var _toolbar := HFlowContainer.new()
 var _side: VBoxContainer
-var _fit_when_sized := false
+var _body := BoxContainer.new()
+var _start_when_sized := false
 
 
 func _init(context: RLEditorContext) -> void:
@@ -63,9 +69,8 @@ func _init(context: RLEditorContext) -> void:
 	problem_panel = ProblemPanel.new(context)
 	problem_panel.visible = false
 	add_child(problem_panel)
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(body)
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_body)
 	canvas = NetworkCanvas.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -73,8 +78,8 @@ func _init(context: RLEditorContext) -> void:
 	canvas.group_clicked.connect(toggle)
 	canvas.resized.connect(_on_canvas_resized)
 	canvas.metrics_changed.connect(_relayout)
-	body.add_child(canvas)
-	body.add_child(_build_side(context))
+	_body.add_child(canvas)
+	_body.add_child(_build_side(context))
 
 
 ## Shows `next`: the first stream, every module closed, nothing selected; the layer a problem names marked and selected.
@@ -91,8 +96,8 @@ func show_document(next: NetworkDocument) -> void:
 	_relayout()
 	if canvas.marked != null:
 		select(canvas.marked)
-	_fit_when_sized = true
-	fit()
+	_start_when_sized = true
+	_show_start()
 
 
 ## Selects `node` (null: none), opening the modules it is in.
@@ -132,10 +137,20 @@ func collapse_all() -> void:
 	_relayout()
 
 
+## Zooms the drawing out until all of it shows (Fit).
 func fit() -> void:
+	canvas.fit()
+
+
+## Whether the side panel sits under the drawing (a narrow view) rather than beside it.
+func is_stacked() -> bool:
+	return _body.vertical
+
+
+func _show_start() -> void:
 	if canvas.size.x > 0.0:
-		_fit_when_sized = false
-		canvas.fit()
+		_start_when_sized = false
+		canvas.show_actual_size()
 
 
 ## Shows the stream `name` ("actor", "critic"); the selected layer's twin there stays selected.
@@ -227,11 +242,10 @@ func _build_toolbar() -> void:
 
 
 func _build_side(context: RLEditorContext) -> Control:
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_side = VBoxContainer.new()
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_side)
+	side_panel.add_child(_side)
 	for view in ViewCatalog.create(RLNetworkCard, context):
 		var card: RLNetworkCard = view
 		var frame := CardFrame.new(card, context)
@@ -247,7 +261,7 @@ func _build_side(context: RLEditorContext) -> Control:
 	open_script_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	open_script_button.pressed.connect(func() -> void: _context.open_script(document.script_path, 1))
 	_side.add_child(open_script_button)
-	return scroll
+	return side_panel
 
 
 ## The card of class `script`, or null.
@@ -263,8 +277,8 @@ func is_card_shown(card: RLNetworkCard) -> bool:
 
 
 func _on_canvas_resized() -> void:
-	if _fit_when_sized:
-		fit()
+	if _start_when_sized:
+		_show_start()
 
 
 func _notification(what: int) -> void:
@@ -279,9 +293,8 @@ func _notification(what: int) -> void:
 
 
 func _size_side() -> void:
-	var side := _side.get_parent() as Control
-	var width := RLTheme.font_size(self) * SIDE_EM
-	if size.x > 0.0:
-		width = minf(width, roundf(size.x * SIDE_SHARE_MAX))
-	if side.custom_minimum_size.x != width:
-		side.custom_minimum_size.x = width
+	var font_size := RLTheme.font_size(self)
+	_body.vertical = size.x > 0.0 and size.x < font_size * STACK_BELOW_EM
+	var minimum := Vector2(0.0, roundf(size.y * STACKED_SHARE)) if _body.vertical else Vector2(font_size * SIDE_EM, 0.0)
+	if side_panel.custom_minimum_size != minimum:
+		side_panel.custom_minimum_size = minimum

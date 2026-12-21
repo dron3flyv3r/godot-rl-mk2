@@ -59,16 +59,17 @@ static func live(node: Node) -> Node:
 	return copy
 
 
-## `resource` when its code runs here; else copy_resource(resource) (a behavior's network script in the editor).
+## `resource` when its code runs here; else copy_resource(resource): a behavior's network script, or a C# config the
+## editor loaded as a placeholder.
 static func live_resource(resource: Resource) -> Resource:
-	var script: Script = resource.get_script()
+	var script: Script = resource.get_script() if resource != null else null
 	if script == null or runs(script):
 		return resource
 	return copy_resource(resource)
 
 
-## A fresh instance of the runnable copy of `resource`'s script with its stored values; null when the copy does not
-## compile. Freed with its last reference.
+## A fresh instance of the runnable copy of `resource`'s script (a C# script is its own) with its stored values, its
+## nested resources live too; null when the copy does not compile. Freed with its last reference.
 static func copy_resource(resource: Resource) -> Resource:
 	var script: Script = resource.get_script()
 	var source: Script = _cached_copy(script) if script is GDScript else script
@@ -95,4 +96,5 @@ static func _cached_copy(script: GDScript) -> GDScript:
 static func _copy_stored(from: Object, to: Object) -> void:
 	for property in from.get_property_list():
 		if property["usage"] & PROPERTY_USAGE_STORAGE != 0 and property["name"] != &"script":
-			to.set(property["name"], from.get(property["name"]))
+			var value: Variant = from.get(property["name"])
+			to.set(property["name"], live_resource(value) if value is Resource else value)

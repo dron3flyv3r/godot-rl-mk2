@@ -3,7 +3,8 @@ extends Control
 ## The network view's drawing: a NetworkLayout's boxes, open modules' frames and arrows, in the editor's theme. Inputs
 ## are pills, a closed module has a ▸ and opens on a click, an open module's header closes it, a layer the plugin added
 ## is dashed, a memory layer has a loop mark, the selected layer is drawn in the accent and the layer a problem names in
-## the error colour. Drag to move the drawing, scroll to zoom; fit() shows all of it. A legend sits at the bottom. The
+## the error colour. Drag to move the drawing, scroll to zoom; it starts at its own size (show_actual_size()), fit() shows
+## all of it. A legend sits at the bottom. The
 ## texts are shaped once per layout or theme, so drawing makes nothing new. Preloaded, no class_name.
 
 signal node_clicked(node: NetworkNode)
@@ -83,6 +84,16 @@ func show_layout(next: NetworkLayout, document_: NetworkDocument) -> void:
 	queue_redraw()
 
 
+## The drawing at its own size, so its texts are the editor's sizes: its top at the top, centred across when it is
+## narrower than the view, else its left edge at the left. Drag or zoom to see the rest; fit() shows all of it.
+func show_actual_size() -> void:
+	if layout == null or size.x <= 0.0:
+		return
+	zoom = 1.0
+	offset = Vector2(maxf(roundf((size.x - layout.size.x) * 0.5), 0.0), 0.0)
+	queue_redraw()
+
+
 ## Zooms so the whole drawing shows (never above its own size), its top at the top, centred across.
 func fit() -> void:
 	if layout == null or size.x <= 0.0 or size.y <= 0.0:
@@ -157,7 +168,7 @@ func _shape_texts() -> void:
 	var m := metrics()
 	_legend.clear()
 	for words in LEGEND:
-		_legend.append(_line(words, RLTheme.font(self), -1.0))
+		_legend.append(_line(words, RLTheme.font(self), m.name_font_size, -1.0))
 	if layout == null:
 		return
 	var room := m.box_size.x - m.font_size * (PADDING_EM * 2.0)
@@ -174,15 +185,17 @@ func _shape_texts() -> void:
 
 
 func _lines(words: NetworkWords.BoxWords, room: float) -> Array[TextLine]:
-	var name := _line(words.name, RLTheme.bold_font(self), room)
+	var m := metrics()
+	var name := _line(words.name, RLTheme.bold_font(self), m.name_font_size, room)
 	var kind_room := room - name.get_size().x
-	var kind := _line(NetworkWords.SEPARATOR + words.kind if not words.kind.is_empty() else "", RLTheme.font(self), maxf(kind_room, 0.0))
-	return [name, kind, _line(words.detail, RLTheme.font(self), room)]
+	var kind := _line(NetworkWords.SEPARATOR + words.kind if not words.kind.is_empty() else "", RLTheme.font(self), m.name_font_size,
+			maxf(kind_room, 0.0))
+	return [name, kind, _line(words.detail, RLTheme.font(self), m.detail_font_size, room)]
 
 
-func _line(text: String, font: Font, width: float) -> TextLine:
+func _line(text: String, font: Font, font_size: int, width: float) -> TextLine:
 	var line := TextLine.new()
-	line.add_string(text, font, metrics().font_size)
+	line.add_string(text, font, font_size)
 	if width >= 0.0:
 		line.width = width
 		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

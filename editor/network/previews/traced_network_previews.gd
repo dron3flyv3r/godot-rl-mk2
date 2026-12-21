@@ -3,19 +3,25 @@ extends "res://addons/godot_rl/editor/network/previews/network_preview_source.gd
 ## The editor's network previews: the behavior's network traced by C# as a run would train it, from what the scene's
 ## agents declare (NetworkInspection.Trace(Node root, Resource behavior, Resource algorithm) -> the trace form
 ## NetworkReader.of_trace reads; {} when no agent of the scene plays the behavior), with the algorithm in force in the
-## edited scene. Without .NET there is no preview (null). Preloaded, no class_name.
+## edited scene. A scene with no algorithm for the behavior (a play scene without an Academy) shows the network of the
+## model the behavior plays, when it has one. Without .NET there is no preview (null). Preloaded, no class_name.
 
 const NetworkInspection := preload("res://addons/godot_rl/editor/network/network_inspection.gd")
 const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
+const PLAYS_MODEL := "The network of %s, which the behavior plays. This scene has no Academy to train it."
+
 
 func preview(behavior: RLBehavior, context: RLEditorContext) -> NetworkDocument:
 	var root := context.edited_scene_root()
 	if root == null or not can_trace():
 		return null
-	var answer := trace_network(root, behavior, algorithm_in_force(behavior, root, context))
+	var algorithm := algorithm_in_force(behavior, root, context)
+	if algorithm == null and behavior.model != null:
+		return _played_model(behavior)
+	var answer := trace_network(root, behavior, algorithm)
 	if answer.is_empty():
 		return null
 	return NetworkReader.of_trace(answer, behavior.get_display_name())
@@ -41,3 +47,10 @@ static func algorithm_in_force(behavior: RLBehavior, root: Node, context: RLEdit
 		if play != null and (play == behavior or play.get_display_name() == behavior.get_display_name()):
 			return copies.training_copy_of(play, copies.override_algorithm, copies.algorithm).algorithm_or(inherited)
 	return behavior.algorithm_or(inherited)
+
+
+static func _played_model(behavior: RLBehavior) -> NetworkDocument:
+	var document := NetworkReader.of_model(behavior.model)
+	document.behavior = behavior.get_display_name()
+	document.description = PLAYS_MODEL % behavior.model.resource_path.get_file()
+	return document

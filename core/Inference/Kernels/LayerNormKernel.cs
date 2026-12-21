@@ -11,7 +11,7 @@ public static class LayerNormKernel
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(context);
         int width = context.Inputs[0][-1];
-        return new Kernel(context.InputSize, width, context.Weights(LayerNorm.Gamma, width), context.Weights(LayerNorm.Beta, width), settings.Epsilon);
+        return new Kernel(context.InputSize, width, context.Weights(LayerNormLayer.Gamma, width), context.Weights(LayerNormLayer.Beta, width), settings.Epsilon);
     }
 
     sealed class Kernel(int size, int width, ReadOnlyMemory<float> gamma, ReadOnlyMemory<float> beta, float epsilon) : IInferenceKernel

@@ -14,7 +14,7 @@ public sealed record LayerNormSettings(
 /// <c>beta</c> (one each per last-axis value). The output has the input's shape.
 /// </summary>
 [Layer("layer_norm", Name = "LayerNorm", Category = LayerCategory.Dense, Export = LayerExport.Node)]
-public sealed class LayerNorm : LayerModule<LayerNormSettings>
+public sealed class LayerNormLayer : LayerModule<LayerNormSettings>
 {
     public static readonly ParamSpec Gamma = ParamSpec.Scale("gamma");
     public static readonly ParamSpec Beta = ParamSpec.Shift("beta");
@@ -22,7 +22,7 @@ public sealed class LayerNorm : LayerModule<LayerNormSettings>
     readonly Tensor _gamma, _beta;
     readonly int[] _rowShape;
 
-    public LayerNorm(LayerNormSettings settings, ShapeList inputs) : base(settings)
+    public LayerNormLayer(LayerNormSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         if (inputs[0].Rank == 0 || !inputs[0].IsFixed) throw Problem($"Takes an input with a last axis of fixed size; got {inputs[0]}.");

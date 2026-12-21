@@ -9,9 +9,9 @@ public sealed record FlattenSettings : LayerSettings;
 
 /// <summary>Any input as one flat row of its values, in order: what a linear layer or a join reads after a convolution.</summary>
 [Layer("flatten", Name = "Flatten", Category = LayerCategory.Shape, Export = LayerExport.Node)]
-public sealed class Flatten : LayerModule<FlattenSettings>
+public sealed class FlattenLayer : LayerModule<FlattenSettings>
 {
-    public Flatten(FlattenSettings settings, ShapeList inputs) : base(settings)
+    public FlattenLayer(FlattenSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         if (!inputs[0].IsFixed) throw Problem($"Takes an input of fixed size; got {inputs[0]}.");

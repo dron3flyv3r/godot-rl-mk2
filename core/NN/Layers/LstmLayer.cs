@@ -16,7 +16,7 @@ public sealed record LstmSettings(
 /// fresh layer keeps what it holds.
 /// </summary>
 [Layer("lstm", Name = "LSTM", Category = LayerCategory.Memory, Export = LayerExport.Node)]
-public sealed class Lstm : RecurrentLayerModule<LstmSettings>
+public sealed class LstmLayer : RecurrentLayerModule<LstmSettings>
 {
     public static readonly ParamSpec InputWeight = ParamSpec.Weight("w_input", MemoryInit.Orthogonal);
     public static readonly ParamSpec StateWeight = ParamSpec.Recurrent("w_state", MemoryInit.Orthogonal);
@@ -24,7 +24,7 @@ public sealed class Lstm : RecurrentLayerModule<LstmSettings>
 
     readonly Tensor _inputWeight, _stateWeight, _bias;
 
-    public Lstm(LstmSettings settings, ShapeList inputs) : base(settings)
+    public LstmLayer(LstmSettings settings, ShapeList inputs) : base(settings)
     {
         Inputs = MemoryInit.FlatInput(settings.Units, inputs);
         _inputWeight = Param(InputWeight, Inputs, 4 * settings.Units);

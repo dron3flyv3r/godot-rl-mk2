@@ -14,9 +14,9 @@ public sealed record MaxPool2DSettings(
 
 /// <summary>The maximum of each window, per channel, of a <c>[height, width, channels]</c> grid (no padding).</summary>
 [Layer("max_pool2d", Name = "MaxPool2D", Category = LayerCategory.Convolution, Export = LayerExport.Node)]
-public sealed class MaxPool2D : LayerModule<MaxPool2DSettings>
+public sealed class MaxPool2DLayer : LayerModule<MaxPool2DSettings>
 {
-    public MaxPool2D(MaxPool2DSettings settings, ShapeList inputs) : base(settings)
+    public MaxPool2DLayer(MaxPool2DSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         Geometry = GeometryOf(settings, inputs[0]);

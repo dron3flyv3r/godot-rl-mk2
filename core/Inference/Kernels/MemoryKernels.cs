@@ -14,9 +14,9 @@ public static class LstmKernel
         ArgumentNullException.ThrowIfNull(context);
         int inputs = context.InputSize, units = settings.Units;
         return new Kernel(inputs, units,
-            context.Weights(Lstm.InputWeight, inputs * 4 * units),
-            context.Weights(Lstm.StateWeight, units * 4 * units),
-            context.Weights(Lstm.Bias, 4 * units));
+            context.Weights(LstmLayer.InputWeight, inputs * 4 * units),
+            context.Weights(LstmLayer.StateWeight, units * 4 * units),
+            context.Weights(LstmLayer.Bias, 4 * units));
     }
 
     sealed class Kernel(int inputs, int units, ReadOnlyMemory<float> inputWeight, ReadOnlyMemory<float> stateWeight,
@@ -65,10 +65,10 @@ public static class GruKernel
         ArgumentNullException.ThrowIfNull(context);
         int inputs = context.InputSize, units = settings.Units;
         return new Kernel(inputs, units,
-            context.Weights(Gru.InputWeight, inputs * 3 * units),
-            context.Weights(Gru.StateWeight, units * 3 * units),
-            context.Weights(Gru.InputBias, 3 * units),
-            context.Weights(Gru.StateBias, 3 * units));
+            context.Weights(GruLayer.InputWeight, inputs * 3 * units),
+            context.Weights(GruLayer.StateWeight, units * 3 * units),
+            context.Weights(GruLayer.InputBias, 3 * units),
+            context.Weights(GruLayer.StateBias, 3 * units));
     }
 
     sealed class Kernel(int inputs, int units, ReadOnlyMemory<float> inputWeight, ReadOnlyMemory<float> stateWeight,

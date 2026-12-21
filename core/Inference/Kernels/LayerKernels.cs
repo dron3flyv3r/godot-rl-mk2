@@ -13,8 +13,8 @@ public static class LinearKernel
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(context);
         int inputs = context.InputSize;
-        var weight = context.Weights(Linear.Weight, inputs * settings.Units);
-        var bias = settings.Bias ? context.Weights(Linear.Bias, settings.Units) : ReadOnlyMemory<float>.Empty;
+        var weight = context.Weights(LinearLayer.Weight, inputs * settings.Units);
+        var bias = settings.Bias ? context.Weights(LinearLayer.Bias, settings.Units) : ReadOnlyMemory<float>.Empty;
         return new Kernel(inputs, settings.Units, weight, bias, settings.Activation);
     }
 

@@ -15,7 +15,7 @@ public sealed record GruSettings(
 /// the output are <c>h</c>. Orthogonal weights (gain 1), zero biases.
 /// </summary>
 [Layer("gru", Name = "GRU", Category = LayerCategory.Memory, Export = LayerExport.Node)]
-public sealed class Gru : RecurrentLayerModule<GruSettings>
+public sealed class GruLayer : RecurrentLayerModule<GruSettings>
 {
     public static readonly ParamSpec InputWeight = ParamSpec.Weight("w_input", MemoryInit.Orthogonal);
     public static readonly ParamSpec StateWeight = ParamSpec.Recurrent("w_state", MemoryInit.Orthogonal);
@@ -25,7 +25,7 @@ public sealed class Gru : RecurrentLayerModule<GruSettings>
     readonly Tensor _inputWeight, _stateWeight, _inputBias, _stateBias;
     readonly Tensor[] _gates = new Tensor[2];
 
-    public Gru(GruSettings settings, ShapeList inputs) : base(settings)
+    public GruLayer(GruSettings settings, ShapeList inputs) : base(settings)
     {
         Inputs = MemoryInit.FlatInput(settings.Units, inputs);
         _inputWeight = Param(InputWeight, Inputs, 3 * settings.Units);

@@ -31,7 +31,7 @@ code generation gives it a class in both languages, and the GDScript runtime fin
 | File | What it is | Reference |
 |---|---|---|
 | `PreluSettings.cs` | The settings: a record with `[Hyper]` properties. | `LayerNormSettings` |
-| `Prelu.cs` | The layer: parameters, forward pass, summary. | `LayerNorm` |
+| `PreluLayer.cs` | The layer: parameters, forward pass, summary. | `LayerNormLayer` |
 | `PreluKernel.cs` | The C# kernel that plays a model. | `LayerNormKernel` |
 | `prelu_kernel.gd` | The GDScript kernel for web and non-.NET builds. | `norm_kernels.gd` |
 
@@ -390,13 +390,13 @@ A layer derives from `LayerModule<TSettings>` and carries a `[Layer]` attribute:
 <!-- snippet: research_layers.layer -->
 ```csharp
 [Layer("guide.prelu", Name = "PReLU", Category = LayerCategory.Dense, Export = LayerExport.Node)]
-public sealed class Prelu : LayerModule<PreluSettings>
+public sealed class PreluLayer : LayerModule<PreluSettings>
 {
     public static readonly ParamSpec Slope = ParamSpec.Other("slope");
 
     readonly Tensor _slope;
 
-    public Prelu(PreluSettings settings, ShapeList inputs) : base(settings)
+    public PreluLayer(PreluSettings settings, ShapeList inputs) : base(settings)
     {
         Expect(inputs, 1);
         Width = Flat(inputs[0]);
@@ -442,7 +442,7 @@ with no tensors and no allocation per decision. The kernel gets the weights by t
 public static class PreluKernel
 {
     public static IInferenceKernel Create(PreluSettings settings, KernelContext context) =>
-        new Kernel(context.InputSize, settings.Gain, context.Weights(Prelu.Slope, context.InputSize));
+        new Kernel(context.InputSize, settings.Gain, context.Weights(PreluLayer.Slope, context.InputSize));
 
     sealed class Kernel(int width, float gain, ReadOnlyMemory<float> slope) : IInferenceKernel
     {
@@ -541,7 +541,9 @@ lists every kit and its tolerances.
 ### 16. Train with it and export the model
 
 **Generate code** (`tools/codegen.sh`) gives every layer a class for network code, from its settings record: `Prelu` in
-C# and `RLPrelu` in GDScript, both in `godot_rl_generated/networks/`. Use it in a network:
+C# and `RLPrelu` in GDScript, both in `godot_rl_generated/networks/`. The short name is the one network code uses, so
+the module that computes a layer ends in `Layer` (`PreluLayer`, and the built-in `LinearLayer`, `Conv2DLayer`, …): a
+file can use both namespaces without a clash. Use it in a network:
 
 <!-- snippet: research_layers.network -->
 ```csharp
@@ -667,7 +669,7 @@ y.Sum().Backward();
 <!-- /snippet -->
 
 The GDScript runtime has one function for each built-in map op, listed in `RLCatalog.MAP_FUNCTIONS`. An op of your own
-trains and plays on the C# runtime. To play it on GDScript, wrap it in a layer with a GDScript kernel, as `Prelu` does.
+trains and plays on the C# runtime. To play it on GDScript, wrap it in a layer with a GDScript kernel, as `PreluLayer` does.
 
 ### 18. Go up a level: action heads
 

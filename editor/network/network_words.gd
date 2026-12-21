@@ -51,7 +51,7 @@ static func parameters(value: int) -> String:
 
 
 static func sharing(value: NetworkDocument.Sharing) -> String:
-	return ["Shared", "Separate", "Per head"][value]
+	return ["Shared", "Separate", "Per head", UNKNOWN][value]
 
 
 ## "Actor" for the stream "actor".

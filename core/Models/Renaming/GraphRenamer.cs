@@ -38,7 +38,7 @@ internal static class GraphRenamer
             Info = infos.TryGetValue(n.Id, out var info) ? info : n.Info,
         }).ToArray();
         var outputs = saved.Outputs.Select(o => o with { Node = IdOf(o.Node) }).ToArray();
-        return new RenamedGraph(new NetworkGraph(saved.Inputs, nodes, outputs), ids, renames.Where(r => !used.Contains(r)).ToArray());
+        return new RenamedGraph(new NetworkGraph(saved.Inputs, nodes, outputs) { Sharing = saved.Sharing }, ids, renames.Where(r => !used.Contains(r)).ToArray());
     }
 
     /// <summary>Today's module paths of a graph's body nodes.</summary>

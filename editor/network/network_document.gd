@@ -9,13 +9,15 @@ const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.
 const NetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
 const NetworkRename := preload("res://addons/godot_rl/editor/network/network_rename.gd")
 
+## The core's Sharing (the graph's "sharing", in snake case), and UNKNOWN for a graph that does not say.
 enum Sharing {
-	## One stream gives every head.
+	## One stream gives every head (also a script's own heads).
 	SHARED,
 	## The actor and the critic each have their own trace of forward(), with their own weights.
 	SEPARATE,
 	## The actor and one stream per critic head.
 	PER_HEAD,
+	UNKNOWN,
 }
 
 const SHARED_STREAM := "shared"
@@ -35,6 +37,9 @@ var outputs := {}
 ## The streams in the order their first node comes.
 var streams := PackedStringArray()
 var network_hash := ""
+## How the network's streams share weights. A model file holds the actor's stream only, so this is what the network
+## was traced with, not what the streams here show.
+var sharing := Sharing.UNKNOWN
 var renames: Array[NetworkRename] = []
 ## Weights the model file holds; -1 when the network was not saved (then it is the sum of the nodes' parameters).
 var weight_count := -1
@@ -69,10 +74,9 @@ func inputs() -> Array[NetworkNode]:
 	return nodes.filter(func(n: NetworkNode) -> bool: return n.is_input())
 
 
-func sharing() -> Sharing:
-	if streams.size() <= 1:
-		return Sharing.SHARED
-	return Sharing.SEPARATE if streams.size() == 2 else Sharing.PER_HEAD
+## The Sharing a graph's "sharing" names (the core's value in snake case); UNKNOWN for any other.
+static func sharing_named(name: String) -> Sharing:
+	return Sharing.get(name.to_upper(), Sharing.UNKNOWN)
 
 
 ## What one stream draws: its own nodes and what they read (inputs, preprocessing); every node for "" or a network of

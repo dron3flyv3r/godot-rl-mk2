@@ -62,6 +62,12 @@ public sealed class NetworkGraph
     public IReadOnlyList<GraphInput> Inputs { get; }
     public IReadOnlyList<GraphNode> Nodes { get; }
     public IReadOnlyList<GraphOutput> Outputs { get; }
+    /// <summary>
+    /// How the traced network's streams share weights (a script's own heads are one shared stream); null for a graph made
+    /// by hand. Kept by every graph made from this one (export, renames), so a model's actor-only graph still says it.
+    /// Written as <c>"sharing"</c> with the node info, and like it not part of the hash.
+    /// </summary>
+    public Sharing? Sharing { get; init; }
 
     public GraphOutput? FindOutput(Head head)
     {
@@ -182,6 +188,7 @@ public sealed class NetworkGraph
         ArgumentNullException.ThrowIfNull(w);
         w.WriteStartObject();
         w.WriteNumber("graph_version", GraphVersion);
+        if (withInfo && Sharing is { } sharing) w.WriteString("sharing", Module.SnakeCase(sharing.ToString()));
         w.WriteStartArray("inputs");
         foreach (var input in Inputs)
         {
@@ -286,7 +293,10 @@ public sealed class NetworkGraph
         var inputs = data.Objects("inputs").Select(ReadInput).ToArray();
         var nodes = data.Objects("nodes").Select(n => ReadNode(n, blocks)).ToArray();
         var outputs = data.Objects("outputs").Select(o => new GraphOutput(HeadNamed(o.Text("head"), o.Path), o.Text("node"))).ToArray();
-        return new NetworkGraph(inputs, nodes, outputs);
+        return new NetworkGraph(inputs, nodes, outputs)
+        {
+            Sharing = data.Has("sharing") ? EnumNamed<Sharing>(data.Text("sharing"), data.Path + ".sharing") : null,
+        };
     }
 
     /// <summary>

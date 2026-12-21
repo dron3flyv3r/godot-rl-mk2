@@ -217,6 +217,6 @@ public sealed class GraphPolicy : PolicyModel
         }
         var extras = graph.Outputs.SelectMany(o => o.Head.ExtraInputs).Select(k => k.Name).ToHashSet(StringComparer.Ordinal);
         return new NetworkGraph(graph.Inputs.Where(i => keep.Contains(i.Id) || !extras.Contains(i.Id)).ToArray(),
-                                graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs);
+                                graph.Nodes.Where(n => keep.Contains(n.Id)).ToArray(), outputs) { Sharing = graph.Sharing };
     }
 }

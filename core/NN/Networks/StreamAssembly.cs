@@ -27,6 +27,7 @@ internal sealed class StreamAssembly
     readonly HashSet<string> _read = new(StringComparer.Ordinal);
     readonly Dictionary<string, StreamTrace> _streams = new(StringComparer.Ordinal);
     IReadOnlyList<PathRename> _renames = [];
+    Sharing _sharing;
 
     StreamAssembly(IStreamBody body, PolicyContext context)
     {
@@ -46,9 +47,10 @@ internal sealed class StreamAssembly
             var trace = _body.TraceStream(request);
             if (trace.Heads is not null) return OwnHeads(request, trace);
         }
+        _sharing = _body.Sharing;
         foreach (var head in _context.Heads)
         {
-            string stream = Streams.Of(head, _body.Sharing);
+            string stream = Streams.Of(head, _sharing);
             if (!_streams.TryGetValue(stream, out var trace))
             {
                 var request = Request(stream, head.ExtraInputs);
@@ -73,6 +75,7 @@ internal sealed class StreamAssembly
         var trace = SameInputs(first, request) ? firstTrace : _body.TraceStream(request);
         if (trace.Heads is null)
             throw DiagnosticException.Of(NetworkGraph.MissingHead, "heads", "heads() returned heads in one stream and nothing in another.");
+        _sharing = Sharing.Shared;
         CheckActionReach(trace);
         var branches = BranchesByReach(trace);
         var outputs = _context.Heads.Select(h => trace.Heads.GetValueOrDefault(h)).OfType<string>();
@@ -207,7 +210,7 @@ internal sealed class StreamAssembly
         int observed = _context.Observations.Inputs.Count;
         var inputs = _available.Where((input, i) => i < observed || _read.Contains(input.Id)).ToArray();
         NodeIdClashes.Check(_nodes);
-        var graph = new NetworkGraph(inputs, _nodes.ToArray(), _outputs.ToArray());
+        var graph = new NetworkGraph(inputs, _nodes.ToArray(), _outputs.ToArray()) { Sharing = _sharing };
         var diagnostics = new DiagnosticList();
         graph.Analyze(_context.Heads, _context.Actions, diagnostics);
         if (diagnostics.HasErrors) throw Located(diagnostics, graph);

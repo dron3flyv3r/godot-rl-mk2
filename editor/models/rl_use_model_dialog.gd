@@ -17,8 +17,6 @@ const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelPicker := preload("res://addons/godot_rl/editor/models/run_model_picker.gd")
 
-const OVERWRITES := "A file is already there and will be replaced."
-
 ## The run whose model is used; null to use a model of the project.
 var run: RunFolder
 ## The model of the project to use (without a run).
@@ -75,7 +73,7 @@ func _init(context_: RLEditorContext = null) -> void:
 
 
 ## The plan the dialog's choices make.
-func plan() -> RefCounted:
+func plan() -> RLPlan:
 	var made := UseModelPlan.new()
 	if _behavior_index() >= 0:
 		made.behavior_path = _behavior_paths[_behavior_index()]

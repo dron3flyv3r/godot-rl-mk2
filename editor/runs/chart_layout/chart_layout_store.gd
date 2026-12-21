@@ -4,8 +4,9 @@ extends RefCounted
 ## (its folder made on the first save, then the editor scans for it), and read again by refresh_from_disk() when the
 ## file changed on disk (another user's commit was pulled, another Charts tab saved it), which the Charts tab calls when
 ## it is shown and while it is on screen. reset() removes the file: no file is the default layout. A file that cannot be
-## read is never written over (it may hold charts of a kind not installed here): changes then show until the tab is
-## made again, and only Reset removes it. Preloaded, no class_name.
+## read is never written over (it may hold charts of a kind not installed here, or an entry of such a kind among the
+## others): changes then show until the tab is made again, and only Reset removes it. Entries are found by their id,
+## so an edit still lands after the layout was read again meanwhile. Preloaded, no class_name.
 
 ## The layout changed: by a change made here, or read again from the file.
 signal changed()
@@ -38,34 +39,50 @@ func refresh_from_disk() -> bool:
 	return true
 
 
+## Adds `entry` at the end, naming it when it has no id yet.
 func add(entry: RLChartEntry) -> void:
+	if entry.id.is_empty():
+		entry.id = _new_id()
 	layout.entries.append(entry)
 	_save()
 
 
-## Puts `edited` (an edited copy) where `entry` is.
-func replace(entry: RLChartEntry, edited: RLChartEntry) -> void:
-	var at := layout.entries.find(entry)
+## Puts `edited` (an edited copy) where the entry with its id is. The layout may have been read again since the copy was
+## made; an entry that is gone from it (removed elsewhere) is added again, never is the edit dropped.
+func replace(edited: RLChartEntry) -> void:
+	var at := _index_of(edited)
 	if at < 0:
+		add(edited)
 		return
 	layout.entries[at] = edited
 	_save()
 
 
 func remove(entry: RLChartEntry) -> void:
-	layout.entries.erase(entry)
-	_save()
+	var at := _index_of(entry)
+	if at >= 0:
+		layout.entries.remove_at(at)
+		_save()
 
 
 func move(entry: RLChartEntry, group: RLMetric.MetricGroup) -> void:
-	entry.group = group
-	_save()
+	var at := _index_of(entry)
+	if at >= 0:
+		layout.entries[at].group = group
+		_save()
 
 
 ## Hides the built-in chart of the metric `metric_name`.
 func hide_chart(metric_name: StringName) -> void:
 	if not layout.hidden.has(metric_name):
 		layout.hidden.append(metric_name)
+		_save()
+
+
+## Shows the built-in chart of the metric `metric_name` again.
+func unhide_chart(metric_name: StringName) -> void:
+	if layout.hidden.has(metric_name):
+		layout.hidden.erase(metric_name)
 		_save()
 
 
@@ -95,12 +112,29 @@ func _read() -> void:
 		layout = loaded
 		var known: Array[RLChartEntry] = []
 		for entry in layout.entries:
-			if entry != null:
+			if entry == null:
+				_unreadable = true
+			else:
 				known.append(entry)
+				if entry.id.is_empty():
+					entry.id = _new_id()
 		layout.entries = known
+		if _unreadable:
+			RLLog.warn(UNREADABLE % path)
 	else:
 		_unreadable = true
 		RLLog.warn(UNREADABLE % path)
+
+
+func _index_of(entry: RLChartEntry) -> int:
+	for i in layout.entries.size():
+		if layout.entries[i].id == entry.id:
+			return i
+	return -1
+
+
+func _new_id() -> String:
+	return "%08x%08x" % [randi(), randi()]
 
 
 func _save() -> void:

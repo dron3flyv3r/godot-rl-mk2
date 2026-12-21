@@ -28,6 +28,7 @@ const MAX_SMOOTHING := 0.99
 const SMOOTHING_STEP := 0.01
 const SLIDER_WIDTH_LINES := 7.0
 const HELP := "Drag across a chart to zoom, double-click to reset. Click a run's colour square to hide it."
+const AXIS_LABELS := {MetricSeries.Axis.STEPS: "Steps", MetricSeries.Axis.TIME: "Time"}
 const RAW_LABELS := {RawValues.BAND: "Band", RawValues.OFF: "Off"}
 
 var axis_choice := SegmentedControl.new()
@@ -43,8 +44,8 @@ var _captions: Array[Label] = []
 
 func _init(editor: RLEditorPort) -> void:
 	_editor = editor
-	axis_choice.add_option("Steps")
-	axis_choice.add_option("Time")
+	for axis: MetricSeries.Axis in AXIS_LABELS:
+		axis_choice.add_option(AXIS_LABELS[axis], null, axis)
 	axis_choice.selected_changed.connect(func(_index: int) -> void: axis_changed.emit(axis()))
 	add_child(axis_choice)
 	smoothing_slider.min_value = 0.0
@@ -63,8 +64,8 @@ func _init(editor: RLEditorPort) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(spacer)
 	for count in COLUMN_CHOICES:
-		columns_choice.add_option(str(count))
-	columns_choice.select(maxi(COLUMN_CHOICES.find(int(_editor.project_state(COLUMNS))), 0))
+		columns_choice.add_option(str(count), null, count)
+	columns_choice.select_id(int(_editor.project_state(COLUMNS)))
 	columns_choice.selected_changed.connect(_on_columns_chosen)
 	add_child(_captioned("Columns", [columns_choice]))
 	help_button.text = "?"
@@ -73,7 +74,7 @@ func _init(editor: RLEditorPort) -> void:
 
 
 func axis() -> MetricSeries.Axis:
-	return MetricSeries.Axis.TIME if axis_choice.selected() == 1 else MetricSeries.Axis.STEPS
+	return axis_choice.selected_id() as MetricSeries.Axis
 
 
 func smoothing() -> float:
@@ -86,7 +87,7 @@ func raw_values() -> RawValues:
 
 ## How many small charts share a row.
 func columns() -> int:
-	return COLUMN_CHOICES[maxi(columns_choice.selected(), 0)]
+	return columns_choice.selected_id()
 
 
 ## Puts a tool (a button, a menu) in the toolbar's right end, before the help button.

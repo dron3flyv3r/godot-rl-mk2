@@ -13,21 +13,21 @@ const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const TITLE := "Steps per second by worker"
 const HINT := "stacked · from the workers' heartbeats"
-const METRIC_NAME := &"workers/steps_per_second"
 const SERIES_LABEL := "worker %d"
 
 var card: ChartCard
 ## Worker id -> its points.
 var lines := {}
 
-var _metric := RLMetric.new(METRIC_NAME, RLMetric.MetricGroup.PERFORMANCE, RLMetric.MetricFormat.COUNT, RLMetric.Reduce.MEAN, TITLE)
+## The metric the chart shows (it is not one a run writes: the points come from the workers' heartbeats).
+var _metric := RLMetric.new(&"workers/steps_per_second", RLMetric.MetricGroup.PERFORMANCE, RLMetric.MetricFormat.COUNT, RLMetric.Reduce.MEAN, TITLE)
 var _folder := ""
 var _last_step := -1
 var _last_ids := PackedInt32Array()
 
 
 func _init() -> void:
-	card = ChartCard.new(METRIC_NAME, TITLE, HINT)
+	card = ChartCard.new(_metric, TITLE, HINT)
 	card.chart.axis = MetricSeries.Axis.TIME
 	card.chart.stacking = RLChart.Stacking.STACKED
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -42,7 +42,7 @@ func show_run(run: LiveRun) -> void:
 		_last_step = -1
 		_last_ids = PackedInt32Array()
 		lines.clear()
-		card.set_series([] as Array[ChartSeries])
+		card.chart.set_series([] as Array[ChartSeries])
 	var progress := run.progress()
 	if workers.rows.is_empty() or progress.steps == _last_step:
 		return
@@ -58,10 +58,10 @@ func _follow_workers() -> void:
 	var ids := PackedInt32Array(lines.keys())
 	ids.sort()
 	if ids == _last_ids:
-		card.data_changed()
+		card.chart.data_changed()
 		return
 	_last_ids = ids
 	var series: Array[ChartSeries] = []
 	for id in ids:
 		series.append(ChartSeries.of(SERIES_LABEL % id, RLTheme.run(card, maxi(id - 1, 0)), lines[id]))
-	card.set_series(series)
+	card.chart.set_series(series)

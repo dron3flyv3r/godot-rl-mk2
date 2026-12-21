@@ -217,7 +217,7 @@ your game.
 ## Every diagnostic code
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [value_kind](#value_kind)
+[academy](#academy) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -416,9 +416,6 @@ your game.
 |---|---|---|---|
 | `export.archive_failed` | Error | The archive of a run could not be written. | Check that the target folder exists and can be written, then export again. |
 | `export.bad_fragment_weights` | Error | Exported network fragments give weights that do not fit their nodes. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
-| `export.behavior_not_saved` | Error | Use Model set the model on the behavior, but the behavior file could not be saved. | Check that the behavior file can be written (not read-only), then use the model again. |
-| `export.behavior_unreadable` | Error | The behavior to give the model to cannot be loaded. | Pick an existing behavior file (.tres) in the Use Model dialog. |
-| `export.copy_failed` | Error | The model could not be copied into the project. | Check that the target folder exists and can be written, then try again. |
 | `export.mismatch` | Error | The exported model acts unlike the trained policy when checked. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `export.model_not_saved` | Error | The model file could not be written. | Check that the target folder exists and can be written, then export again. |
 | `export.no_gdscript_kernel` | Warning | The model uses an operation the GDScript runtime cannot run, so it plays only in .NET builds, not on the web. | To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports. |
@@ -690,6 +687,14 @@ your game.
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |
 | `training.session_not_started` | Error | A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains. | Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names. |
 | `training.would_finish` | Info | The scene check found that this training would finish (for example a goal is already met). | Nothing to fix: it tells you what a real run would do. |
+
+### use_model
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `use_model.behavior_not_saved` | Error | Use Model set the model on the behavior, but the behavior file could not be saved. | Check that the behavior file can be written (not read-only), then use the model again. |
+| `use_model.behavior_unreadable` | Error | The behavior to give the model to cannot be loaded. | Pick an existing behavior file (.tres) in the Use Model dialog. |
+| `use_model.copy_failed` | Error | The model could not be copied into the project. | Check that the target folder exists and can be written, then try again. |
 
 ### value_kind
 

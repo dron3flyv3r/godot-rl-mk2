@@ -10,18 +10,18 @@ const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const CONSTANT := "constant"
 const SEPARATOR := " · "
 
-## The metric shown (an RLMetric name).
-var metric_name: StringName
+## The metric shown.
+var metric: RLMetric
 var title_label := Label.new()
 var constant_label := Label.new()
 var value_label := MonoLabel.new()
 
 
-func _init(metric_name_: StringName, title: String) -> void:
-	metric_name = metric_name_
+func _init(metric_: RLMetric) -> void:
+	metric = metric_
 	var row := HBoxContainer.new()
 	add_child(row)
-	title_label.text = title
+	title_label.text = metric.label
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	constant_label.text = CONSTANT
 	for label in [title_label, constant_label]:

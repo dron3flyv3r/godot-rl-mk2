@@ -2,21 +2,24 @@
 @abstract
 class_name RLPlanDialog
 extends ConfirmationDialog
-## The frame of a dialog that performs a plan when confirmed (Use Model, Export): a column of captioned rows, a line for
-## what is wrong, and OK disabled while the plan has a problem. A subclass adds its rows, calls refresh() when a choice
-## changes and says what its plan is. Confirming performs the plan; a problem it reports keeps the dialog open and
-## shown. 
+## The frame of every form dialog that performs a plan (RLPlan) when confirmed (Use Model, Export, + Chart): a column of
+## captioned rows and other content, dim notes, a line for what is wrong, and OK disabled while the plan has a problem.
+## A subclass adds its rows, calls refresh() when a choice changes and says what its plan is. Confirming performs the
+## plan; a problem it reports keeps the dialog open and shown.
 
 const DialogFit := preload("res://addons/godot_rl/editor/ui/dialog_fit.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-const WIDTH_IN_LINES := 42.0
-const CAPTION_WIDTH_IN_LINES := 6.0
+## The note under a dialog that would replace a file.
+const OVERWRITES := "A file is already there and will be replaced."
 
 ## The plan was performed with no problem.
-signal performed(plan: RefCounted)
+signal performed(plan: RLPlan)
 
 var context: RLEditorContext
+## The dialog's width and the width of its captions, in text lines.
+var width_in_lines := 42.0
+var caption_width_in_lines := 6.0
 var problem_label := Label.new()
 ## Dim lines under the rows.
 var note_label := Label.new()
@@ -26,8 +29,8 @@ var _wrapping: Array[Label] = [problem_label, note_label]
 var _captions: Array[Label] = []
 
 
-## The plan the dialog's choices make: an object with problem() -> String and perform(context) -> Array[RLDiagnostic].
-@abstract func plan() -> RefCounted
+## The plan the dialog's choices make.
+@abstract func plan() -> RLPlan
 
 
 func _init(context_: RLEditorContext = null) -> void:
@@ -55,6 +58,12 @@ func add_row(caption: String, control: Control) -> HBoxContainer:
 	return row
 
 
+## Adds content that is not a captioned row (a kind's own form), taking the room left.
+func add_content(control: Control) -> void:
+	control.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_column.add_child(control)
+
+
 ## Puts the notes and the problem under the rows; call once the rows are added.
 func finish_rows() -> void:
 	_column.add_child(note_label)
@@ -66,11 +75,11 @@ func finish_rows() -> void:
 ## Shows the dialog in the editor.
 func open() -> void:
 	context.host_dialog(self)
-	var width := RLTheme.line_height(_column, WIDTH_IN_LINES)
+	var width := RLTheme.line_height(_column, width_in_lines)
 	for label in _wrapping:
 		label.custom_minimum_size.x = width
 	for caption in _captions:
-		caption.custom_minimum_size.x = RLTheme.line_height(_column, CAPTION_WIDTH_IN_LINES)
+		caption.custom_minimum_size.x = RLTheme.line_height(_column, caption_width_in_lines)
 	refresh()
 	popup_centered(Vector2i(ceili(width), 0))
 	_fit_later()
@@ -78,8 +87,10 @@ func open() -> void:
 
 ## Reads the plan again: the problem shows and OK is enabled only without one.
 func refresh() -> void:
-	var problem: String = plan().problem()
+	var problem := plan().problem()
 	problem_label.text = problem
+	problem_label.visible = not problem.is_empty()
+	note_label.visible = not note_label.text.is_empty()
 	get_ok_button().disabled = not problem.is_empty()
 	_fit_later()
 
@@ -99,4 +110,5 @@ func _perform() -> void:
 		queue_free()
 		return
 	problem_label.text = "\n".join(problems.map(func(p: RLDiagnostic) -> String: return p.format()))
+	problem_label.visible = true
 	_fit_later()

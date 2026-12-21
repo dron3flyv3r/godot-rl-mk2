@@ -112,9 +112,6 @@ const FIXES: Dictionary[StringName, String] = {
 	&"evaluation.export_failed": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"export.archive_failed": "Check that the target folder exists and can be written, then export again.",
 	&"export.bad_fragment_weights": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
-	&"export.behavior_not_saved": "Check that the behavior file can be written (not read-only), then use the model again.",
-	&"export.behavior_unreadable": "Pick an existing behavior file (.tres) in the Use Model dialog.",
-	&"export.copy_failed": "Check that the target folder exists and can be written, then try again.",
 	&"export.mismatch": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"export.model_not_saved": "Check that the target folder exists and can be written, then export again.",
 	&"export.no_gdscript_kernel": "To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports.",
@@ -246,5 +243,8 @@ const FIXES: Dictionary[StringName, String] = {
 	&"training.module_failed": "Fix the module's own errors, listed just before this one, then train again.",
 	&"training.session_not_started": "Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names.",
 	&"training.would_finish": "Nothing to fix: it tells you what a real run would do.",
+	&"use_model.behavior_not_saved": "Check that the behavior file can be written (not read-only), then use the model again.",
+	&"use_model.behavior_unreadable": "Pick an existing behavior file (.tres) in the Use Model dialog.",
+	&"use_model.copy_failed": "Check that the target folder exists and can be written, then try again.",
 	&"value_kind.ambiguous": "Remove one of the value kinds, or make one of them accept a narrower type (in code that extends GodotRL).",
 }

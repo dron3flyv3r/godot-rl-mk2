@@ -19,9 +19,6 @@ const ChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hove
 const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-## The pointer is at data x `x`; `values` holds each series' smoothed value there (NAN when hidden or empty).
-signal hovered(x: float, values: PackedFloat32Array)
-signal hover_ended()
 ## The visible x range changed by a drag or a reset; `zoomed` is false when it shows everything again.
 signal view_changed(low: float, high: float, zoomed: bool)
 
@@ -112,15 +109,34 @@ func set_series(series: Array[ChartSeries]) -> void:
 	data_changed()
 
 
+## Whether the pointer is over the chart, so its tooltip is drawn.
+func is_hovering() -> bool:
+	return _hovering
+
+
 func set_markers(markers: Array[ChartMarker]) -> void:
 	_markers = markers.duplicate()
 	data_changed()
+
+
+## Draws `next`: when they are the lines drawn already (ChartSeries.same_as), only their points grew and the chart reads
+## them again, keeping the lines it has (a run hidden by its colour square stays hidden); else they replace the lines.
+func show_series(next: Array[ChartSeries]) -> void:
+	if ChartSeries.all_same(_series, next):
+		data_changed()
+	else:
+		set_series(next)
 
 
 ## The series' points or their shown flags changed: recompute on the next draw.
 func data_changed() -> void:
 	_dirty = true
 	queue_redraw()
+
+
+## The lines drawn now.
+func series() -> Array[ChartSeries]:
+	return _series.duplicate()
 
 
 func series_count() -> int:
@@ -216,7 +232,6 @@ func _notification(what: int) -> void:
 		data_changed()
 	elif what == NOTIFICATION_MOUSE_EXIT and _hovering:
 		_hovering = false
-		hover_ended.emit()
 		queue_redraw()
 
 
@@ -240,7 +255,7 @@ func _gui_input(event: InputEvent) -> void:
 			_drag_to = event.position.x
 		_hovering = true
 		_hover_x = x_at(event.position.x)
-		hovered.emit(_hover_x, values_at(_hover_x))
+		values_at(_hover_x)
 		queue_redraw()
 
 

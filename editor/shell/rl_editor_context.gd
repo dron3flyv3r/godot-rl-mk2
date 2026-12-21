@@ -39,6 +39,9 @@ var training_scene := "":
 		if value != training_scene:
 			training_scene = value
 			scene_to_train_changed.emit()
+## Where the project's chart layout (RLChartLayout) is kept; a test gives its own, so the project's file is never read or
+## written by one.
+var chart_layout_path := RLChartLayout.PATH
 ## The scene the editor shows; set by tests when there is no editor.
 var edited_scene := "":
 	set(value):

@@ -1,7 +1,7 @@
 @tool
 extends "res://addons/godot_rl/editor/network/previews/network_preview_source.gd"
-## The editor's network previews: the behavior's network traced by C# as a run would train it, from what the scene's
-## agents declare (NetworkInspection.Trace(Node root, Resource behavior, Resource algorithm) -> the trace form
+## The editor's network previews: the behavior's network traced by C# as a run would train it, from what the agents of
+## its scene (BehaviorScene, the same as "What the agents send" reads) declare (NetworkInspection.Trace(Node root, Resource behavior, Resource algorithm) -> the trace form
 ## NetworkReader.of_trace reads; {} when no agent of the scene plays the behavior), with the algorithm in force in the
 ## edited scene. A scene with no algorithm for the behavior (a play scene without an Academy) shows the network of the
 ## model the behavior plays, when it has one, else says where the network shows: that is no problem of the network.
@@ -10,6 +10,7 @@ extends "res://addons/godot_rl/editor/network/previews/network_preview_source.gd
 const NetworkInspection := preload("res://addons/godot_rl/editor/network/network_inspection.gd")
 const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
+const BehaviorScene := preload("res://addons/godot_rl/editor/inspectors/support/behavior_scene.gd")
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 const PLAYS_MODEL := "The network of %s, which the behavior plays. This scene has no Academy to train it."
@@ -23,7 +24,9 @@ func preview(behavior: RLBehavior, context: RLEditorContext) -> NetworkDocument:
 	var algorithm := algorithm_in_force(behavior, root, context)
 	if algorithm == null and behavior.model != null:
 		return _played_model(behavior)
-	var answer := trace_network(root, behavior, algorithm)
+	var scene: BehaviorScene = BehaviorScene.of(root, behavior)
+	var answer := trace_network(scene.root, behavior, algorithm)
+	scene.release()
 	if answer.is_empty():
 		return null
 	if algorithm == null and EditedScene.academy_for(context) == null and _failed_for_lack_of_algorithm(answer):

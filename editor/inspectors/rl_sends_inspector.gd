@@ -2,13 +2,15 @@
 class_name RLSendsInspector
 extends RLInspectorSection
 ## "What the agents send" under an RLBehavior or an agent: the observation keys with their sizes and ranges, the actions
-## and the reward sources, read from the agent's script (and, for a behavior, from the agents of the edited scene that
-## play it) without running the game, so a game developer sees the shape of the problem before training starts.
+## and the reward sources, read from the agent's script (and, for a behavior, from the agents of its scene that play it,
+## BehaviorScene, the scene its network card traces) without running the game, so a game developer sees the shape of
+## the problem before training starts.
 
 const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const AgentSendsReader := preload("res://addons/godot_rl/editor/inspectors/agents/agent_sends_reader.gd")
 const SendsSummary := preload("res://addons/godot_rl/editor/inspectors/agents/sends_summary.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
+const BehaviorScene := preload("res://addons/godot_rl/editor/inspectors/support/behavior_scene.gd")
 
 const TITLE := "What the agents send"
 const NO_AGENT := "No agent of the edited scene plays this behavior yet."
@@ -33,22 +35,22 @@ func parse_end(object: Object, sink: InspectorSink) -> void:
 	sink.add_control(box)
 
 
+## The agent's lines; for a behavior the lines of the first agent that plays it in its scene (BehaviorScene: in a
+## training scene of arena copies, the play scene's).
 func _lines_for(object: Object) -> Array[InfoBox.Line]:
-	var agent := _agent_of(object)
-	if agent == null:
-		return [InfoBox.Line.of(NO_AGENT, InfoBox.Tone.DIM)]
+	if object is Node:
+		return _lines_of(object)
+	var scene: BehaviorScene = BehaviorScene.of(EditedScene.root(context), object as RLBehavior)
+	var agents := scene.agents()
+	var lines: Array[InfoBox.Line] = [InfoBox.Line.of(NO_AGENT, InfoBox.Tone.DIM)]
+	if not agents.is_empty():
+		lines = _lines_of(agents.front())
+	scene.release()
+	return lines
+
+
+func _lines_of(agent: Node) -> Array[InfoBox.Line]:
 	var script: Script = agent.get_script()
 	if script == null:
 		return [InfoBox.Line.of(NO_SCRIPT, InfoBox.Tone.DIM)]
 	return SendsSummary.lines(AgentSendsReader.read(script, agent))
-
-
-## The agent itself, or the first agent of the edited scene that plays the behavior.
-func _agent_of(object: Object) -> Node:
-	if object is Node:
-		return object
-	var scene_root := EditedScene.root(context)
-	for agent in EditedScene.agents(scene_root):
-		if agent.get(&"behavior") == object:
-			return agent
-	return null

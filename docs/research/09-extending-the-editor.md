@@ -1,11 +1,11 @@
 # 9. Extending the editor
 
 In this chapter you add to the GodotRL editor screens. You show the plateau section of [chapter 5](05-training-loop.md)
-on the Live page, and you add a rule to the scene check that finds a mistake in a game. Each is one new file. You do
+on the Overview tab of a run, and you add a rule to the scene check that finds a mistake in a game. Each is one new file. You do
 not edit the plugin, and you list the file nowhere.
 
-The editor is a set of **views**. A view is a class that extends one base for the place it appears: a page, a section
-of a dock, a menu entry, a rule. The editor finds every view among your project's global classes (`class_name`
+The editor is a set of **views**. A view is a class that extends one base for the place it appears: a page, a tab, a
+card, a button, a section of a dock, a menu entry, a rule. The editor finds every view among your project's global classes (`class_name`
 scripts), so a view you add shows up by existing.
 
 ## What you'll build
@@ -13,7 +13,7 @@ scripts), so a view you add shows up by existing.
 Four files in a project, all GDScript, all with their own test:
 
 - `PlateauSection`: reads the `research.plateau` section a C# callback wrote into `run.json`.
-- `PlateauLiveSection`: a block on the Live page that shows it while a run trains.
+- `PlateauRunCard`: a card on a run's Overview tab that shows it, while a run trains and after.
 - `LineReachableRule`: a scene-check rule that fails the check when a target is too far for the agent's **Max Steps**.
 - `LineReachableAdvice`: the fix the check shows beside the rule's message.
 
@@ -31,18 +31,29 @@ Every view extends `RLEditorView`, which gives it `title()`, `order()` (lower is
 `is_available(context)`. The kinds below add the methods of their place. Each row names a built-in view to read as the
 reference.
 
+Pages and tabs share a base, `RLTabView`: `is_relevant(subject)` (false hides the tab), `show(subject)`, `focus(target)`,
+`poll()`, `shown()` and `hidden()`. Cards share `RLCard`: `heading()`, `hint()`, `build_body(context)`,
+`is_relevant(subject)` and `show(subject)`. Buttons share `RLAction`: `in_menu()`, `is_shown`, `title_for`, `is_enabled`,
+`tooltip` and `activate`. Each kind below names its subject: the chosen run (`RunEntry`), the chosen model
+(`ModelDetails`) or a row of a run's Models card (`ModelRow`).
+
 | To add | Extend | Override | Reference |
 |---|---|---|---|
 | A page of the GodotRL screen | `RLScreenPage` | `build`, `build_toolbar`, `shown`, `hidden` | `RLRunsPage` |
-| A block of the Live page | `RLLiveSection` | `build`, `show_run`, `is_relevant`, `place` | `RLLiveProgressSection` |
 | A section of the Agent dock | `RLAgentDockSection` | `build`, `show_state`, `receive`, `clear` | `RLAgentRewardSection` |
 | An entry of the Train menu | `RLLauncherEntry` | `activate`, `detail`, `disabled_reason`, `group` | `RLCheckSceneEntry` |
 | Rows in the Inspector | `RLInspectorSection` | `handles`, `parse_begin`, `parse_property`, `parse_end` | `RLAcademyInspector` |
 | A command in **Project > Tools** | `RLEditorAction` | `activate`, `before_run` | `RLGenerateCodeAction` |
-| A tab of a run on the Runs page | `RLRunTab` | `build`, `show_run`, `is_relevant`, `poll` | none built in yet |
+| A tab of a run on the Runs page | `RLRunTab` | `build`, `is_relevant`, `show`, `focus`, `poll` | `RLChartsTab` |
+| A card on a run's Overview tab | `RLRunCard` | `build_body`, `column`, `is_relevant`, `show` | `RLRunSetupCard` |
+| A card on a run's Workers tab | `RLWorkersCard` | `build_body`, `is_relevant`, `show` | `RLWorkerLayoutCard` |
+| A stat tile above the charts of a run that trains | `RLRunStat` | `label`, `value_text`, `width_chars`, `is_relevant` | `RLStepsStat` |
 | A button on a run of the Runs page | `RLRunAction` | `activate`, `is_shown`, `is_enabled`, `in_menu` | `RLPauseRunAction` |
-| A group of rows in the run details | `RLRunDetailGroup` | `fill`, `follows_live_run` | `RLRunResultsGroup` |
-| A card on the Models page | `RLModelCard` | `show_model`, `row`, `build_body` | `RLModelTrainedAtCard` |
+| A button on a model or checkpoint row of a run | `RLRunModelAction` | `activate`, `is_shown`, `is_enabled` | `RLUseModelRowAction` |
+| A tab of a model on the Models page | `RLModelTab` | `build`, `is_relevant`, `show` | `RLModelDetailsTab` |
+| A card on the Models page | `RLModelCard` | `show`, `row`, `build_body` | `RLModelTrainedAtCard` |
+| A button on a model of the Models page | `RLModelAction` | `activate`, `is_shown`, `is_enabled`, `in_menu` | `RLPlayModelAction` |
+| A chart you add to the Charts tab with **+ Chart** | `RLChartEntry` | `menu_label`, `build_editor`, `problem`, `build` | `RLMetricChart` |
 | A kind of model file a run keeps | `RLRunModelKind` | `id`, `label`, `models_in` | `RLLessonModelKind` |
 | A way to launch a scene | `RLLaunchMode` | `id`, `label`, `writes_run`, `is_check` | `RLTrainMode` |
 | A scene-check rule | `RLSceneCheckRule` | `observe_agent`, `finish` | `RLObservationRangeRule` |
@@ -95,13 +106,15 @@ func read(data: Dictionary) -> void:
 There is no generated twin, so the two must agree by hand. The test below reads the section a real run wrote, so a
 changed name fails.
 
-### 3. Show it on the Live page
+### 3. Show it on the Overview tab
 
-The Live page makes every `RLLiveSection` it finds. It puts each in its `place()` (`TOP`, `MAIN` or `SIDE`, the
-default) under a header with its `heading()`, and calls `show_run(run)` each time the run's status arrives.
-`run.section(PlateauSection)` returns the typed reader, filled from the status.
+A run that trains is a run on the Runs page, so there is no page of its own: a card on the Overview tab follows a run while
+it trains and shows the same values when it has ended. The Overview tab makes every `RLRunCard` it finds, puts each in the
+column its `column()` names (`LEFT` by default) in `order()`, frames it with its `heading()` and `hint()`, and calls
+`show(entry)` when another run is chosen and each time the run moved. `entry.section(PlateauSection)` returns the typed
+reader, filled from the status while the run trains and from `run.json` after.
 
-<!-- snippet: editor_views.live_section -->
+<!-- snippet: editor_views.run_card -->
 ```gdscript
 const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 
@@ -119,25 +132,25 @@ func order() -> int:
 	return 40
 
 
-func build(_context: RLEditorContext) -> Control:
+func build_body(_context: RLEditorContext) -> Control:
 	grid = ValueGrid.new()
 	return grid
 
 
-func is_relevant(run: LiveRun) -> bool:
-	return (run.section(PlateauSection) as PlateauSection).present
+func is_relevant(entry: RunEntry) -> bool:
+	return (entry.section(PlateauSection) as PlateauSection).present
 
 
-func show_run(run: LiveRun) -> void:
-	var plateau := run.section(PlateauSection) as PlateauSection
+func show(entry: RunEntry) -> void:
+	var plateau := entry.section(PlateauSection) as PlateauSection
 	var best := "-" if plateau.best_reward == null else "%.2f" % plateau.best_reward
 	grid.set_value(BEST, best, "The best mean reward the watch has seen")
 	grid.set_value(SINCE_BEST, "%d of %d" % [plateau.updates_since_best, plateau.patience], "The run ends when this reaches the second number")
 ```
 <!-- /snippet -->
 
-`is_relevant` hides the block for a run without the section. `build` makes the grid once, and `show_run` only sets
-values, so the page can call it on every update. `ValueGrid` is part of the UI kit, in `addons/godot_rl/editor/ui`. Its scripts have no `class_name`: preload them by
+`is_relevant` hides the card for a run without the section. `build_body` makes the grid once, and `show` only sets
+values, so the tab can call it on every update. `ValueGrid` is part of the UI kit, in `addons/godot_rl/editor/ui`. Its scripts have no `class_name`: preload them by
 path, as the snippet does. The kit:
 
 | Control | Use |
@@ -145,7 +158,11 @@ path, as the snippet does. The kit:
 | `ValueGrid` | Captions and values in two columns, with a tooltip for each row. |
 | `SectionHeader` | A title bar like the Inspector's, with an icon and a hint. |
 | `StatTile` | A caption over a monospace value. |
-| `Chip` | A short tag, such as a lesson name. |
+| `Chip` | A small rounded pill with a short word, such as a lesson name or a run's state. |
+| `ViewHeader` | The row over a view: a name and a detail first, then groups of controls that wrap together. |
+| `ColumnFlow` | Equal columns as many as fit; one column when narrow. |
+| `ActionBar` | A row of `RLAction` buttons for one subject, with a "⋯" menu. |
+| `SideList` | The collapsible list with a filter and colour squares, as the Runs and Models pages use. |
 | `RangeBar` | Where a value sits in a range. |
 | `InfoBox` | A titled box of text lines. |
 | `SegmentedControl` | One choice out of a row of options. |
@@ -208,10 +225,12 @@ The test base classes build a view on a real editor context, with no editor runn
   what they show with `labels`, `buttons` and `find_all`. `assert_fits` fails when a control is clipped at the dock's
   width.
 - `tests/godot/editor/runs/live_test.gd` adds `session(...)`, a status the way the Academy reports it (a dictionary of
-  sections), `report(...)`, `launched(name)` for a launch the hub follows, and `open_live`. The test sends a status on a
-  loopback channel, as a running game would, and reads the grid.
+  sections), `report(...)`, `launched(name)` for a launch the hub follows, and, from `runs_test.gd`, `open_runs` and `card_of(page, Card)`, which finds
+  the card a page made. The test sends a status on a loopback channel, as a running game would, and reads the grid.
+- A test that logs an error fails, unless it declares the error with `expect_error(text)`. `after_each()` runs after
+  every test, also a failed one: undo what the test changed there, and call `super()`.
 
-The Live section test sends two statuses. One has no `research.plateau` section, so the block is hidden. The other holds
+The card test sends two statuses. One has no `research.plateau` section, so the card is hidden. The other holds
 the object a real training run wrote: the test trains the staircase scene of chapter 6 first, then reads its
 `run.json`. The same test then changes `updates_since_best` and checks that the row follows.
 
@@ -220,9 +239,9 @@ The rule test runs the real launcher in check mode on two scenes: the line scene
 
 ## What you see
 
-- On the Live page, while a run of the staircase scene trains, a **Plateau watch** block in the side column with two
+- On the Overview tab of a run of the staircase scene, while it trains, a **Plateau watch** card with two
   rows: **Best reward** (such as `0.98`) and **Updates since best** (such as `12 of 40`). A run without the section
-  shows no block.
+  shows no card.
 - In the **Check scene** dialog, a scene with a target too far to reach reports an error on the agent, with the line
   **Fix: Raise Max Steps on the agent, or draw a shorter distance.**
 

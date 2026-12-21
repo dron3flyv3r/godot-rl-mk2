@@ -338,4 +338,4 @@ func _heuristic() -> void:
 
 - [Training](06-training.md): the Academy, the algorithm and the training scene in depth.
 - [Curriculum](07-curriculum.md): teach a hard task in easy lessons first.
-- [Watching training](08-watching-training.md): the Agent dock, the Live page and the Runs page.
+- [Watching training](08-watching-training.md): the Agent dock and the Runs page.

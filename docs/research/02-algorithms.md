@@ -417,7 +417,7 @@ with a KL penalty**, the settings by name, and a `metrics.bin` that holds `knob/
 
 - The Academy's **Default Algorithm** picker offers `RLPenaltyPpoConfig` next to `RLPpoConfig`, with no change to the
   plugin.
-- The Live page and the Runs page show **Algorithm** with the label **PPO with a KL penalty** and the settings you marked
+- The Overview tab of a run shows **Algorithm** with the label **PPO with a KL penalty** and the settings you marked
   with `Summary`.
 - The charts include your metrics (`guide.penalty_ppo/approx_kl`, `knob/guide.penalty_coef`) under the group you gave them.
 

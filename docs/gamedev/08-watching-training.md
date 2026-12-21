@@ -3,7 +3,7 @@
 A run takes minutes or hours. You do not have to wait blind. GodotRL shows a run while it happens, keeps every run
 afterwards, and lets you look inside one agent while the game plays.
 
-Two things show it. The **GodotRL** tab at the top of the editor has three pages: **Runs**, **Models** and **Live**. The
+Two things show it. The **GodotRL** tab at the top of the editor has two pages: **Runs** and **Models**. The
 **Agent** dock sits next to the Inspector and shows one agent. Most of what you see is a **metric**: a number that the
 run records over time, drawn as a chart.
 
@@ -12,7 +12,7 @@ run records over time, drawn as a chart.
 You add one chart of your own to the coin chase, "Missed by": how far the player was from the coin when an episode
 ended. Then you:
 
-- Watch a run in the run bar chip and on the **Live** page, pause it, and stop it.
+- Watch a run in the run bar chip and on the **Runs** page, pause it, and stop it.
 - Compare runs on the **Runs** page.
 - Debug one agent in the **Agent** dock while the game plays: what it sees, what it is paid for, and what it does.
 
@@ -41,24 +41,33 @@ Its text changes with the run:
 
 Click the chip to open the run on the **Runs** page. When nothing runs and nothing was checked, the chip is hidden.
 
-### 2. Read the Live page
+### 2. Read a run that trains
 
-Open the **GodotRL** tab and choose **Live**. It follows the run that trains now. When nothing trains, it says "Nothing
-is training." and offers a **Train** button. It also follows a game that nobody launched from the menu, such as a
-training scene you started with F5 or F6.
+A run that trains is a run on the **Runs** page, with live numbers. Open the **GodotRL** tab. The page has the list of runs
+on the left, and the chosen run on the right. While a run trains, the list pins it under **Training now** and chooses it
+for you, unless you chose another run. When nothing was ever trained, the page says "No runs yet." and offers a **Train**
+button. It also follows a game that nobody launched from the menu, such as a training scene you started with F5 or F6.
 
-![The Live page of a paused run: tiles, the episode reward chart, smaller charts, and the reward and algorithm figures (shown for a sample game)](images/08-live-paused.png)
+![The Runs page while a run is paused: the list with Training now, the run's header, tiles and the episode reward chart (shown for a sample game)](images/08-live-paused.png)
 
 From top to bottom:
 
-- **The header** names the behavior and its state: **Training**, **Paused** or **Finished**. **Pause** freezes the game
-  and becomes **Continue**. **Stop** ends the run and saves its model and a checkpoint. **Show in Runs** opens the run
-  on the **Runs** page. The **Training now** list on the left lists every behavior that trains.
-- **The tiles** show **Steps** (done of **Total Steps**), **Done** (the share), **Speed**, **Updates**, **Elapsed** and
-  **Time left**. A paused run shows **Paused** instead of a speed.
-- **Episode reward** is the big chart. It is the mean reward per episode, smoothed. It should rise. **Steps** or **Time**
-  picks the horizontal axis. The **Smoothing** slider (0.60) trades a calm line for a quick one. Drag on a chart to zoom
-  and double-click to reset. A dashed line marks each lesson change.
+- **The header** names the run, its behavior and its scene, then its state: **Training** with a bar and the share done,
+  **Paused**, or how it ended. **Pause** freezes the game and becomes **Continue**. **Stop** ends the run and saves its
+  model and a checkpoint. On a narrow screen the buttons wrap to a second line.
+- **The tabs**: **Charts**, **Overview**, and **Workers** while a run trains with [workers](09-training-on-more-cores.md).
+- **The tiles** above the charts show **Steps** (done of **Total Steps**), **Speed**, **Elapsed**, **Time left** and
+  **Updates**, and **Evaluation reward** once the first evaluation ran. A paused run shows no speed. The tiles keep their
+  width, so a growing number does not move the ones beside it.
+- **The toolbar**: **Steps** or **Time** picks the horizontal axis. The **Smoothing** slider (0.60) trades a calm line for
+  a quick one. **Raw values** draws the unsmoothed values as a faint band behind the line. **Columns** (2, 3 or 4) sets
+  how many small charts share a row. **Chart** adds a chart of your own (step 3). The **?** says how to zoom: drag on a
+  chart to zoom and double-click to reset. A dashed line marks each lesson change. Hover over a chart to read every shown
+  run's value at that point in a tooltip.
+- **The groups** hold the charts: **Episode**, **Evaluation**, **Reward**, **Learning**, **Curriculum**, **Performance**
+  and **Game**. Click a group's header to fold it; GodotRL remembers which are folded. **Episode reward** is the big chart
+  at the top of **Episode**. It is the mean reward per episode, smoothed, and it should rise. A metric that has the same
+  value in every shown run, such as the buffer size, is one line of text and not a chart.
 - **The small charts** show one metric each. The ones every run has:
 
 | Chart | What it tells you |
@@ -70,9 +79,11 @@ From top to bottom:
 | **Explained variance** | How well the network predicts the reward still to come. 1 is perfect, 0 or less is a guess. It should rise. |
 | **Policy loss**, **Value loss**, **Gradient norm** | The size of the two things the update improves, and of its learning step. Large jumps mean unstable training. |
 
-- **The right column** gives **Reward** (**Mean reward**, **Best reward** and where it came from, **Episodes**),
-  **Algorithm** (the settings in force, for example `Learning rate 0.0003 → 0`), **Curriculum** when there is one, and
-  **Diagnostics**: the warnings the run raised.
+- **The Overview tab** has cards in two columns: **Results** (**Steps**, **Duration**, **Episodes**, **Final reward**,
+  **Best reward** and where it came from), **Setup** (the algorithm and the settings in force, for example
+  `Learning rate 0.0003 → 0`), **Network**, **Curriculum** when there is one, and **Diagnostics**, the warnings the run raised;
+  then **Models**, **Scene** and **Files**. On a narrow screen the right column goes under the left. The cards of a run that
+  trains change as it trains.
 
 A healthy run shows a rising **Episode reward** and **Success rate**, and a **Failure rate** that falls. When the reward
 stays flat for a long time, see [Troubleshooting](11-troubleshooting.md).
@@ -106,29 +117,42 @@ chart called **Missed by** under the name `game/missed_by`. By default it shows 
 `SUM`, `LAST`, `MIN` or `MAX`) and a label.
 
 Select the agent: the **What the agents send** box in the Inspector now lists `metrics: game/missed_by`. Train the scene.
-The **Live** and **Runs** pages draw a **Missed by** chart next to the others, and it falls as the player learns to
+The **Runs** page draws a **Missed by** chart next to the others, in the **Game** group,, and it falls as the player learns to
 reach the coin.
 
 ### 4. Compare runs on the Runs page
 
-The **Runs** page keeps every run that is in the **Runs Folder**. Its list groups the runs by scene and behavior, and
-shows each run's start, its steps and how it ended. Each run has a colour square. Click a square to show or hide the
-run's line in the charts, so you can lay two runs over each other. **Filter runs…** narrows the list.
+The list on the left keeps every run that is in the **Runs Folder**. It groups the runs by scene and behavior, and shows
+each run's start, its steps and how it ended. **Filter runs** narrows the list. The button at the top of the list folds it
+to a strip of colour squares; the page remembers whether it is folded.
 
-![The Runs page: the list of runs, the charts of the chosen run, and its details with Export, Use Model and Resume (shown for a sample game)](images/08-runs-page.png)
+Each run has a colour square. Click a square to show or hide the run's line in the charts, so you can lay two runs over
+each other. Click the rest of a row to choose the run: its header and its tabs show that run.
 
-The right column describes the chosen run: its **Steps**, **Duration**, **Final reward**, **Best reward** and where it
-was reached, **Episodes**, the **Algorithm** with the settings that were used, the **Network** (`50 → 64 → 64 → 5`: its
-size from the observations to the actions), the **Seed** the run used (also when the Academy picked it), its models, its
-checkpoints and where the model is used.
-Hover over a chart to read its values.
+![The Runs page with a stopped run: the list of runs, the run's Use Model, Export and Resume buttons, and its charts (shown for a sample game)](images/08-runs-page.png)
 
-Its buttons:
+The **Overview** tab describes the chosen run:
 
-- **Export…** copies a model into your project ([Shipping a model](10-shipping-a-model.md)).
-- **Use Model…** does the same and sets a behavior to play it.
-- **Resume** continues the run from its checkpoint. It needs a checkpoint and no other game running.
-- The **…** menu has **Show in file manager** and **Delete run…**.
+![The Overview tab of a run: the Results, Setup and Network cards (shown for a sample game)](images/08-run-overview.png)
+
+It has its **Steps**, **Duration**, **Final reward**, **Best reward** and where it was reached, **Episodes**, the
+**Algorithm** with the settings that were used, the **Network** (`50 → 64 → 64 → 5`: its size from the observations to the
+actions), the **Seed** the run used (also when the Academy picked it), its models and checkpoints with a button on each
+row, the scene, and the files in the run folder.
+
+The header's buttons:
+
+- **Use Model…** copies a model into your project and sets a behavior to play it ([Shipping a model](10-shipping-a-model.md)).
+- **Export…** saves a model or the whole run outside the project.
+- **Resume** continues the run from its checkpoint. It shows for a stopped run, and needs a checkpoint and no other game
+  running.
+- **Pause** and **Stop** show while the run trains.
+- The **⋯** menu has **Show in file manager** and **Delete run…**.
+
+To add a chart of your own to every run's **Charts** tab, click **Chart**: **Chart of metrics…** asks which metrics, whether
+to draw them as lines or stacked, and which group. The charts you add are saved in the project, in
+`res://godot_rl/chart_layout.tres`, so everyone on the project sees them. A built-in chart has **Hide** in its **⋮** menu;
+**Chart > Hidden charts** lists the hidden ones and shows one again, and **Reset layout…** returns to the defaults.
 
 The **Models** page lists the models of your project and of your runs. [Shipping a model](10-shipping-a-model.md)
 covers it.
@@ -177,14 +201,14 @@ The dock works for any game the editor plays or launches: your game with a train
 
 ## What you see
 
-- The chip, **Live** and **Runs** show the same run in three sizes. Stop on the **Live** page ends it and saves it.
+- The chip and the **Runs** page show the same run in two sizes. **Stop** in the run's header ends it and saves it.
 - A **Missed by** chart appears for every game metric your agents record, in a run's charts.
 - The **Agent** dock shows the observations, rewards and actions of the agent you picked, and **Step once** moves the
   game one tick.
 
 ## Next
 
-- [Training on more cores](09-training-on-more-cores.md): the **Workers** section of the **Live** page.
+- [Training on more cores](09-training-on-more-cores.md): the **Workers** tab of a run.
 - [Shipping a model](10-shipping-a-model.md): export a model from the **Runs** page.
 - [Curriculum](07-curriculum.md): the dashed lines on the charts are lesson changes.
 - [Troubleshooting](11-troubleshooting.md): what a flat or noisy chart means.

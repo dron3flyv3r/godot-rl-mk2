@@ -38,26 +38,34 @@ Each run folder holds up to four kinds of model:
 `best_stage_0.rlmodel` is **Best of lesson 1**. Lessons are in [Curriculum](07-curriculum.md). When you put a `.rlmodel` file into your project, the editor imports it as
 a resource of type `RLModel`. You can then pick it in the Inspector wherever a **Model** is asked for.
 
-### 2. Export a model into the project
+### 2. Put a model into the project, or export it
 
 1. Open the **GodotRL** tab, choose **Runs** and click your run.
-2. Click **Export…** to copy a model into the project, or **Use Model…** to also set a behavior to play it. Both open the
-   same dialog. ([Getting started](01-getting-started.md) did this once.)
+2. Click **Use Model…** to copy a model into the project and set a behavior to play it. ([Getting started](01-getting-started.md)
+   did this once.) Click **Export…** to save a model, or the whole run, outside the project.
 
-![The Export run dialog: Which model, Add it to the project, Use it for behavior, Afterwards in the Inspector, and Also save the whole run (shown for a sample game)](images/10-export-dialog.png)
+**Use Model…** asks, from top to bottom:
 
-The dialog asks, from top to bottom:
-
-- **Which model**: **Best model** with its reward, **Best of a lesson**, **Lesson completed** and **Latest model**, each with
+- **Model**: **Best model** with its reward, **Best of a lesson**, **Lesson completed** or **Latest model**, each with
   the step it was saved at. The best model is chosen first.
-- **Add it to the project**: where the file goes. The default is `res://models/<run name>.rlmodel`, with a suffix such
-  as `_latest` for the other kinds. A note warns when a file is already there and will be replaced.
-- **Use it for behavior**: tick it and pick a behavior file. The text under it lists every agent that uses that
-  behavior. The behavior then gets **Mode** Inference and the exported file as its **Model**. This edit can be undone
-  with **Edit > Undo**.
-- **Afterwards, in the Inspector**: what the behavior will read: **Behavior Name**, **Mode**, **Model**.
-- **Also save the whole run**: a `.zip` of the run, with its checkpoints if you want them. Use it to share a run or to
-  open it in another project.
+- **Behavior**: the behavior file that will play it. A note under it names the model it plays now, which is replaced.
+- **Copied to**: where the file goes, next to the behavior's other models.
+
+The behavior then gets **Mode** Inference and the copied file as its **Model**. The change can be undone with
+**Edit > Undo**. When the file or the behavior cannot be written, the dialog stays open and says why.
+
+![The Export dialog: Save, Model, Save to and a note that it saves outside the project](images/10-export-dialog.png)
+
+**Export…** never changes the project. It asks:
+
+- **Save**: **Model file** or **Whole run**.
+- **Model**: which model, for a model file.
+- **Save to**: the file to write, outside the project. Pick it with the folder button.
+- **Contents**: for a whole run, a `.zip` of the run folder, with its checkpoints if you tick **Include the checkpoints**. Use
+  it to share a run or to open it in another project.
+
+The **Models** page also lists the models of your project, and **Use for behavior…** there opens the same **Use Model**
+dialog for a model that is already in the project.
 
 You can also copy a file by hand from the run folder ([Training](06-training.md), step 7) into your project.
 

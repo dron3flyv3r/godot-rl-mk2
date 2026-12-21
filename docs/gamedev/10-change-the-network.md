@@ -162,6 +162,12 @@ Another size stops with `layer.bad_input` at the line that made the layer.
 reads which. What it records is the network. So `forward()` can never look at a value: there is none yet. It can
 branch on its own settings (`if use_memory:`), because those are known.
 
+For math on a value, call the value's own methods, named as in PyTorch: `x.abs()`, `x.clamp(-1.0, 1.0)`, `x.exp()`,
+`x.log()`, `x.sqrt()`, `x.square()`, `x.pow(2.0)`, `x.relu()`, `x.tanh()`, `x.sigmoid()`, and with a second value
+`x.add(y)`, `x.sub(y)`, `x.mul(y)`, `x.div(y)`, `x.minimum(y)`, `x.maximum(y)`. Each one is a step of the network, so it
+trains and runs in every build. GDScript's own number functions (`abs(x)`, `clamp(x, -1, 1)`, `max(x, y)`) cannot take
+a value and stop the script (step 10).
+
 To use it, click the behavior's **Network** field and pick **New CoinNetwork**. The script needs no `@tool`: the
 editor runs a copy of it to show the network. The card now says 2,502 weights. Change **Width** to 64: a moment later
 the card shows the wider network. The card traces the network again after every change you make in the Inspector, an
@@ -406,7 +412,7 @@ These are the codes you meet:
 | `network.head_size` | A head from `_heads()` has another width than the algorithm needs. | Make its last layer as wide as the message says. |
 | `network.bad_node` | `forward()` reads an observation no agent writes, or two variables give one layer name (`torso_layers_0` and `torso.layers[0]`). | Read only keys the agents write; rename one of the variables. |
 | `layer.bad_input` | A layer cannot take what comes in, such as a window larger than the grid. | Change the layer's settings, or the observation. |
-| `network.script_error` | The script stopped on an error while it was built. | Fix the error at the line the message names. |
+| `network.script_error` | The script stopped on an error while it was built, such as `abs(x)` on a value. | Fix the error at the line the message names. For math on a value, call its method: `x.abs()`, `x.clamp(-1.0, 1.0)`, `x.maximum(y)`. |
 | `network.no_call_stack` | The game was exported as a release build, which tracks no script call stacks. | Train from the editor or a debug export, or turn on **Always Track Call Stacks** (`debug/settings/gdscript`). |
 | `network.not_a_network` | The **Network** field holds a resource that is no network. | Pick a network, or clear the field. |
 | `signature.network` | A stopped run's network differs from the behavior's now. | Add the renames the message names (step 8), or start a new run. |
@@ -427,6 +433,29 @@ It fails with `network.data_branch` at the `if` line. There is no value to look 
 and a network does the same math for every decision. To let the network choose, give it both paths as layers and let
 training weigh them. Writing `if x:` without a comparison, or `x in [...]`, is the same mistake, and GDScript cannot
 report it: the condition always comes out the same, so the network silently takes one path.
+
+The other easy mistake is math with GDScript's number functions:
+
+<!-- snippet: networks.number_function -->
+```gdscript
+func forward(obs: RLInputs) -> RLTensor:
+	var x = torso.forward(obs.vector())
+	return abs(x)
+```
+<!-- /snippet -->
+
+It fails with `network.script_error` at the `abs` line, and the message names the method that works. GDScript does not
+say what the function got, so the same code covers `abs("two")`. Call the value's methods instead. They are steps of
+the network, so a choice between two paths can be one too: `maximum` keeps the larger value of each.
+
+<!-- snippet: networks.tensor_methods -->
+```gdscript
+func forward(obs: RLInputs) -> RLTensor:
+	var x := torso.forward(obs.vector())
+	var bounded := careful.forward(x).clamp(-1.0, 1.0)
+	return bounded.abs().maximum(x)
+```
+<!-- /snippet -->
 
 An error inside a statement written over several lines points at the statement's first line: GDScript reports no
 other. Put a call on a line of its own to find which one failed.

@@ -14,6 +14,8 @@ const NetworkInspection := preload("res://addons/godot_rl/editor/network/network
 
 ## The module the plugin's input preprocessing is shown in.
 const PREPROCESSING := "preprocessing"
+## The plugin's own scripts (an algorithm's default network, MlpNetwork.cs) are no network script of the user's.
+const PLUGIN_FOLDER := "res://addons/godot_rl/"
 
 
 ## The canonical graph JSON's keys.
@@ -245,12 +247,12 @@ static func _problem_at(document: NetworkDocument, diagnostic: RLDiagnostic) -> 
 
 
 ## The script the network's own forward() and modules were written in: the source of a top-level node (a module made
-## in _build(), an op of forward()), else of the first node that has one.
+## in _build(), an op of forward()), else of the first node that has one. None for the plugin's own networks.
 static func _name_script(document: NetworkDocument) -> void:
 	var first := ""
 	var top_level := ""
 	for node in document.nodes:
-		if node.part != NetworkNode.Part.BODY or not node.has_source():
+		if node.part != NetworkNode.Part.BODY or not node.has_source() or node.source_file.begins_with(PLUGIN_FOLDER):
 			continue
 		if first.is_empty():
 			first = node.source_file

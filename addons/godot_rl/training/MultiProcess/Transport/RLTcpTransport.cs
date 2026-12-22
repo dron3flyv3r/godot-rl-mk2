@@ -5,14 +5,16 @@ using GodotRL.Distributed.Transports;
 
 namespace GodotRL;
 
-/// <summary>TCP between processes. The default listens on this machine's loopback address, on a free port.</summary>
+/// <summary>
+/// TCP between the processes. It listens inside this machine, on a free port, unless you change it.
+/// </summary>
 [GlobalClass]
 public partial class RLTcpTransport : RLTransport
 {
-    /// <summary>The address the learner listens on; workers connect to it.</summary>
+    /// <summary>The address the learner listens on and workers connect to.</summary>
     [Export] public string Host { get; set; } = "127.0.0.1";
 
-    /// <summary>The port the learner listens on; 0 takes a free one.</summary>
+    /// <summary>The port to use; 0 (the default) takes a free one.</summary>
     [Export(PropertyHint.Range, "0,65535,1")]
     public int Port { get; set; }
 

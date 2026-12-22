@@ -4,17 +4,17 @@ using GodotRL.Distributed.Sync;
 namespace GodotRL;
 
 /// <summary>
-/// Synchronous rollouts: every worker sends its share of one round, the learner trains on the round, then sends the
-/// weights of the next. The default for on-policy algorithms (PPO, A2C); set here it serves every behavior, off-policy
-/// ones (SAC) too: the learner waits for each round's steps, then updates as the algorithm's store says (a replay store
-/// warms up first), so with a fixed seed and layout the run repeats exactly.
+/// Rounds: each worker sends its share, the learner trains once all shares are in, then sends the new policy. What PPO and
+/// A2C use when <c>Sync</c> is empty. With a fixed seed and layout a run repeats exactly.
+/// <para>Set on the node it serves every behavior, off-policy ones (SAC) too: the learner waits for each round's steps,
+/// then updates as the algorithm's store says (a replay store warms up first).</para>
 /// </summary>
 [GlobalClass]
 public partial class RLSyncRollouts : RLSyncStrategy
 {
     /// <summary>
-    /// 0: strict, every rollout is taken with the newest weights (matches one process). 1: pipelined, workers collect the
-    /// next rollout while the learner updates, so it is always exactly one version old (still repeatable).
+    /// 0 (the default): workers wait for the new policy, as in one process. 1: they collect the next round while the learner updates, with
+    /// a policy one update old. Both repeat exactly.
     /// </summary>
     [Export(PropertyHint.Range, "0,1,1")]
     public int PolicyLag { get; set; }

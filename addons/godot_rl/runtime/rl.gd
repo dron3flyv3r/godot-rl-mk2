@@ -7,7 +7,10 @@ extends RefCounted
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
 
-## A process's role. Mirrors GodotRL.Distributed.ProcessRole.
+## What a process of a training run does. LOCAL trains in one process. With workers, LEARNER trains and shows the game,
+## WORKER only runs it, and CALIBRATE is a short trial worker of Auto. NONE means there is no Academy.
+##
+## Mirrors GodotRL.Distributed.ProcessRole.
 enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
 ## How an episode ended. NONE is neither won nor lost.
 ##
@@ -75,13 +78,13 @@ static func environment_of(node: Node) -> RLEnvironment:
 	return null
 
 
-## This process's role; ProcessRole.NONE without an Academy.
+## What this process does in a training run; NONE without an Academy, as when you just play the game.
 static func role() -> ProcessRole:
 	return Engine.get_meta(Contract.Meta.ROLE, ProcessRole.NONE)
 
 
-## True in a process that only runs the scene for a learner (a worker or a calibration trial), for example to skip
-## audio or effects there.
+## True in a process that only runs the game for a learner (a worker or an Auto trial). Use it to skip sounds and effects
+## nobody sees or hears.
 static func is_worker() -> bool:
 	var current := role()
 	return current == ProcessRole.WORKER or current == ProcessRole.CALIBRATE

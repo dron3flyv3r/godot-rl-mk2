@@ -4,18 +4,19 @@ using GodotRL.Distributed;
 namespace GodotRL;
 
 /// <summary>
-/// How learner and workers talk, as an Inspector resource (<c>RLMultiProcess.Transport</c>). A new transport is a new leaf
-/// that builds an <see cref="ITransport"/>; empty on the node means <see cref="RLTcpTransport"/>.
+/// How the learner and its workers talk: the <c>Transport</c> resource of <c>RLMultiProcess</c>. Subclass it to add one.
+/// <para>A new transport is a new leaf that builds an <see cref="ITransport"/>; empty on the node means
+/// <see cref="RLTcpTransport"/>.</para>
 /// </summary>
 [GlobalClass]
 public abstract partial class RLTransport : Resource
 {
-    /// <summary>The transport both sides use (workers connect with it, the learner listens with it).</summary>
+    /// <summary>Return the <c>ITransport</c> the learner listens with and workers connect with.</summary>
     protected internal abstract ITransport CreateTransport();
 
-    /// <summary>Where the learner listens; a free port is filled in once it does.</summary>
+    /// <summary>The address the learner listens on, in the form your transport reads.</summary>
     protected internal abstract string ListenEndpoint { get; }
 
-    /// <summary>Where a calibration trial listens while the learner already listens at <see cref="ListenEndpoint"/>.</summary>
+    /// <summary>The address Auto's trial runs listen on while the learner holds its own. The same as <c>ListenEndpoint</c> unless you override it.</summary>
     protected internal virtual string TrialEndpoint => ListenEndpoint;
 }

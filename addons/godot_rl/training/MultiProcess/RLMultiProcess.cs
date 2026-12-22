@@ -17,11 +17,13 @@ using GodotRL.MultiProcess.Launcher;
 namespace GodotRL;
 
 /// <summary>
-/// Spreads a training run over worker processes: a child of <c>RLAcademy</c> that answers <c>CreateRoute</c>. The process
-/// that trains and previews is the learner (a window, or headless); headless workers run the game and send it steps. With
-/// the node, a scene check still runs in one process, and a worker or calibration trial process (started by the learner) joins
-/// the learner it names. The Train menu's Workers pick replaces the node's own layout for one launch (one process, a number
-/// of workers, recalibrate). Without the node a run is one process, as always.
+/// Trains on several cores: add it under <c>RLAcademy</c>, and extra headless copies of the game (workers) collect the
+/// steps while one process (the learner) trains.
+/// <para>A child of <c>RLAcademy</c> that answers <c>CreateRoute</c>. The process that trains and previews is the learner (a
+/// window, or headless); headless workers run the game and send it steps. With the node, a scene check still runs in one
+/// process, and a worker or calibration trial process (started by the learner) joins the learner it names. The Train menu's
+/// Workers pick replaces the node's own layout for one launch (one process, a number of workers, recalibrate). Without the
+/// node a run is one process.</para>
 /// <para>A scene whose sensors read rendered pixels (<c>[RequiresRendering]</c>) asks the launcher for rendering workers;
 /// a launcher that cannot start them reports <c>multiprocess.needs_rendering</c> and the run stays in one process. A
 /// resumed run that spreads another way than the run it resumes is marked not reproducible.</para>
@@ -30,9 +32,9 @@ namespace GodotRL;
 [GlobalClass]
 public partial class RLMultiProcess : RLAcademyModule
 {
-    /// <summary>A worker joined the run (it connected, or was started again).</summary>
+    /// <summary>A worker connected to the run, the first time or after it was started again.</summary>
     [Signal] public delegate void WorkerJoinedEventHandler(int id);
-    /// <summary>A worker was lost: it is being started again, or gave up after its restarts.</summary>
+    /// <summary>A worker stopped: it is being started again, or was given up after too many restarts. The reason says which.</summary>
     [Signal] public delegate void WorkerLostEventHandler(int id, string reason);
 
     /// <summary>The learner's layout in the node's run state (<see cref="LearnerLayoutState"/>).</summary>
@@ -45,7 +47,7 @@ public partial class RLMultiProcess : RLAcademyModule
     PreviewPauseGate? _gate;
     WorkerWatch? _watch;
 
-    /// <summary>Auto: calibration picks how many workers. Fixed: <see cref="WorkerCount"/>.</summary>
+    /// <summary>How many workers: Auto (the default) measures your machine and picks, Fixed uses Worker Count.</summary>
     [Export]
     public RLLayoutChoice Workers
     {
@@ -57,12 +59,12 @@ public partial class RLMultiProcess : RLAcademyModule
         }
     }
 
-    /// <summary>Worker processes of a run with Fixed workers.</summary>
+    /// <summary>The number of workers when Workers is Fixed.</summary>
     [Export(PropertyHint.Range, "1,256,1,or_greater")]
     [ShownWhen(nameof(Workers), RLLayoutChoice.Fixed)]
     public int WorkerCount { get; set; } = 4;
 
-    /// <summary>Auto: calibration picks how many game copies a worker runs. Fixed: <see cref="CopyCount"/>. Ignored without an <c>RLArenaCopies</c>.</summary>
+    /// <summary>How many copies of the game each worker runs: Auto (the default) measures and picks, Fixed uses Copy Count. A scene without an <c>RLArenaCopies</c> has one.</summary>
     [Export]
     public RLLayoutChoice CopiesPerWorker
     {
@@ -74,33 +76,34 @@ public partial class RLMultiProcess : RLAcademyModule
         }
     }
 
-    /// <summary>Copies per worker of a run with Fixed copies; replaces the <c>RLArenaCopies</c> count in workers.</summary>
+    /// <summary>Copies per worker when Copies Per Worker is Fixed. Workers use it in place of the Copies of <c>RLArenaCopies</c>.</summary>
     [Export(PropertyHint.Range, "1,256,1,or_greater")]
     [ShownWhen(nameof(CopiesPerWorker), RLLayoutChoice.Fixed)]
     public int CopyCount { get; set; } = 1;
 
     /// <summary>
-    /// How the learner takes steps; empty chooses by each behavior's algorithm (on-policy: synchronous rollouts, off-policy:
-    /// streamed steps). A set strategy is used for the behaviors it serves (synchronous rollouts: every behavior, so an
-    /// off-policy one repeats exactly too; streamed steps: off-policy ones); the others keep their algorithm's.
+    /// How workers and the learner take turns. Empty chooses by the algorithm: PPO and A2C wait for each other in rounds,
+    /// SAC streams steps.
+    /// <para>A set strategy is used for the behaviors it serves (synchronous rollouts: every behavior, so an off-policy one
+    /// repeats exactly too; streamed steps: off-policy ones); the others keep their algorithm's.</para>
     /// </summary>
     [Export] public RLSyncStrategy? Sync { get; set; }
 
-    /// <summary>Times a worker is started again after it is lost, before it is given up.</summary>
+    /// <summary>How often a worker that stops is started again before it is given up.</summary>
     [Export(PropertyHint.Range, "0,20,1,or_greater")]
     public int Restarts { get; set; } = 3;
 
-    /// <summary>What the learner's window does while an update runs. Without a window it does nothing.</summary>
+    /// <summary>What the game window does while an update runs: Keep Running goes on playing with the previous policy, Pause freezes it. Without a window it does nothing.</summary>
     [Export] public RLPreviewDuringUpdate PreviewDuringUpdate { get; set; } = RLPreviewDuringUpdate.KeepRunning;
 
-    /// <summary>Lets Auto pick a layout whose agents raise the update size past Steps Per Update (see the algorithm's step floor).</summary>
+    /// <summary>Lets Auto use so many agents that each update gets bigger than Steps Per Update. Each agent gives at least the algorithm's step floor to an update.</summary>
     [Export] public bool AllowLargerUpdates { get; set; }
 
-    /// <summary>How learner and workers talk; empty is TCP on this machine's loopback address, on a free port.</summary>
+    /// <summary>How the learner and its workers talk. Empty is TCP inside this machine, on a free port.</summary>
     [ExportGroup("Advanced")]
     [Export] public RLTransport? Transport { get; set; }
 
-    /// <summary>How workers are started; empty starts headless Godot processes on this machine.</summary>
+    /// <summary>How workers are started. Empty starts headless Godot processes on this machine.</summary>
     [Export] public RLWorkerLauncher? Launcher { get; set; }
 
     protected internal override bool SpreadsOverProcesses => true;

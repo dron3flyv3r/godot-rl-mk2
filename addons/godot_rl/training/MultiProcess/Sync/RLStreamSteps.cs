@@ -5,18 +5,18 @@ using GodotRL.Distributed.Sync;
 namespace GodotRL;
 
 /// <summary>
-/// Streamed steps: workers send fragments as they take them and the learner trains on what arrives. The default for
-/// off-policy algorithms (SAC), and set here it tunes theirs; on-policy behaviors keep their synchronous rollouts. Runs are
-/// not repeatable, because arrival order matters.
+/// Streaming: workers never wait, and the learner trains on steps as they arrive. For off-policy algorithms (SAC), which
+/// already do this when <c>Sync</c> is empty. Runs do not repeat exactly.
+/// <para>On-policy behaviors keep their synchronous rollouts. Arrival order decides the result.</para>
 /// </summary>
 [GlobalClass]
 public partial class RLStreamSteps : RLSyncStrategy
 {
-    /// <summary>Fragments taken with weights more than this many versions old are dropped (and counted in the status).</summary>
+    /// <summary>Steps taken with a policy more than this many updates old are thrown away.</summary>
     [Export(PropertyHint.Range, "0,64,1,or_greater")]
     public int MaxPolicyLag { get; set; } = 4;
 
-    /// <summary>Steps a worker takes before it sends a fragment; 0 lets the layout decide.</summary>
+    /// <summary>Steps a worker collects before it sends them; 0 (the default) lets the number of workers decide.</summary>
     [Export(PropertyHint.Range, "0,4096,1,or_greater")]
     public int FragmentSteps { get; set; }
 

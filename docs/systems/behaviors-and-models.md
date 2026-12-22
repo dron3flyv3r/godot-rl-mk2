@@ -4,6 +4,10 @@ A **behavior** (`RLBehavior`) says whether your agents learn, play a trained **m
 
 <!-- snippet: behaviors_and_models.play_trained -->
 ```gdscript
+@export var behavior: RLBehavior
+@export var expert: RLModel
+
+
 func play_trained() -> void:
 	behavior.model = expert
 	behavior.mode = RLBehavior.BehaviorMode.INFERENCE
@@ -63,12 +67,10 @@ The new mode applies from each agent's next decision.
 
 Set the actions from input in `_heuristic()`:
 
-<!-- snippet: actions.heuristic -->
+<!-- snippet: basic_setup.heuristic -->
 ```gdscript
 func _heuristic() -> void:
 	act.move = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
-	act.gait.value = Gait.RUN if Input.is_key_pressed(KEY_SHIFT) else Gait.WALK
-	act.grab.value = Input.is_action_pressed(&"ui_accept")
 ```
 <!-- /snippet -->
 
@@ -177,11 +179,13 @@ A model learns to decide at one rate. Ask it whether your behavior uses the same
 <!-- snippet: shipping.mismatch -->
 ```gdscript
 func warning_for(model: RLModel) -> RLDiagnostic:
+	if model.header.training == null:
+		return null
 	return model.header.training.mismatch_with(behavior.decision_period, model.resource_path)
 ```
 <!-- /snippet -->
 
-The answer is `null` when **Decision Period** matches. An agent that plays a model at another period also warns by itself.
+The answer is `null` when **Decision Period** matches, and also when the model file records no decision rate. An agent that plays a model at another period also warns by itself.
 
 <details>
 <summary><b>Read more:</b> why the rate matters</summary>
@@ -256,7 +260,7 @@ static func from_download(body: PackedByteArray) -> RLModel:
 
 ## Run a model yourself
 
-`shared_policy()` gives the model ready to run. Ask it for one player, and the player for actions:
+`shared_policy()` gives the model ready to run. Ask it for a policy agent (`RLPolicyAgent`), and ask that for actions:
 
 <!-- snippet: models.act_gd -->
 ```gdscript
@@ -272,20 +276,20 @@ static func act(model: RLModel, observation: PackedFloat32Array, problems: Array
 The observation values are in the order of the header's names. The actions come back in the order of its actions: a choice
 is the number of the chosen option, a range is its value.
 
-A player also remembers, for a model with memory:
+A policy agent also keeps the memory of a model that has one:
 
 <!-- snippet: behaviors_and_models.memory -->
 ```gdscript
 static func play_episode(policy: RLPolicy, observations: Array[PackedFloat32Array]) -> PackedFloat32Array:
-	var player := policy.new_agent(1)
+	var agent := policy.new_agent(1)
 	var chosen := PackedFloat32Array()
 	for observation in observations:
-		chosen.append(player.act(observation, PackedByteArray())[0])
+		chosen.append(agent.act(observation, PackedByteArray())[0])
 	return chosen
 ```
 <!-- /snippet -->
 
-Call `player.reset_memory()` when a new episode starts. `act()` returns an array that the next call overwrites, so copy
+Call `agent.reset_memory()` when a new episode starts. `act()` returns an array that the next call overwrites, so copy
 what you keep.
 
 For many observations at once, without memory, use the policy itself:
@@ -295,7 +299,10 @@ For many observations at once, without memory, use the policy itself:
 static func act_rows(model: RLModel, observations: PackedFloat32Array, rows: int) -> PackedFloat32Array:
 	var policy := model.shared_policy()
 	var rng := RandomNumberGenerator.new()
-	return policy.act(observations, PackedByteArray(), rows, true, 1.0, rng).duplicate()
+	var no_masks := PackedByteArray()
+	var deterministic := true
+	var temperature := 1.0
+	return policy.act(observations, no_masks, rows, deterministic, temperature, rng).duplicate()
 ```
 <!-- /snippet -->
 
@@ -327,8 +334,8 @@ var header = model!.Header;
 ```csharp
 var policy = Policy.Load(_path, new DiagnosticList());
 var agent = new PolicyAgent(policy, new Rng(1));
-float[] cueTwo = [0f, 0f, 1f];
-float button = agent.Act(cueTwo, mask: default)[0];
+float[] observation = [0f, 0f, 1f];
+float action = agent.Act(observation, mask: default)[0];
 ```
 <!-- /snippet -->
 
@@ -339,8 +346,26 @@ A policy is not thread-safe.
 A **kernel** is the GDScript code that runs one part of a model. A network layer you added in C#
 ([Networks and layers](networks-and-layers.md)) needs one, or its models do not play in GDScript.
 
-To add it, add one file: a `class_name` script that extends `RLLayerKernel`, whose `id()` is the layer's id. Read the
-layer's settings and weights once:
+To add it, add one file: a `class_name` script that extends `RLLayerKernel`, whose `id()` is the layer's id. The built-in
+one to read beside it is the kernel of `LayerNorm`, in `addons/godot_rl/runtime/inference/kernels/norm_kernels.gd`.
+
+<!-- snippet: behaviors_and_models.layer_class -->
+```gdscript
+class_name GuidePreluKernel
+extends RLLayerKernel
+
+const SLOPE := &"slope"
+
+var _gain := 1.0
+var _slope := PackedFloat32Array()
+
+
+func id() -> StringName:
+	return &"guide.prelu"
+```
+<!-- /snippet -->
+
+Read the layer's settings and weights once:
 
 <!-- snippet: behaviors_and_models.layer_setup -->
 ```gdscript
@@ -456,16 +481,38 @@ ModelExport.WriteGoldens(model, new VerifyCases(Rows: 16), golden);
 
 Then run the same rows in GDScript and compare:
 
-<!-- snippet: behaviors_and_models.compare_golden -->
+<!-- snippet: models.golden_replay -->
 ```gdscript
-var parameters := policy.parameters(observations, rows)
-for i in expected.size():
-	if absf(parameters[i] - float(expected[i])) > tolerance * (1.0 + absf(float(expected[i]))):
-		problems.append("parameter %d is %s, the golden says %s" % [i, parameters[i], expected[i]])
+## What the GDScript runtime answers differently from the golden's C# answers; empty when it agrees.
+static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
+	var problems := PackedStringArray()
+	var diagnostics: Array[RLDiagnostic] = []
+	var model := RLModel.load_file(folder.path_join(golden["model"]), diagnostics)
+	var policy: RLPolicy = model.shared_policy(diagnostics) if model != null else null
+	if policy == null:
+		for diagnostic in diagnostics:
+			problems.append(diagnostic.format())
+		return problems
+	var rows := int(golden["rows"])
+	var tolerance := float(golden["tolerance"])
+	var observations := PackedFloat32Array(_flat(golden["observations"]))
+	var expected := _flat(golden["parameters"])
+	var parameters := policy.parameters(observations, rows)
+	for i in expected.size():
+		if absf(parameters[i] - float(expected[i])) > tolerance * (1.0 + absf(float(expected[i]))):
+			problems.append("parameter %d is %s, the golden says %s" % [i, parameters[i], expected[i]])
+	var masks := PackedByteArray(_flat(golden["masks"]))
+	var actions := policy.act(observations, masks, rows, true, 1.0, RandomNumberGenerator.new())
+	var chosen := _flat(golden["actions"])
+	for i in chosen.size():
+		if actions[i] != float(chosen[i]):
+			problems.append("action %d is %s, the golden says %s" % [i, actions[i], chosen[i]])
+	return problems
 ```
 <!-- /snippet -->
 
-`ModelExport.GoldenTolerance` is how close the two must be.
+`golden` is the golden file read with `JSON.parse_string()`, and `folder` the folder it is in. The file carries how close the
+two must be, `ModelExport.GoldenTolerance`.
 
 ---
 
@@ -586,8 +633,8 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 
 **Functions you call**
 
-- `from_model(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model_`. Null when the model cannot run; `diagnostics` then says why. Usually `RLModel.shared_policy()` is what you want.
-- `new_agent(seed: int) -> RLPolicyAgent`: One player of the model, with its own random numbers (started from `seed_`) and its own memory. Call its `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
+- `from_model(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model`. Null when the model cannot run; `diagnostics` then says why. Usually `RLModel.shared_policy()` is what you want.
+- `new_agent(seed: int) -> RLPolicyAgent`: A policy agent (`RLPolicyAgent`), with its own random numbers (started from `seed`) and its own memory. Call its `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
 - `act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, deterministic: bool, temperature: float, rng: RandomNumberGenerator, state := PackedFloat64Array()) -> PackedFloat32Array`: The actions for `rows` observation rows laid end to end, in the order of the header's actions. An empty `masks` allows every choice. The array is reused by the next call: copy it to keep it.
 - `parameters(observations: PackedFloat32Array, rows: int) -> PackedFloat64Array`: The network's raw output for `rows` rows, before actions are picked (such as one score per choice). Use it to check a kernel against the numbers you expect. Memory starts empty.
 <!-- /api -->

@@ -78,8 +78,8 @@ its own state. It returns the action values in the order of the header's branche
 ```csharp
 var policy = Policy.Load(_path, new DiagnosticList());
 var agent = new PolicyAgent(policy, new Rng(1));
-float[] cueTwo = [0f, 0f, 1f];
-float button = agent.Act(cueTwo, mask: default)[0];
+float[] observation = [0f, 0f, 1f];
+float action = agent.Act(observation, mask: default)[0];
 ```
 <!-- /snippet -->
 

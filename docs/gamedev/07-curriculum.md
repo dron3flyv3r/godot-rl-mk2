@@ -80,10 +80,9 @@ this episode was drawn with:
 ```gdscript
 func _on_episode_begin() -> void:
 	var params: FlagParams = RLParams.of(self, FlagParams)
-	var previous := player.position
-	player.position = _random_spot()
-	flag.position = _flag_spot(params.flag_distance, previous)
-	lava.position = _lava_spot(params.lava_on_path, previous)
+	player.position = _new_start()
+	flag.position = _flag_spot(params.flag_distance)
+	lava.position = _lava_spot(params.lava_on_path)
 ```
 <!-- /snippet -->
 
@@ -190,17 +189,13 @@ draw a value are `RLParamConstant.of()`, `RLParamRange.between()`, `RLParamRamp.
 class_name FlagCurriculum
 extends RefCounted
 
-const WINDOW := 100
-const SUCCESS := 0.8
-
-
 static func build() -> RLCurriculum:
 	var curriculum := RLCurriculum.new()
 	curriculum.param_set = FlagParams
 	curriculum.base = RLLesson.new().with_value(FlagParams.LAVA_ON_PATH, RLParamConstant.of(0))
-	var near := RLLesson.named("near", _mastered())
+	var near := RLLesson.named("near", eight_of_ten_succeed())
 	near.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(40.0, 100.0))
-	var farther := RLLesson.named("farther", _mastered())
+	var farther := RLLesson.named("farther", eight_of_ten_succeed())
 	farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 10000))
 	var lava := RLLesson.named("lava")
 	lava.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(200.0, 300.0))
@@ -209,8 +204,8 @@ static func build() -> RLCurriculum:
 	return curriculum
 
 
-static func _mastered() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, SUCCESS, RLLessonGoal.Compare.AT_LEAST, WINDOW)
+static func eight_of_ten_succeed() -> RLLessonGoal:
+	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 
@@ -270,6 +265,7 @@ class Actions:
 
 
 var act := Actions.new()
+var _last_end := Vector2.ZERO
 
 @export var flag: Node2D
 @export var lava: Node2D
@@ -291,23 +287,28 @@ func _on_actions() -> void:
 
 func _on_episode_begin() -> void:
 	var params: FlagParams = RLParams.of(self, FlagParams)
-	var previous := player.position
-	player.position = _random_spot()
-	flag.position = _flag_spot(params.flag_distance, previous)
-	lava.position = _lava_spot(params.lava_on_path, previous)
+	player.position = _new_start()
+	flag.position = _flag_spot(params.flag_distance)
+	lava.position = _lava_spot(params.lava_on_path)
 
 
-func _flag_spot(distance: float, previous: Vector2) -> Vector2:
+## A random spot; where the last episode ended is kept, so the flag and the lava stay away from it.
+func _new_start() -> Vector2:
+	_last_end = player.position
+	return _random_spot()
+
+
+func _flag_spot(distance: float) -> Vector2:
 	var spot := player.position
 	for attempt in SPOT_ATTEMPTS:
 		spot = player.position + Vector2.from_angle(rng.randf() * TAU) * distance
-		if Rect2(Vector2.ZERO, Vector2.ONE * FIELD_SIZE).has_point(spot) and spot.distance_to(previous) >= MIN_GAP:
+		if Rect2(Vector2.ZERO, Vector2.ONE * FIELD_SIZE).has_point(spot) and spot.distance_to(_last_end) >= MIN_GAP:
 			break
 	return spot.clamp(Vector2.ZERO, Vector2.ONE * FIELD_SIZE)
 
 
-func _lava_spot(on_path: bool, previous: Vector2) -> Vector2:
-	var taken := [player.position, flag.position, previous]
+func _lava_spot(on_path: bool) -> Vector2:
+	var taken := [player.position, flag.position, _last_end]
 	var spot := Vector2.ZERO
 	for attempt in SPOT_ATTEMPTS:
 		spot = _midway(rng.randf_range(0.4, 0.6)) if on_path else _random_spot()

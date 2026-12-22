@@ -5,9 +5,11 @@ actions).
 
 <!-- snippet: algorithms.pick -->
 ```gdscript
+extends RLAcademy
+
+
 func _enter_tree() -> void:
 	var ppo := RLPpoConfig.new()
-	ppo.StepsPerUpdate = 1024
 	default_algorithm = ppo
 	super()
 ```
@@ -15,8 +17,8 @@ func _enter_tree() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own) · [use SAC](#use-sac) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
-- **Advanced:** [schedules](#change-a-setting-while-training) · [many agents](#train-many-agents-at-once) · [add a loss term](#add-a-loss-term) · [write your own algorithm](#write-your-own-algorithm)
+- **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own-algorithm) · [use SAC](#use-sac) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
+- **Advanced:** [schedules](#change-a-setting-while-training) · [steps with many agents](#know-how-many-steps-an-update-uses) · [add a loss term](#add-a-loss-term) · [write your own algorithm](#write-your-own-algorithm)
 - **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used) · [`Optimizer` does not compile](#cannot-find-member-learningrate-in-base-null)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -32,9 +34,11 @@ To do the same from code, extend `RLAcademy` and set it before `super()`:
 
 <!-- snippet: algorithms.pick -->
 ```gdscript
+extends RLAcademy
+
+
 func _enter_tree() -> void:
 	var ppo := RLPpoConfig.new()
-	ppo.StepsPerUpdate = 1024
 	default_algorithm = ppo
 	super()
 ```
@@ -54,7 +58,9 @@ Start with PPO. Change only when you have a reason:
 - **SAC** (`RLSacConfig`) takes ranges only. It keeps old experience and learns from it many times, so it usually needs
   fewer game steps and more computing. Try it when your game is slow to run.
 
-## Give one behavior its own
+## Give one behavior its own algorithm
+
+Turn on the behavior's own algorithm and set it:
 
 <!-- snippet: algorithms.behavior -->
 ```gdscript
@@ -117,6 +123,8 @@ Too high and the reward swings or collapses. Too low and it barely moves. Change
 
 ## Keep the agent trying new things
 
+Raise `EntropyCoef` to make the agent try more:
+
 <!-- snippet: algorithms.entropy -->
 ```gdscript
 static func explore_more(ppo: RLPpoConfig) -> void:
@@ -128,6 +136,8 @@ static func explore_more(ppo: RLPpoConfig) -> void:
 early and stops improving.
 
 ## Make the agent plan further ahead
+
+Raise `Gamma` to make later rewards count more:
 
 <!-- snippet: algorithms.gamma -->
 ```gdscript
@@ -150,6 +160,8 @@ time.
 </details>
 
 ## Learn from more steps at once
+
+Raise `StepsPerUpdate`, and `BatchSize` with it:
 
 <!-- snippet: algorithms.rollout -->
 ```gdscript
@@ -204,10 +216,11 @@ halfway down.
 
 </details>
 
-## Train many agents at once
+## Know how many steps an update uses
 
-With many agents, each gives only a few steps to one update. PPO and A2C then make the update bigger, so every agent gives
-at least a **step floor**. **Step Floor** is **Auto**, **Off** or **Fixed** (with **Min Steps Per Agent**).
+Take the larger of **Steps Per Update** and the number of agents times the **step floor**, the fewest steps each agent
+gives to one update. So with many agents, PPO and A2C make the update bigger. To change the floor, set **Step Floor** in the
+Inspector to **Off**, or to **Fixed** with your own **Min Steps Per Agent**. **Auto** is the default.
 
 <details>
 <summary><b>Read more:</b> the numbers</summary>
@@ -239,7 +252,7 @@ public override Tensor Compute(LossBatch b)
 
 Then add it to the config:
 
-<!-- snippet: research_algorithms.extra_term -->
+<!-- snippet: algorithms.extra_term -->
 ```csharp
 var config = new PpoConfig
 {
@@ -248,7 +261,6 @@ var config = new PpoConfig
     Epochs = 4,
     LossTerms = [new RatioSpread()],
 };
-var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 8_192, seed: 3);
 ```
 <!-- /snippet -->
 
@@ -318,6 +330,23 @@ needs, its loss groups, and the actions it takes.
 
 ### Build the parts
 
+An algorithm derives from `Algorithm<TConfig, TStore>`. Its store keeps the experience: `Rollout` empties after each
+update, `Replay` keeps old steps.
+
+<!-- snippet: algorithms.class -->
+```csharp
+public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
+{
+    readonly GaeAdvantages _gae;
+    readonly Optimizer _optimizer;
+    readonly LossGroup _policyLoss;
+    readonly LossGroup _valueLoss;
+    readonly ISampler<ExperienceStore> _minibatches;
+
+    public PenaltyPpo(PenaltyPpoConfig config, AlgorithmSetup setup) : base(config)
+```
+<!-- /snippet -->
+
 The constructor gets an `AlgorithmSetup`. A **knob** is a setting that follows a schedule and is charted as
 `knob/<name>`:
 
@@ -335,6 +364,7 @@ A **loss group** is a set of loss terms that one optimizer step reduces:
 _optimizer = setup.Optimizer(OptimizerSlot.Main, config.Optimizer, setup.Policy.Parameters());
 _policyLoss = setup.LossGroup(LossGroupKey.Policy, new PenaltySurrogate(), new KlPenalty(), new EntropyBonus());
 _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
+_minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
 ```
 <!-- /snippet -->
 
@@ -355,9 +385,6 @@ for (int epoch = 0; epoch < Config.Epochs; epoch++)
 ```
 <!-- /snippet -->
 
-An algorithm derives from `Algorithm<TConfig, TStore>`. Its store keeps the experience: `Rollout` empties after each
-update, `Replay` keeps old steps.
-
 ### Train it from code
 
 <!-- snippet: research_algorithms.headless -->
@@ -373,7 +400,7 @@ var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 16_38
 ```
 <!-- /snippet -->
 
-`TrainingLoop.Run` needs no scene: it takes an environment written in C#.
+`TrainingLoop.Run` needs no scene: it takes an environment written in C#, here the example's `LitArmEnv`.
 
 ### Use it in the editor
 
@@ -412,7 +439,8 @@ public partial class RLSmallNetPenaltyPpoConfig : RLPenaltyPpoConfig
 
 ## "Behavior trains but has no algorithm"
 
-Set **Default Algorithm** on the `RLAcademy`, or tick **Override Algorithm** on the behavior and set **Algorithm**. If you
+Set **Default Algorithm** on the `RLAcademy`, or tick **Override Algorithm** on the behavior (or the `RLArenaCopies`) and set
+**Algorithm**. If you
 set it from code, set it before `super()` in `_enter_tree()`.
 
 ## "SAC cannot train discrete actions"
@@ -460,8 +488,8 @@ If it is on, look at your `RLArenaCopies`: its own **Algorithm** wins.
 
 ## "Cannot find member `LearningRate` in base `null`"
 
-GDScript cannot read `Optimizer` through a variable typed `RLPpoConfig` or `RLA2cConfig`: the Inspector group and the
-setting share the name. Type the variable as `Resource`:
+GDScript cannot reach a setting of `Optimizer` through a variable typed `RLPpoConfig` or `RLA2cConfig`: the Inspector
+group and the setting share the name. Type the variable as `Resource`:
 
 <!-- snippet: algorithms.learning_rate -->
 ```gdscript
@@ -612,14 +640,13 @@ PPO adds a schedule to zero, A2C uses a learning rate of 0.0007, and SAC does no
 
 <!-- snippet: algorithms.whole_academy -->
 ```gdscript
+## An Academy that picks its algorithm in code.
 class_name TunedAcademy
 extends RLAcademy
-## An Academy that picks its algorithm in code.
 
 
 func _enter_tree() -> void:
 	var ppo := RLPpoConfig.new()
-	ppo.StepsPerUpdate = 1024
 	default_algorithm = ppo
 	super()
 ```
@@ -738,12 +765,6 @@ public sealed record PenaltyPpoConfig : AlgorithmConfig
 ```csharp
 public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
 {
-    public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO with a KL penalty",
-        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
-
-    public static readonly Knob<float> PenaltyCoef = new("guide.penalty_coef", min: 0f, max: 1000f, label: "KL penalty");
-    public static readonly Metric ApproxKl = new("guide.penalty_ppo/approx_kl", MetricGroup.Learning, label: "Approximate KL");
-
     readonly GaeAdvantages _gae;
     readonly Optimizer _optimizer;
     readonly LossGroup _policyLoss;
@@ -760,6 +781,12 @@ public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
     }
+
+    public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO with a KL penalty",
+        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
+
+    public static readonly Knob<float> PenaltyCoef = new("guide.penalty_coef", min: 0f, max: 1000f, label: "KL penalty");
+    public static readonly Metric ApproxKl = new("guide.penalty_ppo/approx_kl", MetricGroup.Learning, label: "Approximate KL");
 
     protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);
     protected override void OnTruncated(in TruncatedSteps steps) => _gae.OnTruncated(steps);

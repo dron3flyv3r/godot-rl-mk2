@@ -44,7 +44,7 @@ enum Compare { AT_LEAST, AT_MOST }
 @export var metric: StringName
 
 
-## A goal on a number your game records: the mean of `metric_` over the last `window_` updates.
+## A goal on a number your game records: the mean of `metric` over the last `window` updates.
 static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 10) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
 	goal.measure = Measure.METRIC
@@ -55,7 +55,7 @@ static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare
 	return goal
 
 
-## A goal on episodes: `measure_` over the last `window_` episodes.
+## A goal on episodes: `measure` over the last `window` episodes.
 static func of(measure_: Measure, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 100) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
 	goal.measure = measure_

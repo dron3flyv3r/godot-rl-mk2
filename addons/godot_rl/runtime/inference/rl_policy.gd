@@ -16,7 +16,7 @@ var _actions := PackedFloat32Array()
 var _fresh_state := PackedFloat64Array()
 
 
-## Makes a policy of its own for `model_`. Null when the model cannot run; `diagnostics` then says why. Usually
+## Makes a policy of its own for `model`. Null when the model cannot run; `diagnostics` then says why. Usually
 ## `RLModel.shared_policy()` is what you want.
 static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
 	var layout_ := RLActionLayout.build(model_.header.branches(), diagnostics)
@@ -37,7 +37,7 @@ static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -
 	return policy
 
 
-## One player of the model, with its own random numbers (started from `seed_`) and its own memory. Call its
+## A policy agent (`RLPolicyAgent`), with its own random numbers (started from `seed`) and its own memory. Call its
 ## `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
 func new_agent(seed_: int) -> RLPolicyAgent:
 	var agent := RLPolicyAgent.new(self)

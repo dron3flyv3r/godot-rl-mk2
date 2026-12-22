@@ -4,9 +4,9 @@ A curriculum teaches a hard task in easy **lessons**: sets of game settings the 
 
 <!-- snippet: curriculum.two_lessons -->
 ```gdscript
-var near := RLLesson.named("near", _mastered())
+var near := RLLesson.named("near", eight_of_ten_succeed())
 near.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(40.0, 100.0))
-var farther := RLLesson.named("farther", _mastered())
+var farther := RLLesson.named("farther", eight_of_ten_succeed())
 farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 10000))
 ```
 <!-- /snippet -->
@@ -66,10 +66,9 @@ Call `RLParams.of()` when an episode begins, and build the episode from what you
 ```gdscript
 func _on_episode_begin() -> void:
 	var params: FlagParams = RLParams.of(self, FlagParams)
-	var previous := player.position
-	player.position = _random_spot()
-	flag.position = _flag_spot(params.flag_distance, previous)
-	lava.position = _lava_spot(params.lava_on_path, previous)
+	player.position = _new_start()
+	flag.position = _flag_spot(params.flag_distance)
+	lava.position = _lava_spot(params.lava_on_path)
 ```
 <!-- /snippet -->
 
@@ -137,7 +136,18 @@ curriculum.base = RLLesson.new().with_value(FlagParams.LAVA_ON_PATH, RLParamCons
 ```
 <!-- /snippet -->
 
-The last lesson has no goal. It runs until training stops:
+Then the lessons with a goal. `eight_of_ten_succeed()` is the goal, shown in the next task:
+
+<!-- snippet: curriculum.two_lessons -->
+```gdscript
+var near := RLLesson.named("near", eight_of_ten_succeed())
+near.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(40.0, 100.0))
+var farther := RLLesson.named("farther", eight_of_ten_succeed())
+farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 10000))
+```
+<!-- /snippet -->
+
+An on/off value is written 0 (off) or 1 (on). The last lesson has no goal. It runs until training stops:
 
 <!-- snippet: curriculum.last_lesson -->
 ```gdscript
@@ -157,8 +167,8 @@ Give every lesson but the last a goal. In the Inspector it is **Add goal**; in c
 
 <!-- snippet: curriculum.goal -->
 ```gdscript
-static func _mastered() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, SUCCESS, RLLessonGoal.Compare.AT_LEAST, WINDOW)
+static func eight_of_ten_succeed() -> RLLessonGoal:
+	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 
@@ -176,8 +186,9 @@ A goal can measure:
 <details>
 <summary><b>Read more:</b> when the goal is checked</summary>
 
-The goal is checked after each update of the training. The **Window** starts empty in every lesson and must be full, so a
-lesson lasts at least that many episodes. **Min Steps** makes it last longer.
+The goal is checked after each update of the training. For episode goals the **Window** starts empty in every lesson and
+must be full, so the lesson lasts at least that many episodes. A metric goal's window counts updates, and a **Steps** goal
+has none. **Min Steps** makes a lesson last longer.
 
 While a ramp is still moving nothing counts: the goal measures the lesson's final values only.
 
@@ -201,13 +212,12 @@ func _ready() -> void:
 
 
 func _on_lesson_changed(behavior: RLBehavior, lesson: int) -> void:
-	heard.append(lesson)
 	print("%s starts lesson %d" % [behavior.get_display_name(), lesson + 1])
 ```
 <!-- /snippet -->
 
 > [!NOTE]
-> The run keeps a model for every finished lesson. Files count from 0, so `stage_0_complete.rlmodel` is **Lesson 1 complete**
+> The run keeps a model for every finished lesson, unless you turn **Save at Completion** off. Files count from 0, so `stage_0_complete.rlmodel` is **Lesson 1 complete**
 > in **Use Model…**. See [behaviors and models](behaviors-and-models.md).
 
 ---
@@ -236,16 +246,14 @@ Set **Revisit Share** so that some episodes replay an earlier lesson, and the ag
 <!-- snippet: curriculum.revisit -->
 ```gdscript
 curriculum.revisit_share = 0.1
-curriculum.save_at_completion = false
 ```
 <!-- /snippet -->
 
-Revisits never count for a goal. The share goes up to 0.5. **Save at Completion** (on by default) saves a model each time a
-lesson ends.
+Revisits never count for a goal. The share goes up to 0.5.
 
 ## Move on by a number from your game
 
-Record the number in your agent (see [rewards](rewards.md) and [agents](agents.md) for the agent's other functions):
+Record the number in your agent with `record()`:
 
 <!-- snippet: curriculum.record_metric -->
 ```gdscript
@@ -272,7 +280,16 @@ The last number is the window. For a metric it counts updates, not episodes.
 ## Draw values your own way
 
 A new way to draw is two halves with the same id: a resource in GDScript for the Inspector, and a kind in C# that draws.
-This example picks small values more often. Start with the resource and its settings:
+This example picks small values more often. To add one, add three files. The built-in `constant` kind (`RLParamConstant`,
+`ConstantParam`) is the smallest to read beside them.
+
+```text
+flag_param_log_range.gd   extends RLParamValue: kind(), args(), describe(), field_properties()
+LogRangeParam.cs          extends ParamDistribution: Kind, Draw(), Describe(), Write()
+LogRangeKind.cs           extends ParamDistributionKind: Id, Accepts(), Read()
+```
+
+Start with the resource and its settings:
 
 <!-- snippet: curriculum.log_range_value -->
 ```gdscript
@@ -333,14 +350,9 @@ far.with_value(FlagParams.FLAG_DISTANCE, FlagParamLogRange.between(40.0, 300.0))
 ```
 <!-- /snippet -->
 
-<details>
-<summary><b>Read more:</b> the other members you write</summary>
-
-The resource also needs `describe()` and `field_properties()`, which names the settings the Inspector limits to the
-parameter's range. The C# distribution needs `Describe()` and `Write()`, and the kind says in `Accepts()` which parameters it
-can draw. [The complete example](#the-complete-example) has all of it.
-
-</details>
+`describe()` and `Describe()` name the draw in a few words. `field_properties()` names the settings the Inspector limits to
+the parameter's range, and `Accepts()` says which parameters the kind can draw. [The complete example](#the-complete-example)
+has all of it.
 
 ## Drive it from C#
 
@@ -357,21 +369,29 @@ public string Describe()
 <!-- /snippet -->
 
 To build lessons in C#, describe them as a `LessonPlan` and let a `CurriculumDriver` run it
-(namespace `GodotRL.Curriculum`):
+(namespace `GodotRL.Curriculum`). `fields` lists the parameters of the `StaircaseParams` struct shown below, and `declared`
+holds the value of each when no lesson sets it:
 
 <!-- snippet: academy_modules.lesson_plan -->
 ```csharp
 var near = new Lesson("near", new Dictionary<string, ParamDistribution> { ["distance"] = new ConstantParam(1f) },
     new LessonGoal(GoalMeasure.SuccessRate, Threshold: 0.9, Window: 10));
 var far = new Lesson("far", new Dictionary<string, ParamDistribution> { ["distance"] = new ConstantParam(8f) });
+var fields = FieldSchema.For<StaircaseParams>();
+float[] declared = [3f];
 var problems = new DiagnosticList();
-var source = LessonSource.From(new LessonPlan(null, [near, far]), Fields, declared: [3f], problems)!;
-var driver = CurriculumDriver.Own(source, new CurriculumSetup(Fields, SeedSequence.Root(3).Spawn("curriculum"), problems));
+var source = LessonSource.From(new LessonPlan(null, [near, far]), fields, declared, problems)!;
+var setup = new CurriculumSetup(fields, SeedSequence.Root(3).Spawn("curriculum"), problems);
+var driver = CurriculumDriver.Own(source, setup);
 ```
 <!-- /snippet -->
 
+Hand the driver every ended episode (an `EpisodeSummary`), and call `AfterUpdate` after each policy update with the
+behavior's name and the step count. It returns the new lesson when one starts, else `null`:
+
 <!-- snippet: academy_modules.goal_met -->
 ```csharp
+driver.OnEpisodeEnded("chaser", episode);
 var next = driver.AfterUpdate("chaser", totalSteps: 1_024);
 ```
 <!-- /snippet -->
@@ -381,12 +401,16 @@ moves to the next distance once enough recent episodes succeeded:
 
 <!-- snippet: curriculum.controller_update -->
 ```csharp
-int successes = 0;
-foreach (var episode in ctx.Episodes)
-    if (episode.Result == EpisodeResult.Success) successes++;
-if (successes < _successRate * ctx.Episodes.Count) return false;
-_step++;
-return PublishStep(keepVersion: false);
+public override bool OnUpdate(CurriculumContext ctx)
+{
+    if (_step == _distances.Count - 1 || ctx.Episodes.Count < _minEpisodes) return false;
+    int successes = 0;
+    foreach (var episode in ctx.Episodes)
+        if (episode.Result == EpisodeResult.Success) successes++;
+    if (successes < _successRate * ctx.Episodes.Count) return false;
+    _step++;
+    return PublishStep(keepVersion: false);
+}
 ```
 <!-- /snippet -->
 
@@ -405,12 +429,19 @@ public struct StaircaseParams
 
 <!-- snippet: curriculum.module_setup -->
 ```csharp
-var fields = FieldSchema.For<StaircaseParams>();
-var staircase = new Staircase(Distances, SuccessRate, MinEpisodes);
-var driver = CurriculumDriver.Own(staircase, new CurriculumSetup(fields, setup.Seeds.Spawn("curriculum"), setup.Diagnostics));
-setup.Curriculum = driver;
-setup.State.Add("staircase", driver);
-setup.RegisterParamProvider((agent, reset, values) => Draw(driver, values));
+[Export] public float[] Distances { get; set; } = [1f, 2f, 4f, 6f, 8f];
+[Export(PropertyHint.Range, "0,1,0.01")] public float SuccessRate { get; set; } = 0.9f;
+[Export] public int MinEpisodes { get; set; } = 10;
+
+protected internal override void ConfigureRun(RunSetup setup)
+{
+    var fields = FieldSchema.For<StaircaseParams>();
+    var staircase = new Staircase(Distances, SuccessRate, MinEpisodes);
+    var driver = CurriculumDriver.Own(staircase, new CurriculumSetup(fields, setup.Seeds.Spawn("curriculum"), setup.Diagnostics));
+    setup.Curriculum = driver;
+    setup.State.Add("staircase", driver);
+    setup.RegisterParamProvider((agent, reset, values) => Draw(driver, values));
+}
 ```
 <!-- /snippet -->
 
@@ -422,7 +453,8 @@ See [training loop and modules](training-loop-and-modules.md) for how to write t
 
 ## The game never changes
 
-The lessons only apply during training, under an `RLCurriculumLearning` node. Check that:
+Lessons apply whenever a scene runs under an `RLAcademy` that has an `RLCurriculumLearning` node. **Preview model** of the
+training scene plays the first lesson. A scene without them uses the values in your script. Check that:
 
 - the training scene has the node under its `RLAcademy`, with a curriculum set;
 - your game reads `RLParams.of()` in `_on_episode_begin()` or `_on_reset()`, not once in `_ready()`;
@@ -486,8 +518,8 @@ to change that. See [academy and training](academy-and-training.md).
 
 **Functions you call**
 
-- `for_metric(metric: RLMetric, threshold: float, compare := AT_LEAST, window := 10) -> RLLessonGoal`: A goal on a number your game records: the mean of `metric_` over the last `window_` updates.
-- `of(measure: Measure, threshold: float, compare := AT_LEAST, window := 100) -> RLLessonGoal`: A goal on episodes: `measure_` over the last `window_` episodes.
+- `for_metric(metric: RLMetric, threshold: float, compare := AT_LEAST, window := 10) -> RLLessonGoal`: A goal on a number your game records: the mean of `metric` over the last `window` updates.
+- `of(measure: Measure, threshold: float, compare := AT_LEAST, window := 100) -> RLLessonGoal`: A goal on episodes: `measure` over the last `window` episodes.
 
 **Enums**
 
@@ -541,8 +573,7 @@ It also has **Behaviors**, which every Academy module has: the behaviors the les
 
 ### RLParamValue
 
-The base of the four kinds. To [draw values your own way](#draw-values-your-own-way), you write `kind()`, `args()`,
-`describe()` and `field_properties()`.
+The base of the four kinds. See [draw values your own way](#draw-values-your-own-way).
 
 <!-- api: RLParamValue -->
 **Functions you override**
@@ -638,17 +669,13 @@ var lava_on_path := true
 class_name FlagCurriculum
 extends RefCounted
 
-const WINDOW := 100
-const SUCCESS := 0.8
-
-
 static func build() -> RLCurriculum:
 	var curriculum := RLCurriculum.new()
 	curriculum.param_set = FlagParams
 	curriculum.base = RLLesson.new().with_value(FlagParams.LAVA_ON_PATH, RLParamConstant.of(0))
-	var near := RLLesson.named("near", _mastered())
+	var near := RLLesson.named("near", eight_of_ten_succeed())
 	near.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(40.0, 100.0))
-	var farther := RLLesson.named("farther", _mastered())
+	var farther := RLLesson.named("farther", eight_of_ten_succeed())
 	farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 10000))
 	var lava := RLLesson.named("lava")
 	lava.with_value(FlagParams.FLAG_DISTANCE, RLParamRange.between(200.0, 300.0))
@@ -657,8 +684,8 @@ static func build() -> RLCurriculum:
 	return curriculum
 
 
-static func _mastered() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, SUCCESS, RLLessonGoal.Compare.AT_LEAST, WINDOW)
+static func eight_of_ten_succeed() -> RLLessonGoal:
+	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 
@@ -699,6 +726,7 @@ class Actions:
 
 
 var act := Actions.new()
+var _last_end := Vector2.ZERO
 
 @export var flag: Node2D
 @export var lava: Node2D
@@ -720,23 +748,28 @@ func _on_actions() -> void:
 
 func _on_episode_begin() -> void:
 	var params: FlagParams = RLParams.of(self, FlagParams)
-	var previous := player.position
-	player.position = _random_spot()
-	flag.position = _flag_spot(params.flag_distance, previous)
-	lava.position = _lava_spot(params.lava_on_path, previous)
+	player.position = _new_start()
+	flag.position = _flag_spot(params.flag_distance)
+	lava.position = _lava_spot(params.lava_on_path)
 
 
-func _flag_spot(distance: float, previous: Vector2) -> Vector2:
+## A random spot; where the last episode ended is kept, so the flag and the lava stay away from it.
+func _new_start() -> Vector2:
+	_last_end = player.position
+	return _random_spot()
+
+
+func _flag_spot(distance: float) -> Vector2:
 	var spot := player.position
 	for attempt in SPOT_ATTEMPTS:
 		spot = player.position + Vector2.from_angle(rng.randf() * TAU) * distance
-		if Rect2(Vector2.ZERO, Vector2.ONE * FIELD_SIZE).has_point(spot) and spot.distance_to(previous) >= MIN_GAP:
+		if Rect2(Vector2.ZERO, Vector2.ONE * FIELD_SIZE).has_point(spot) and spot.distance_to(_last_end) >= MIN_GAP:
 			break
 	return spot.clamp(Vector2.ZERO, Vector2.ONE * FIELD_SIZE)
 
 
-func _lava_spot(on_path: bool, previous: Vector2) -> Vector2:
-	var taken := [player.position, flag.position, previous]
+func _lava_spot(on_path: bool) -> Vector2:
+	var taken := [player.position, flag.position, _last_end]
 	var spot := Vector2.ZERO
 	for attempt in SPOT_ATTEMPTS:
 		spot = _midway(rng.randf_range(0.4, 0.6)) if on_path else _random_spot()

@@ -29,10 +29,10 @@ Training (RLAcademy)
 ```
 
 The run now has one **learner**, which trains, and several **workers**: copies of Godot without a window that only play your
-game and send what happened to the learner. The learner improves the policy and sends it back to them.
+game and send what happened to the learner. The learner improves the agent and sends the new version back to them.
 
 > [!NOTE]
-> With **Train**, the game in the learner's window is a preview. It plays with the newest policy, and nothing it does is
+> With **Train**, the game in the learner's window is a preview. It plays with the newest version of the agent, and nothing it does is
 > trained on.
 
 <details>
@@ -78,8 +78,8 @@ copies.
 <details>
 <summary><b>Read more:</b> why does Auto stop before all cores are used?</summary>
 
-PPO and A2C want every agent to give each update at least a few steps, the step floor. Many agents would then make each
-update bigger than **Steps Per Update**. Auto stays below that. Turn on **Allow Larger Updates** to let it go further.
+With many agents, the [step floor](algorithms.md#know-how-many-steps-an-update-uses) of PPO and A2C makes each update bigger
+than **Steps Per Update**. Auto stays below that. Turn on **Allow Larger Updates** to let it go further.
 
 </details>
 
@@ -108,6 +108,9 @@ Ask `RL.is_worker()` before you do something only a person would notice:
 
 <!-- snippet: multi_process.skip_in_workers -->
 ```gdscript
+extends AudioStreamPlayer
+
+
 func play_pickup() -> void:
 	if not RL.is_worker():
 		play()
@@ -212,7 +215,14 @@ The built-in launcher starts headless Godot processes on this machine. A worker'
 
 ## Write a sync strategy
 
-Subclass `SyncStrategy` for the rule and `RLSyncStrategy` for the Inspector resource:
+To add a sync strategy, add two files. The built-in pair to read beside them is `SynchronousRollouts` and `RLSyncRollouts`.
+
+```text
+FixedHorizonRollouts.cs     the rule, extends SyncStrategy
+RLFixedHorizonRollouts.cs   the Inspector resource, extends RLSyncStrategy
+```
+
+The resource creates the rule:
 
 <!-- snippet: research_multiple_processes.strategy_leaf -->
 ```csharp
@@ -276,14 +286,33 @@ lists the messages they send.
 
 ## Write a launcher
 
-Implement `IWorkerLauncher`, which starts one worker when asked. This part starts a Godot process below normal priority:
+To add a launcher, add two files. The built-in pair to read beside them is `LocalWorkerLauncher` and
+`RLLocalWorkerLauncher`.
+
+```text
+LowPriorityWorkerLauncher.cs     starts the workers, implements IWorkerLauncher
+RLLowPriorityWorkerLauncher.cs   the Inspector resource, extends RLWorkerLauncher
+```
+
+`Launch` starts one worker. This one starts a Godot process below normal priority:
 
 <!-- snippet: multi_process.start_process -->
 ```csharp
-foreach (string argument in WorkerCommandLine.Build(context, args, [], headless: true)) start.ArgumentList.Add(argument);
-var process = Process.Start(start) ?? throw new InvalidOperationException($"'{executable}' did not start.");
-process.PriorityClass = ProcessPriorityClass.BelowNormal;
-return new LocalWorkerProcess(args.Worker, process);
+public IWorkerProcess Launch(WorkerArgs args)
+{
+    ArgumentNullException.ThrowIfNull(args);
+    var start = new ProcessStartInfo(executable)
+    {
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+    };
+    foreach (string argument in WorkerCommandLine.Build(context, args, [], headless: true)) start.ArgumentList.Add(argument);
+    var process = Process.Start(start) ?? throw new InvalidOperationException($"'{executable}' did not start.");
+    process.PriorityClass = ProcessPriorityClass.BelowNormal;
+    return new LocalWorkerProcess(args.Worker, process);
+}
 ```
 <!-- /snippet -->
 
@@ -511,9 +540,9 @@ Training (RLAcademy)
 
 <!-- snippet: multi_process.whole_sound -->
 ```gdscript
+## A game sound that nobody would hear in a worker.
 class_name MultiProcessPickupSound
 extends AudioStreamPlayer
-## A game sound that nobody would hear in a worker.
 
 
 func play_pickup() -> void:

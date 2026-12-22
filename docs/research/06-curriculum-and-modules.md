@@ -124,9 +124,12 @@ the fields and `CurriculumDriver.Own` wraps the source in the object a session d
 var near = new Lesson("near", new Dictionary<string, ParamDistribution> { ["distance"] = new ConstantParam(1f) },
     new LessonGoal(GoalMeasure.SuccessRate, Threshold: 0.9, Window: 10));
 var far = new Lesson("far", new Dictionary<string, ParamDistribution> { ["distance"] = new ConstantParam(8f) });
+var fields = FieldSchema.For<StaircaseParams>();
+float[] declared = [3f];
 var problems = new DiagnosticList();
-var source = LessonSource.From(new LessonPlan(null, [near, far]), Fields, declared: [3f], problems)!;
-var driver = CurriculumDriver.Own(source, new CurriculumSetup(Fields, SeedSequence.Root(3).Spawn("curriculum"), problems));
+var source = LessonSource.From(new LessonPlan(null, [near, far]), fields, declared, problems)!;
+var setup = new CurriculumSetup(fields, SeedSequence.Root(3).Spawn("curriculum"), problems);
+var driver = CurriculumDriver.Own(source, setup);
 ```
 <!-- /snippet -->
 
@@ -146,6 +149,7 @@ driver moves to the next lesson and tells you:
 
 <!-- snippet: academy_modules.goal_met -->
 ```csharp
+driver.OnEpisodeEnded("chaser", episode);
 var next = driver.AfterUpdate("chaser", totalSteps: 1_024);
 ```
 <!-- /snippet -->

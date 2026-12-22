@@ -258,12 +258,6 @@ an `Update`. Everything the session needs from it is declared in the constructor
 ```csharp
 public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
 {
-    public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO with a KL penalty",
-        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
-
-    public static readonly Knob<float> PenaltyCoef = new("guide.penalty_coef", min: 0f, max: 1000f, label: "KL penalty");
-    public static readonly Metric ApproxKl = new("guide.penalty_ppo/approx_kl", MetricGroup.Learning, label: "Approximate KL");
-
     readonly GaeAdvantages _gae;
     readonly Optimizer _optimizer;
     readonly LossGroup _policyLoss;
@@ -280,6 +274,12 @@ public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
         _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
         _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
     }
+
+    public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO with a KL penalty",
+        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
+
+    public static readonly Knob<float> PenaltyCoef = new("guide.penalty_coef", min: 0f, max: 1000f, label: "KL penalty");
+    public static readonly Metric ApproxKl = new("guide.penalty_ppo/approx_kl", MetricGroup.Learning, label: "Approximate KL");
 
     protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);
     protected override void OnTruncated(in TruncatedSteps steps) => _gae.OnTruncated(steps);

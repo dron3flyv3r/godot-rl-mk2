@@ -157,6 +157,8 @@ To fix it, set the behavior's **Decision Period** to the number in the warning. 
 <!-- snippet: shipping.mismatch -->
 ```gdscript
 func warning_for(model: RLModel) -> RLDiagnostic:
+	if model.header.training == null:
+		return null
 	return model.header.training.mismatch_with(behavior.decision_period, model.resource_path)
 ```
 <!-- /snippet -->

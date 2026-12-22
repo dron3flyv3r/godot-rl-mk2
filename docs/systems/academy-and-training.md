@@ -2,20 +2,13 @@
 
 `RLAcademy` trains the agents in its scene and saves the result as a **model** (the trained part of the agent, in a file).
 
-<!-- snippet: academy_and_training.build -->
-```gdscript
-func build_training() -> RLAcademy:
-	var academy := RLAcademy.new()
-	academy.name = "Training"
-	academy.default_algorithm = PPO
-	academy.add_child(coin_arenas())
-	academy.add_child(reward_goal())
-	return academy
+```text
+Training (RLAcademy)               trains the agents in the scene
+├── Arenas (RLArenaCopies)         makes many copies of your game
+└── StopAtReward (RLStopAtReward)  ends training when the agent is good enough
 ```
-<!-- /snippet -->
 
-That is a whole training scene, built in code: the academy, many copies of the game, and a goal that ends training. You can
-add the same three nodes in the editor.
+That is a whole training scene: your game scene, copied under the academy, and a goal that ends training.
 
 **On this page you will learn how to:**
 
@@ -73,7 +66,7 @@ func coin_arenas() -> RLArenaCopies:
 ```
 <!-- /snippet -->
 
-It fills the scene with a grid of copies, and all their agents learn as one. More copies give more experience at once.
+It fills the scene with a grid of copies, and all their agents learn as one. More copies let training learn faster.
 Use `RLArenaCopies3D` for a 3D game.
 
 The copies always train, whatever **Mode** the behavior has, so your game scene can stay in **Heuristic** or **Inference**.
@@ -137,8 +130,16 @@ your game.
 
 ## Stop training
 
-Training ends after **Total Steps** (one step is one decision of one agent). Add a stop condition under the academy to end
-it as soon as the agent is good enough:
+Training ends after **Total Steps** (one step is one decision of one agent). Raise it to train longer:
+
+<!-- snippet: academy_and_training.total_steps -->
+```gdscript
+func train_longer(academy: RLAcademy) -> void:
+	academy.total_steps = 2_000_000
+```
+<!-- /snippet -->
+
+Add a stop condition under the academy to end the run as soon as the agent is good enough:
 
 <!-- snippet: academy_and_training.reward_goal -->
 ```gdscript
@@ -153,7 +154,7 @@ func reward_goal() -> RLStopAtReward:
 `RLStopAtReward` ends the run when the average reward of the last **Progress Episodes** episodes (one episode is one
 attempt) reaches **Reward**. `RLStopAfterTime` ends it after a number of **Minutes**. With several, the first one met wins.
 
-To stop by hand, press **Stop** in the editor, or call:
+To stop by hand, press **Stop** next to the **Train** menu (not Godot's own stop button), or call:
 
 <!-- snippet: academy_and_training.stop -->
 ```gdscript
@@ -192,11 +193,9 @@ model is not enough to resume from. For a long run that might crash, ask for che
 
 Set the **Seed** to get the same run again:
 
-<!-- snippet: academy_and_training.settings -->
+<!-- snippet: academy_and_training.seed -->
 ```gdscript
-func limit_the_run(academy: RLAcademy) -> void:
-	academy.total_steps = 200_000
-	academy.time_scale = 16.0
+func repeat_the_run(academy: RLAcademy) -> void:
 	academy.seed = 7
 ```
 <!-- /snippet -->
@@ -204,7 +203,14 @@ func limit_the_run(academy: RLAcademy) -> void:
 `-1`, the default, picks a new seed every time. The **Runs** page shows the seed each run used.
 
 **Time Scale** makes the game run that many times faster. Each physics tick stays the same length, so the game behaves the
-same.
+same:
+
+<!-- snippet: academy_and_training.time_scale -->
+```gdscript
+func train_faster(academy: RLAcademy) -> void:
+	academy.time_scale = 16.0
+```
+<!-- /snippet -->
 
 <details>
 <summary><b>Read more:</b> what a seed covers</summary>
@@ -232,7 +238,7 @@ func evaluation() -> RLEvaluation:
 ```
 <!-- /snippet -->
 
-After every 2nd policy update here, it plays 20 episodes without any random trying. Their mean reward is then what
+After every 2nd time the agent is improved (an update), it plays 20 episodes without any random trying. Their mean reward is then what
 `RLStopAtReward` and `best.rlmodel` go by.
 
 > [!WARNING]
@@ -393,8 +399,7 @@ The warning `academy.no_training_agents` names the agents. No agent has a behavi
 
 ## `Behavior '…' trains but has no algorithm`
 
-Set **Default Algorithm** on the academy, or turn on **Override Algorithm** and set **Algorithm** on the behavior or the
-arena copies.
+See [this fix on the algorithms page](algorithms.md#behavior-trains-but-has-no-algorithm).
 
 ## The reward goal never stops the run
 
@@ -682,10 +687,16 @@ func good_and_practised() -> RLStopWhenAll:
 	return both
 
 
-func limit_the_run(academy: RLAcademy) -> void:
-	academy.total_steps = 200_000
-	academy.time_scale = 16.0
+func repeat_the_run(academy: RLAcademy) -> void:
 	academy.seed = 7
+
+
+func train_faster(academy: RLAcademy) -> void:
+	academy.time_scale = 16.0
+
+
+func train_longer(academy: RLAcademy) -> void:
+	academy.total_steps = 2_000_000
 
 
 func evaluation() -> RLEvaluation:

@@ -2,35 +2,41 @@
 @abstract
 class_name RLParamValue
 extends Resource
-## How one parameter is drawn for each episode. Numbers are in the field's own units: a declared enum or
-## int value, 0 or 1 for a bool. A vector field reads the vector properties (x and y for a Vector2).
-## Each kind names the C# distribution kind (RLCatalog.PARAM_DISTRIBUTIONS) that reads its arguments; a
-## new kind is a subclass here and a ParamDistributionKind in C#.
+## How one parameter is drawn for each episode: the base of RLParamConstant, RLParamRange, RLParamChoice and
+## RLParamRamp. Numbers are in the parameter's own units (an enum or int by its value, a bool as 0 or 1).
+## Extend it to draw values your own way.
+##
+## Each kind names the C# distribution kind that reads its arguments: a new kind is a subclass here and a
+## ParamDistributionKind with the same id in C#.
 
 const ValueKinds := preload("res://addons/godot_rl/runtime/io/value_kinds.gd")
 
 
-## The C# distribution kind id.
+## The id of the C# distribution kind that draws this value.
 @abstract func kind() -> StringName
 
 
-## The arguments the kind reads, by key: flat values as PackedFloat32Array (choice indices for a discrete
-## field), weights as PackedFloat64Array, counts as int. Problems go to `problems`.
+## The numbers the C# kind reads, by key. Turn a value into the parameter's form with flat_of(); add what is
+## wrong to `problems`.
+##
+## Flat values travel as PackedFloat32Array (choice indices for a discrete field), weights as
+## PackedFloat64Array, counts as int.
 @abstract func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary
 
 
-## What this draws, for the Inspector and run details.
+## What this draws, in a few words.
 @abstract func describe() -> String
 
 
-## The settings that hold a value of the parameter's own kind (a number for a number field, a Vector3 for a vector field,
-## a list of either): the Inspector shows each with the range of the parameter it is set for. The other settings (a
-## number of steps, weights) are plain.
+## The names of the settings that hold a value of the parameter (not a number of steps or a weight): the
+## Inspector limits these to the parameter's range.
 @abstract func field_properties() -> Array[StringName]
 
 
-## `number` (or `vector`, for a vector field) as the field's flat values; the field's value kind says what
-## the entry means (Kind.from_number). Problems go to `problems`.
+## `number` (or `vector`, for a vector parameter) in the form args() returns; a value the parameter cannot
+## take is added to `problems`.
+##
+## The field's value kind says what the entry means (Kind.from_number).
 static func flat_of(number: float, vector: Vector3, field: RLField, problems: Array[RLDiagnostic]) -> PackedFloat32Array:
 	var flat := PackedFloat32Array()
 	flat.resize(field.size)

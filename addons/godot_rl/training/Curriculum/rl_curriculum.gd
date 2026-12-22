@@ -1,25 +1,28 @@
 @tool
 class_name RLCurriculum
 extends Resource
-## What episodes are drawn from while training: a parameter script (a class of plain typed vars, read by
-## RLSchema.of_params()), base values, and lessons in order, each with a goal. Without lessons the base
-## alone is drawn: domain randomization. The game reads each episode's values with
-## RLParams.of(self, ParamScript); RLCurriculumLearning (a child of the RLAcademy) runs it.
+## The lessons of a game, from easy to hard: which parameter script they set, the values every lesson starts
+## from, and the lessons in order. Without lessons, every episode is drawn from the base values. Put it in
+## the Curriculum setting of an RLCurriculumLearning node; your game reads the values with RLParams.of().
+##
+## The parameter script is read by RLSchema.of_params(). C# reads this resource through
+## _rl_curriculum_data() (see curriculum_contract.gd).
 
 const Contract := preload("res://addons/godot_rl/training/Curriculum/curriculum_contract.gd")
 ## Error: The curriculum names no parameter script.
 ## Fix: Set the curriculum's Param Set to the script whose fields the lessons set.
 const PARAM_SET := &"curriculum.param_set"
 
-## The parameter script: a class (extends RefCounted, Resource or Object) of typed vars.
+## The parameter script: a class of typed vars whose values are your game's defaults.
 @export var param_set: Script
 ## Values every lesson starts from.
 @export var base: RLLesson
+## The lessons, in the order they are learned. The last one runs until training stops.
 @export var lessons: Array[RLLesson] = []
-## The share of draws that replay a uniformly chosen earlier lesson, against forgetting. Never counts
-## toward a goal.
+## The share of episodes that replay a random earlier lesson, so the agent does not forget it. They never
+## count toward a goal.
 @export_range(0.0, 0.5, 0.01) var revisit_share := 0.0
-## Saves stage_<n>_complete.rlmodel in the run folder when lesson n is complete.
+## Saves `stage_<n>_complete.rlmodel` in the run folder when lesson n (counting from 0) is complete.
 @export var save_at_completion := true
 
 

@@ -1,15 +1,17 @@
 @tool
 class_name RLParamChoice
 extends RLParamValue
-## One of a list of values, by weight (all equal when no weights are set).
+## One of a list of values, picked at random by weight.
 
+## The values to pick from, for a number, whole number, enum or bool parameter.
 @export var options := PackedFloat64Array()
-## For a Vector2 (x, y) or Vector3 field.
+## The values to pick from, for a Vector2 (x, y) or Vector3 parameter.
 @export var vector_options := PackedVector3Array()
-## One per option; empty: every option equally often.
+## How often each option is picked, one weight for each. Empty: all equally often.
 @export var weights := PackedFloat64Array()
 
 
+## A choice between numbers, with optional weights.
 static func among(options_: PackedFloat64Array, weights_ := PackedFloat64Array()) -> RLParamChoice:
 	var choice := RLParamChoice.new()
 	choice.options = options_
@@ -17,10 +19,12 @@ static func among(options_: PackedFloat64Array, weights_ := PackedFloat64Array()
 	return choice
 
 
+# docs: internal
 func kind() -> StringName:
 	return &"choice"
 
 
+# docs: internal
 func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	var flat := PackedFloat32Array()
 	var count := vector_options.size() if field.size > 1 else options.size()
@@ -31,9 +35,11 @@ func args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary:
 	return {&"options": flat, &"weights": weights}
 
 
+# docs: internal
 func field_properties() -> Array[StringName]:
 	return [&"options", &"vector_options"]
 
 
+# docs: internal
 func describe() -> String:
 	return "one of %s" % [options]

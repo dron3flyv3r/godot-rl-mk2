@@ -13,12 +13,11 @@ using GodotRL.Training.Session;
 namespace GodotRL;
 
 /// <summary>
-/// Curriculum learning: a child of <c>RLAcademy</c> that runs an <c>RLCurriculum</c> resource. Every episode of its
-/// behaviors draws its parameters from the current lesson (one draw per arena reset), which the game reads with
-/// <c>RLParams.of(self, ParamScript)</c>; a lesson whose goal is met hands over to the next. Training records the
-/// lesson (<c>curriculum/lesson</c>), keeps <c>best_stage_&lt;n&gt;.rlmodel</c> per lesson, saves
-/// <c>stage_&lt;n&gt;_complete.rlmodel</c> when a lesson completes, writes the lesson into every model's metadata and
-/// resumes in the lesson it stopped in. Without lessons it draws the base values: domain randomization.
+/// The node that runs a curriculum: add it under <c>RLAcademy</c> and give it an <c>RLCurriculum</c>. Every episode draws
+/// its values from the current lesson, and a lesson whose goal is met hands over to the next.
+/// <para>Training records the lesson (<c>curriculum/lesson</c>), keeps <c>best_stage_&lt;n&gt;.rlmodel</c> per lesson,
+/// saves <c>stage_&lt;n&gt;_complete.rlmodel</c> when a lesson completes, writes the lesson into every model's metadata
+/// and resumes in the lesson it stopped in. Without lessons it draws the base values.</para>
 /// <para>Across processes the lesson is decided where training happens and followed where the scene runs
 /// (<see cref="SyncedCurriculum"/>): the learner publishes each new table under <see cref="TableKey"/>, and workers draw
 /// from it at the next version boundary, never deciding.</para>
@@ -33,17 +32,17 @@ public partial class RLCurriculumLearning : RLAcademyModule, IParameterSource, I
     SyncedCurriculum? _curriculum;
     IProgressRanking _ranking = new DefaultRanking(byStage: false);
 
-    /// <summary>The <c>RLCurriculum</c> resource to run.</summary>
+    /// <summary>The <c>RLCurriculum</c> with the lessons.</summary>
     [Export(PropertyHint.ResourceType, "RLCurriculum")]
     public Resource? Curriculum { get; set; }
 
-    /// <summary>The run's lessons as resolved (null before the run or when the curriculum has errors).</summary>
+    /// <summary>Every lesson with the values it ends up with. Null before the run, or when the curriculum has errors.</summary>
     public IReadOnlyList<LessonTable>? Lessons => _source?.Lessons;
-    /// <summary>The current lesson's index; -1 without lessons or before the run.</summary>
+    /// <summary>The current lesson, counting from 0; -1 without lessons or before the run.</summary>
     public int Lesson => _curriculum?.Sessions.Stage.Index ?? StageRef.None.Index;
-    /// <summary>Where the current lesson's goal stands as of the last update.</summary>
+    /// <summary>How far the current lesson's goal is, as of the last update; null before the run.</summary>
     public GoalProgress? Progress => _source?.Controller?.Progress;
-    /// <summary>The synced key the lesson's table travels under (a scene module may watch it); null before the run.</summary>
+    /// <summary>The key a module of your own watches to follow the lesson's values across processes; null before the run.</summary>
     public SyncedKey<ParamTable>? TableKey => _curriculum?.Key;
 
     /// <summary>Decides where training happens, draws where the scene runs.</summary>
@@ -83,14 +82,22 @@ public partial class RLCurriculumLearning : RLAcademyModule, IParameterSource, I
 
     // ---- IParameterSource: the resolved lessons --------------------------------------------------------------
 
+    // docs: internal
     public IParamController CreateController(CurriculumSetup setup) => Source.CreateController(setup);
+    /// <summary>How many lessons the curriculum has. Read it once the run has started.</summary>
     public int StageCount => Source.StageCount;
+    /// <summary>A lesson's name. Read it once the run has started.</summary>
     public string StageName(StageRef stage) => Source.StageName(stage);
+    // docs: internal
     public ParamTable? TableForStage(CurriculumSetup setup, StageRef stage) => Source.TableForStage(setup, stage);
+    // docs: internal
     public StageRef TestStage => Source.TestStage;
+    // docs: internal
     public bool SaveAtCompletion => Source.SaveAtCompletion;
+    // docs: internal
     public IReadOnlyList<Metric>? ControllerMetrics => Source.ControllerMetrics;
 
+    // docs: internal
     public bool IsBetter(in ProgressReading candidate, in ProgressReading best) => _ranking.IsBetter(candidate, best);
 
     LessonSource Source => _source ?? throw new System.InvalidOperationException("The curriculum has not been configured for a run.");

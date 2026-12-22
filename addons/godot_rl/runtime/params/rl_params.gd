@@ -1,10 +1,11 @@
 class_name RLParams
 extends RefCounted
-## The game's side of a curriculum: the parameters each episode was drawn with, as an instance of the
-## game's own parameter script (a class of typed vars, read by RLSchema.of_params()). An agent, any node
-## under it, an RLEnvironment and any node under one all read the draw of their episode (an arena's
-## agents share one draw per reset). Without a curriculum every field keeps its declared value, so the
-## same code runs in play scenes and web exports.
+## How your game reads the values of the current episode: an instance of your own parameter script (a class
+## of typed vars), filled with what this episode was drawn with. Without a curriculum every var keeps its
+## declared value, so the same code runs when you play the game and in exports.
+##
+## It works from an agent, a node under it, an RLEnvironment and a node under one. The agents of one
+## environment share one draw per reset. The script is read by RLSchema.of_params().
 ##
 ##     class Params:
 ##         var gap := 3.0
@@ -23,8 +24,8 @@ const ENVIRONMENT_DRAW := &"_rl_params_draw"
 const BAD_DRAW := &"params.bad_draw"
 
 
-## `param_set` filled with the values `node`'s current episode was drawn with; the same instance until the
-## next draw. Read it in _on_episode_begin() (an arena: in _on_reset()) or later.
+## An instance of `param_set` with the values of `node`'s current episode. Read it in _on_episode_begin()
+## (in an RLEnvironment: in _on_reset()) or later.
 static func of(node: Node, param_set: Script) -> Object:
 	var draw := _draw_of(node)
 	var values: Dictionary = draw.get(Contract.ParamDraw.VALUES, {})
@@ -41,7 +42,7 @@ static func of(node: Node, param_set: Script) -> Object:
 	return instance
 
 
-## The lesson `node`'s current episode was drawn from; Contract.StageRef.NONE without lessons.
+## The lesson `node`'s current episode was drawn from, counting from 0; -1 without lessons.
 static func lesson_of(node: Node) -> int:
 	return _draw_of(node).get(Contract.ParamDraw.STAGE, Contract.StageRef.NONE)
 

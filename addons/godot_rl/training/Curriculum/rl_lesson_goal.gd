@@ -1,10 +1,15 @@
 @tool
 class_name RLLessonGoal
 extends Resource
-## When a lesson is complete. Checked after every update once the minimum steps passed and the lesson's
-## ramps reached their end. Only episodes drawn from the lesson's final values count (no revisits), and
-## the window starts empty in every lesson and must be full before the goal can pass.
+## When a lesson is learned: a measure, the value it has to reach, and how many episodes it is averaged over.
+## It is checked after every update, once Min Steps have passed and the lesson's ramps reached their end.
+## Only episodes played with the lesson's final values count (no revisits), and the window starts empty in
+## every lesson and must be full.
+##
+## An episode goal keeps one window for each behavior, and every window has to pass.
 
+## What a goal measures.
+##
 ## Mirrors GodotRL.Curriculum.GoalMeasure.
 enum Measure {
 	## Share of the window's episodes that ended with RL.EpisodeResult.SUCCESS.
@@ -19,21 +24,27 @@ enum Measure {
 	METRIC,
 }
 
+## Which side of the threshold passes: AT_LEAST or AT_MOST.
+##
 ## Mirrors GodotRL.Curriculum.GoalCompare.
 enum Compare { AT_LEAST, AT_MOST }
 
+## What is measured.
 @export var measure := Measure.SUCCESS_RATE
+## The value the measure has to reach. A success rate goes from 0 to 1.
 @export var threshold := 0.8
+## Whether the measure has to be at least or at most the threshold.
 @export var compare := Compare.AT_LEAST
-## Episodes (or updates, for a metric) the goal averages over.
+## How many episodes the goal averages over (updates, for a metric). Not used by a STEPS goal.
 @export_range(1, 10000, 1, "or_greater") var window := 100
-## Steps the lesson lasts at least.
+## The fewest training steps the lesson lasts.
 @export_range(0, 1000000000, 1, "or_greater") var min_steps := 0
-## The metric a METRIC goal reads, by its full name ("game/<name>"); set it from code with for_metric().
+## The metric a METRIC goal reads, by its full name (`game/<name>`). Pick it in the Inspector, or make the
+## goal with for_metric().
 @export var metric: StringName
 
 
-## A goal on a game metric: the mean of `metric` over the last `window_` updates against `threshold_`.
+## A goal on a number your game records: the mean of `metric_` over the last `window_` updates.
 static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 10) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
 	goal.measure = Measure.METRIC
@@ -44,7 +55,7 @@ static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare
 	return goal
 
 
-## A goal on episodes: `measure_` over the last `window_` episodes against `threshold_`.
+## A goal on episodes: `measure_` over the last `window_` episodes.
 static func of(measure_: Measure, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 100) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
 	goal.measure = measure_

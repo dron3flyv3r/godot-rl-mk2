@@ -100,8 +100,8 @@ both fields by hand in the Inspector, or copy a `.rlmodel` file from the run fol
 
 `best.rlmodel` is the best model, saved when the mean reward over the last **Progress Episodes** episodes was at its
 highest, and `model.rlmodel` the latest one, rewritten after every update. A curriculum adds `best_stage_0.rlmodel` (the best
-of lesson 1) and `stage_0_complete.rlmodel` (lesson 1 completed), counting from 0. The dialog names the step each model
-was saved at, and stays open with the reason when a file or the behavior cannot be written.
+of lesson 1) and `stage_0_complete.rlmodel` (lesson 1 completed), counting from 0. In the dialog, point at **Best model** or **Latest
+model** in the **Model** list to see the step it was saved at. The dialog stays open with the reason when a file or the behavior cannot be written.
 
 With **Deterministic** on, the agent always takes its most likely action. Turn it off to make it less predictable. Set it
 before the game starts: an agent reads it when it starts to play a model.

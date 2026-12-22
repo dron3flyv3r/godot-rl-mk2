@@ -17,13 +17,14 @@ func forward(obs: RLInputs) -> RLTensor:
 
 ## What you'll build
 
-The coin chase of [Your first agent](first-agent.md), unchanged. Only the **Network** field of its behavior changes:
+The coin chase of [Your first agent](first-agent.md). Each network goes in the **Network** field of its behavior,
+`coin_chaser.tres`; its **Decision Period** stays 4:
 
 ```text
 CoinChase (Node2D)
 ├── Coin (Node2D)
 └── Player (CharacterBody2D)
-    └── Agent (RLAgent2D)      Behavior: coin_chaser_net.tres
+    └── Agent (RLAgent2D)      Behavior: coin_chaser.tres
                                └── Network: CoinNetwork
 ```
 
@@ -47,7 +48,7 @@ reading the two numbers of `to_coin`. The card needs an open scene whose agents 
 Pick **New RLMlpNetwork** in the **Network** field and change two settings:
 
 ```text
-coin_chaser_mlp.tres (RLBehavior)
+coin_chaser.tres (RLBehavior)
 └── Network: RLMlpNetwork
     ├── Hidden Layers: [128, 128]
     └── Activation: relu
@@ -58,32 +59,42 @@ See [make the default network bigger](../systems/networks-and-layers.md#make-the
 
 ## Add a radar image
 
-Give the agent an 8 by 8 picture of the field, declared as a grid:
+Give the agent an 8 by 8 picture of the field. Make a new script, `radar_coin_agent.gd`, that extends your coin agent and
+declares the grid:
 
-<!-- snippet: networks.radar_key -->
+<!-- snippet: design_network.radar_header -->
 ```gdscript
+class_name RadarCoinAgent
+extends CoinAgent
+## The coin chaser with a radar: an 8 by 8 grid of the field with the coin's cell lit, a tensor observation.
+
+const CELLS := 8
+
 static var RADAR := RLObservationKey.tensor(&"radar", PackedInt32Array([CELLS, CELLS, 1]), 0.0, 1.0)
+
+var radar := PackedFloat32Array()
 ```
 <!-- /snippet -->
 
-Light the cell the coin is in, and write the grid after the values the coin agent already writes:
+It lights the cell the coin is in, and writes the grid after the values the coin agent already writes:
 
 <!-- snippet: design_network.radar_write -->
 ```gdscript
-super(obs)
-radar.resize(CELLS * CELLS)
-radar.fill(0.0)
-var cell := (coin.position / FIELD_SIZE * CELLS).floor().clamp(Vector2.ZERO, Vector2(CELLS - 1, CELLS - 1))
-radar[int(cell.y) * CELLS + int(cell.x)] = 1.0
-obs.add(RADAR, radar)
+func _collect_observations(obs: RLObservationWriter) -> void:
+	super(obs)
+	radar.resize(CELLS * CELLS)
+	radar.fill(0.0)
+	var cell := (coin.position / FIELD_SIZE * CELLS).floor().clamp(Vector2.ZERO, Vector2(CELLS - 1, CELLS - 1))
+	radar[int(cell.y) * CELLS + int(cell.x)] = 1.0
+	obs.add(RADAR, radar)
 ```
 <!-- /snippet -->
 
-`radar` is a `PackedFloat32Array` variable of a script that extends `CoinAgent`. Then pick **New RLConvNetwork**, which
-gives each grid its own image layers:
+Save the script and set it as the **Script** of the `Agent` node, in place of the coin agent's. Then pick **New
+RLConvNetwork** in the **Network** field, which gives each grid its own image layers:
 
 ```text
-radar_chaser.tres (RLBehavior)
+coin_chaser.tres (RLBehavior)
 └── Network: RLConvNetwork
 ```
 
@@ -145,22 +156,8 @@ public partial class CoinNetworkCs : RLCsNetwork
 
 ## Add blocks and memory
 
-A module groups layers behind one input and one output. This one adds what came in to what its layers computed, a
-shortcut that helps deep networks train:
-
-<!-- snippet: design_network.skip_body -->
-```gdscript
-func _build() -> void:
-	first = RLLinear.new(width, RLOp.TANH)
-	second = RLLinear.new(width)
-
-
-func forward(x: RLTensor) -> RLTensor:
-	return x.add(second.forward(first.forward(x))).tanh()
-```
-<!-- /snippet -->
-
-Its width arrives through `_init()`:
+A module groups layers behind one input and one output. Save this one as `skip_block.gd`. It takes its width in
+`_init()`:
 
 <!-- snippet: design_network.skip_fields -->
 ```gdscript
@@ -174,6 +171,20 @@ var second: RLLinear
 
 func _init(width_: int) -> void:
 	width = width_
+```
+<!-- /snippet -->
+
+It adds what came in to what its layers computed, a shortcut that helps deep networks train:
+
+<!-- snippet: design_network.skip_body -->
+```gdscript
+func _build() -> void:
+	first = RLLinear.new(width, RLOp.TANH)
+	second = RLLinear.new(width)
+
+
+func forward(x: RLTensor) -> RLTensor:
+	return x.add(second.forward(first.forward(x))).tanh()
 ```
 <!-- /snippet -->
 
@@ -217,14 +228,29 @@ func forward(obs: RLInputs) -> RLTensor:
 ```
 <!-- /snippet -->
 
-The layers and math are named by the block's place in the list: `blocks.0.first`, `blocks.0.add_0`, `blocks.1.second`.
+Pick **New DeepCoinNetwork** in the **Network** field. The layers and math are named by the block's place in the list: `blocks.0.first`, `blocks.0.add_0`, `blocks.1.second`.
 The network view shows each block as one box that opens. Set **Memory Units** to 32 to give
 the agent [memory](../systems/networks-and-layers.md#give-it-memory). See also
 [group layers into a module](../systems/networks-and-layers.md#group-layers-into-a-module).
 
 ## Give the policy and the value their own layers
 
-Here both read one `torso`, then each goes its own way. Make a layer for each head:
+Here both read one `torso`, then each goes its own way. Make a new script with a variable for each part:
+
+<!-- snippet: design_network.heads_fields -->
+```gdscript
+class_name TwoBranchCoinNetwork
+extends RLNetwork
+
+const MOVES := 5
+
+var torso: RLMlp
+var choose: RLLinear
+var judge: RLSequential
+```
+<!-- /snippet -->
+
+Make a layer for each head:
 
 <!-- snippet: networks_layers.head_layers -->
 ```gdscript
@@ -235,7 +261,16 @@ func _build() -> void:
 ```
 <!-- /snippet -->
 
-And connect them in `_heads()`:
+`forward()` runs the part they share:
+
+<!-- snippet: design_network.heads_forward -->
+```gdscript
+func forward(obs: RLInputs) -> RLTensor:
+	return torso.forward(obs.vector())
+```
+<!-- /snippet -->
+
+And `_heads()` connects each head to it:
 
 <!-- snippet: networks_layers.heads -->
 ```gdscript
@@ -247,7 +282,7 @@ func _heads(obs: RLInputs) -> RLHeadMap:
 ```
 <!-- /snippet -->
 
-`MOVES` is 5, one number for each of the coin chase's moves. The network view now says **Shared**, because both heads
+Pick **New TwoBranchCoinNetwork** in the **Network** field. `MOVES` is 5, one number for each of the coin chase's moves. The network view now says **Shared**, because both heads
 read `torso`. `RLSequential` runs its layers in order, named `judge.layers.0` and `judge.layers.1`. A layer's op is typed (`RLOp.TANH`); an exported field holds an op's id, and `RLOp.of(activation)` turns
 it into the op. See [make the heads yourself](../systems/networks-and-layers.md#make-the-heads-yourself).
 
@@ -300,8 +335,8 @@ module itself. Keep the rename while you have runs from before it. One that matc
 - **Actor** and **Critic** switch between the two parts. **Expand all** and **Collapse all** open and close the modules.
 - Dashed boxes are added by GodotRL. A ring marks memory. **Open script** opens the script.
 - An input says where its keys are declared, such as a static variable of your agent.
-- The **Hash** is a fingerprint. The same layers, settings and names give the same hash, in GDScript or C#, and a run
-  resumes only with the network of its hash.
+- The **Hash** is a fingerprint. The same layers, settings and names give the same hash, in GDScript or C#. A run
+  resumes only with the same network, or a renamed one that [lists its renames](#rename-a-layer).
 
 A run's **Network** tab on the **Runs** page shows what that run trains, and **Show network** on its **Overview** tab
 opens it. The **Models** page shows a model's network: the actor only, with a dashed **preprocessing** box for the
@@ -315,7 +350,30 @@ scaling of each observation.
   first one.
 
 <details>
-<summary>The whole module, the deep network and the two-headed network</summary>
+<summary>The whole radar agent, module, deep network and two-headed network</summary>
+
+<!-- snippet: networks.whole_radar_agent -->
+```gdscript
+class_name RadarCoinAgent
+extends CoinAgent
+## The coin chaser with a radar: an 8 by 8 grid of the field with the coin's cell lit, a tensor observation.
+
+const CELLS := 8
+
+static var RADAR := RLObservationKey.tensor(&"radar", PackedInt32Array([CELLS, CELLS, 1]), 0.0, 1.0)
+
+var radar := PackedFloat32Array()
+
+
+func _collect_observations(obs: RLObservationWriter) -> void:
+	super(obs)
+	radar.resize(CELLS * CELLS)
+	radar.fill(0.0)
+	var cell := (coin.position / FIELD_SIZE * CELLS).floor().clamp(Vector2.ZERO, Vector2(CELLS - 1, CELLS - 1))
+	radar[int(cell.y) * CELLS + int(cell.x)] = 1.0
+	obs.add(RADAR, radar)
+```
+<!-- /snippet -->
 
 <!-- snippet: networks.skip_block -->
 ```gdscript

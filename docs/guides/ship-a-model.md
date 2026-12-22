@@ -51,7 +51,8 @@ tested example it finds it in at least 80% of the episodes. See
 
 ## Add easy and hard
 
-Add a node that holds two models:
+Add a `Node` named `Difficulty` to the play scene. Attach a new script to it, `coin_difficulty.gd`, that extends `Node`
+and holds two models:
 
 <!-- snippet: shipping.models -->
 ```gdscript
@@ -61,8 +62,7 @@ Add a node that holds two models:
 ```
 <!-- /snippet -->
 
-In the Inspector, set **Behavior** to `coin_player.tres` and **Expert** to your best model. For **Rookie**, use a model
-of a run you stopped after a few updates. Then switch with two functions:
+Add a function for each:
 
 <!-- snippet: shipping.switch -->
 ```gdscript
@@ -74,6 +74,24 @@ func play_as_expert() -> void:
 	behavior.model = expert
 ```
 <!-- /snippet -->
+
+And call them from the keys 1 and 2:
+
+<!-- snippet: shipping.keys -->
+```gdscript
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_1:
+			play_as_rookie()
+		if event.keycode == KEY_2:
+			play_as_expert()
+```
+<!-- /snippet -->
+
+You need a weak model for **Rookie**. Train the training scene again and stop it after a few updates. Choose **Project >
+Open User Data Folder**, open `runs` and then the folder of that run, and copy its `model.rlmodel` into your project as
+`coin_rookie.rlmodel`. In the Inspector of `Difficulty`, set **Behavior** to `coin_player.tres`, **Rookie** to that file
+and **Expert** to your best model.
 
 The change reaches every agent that uses the behavior, while the game plays. In the example the rookie finds the coin in
 fewer than 60% of the episodes, and the expert in at least 80%.
@@ -129,9 +147,60 @@ A web game must be a GDScript-only project. This play scene qualifies: it uses n
 ## What you see
 
 - The behavior shows **Mode: Inference** and your model.
-- The play scene runs at normal speed. Switching the model changes how well the agent plays.
+- The play scene runs at normal speed. Press 1 for the rookie and 2 for the expert: how well the agent plays changes.
 - The [Models page](../systems/behaviors-and-models.md#look-inside-a-model) lists your models and marks a behavior that
   decides at another rate.
+
+<details>
+<summary>The whole difficulty script</summary>
+
+It also holds the functions of the next two steps.
+
+<!-- snippet: shipping.whole_difficulty -->
+```gdscript
+class_name CoinDifficulty
+extends Node
+
+@export var behavior: RLBehavior
+@export var rookie: RLModel
+@export var expert: RLModel
+
+
+func play_as_rookie() -> void:
+	behavior.model = rookie
+
+
+func play_as_expert() -> void:
+	behavior.model = expert
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_1:
+			play_as_rookie()
+		if event.keycode == KEY_2:
+			play_as_expert()
+
+
+func play_downloaded(path: String) -> bool:
+	var problems: Array[RLDiagnostic] = []
+	var model := RLModel.load_file(path, problems)
+	for problem in problems:
+		RLLog.report(problem)
+	if model == null:
+		return false
+	behavior.model = model
+	return true
+
+
+func warning_for(model: RLModel) -> RLDiagnostic:
+	if model.header.training == null:
+		return null
+	return model.header.training.mismatch_with(behavior.decision_period, model.resource_path)
+```
+<!-- /snippet -->
+
+</details>
 
 ---
 

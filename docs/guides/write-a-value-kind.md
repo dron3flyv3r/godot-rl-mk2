@@ -28,7 +28,7 @@ are close. To add a kind you add files only, and the catalog finds them: `Angle.
 
 ## Write the value type
 
-An unmanaged struct, a struct of plain numbers:
+An unmanaged struct, a struct of plain numbers. The file needs `using System;`:
 
 <!-- snippet: research_values.value -->
 ```csharp
@@ -43,7 +43,8 @@ public readonly record struct Angle(float Radians)
 
 ## Write the kind
 
-Derive from `ValueKind<Angle>` (namespace `GodotRL.Fields`). Give it an id with your own owner in front, and a label:
+Derive from `ValueKind<Angle>`. The file needs `using System;`, `using System.Globalization;`,
+`using GodotRL.Diagnostics;` and `using GodotRL.Fields;`. Give it an id with your own owner in front, and a label:
 
 <!-- snippet: research_values.kind_id -->
 ```csharp
@@ -107,7 +108,8 @@ such as a label, or to add rules.
 
 ## Check the kind
 
-The catalog finds the class by its type or its id:
+The catalog finds the class by its type or its id. The code that checks it needs `using System;`,
+`using GodotRL.Diagnostics;`, `using GodotRL.Discovery;` and `using GodotRL.Fields;`:
 
 <!-- snippet: research_values.catalog -->
 ```csharp
@@ -131,7 +133,7 @@ Run it from a test inside your game project, whose assembly the catalog reads. S
 
 ## Use it in a struct
 
-A struct with a field of your type works without more code:
+A struct with a field of your type works without more code. Its file needs `using GodotRL.Fields;` for `[Range]`:
 
 <!-- snippet: research_values.struct -->
 ```csharp
@@ -161,7 +163,8 @@ A [curriculum](../systems/curriculum.md) reads its parameters through the same s
 
 ## Write the sensor
 
-A sensor is a node under an agent that writes observations. Derive from `RLSensor2D` (or `RLSensor3D`, or `RLSensor`):
+A sensor is a node under an agent that writes observations. Derive from `RLSensor2D` (or `RLSensor3D`, or `RLSensor`). The
+file needs `using Godot;`, `using GodotRL;` and `using GodotRL.Observations;`:
 
 <!-- snippet: research_values.sensor_class -->
 ```csharp
@@ -190,7 +193,8 @@ Write the same number of values at every decision. See [Sensors](../systems/sens
 
 ## Put it on an agent
 
-Build the project, add a **CompassSensor** under your agent with **Create New Node**, and set **Target**. The agent can
+Build the project, add a **CompassSensor** under your agent with **Create New Node**, rename it to
+`Compass`, and set **Target**. The agent can
 be a GDScript one: it needs no change. With **Auto Collect** on (the default), the sensor is written by itself.
 
 ## What you see
@@ -204,7 +208,41 @@ be a GDScript one: it needs no change. With **Auto Collect** on (the default), t
 > model on the web or without .NET must write the same numbers from a GDScript sensor.
 
 <details>
-<summary>The whole sensor</summary>
+<summary>The whole kind and sensor</summary>
+
+<!-- snippet: research_values.kind -->
+```csharp
+public sealed class AngleKind : ValueKind<Angle>
+{
+    const float FullTurn = 2f * MathF.PI;
+
+    public override string Id => "guide.angle";
+    public override string Label => "Angle";
+
+    protected override Space SpaceOf(FieldDeclaration declaration, DiagnosticList diagnostics)
+    {
+        RefuseLimits(declaration, diagnostics);
+        return Space.Box(-MathF.PI, MathF.PI, 1);
+    }
+
+    public override void Encode(in Angle value, FieldSlot slot, Span<float> flat) =>
+        flat[0] = MathF.IEEERemainder(value.Radians, FullTurn);
+
+    public override Angle Decode(ReadOnlySpan<float> flat, FieldSlot slot) => new(flat[0]);
+
+    public override int ObservedSize(FieldSlot slot) => 2;
+
+    public override void Observe(in Angle value, FieldSlot slot, Span<float> into)
+    {
+        into[0] = MathF.Cos(value.Radians);
+        into[1] = MathF.Sin(value.Radians);
+    }
+
+    public override string Format(in Angle value, FieldSlot slot) =>
+        value.Degrees.ToString("0.#", CultureInfo.InvariantCulture) + "°";
+}
+```
+<!-- /snippet -->
 
 <!-- snippet: research_values.sensor -->
 ```csharp

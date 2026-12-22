@@ -29,7 +29,27 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Training loop and modules](systems/training-loop-and-modules.md): callbacks, modules and training from C#.
 - [Editor and debugging](systems/editor-and-debugging.md): the GodotRL screen, Check scene and diagnostics.
 
-## Guides
+## Guides: make a game learn
 
-- [Game developer guide](gamedev/README.md): from an empty scene to a trained agent in your game.
-- [Research guide](research/README.md): extend GodotRL or drive training from C#.
+- [Your first agent](guides/first-agent.md): from an empty scene to a trained agent.
+- [Design the rewards of a game](guides/design-the-rewards.md): reward areas, penalties and what the agent makes of them.
+- [Teach in lessons](guides/teach-in-lessons.md): a task that is too hard at first.
+- [Train faster](guides/train-faster.md): more copies, more cores, and a fair test of the result.
+- [When it does not learn](guides/when-it-does-not-learn.md): find out what is wrong and fix it.
+- [Design a network](guides/design-a-network.md): images, memory and modules of your own.
+- [Ship a model](guides/ship-a-model.md): play a trained agent in the finished game.
+
+## Guides: extend GodotRL
+
+- [How GodotRL works](guides/how-godotrl-works.md): its parts, and how it finds what you add.
+- [Write an algorithm](guides/write-an-algorithm.md): your own loss, config and training step.
+- [Write a layer](guides/write-a-layer.md): from its settings to playing it without .NET.
+- [Write a value kind](guides/write-a-value-kind.md): observe a type of your own from C#.
+- [Write an Academy module](guides/write-a-module.md): steer a whole training run.
+- [Extend the editor](guides/extend-the-editor.md): your own numbers on the GodotRL screen.
+- [Test an extension](guides/test-an-extension.md): the conformance kits and the real path.
+
+## Reference
+
+- [Diagnostic codes](reference/diagnostic-codes.md): every message, what it means and how to fix it.
+- [Multiple processes](reference/multiple-processes.md): how a learner and its workers talk.

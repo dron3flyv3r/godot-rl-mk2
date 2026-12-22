@@ -2,11 +2,12 @@
 @tool
 class_name RLAgent
 extends Node
-## A learning agent on a Node. RLAgent, RLAgent2D and RLAgent3D share this API and differ only in their base: the
-## 2D and 3D agents have a transform, so what sits under them follows the body. All three delegate to agent_runtime.gd
-## and are generated from runtime/agents/agent_leaf.gd.template. The settings below reach the runtime typed, through
-## agent_settings.gd.
-## The agent's body is the game's own node: a subclass declares it typed, e.g.
+## A learning agent: it looks at the game, decides and acts. Put a script that extends it under the body it controls.
+##
+## RLAgent, RLAgent2D and RLAgent3D share this API and differ only in their base: the 2D and 3D agents have a transform,
+## so what sits under them follows the body. All three delegate to agent_runtime.gd and are generated from
+## runtime/agents/agent_leaf.gd.template. The settings below reach the runtime typed, through agent_settings.gd. The
+## agent's body is the game's own node: a subclass declares it typed, e.g.
 ## @onready var body := get_parent() as CharacterBody3D.
 
 const AgentRuntime := preload("res://addons/godot_rl/runtime/agents/agent_runtime.gd")
@@ -14,53 +15,60 @@ const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_setti
 
 var _runtime := AgentRuntime.new(self)
 
-## The behavior this agent plays; a change reaches the runtime at once.
+## What this agent shares with others of its kind: the mode, the model and the decision period. Without one it takes no
+## part in training and plays `_heuristic()`.
+##
+## A change reaches the runtime at once.
 @export var behavior: RLBehavior:
 	set(value):
 		behavior = value
 		_runtime.set_behavior(value)
-## Truncate the episode after this many steps; 0 = no limit.
+## Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
 @export_range(0, 100000, 1) var max_steps := AgentSettings.DEFAULT_MAX_STEPS:
 	set(value):
 		max_steps = value
 		_runtime.settings.max_steps = value
-## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
+## Taken from the reward at every decision, so the agent learns to hurry. It is counted apart from your own rewards.
+##
+## Source RLStd.Rewards.STEP_PENALTY.
 @export_range(0.0, 1.0, 0.0001) var step_penalty := AgentSettings.DEFAULT_STEP_PENALTY:
 	set(value):
 		step_penalty = value
 		_runtime.settings.step_penalty = value
-## Decide at this agent's own decision period instead of its behavior's.
+## Turn on to give this agent its own **Decision Period** instead of its behavior's.
 @export var override_decision_period := AgentSettings.DEFAULT_OVERRIDE:
 	set(value):
 		override_decision_period = value
 		_runtime.settings.override_decision_period = value
 		RLInherit.changed(self)
-## Decide every n physics ticks. Shows the behavior's period until overridden.
+## Physics ticks from one decision to the next. It is the behavior's value while **Override Decision Period** is off.
 @export_range(1, 100, 1) var decision_period := AgentSettings.DEFAULT_DECISION_PERIOD:
 	get:
 		return _runtime.decision_period()
 	set(value):
 		decision_period = value
 		_runtime.settings.decision_period = value
-## Repeat the last actions between decisions as this agent says instead of as its behavior says.
+## Turn on to give this agent its own **Repeat Actions** instead of its behavior's.
 @export var override_repeat_actions := AgentSettings.DEFAULT_OVERRIDE:
 	set(value):
 		override_repeat_actions = value
 		_runtime.settings.override_repeat_actions = value
 		RLInherit.changed(self)
-## Repeat the last actions between decisions. Shows the behavior's choice until overridden.
+## On: `_on_actions()` also runs on the ticks between decisions, with the last actions. It is the behavior's value while
+## **Override Repeat Actions** is off.
 @export var repeat_actions := AgentSettings.DEFAULT_REPEAT_ACTIONS:
 	get:
 		return _runtime.repeat_actions()
 	set(value):
 		repeat_actions = value
 		_runtime.settings.repeat_actions = value
+## Reusable pieces that run with this agent. Add them before it first runs; each agent gets its own copy.
 @export var components: Array[RLAgentComponent] = _runtime.settings.components:
 	set(value):
 		components = value
 		_runtime.settings.components = value
 
-## After _on_episode_ended(), with the same summary.
+## This agent's episode ended. Emitted right after `_on_episode_ended()`, with the same summary.
 @warning_ignore("unused_signal")
 signal episode_ended(summary: RLEpisodeSummary)
 
@@ -86,58 +94,76 @@ func _rl_core() -> RefCounted:
 	return _runtime
 
 
-## Write this step's observations.
+## Write what the agent sees with `obs.add()`. Runs at every decision; write the same values every time. Sensors under
+## the agent are written for you, before this.
 func _collect_observations(_obs: RLObservationWriter) -> void:
 	pass
 
 
-## Forbid actions for this step (RLChoice, RLEnumChoice and RLToggle fields).
+## Forbid choices the agent may not pick right now. Runs at every decision, after the observations.
+##
+## For RLChoice, RLEnumChoice and RLToggle fields.
 func _write_action_mask() -> void:
 	pass
 
 
-## Apply the actions the runtime wrote into the agent's RLActionSet.
+## Do what the agent chose: read your action set here. Runs after each decision, and between decisions too while
+## **Repeat Actions** is on.
 func _on_actions() -> void:
 	pass
 
 
-## Fill the RLActionSet from input (HEURISTIC mode).
+## Choose the actions yourself, from the keyboard or a script, by filling the action set. Runs at each decision when the
+## behavior's **Mode** is **Heuristic**, or without a behavior.
 func _heuristic() -> void:
 	pass
 
 
-## After the environment reset and the curriculum draw.
+## Get ready for a new episode. Runs after the environment's `_on_reset()`. Rewards given here are ignored.
+##
+## Also after the curriculum draw.
 func _on_episode_begin() -> void:
 	pass
 
 
-## Runs when this agent's episode ends, before the environment resets.
+## This agent's episode ended; `summary` says how it went. Runs before the environment resets.
 func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
 	pass
 
 
+## Adds to the agent's reward; a negative amount punishes. A `source` keeps it apart in the charts. Ignored outside an
+## episode.
 func add_reward(amount: float, source: RLRewardSource = null) -> void:
 	_runtime.add_reward(amount, source)
 
 
-## Ends the episode at the end of this step (terminal: no value bootstrap).
+## Ends the episode: the attempt is over, won or lost. The agent closes it after your game code has run, within one
+## physics tick.
+##
+## Terminal: no value bootstrap.
 func end_episode(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 	_runtime.end_episode(result)
 
 
-## Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.
+## Cuts the episode short, for a restart or your own time limit: training knows it could have gone on.
+##
+## Truncation: the value bootstraps.
 func interrupt() -> void:
 	_runtime.interrupt()
 
 
+## Records a number from your game for the training charts. Kept only while training.
+##
 ## A game metric (game/<name>), tagged with this episode's draw for the curriculum. Same as RL.record(self, ...).
 func record(metric: RLMetric, value: float) -> void:
 	_runtime.record(metric, value)
 
 
+## How many decisions the agent has made in this episode.
 func get_episode_steps() -> int:
 	return _runtime.episode_steps()
 
 
+## All reward of this episode so far, added up.
 func get_episode_reward() -> float:
 	return _runtime.episode_reward()

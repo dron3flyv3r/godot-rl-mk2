@@ -323,24 +323,8 @@ PenaltyPpo.cs            the algorithm
 PenaltySurrogate.cs      its loss terms (with KlPenalty.cs)
 ```
 
-The example is PPO that punishes a policy for moving too far, where PPO clips it. The smallest built-in to read beside it
-is `A2c`. Types come from the `GodotRL.Algorithms`, `GodotRL.Config` and `GodotRL.Keys` namespaces.
-
-### Declare a setting
-
-A config is a record that derives from `AlgorithmConfig`. Each `[Hyper]` property shows in the Inspector, is saved with
-the run and is checked before training:
-
-<!-- snippet: algorithms.setting -->
-```csharp
-[Hyper(Group = "Loss", Min = 0, SoftMax = 10, Summary = true, Help = "How hard the update is pulled back toward the policy that collected the data.")]
-public Schedule PenaltyCoef { get; init; } = 1.0;
-```
-<!-- /snippet -->
-
-A `Schedule` can change over the run. Give your ids an owner, such as `guide.`: the built-in ids have none.
-
-### Say what it can train
+A config, a record with `[Hyper]` properties that derives from `AlgorithmConfig`, holds the settings. The algorithm derives
+from `Algorithm<TConfig, TStore>` and says what it can train:
 
 <!-- snippet: algorithms.traits -->
 ```csharp
@@ -349,55 +333,7 @@ public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO wi
 ```
 <!-- /snippet -->
 
-A **trait** is a fact GodotRL reads without building the algorithm: its id, its label, the network outputs (heads) it
-needs, its loss groups, and the actions it takes.
-
-### Build the parts
-
-An algorithm derives from `Algorithm<TConfig, TStore>`. Its store keeps the experience: `Rollout` empties after each
-update, `Replay` keeps old steps.
-
-<!-- snippet: algorithms.class -->
-```csharp
-public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
-{
-    readonly GaeAdvantages _gae;
-    readonly Optimizer _optimizer;
-    readonly LossGroup _policyLoss;
-    readonly LossGroup _valueLoss;
-    readonly ISampler<ExperienceStore> _minibatches;
-
-    public PenaltyPpo(PenaltyPpoConfig config, AlgorithmSetup setup) : base(config)
-```
-<!-- /snippet -->
-
-The constructor gets an `AlgorithmSetup`. `GaeAdvantages` computes the advantages. A **knob** is a
-setting that follows a schedule and is charted as `knob/<name>`:
-
-<!-- snippet: algorithms.knobs -->
-```csharp
-_gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
-setup.Knob(PenaltyCoef, config.PenaltyCoef);
-setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
-```
-<!-- /snippet -->
-
-A **loss group** is a set of loss terms that one optimizer step reduces:
-
-<!-- snippet: algorithms.losses -->
-```csharp
-_optimizer = setup.Optimizer(OptimizerSlot.Main, config.Optimizer, setup.Policy.Parameters());
-_policyLoss = setup.LossGroup(LossGroupKey.Policy, new PenaltySurrogate(), new KlPenalty(), new EntropyBonus());
-_valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
-_minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
-```
-<!-- /snippet -->
-
-`setup.Minibatches` also handles networks with memory.
-
-### Update
-
-`Update` runs when the store holds enough steps:
+Its `Update` runs when the store holds enough steps:
 
 <!-- snippet: algorithms.update -->
 ```csharp
@@ -410,53 +346,12 @@ for (int epoch = 0; epoch < Config.Epochs; epoch++)
 ```
 <!-- /snippet -->
 
-### Train it from code
+Press **Build**, run **Project > Tools > GodotRL: Generate code**, and press **Build** again: the settings get an
+Inspector resource, which you pick as **Default Algorithm**. Give your ids an owner, such as `guide.`: the built-in ids
+have none.
 
-<!-- snippet: research_algorithms.headless -->
-```csharp
-var config = new PenaltyPpoConfig
-{
-    StepsPerUpdate = 256,
-    BatchSize = 64,
-    Epochs = 4,
-    PenaltyCoef = Schedule.Linear(1.0, 0.1),
-};
-var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 16_384, seed: 3);
-```
-<!-- /snippet -->
-
-`TrainingLoop.Run` needs no scene: it takes an environment written in C#, here the example's `LitArmEnv`.
-
-### Use it in the editor
-
-Run **Project > Tools > GodotRL: Generate code**. It writes `RLPenaltyPpoConfig` into `godot_rl_generated/configs/`, and
-you pick it as **Default Algorithm** like any other. Commit the file, and run the action again when a `[Hyper]` property
-changes.
-
-<!-- snippet: research_algorithms.gd_config -->
-```gdscript
-var config := RLPenaltyPpoConfig.new()
-config.StepsPerUpdate = 1024
-config.PenaltyCoef = 0.5
-var decay := RLLinearSchedule.new()
-decay.EndFactor = 0.2
-config.PenaltyCoefSchedule = decay
-academy.default_algorithm = config
-```
-<!-- /snippet -->
-
-To add what the Inspector cannot say, such as a network of your own, subclass the generated resource:
-
-<!-- snippet: research_algorithms.leaf_subclass -->
-```csharp
-[GlobalClass]
-public partial class RLSmallNetPenaltyPpoConfig : RLPenaltyPpoConfig
-{
-    protected override PenaltyPpoConfig CreateCore(DiagnosticList diagnostics) =>
-        base.CreateCore(diagnostics) with { Policy = new MlpNetwork([16], Ops.Tanh) };
-}
-```
-<!-- /snippet -->
+The guide [Write an algorithm](../guides/write-an-algorithm.md) builds this from start to end: PPO that punishes a policy
+for moving too far, where PPO clips it.
 
 ---
 
@@ -727,144 +622,6 @@ static func explore_less_over_time(ppo: RLPpoConfig) -> void:
 	fade.EndFactor = 0.1
 	ppo.EntropyCoef = 0.02
 	ppo.EntropyCoefSchedule = fade
-```
-<!-- /snippet -->
-
-</details>
-
-<details>
-<summary>The settings of your own algorithm</summary>
-
-<!-- snippet: research_algorithms.config -->
-```csharp
-public sealed record PenaltyPpoConfig : AlgorithmConfig
-{
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 65536, Summary = true, Help = "Environment steps collected per update (all agents).")]
-    public int StepsPerUpdate { get; init; } = 2048;
-
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 8192, Help = "Rows per minibatch.")]
-    public int BatchSize { get; init; } = 64;
-
-    [Hyper(Group = "Rollout", Min = 1, SoftMax = 50, Summary = true, Help = "Passes over the rollout per update.")]
-    public int Epochs { get; init; } = 10;
-
-    [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "Discount.")]
-    public float Gamma { get; init; } = 0.99f;
-
-    [Hyper(Group = "Loss", Min = 0, Max = 1, Help = "GAE lambda.")]
-    public float Lambda { get; init; } = 0.95f;
-
-    [Hyper(Group = "Loss", Min = 0, SoftMax = 10, Summary = true, Help = "How hard the update is pulled back toward the policy that collected the data.")]
-    public Schedule PenaltyCoef { get; init; } = 1.0;
-
-    [Hyper(Group = "Loss", Min = 0, Help = "Value loss weight.")]
-    public float ValueCoef { get; init; } = 0.5f;
-
-    [Hyper(Group = "Loss", Min = 0, Help = "Entropy bonus.")]
-    public Schedule EntropyCoef { get; init; } = 0.0;
-
-    [Hyper(Min = 1, SoftMax = 256, Group = "Memory", Help = "Networks with memory train on chunks of this many consecutive steps of one agent.")]
-    public int SequenceLength { get; init; } = 16;
-
-    [Hyper(Group = "Optimizer", Summary = true, Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")]
-    public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = 3e-4, Epsilon = 1e-5f };
-
-    public override ITrainer Create(TrainerContext context) => new AlgorithmTrainer(this, context);
-
-    protected override void CheckRules(DiagnosticList diagnostics)
-    {
-        if (BatchSize > StepsPerUpdate)
-            diagnostics.Error(ConfigCodes.CrossField, nameof(BatchSize),
-                $"A minibatch of {BatchSize} rows is larger than the {StepsPerUpdate} rows one update collects.");
-    }
-}
-```
-<!-- /snippet -->
-
-</details>
-
-<details>
-<summary>Your own algorithm</summary>
-
-<!-- snippet: research_algorithms.algorithm -->
-```csharp
-public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
-{
-    readonly GaeAdvantages _gae;
-    readonly Optimizer _optimizer;
-    readonly LossGroup _policyLoss;
-    readonly LossGroup _valueLoss;
-    readonly ISampler<ExperienceStore> _minibatches;
-
-    public PenaltyPpo(PenaltyPpoConfig config, AlgorithmSetup setup) : base(config)
-    {
-        _gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
-        setup.Knob(PenaltyCoef, config.PenaltyCoef);
-        setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
-        _optimizer = setup.Optimizer(OptimizerSlot.Main, config.Optimizer, setup.Policy.Parameters());
-        _policyLoss = setup.LossGroup(LossGroupKey.Policy, new PenaltySurrogate(), new KlPenalty(), new EntropyBonus());
-        _valueLoss = setup.LossGroup(LossGroupKey.Value, new ValueLoss(config.ValueCoef));
-        _minibatches = setup.Minibatches(config.BatchSize, config.SequenceLength);
-    }
-
-    public static readonly AlgorithmTraits Traits = new("guide.penalty_ppo", "PPO with a KL penalty",
-        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
-
-    public static readonly Knob<float> PenaltyCoef = new("guide.penalty_coef", min: 0f, max: 1000f, label: "KL penalty");
-    public static readonly Metric ApproxKl = new("guide.penalty_ppo/approx_kl", MetricGroup.Learning, label: "Approximate KL");
-
-    protected override Rollout CreateStore(StoreSpec spec) => new(spec, Config.StepsPerUpdate);
-    protected override void OnTruncated(in TruncatedSteps steps) => _gae.OnTruncated(steps);
-    protected override void Prepare(StepLog log) => _gae.Prepare(log);
-
-    protected override void Update(Rollout data, UpdateContext ctx)
-    {
-        for (int epoch = 0; epoch < Config.Epochs; epoch++)
-            foreach (var batch in ctx.Batches(data, _minibatches))
-            {
-                if (batch.Rows < 2 && data.Count >= 2) continue;
-                ctx.Step(_policyLoss.Sum(batch, ctx) + _valueLoss.Sum(batch, ctx), _optimizer);
-            }
-        ctx.Record(Std.Metrics.ExplainedVariance, _gae.ExplainedVariance(data.Steps));
-    }
-}
-```
-<!-- /snippet -->
-
-</details>
-
-<details>
-<summary>Its two loss terms</summary>
-
-<!-- snippet: research_algorithms.surrogate -->
-```csharp
-public sealed class PenaltySurrogate : LossTerm
-{
-    public override Metric Metric => Std.Metrics.PolicyLoss;
-    public override IReadOnlyList<StepColumn> Reads => [Std.Columns.Advantage];
-
-    public override Tensor Compute(LossBatch b)
-    {
-        ArgumentNullException.ThrowIfNull(b);
-        return -(b.Get(LossValues.Ratio) * b.Get(LossValues.StandardizedAdvantage)).Mean();
-    }
-}
-```
-<!-- /snippet -->
-
-<!-- snippet: research_algorithms.penalty -->
-```csharp
-public sealed class KlPenalty : LossTerm
-{
-    public override Metric Metric => PenaltyPpo.ApproxKl;
-    public override float Coefficient(LossBatch b) => b.Value(PenaltyPpo.PenaltyCoef);
-
-    public override Tensor Compute(LossBatch b)
-    {
-        ArgumentNullException.ThrowIfNull(b);
-        return (b.Get(LossValues.Ratio) - 1f - b.Get(LossValues.LogRatio)).Mean();
-    }
-}
 ```
 <!-- /snippet -->
 

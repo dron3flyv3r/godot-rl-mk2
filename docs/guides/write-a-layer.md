@@ -39,7 +39,10 @@ Take it from [Write an algorithm](write-an-algorithm.md#the-complete-example). W
 
 ## 1. Write the settings
 
-A record of `[Hyper]` properties. In the model file each name is written in snake_case:
+For the `using` lines, the layer and its network use types in `GodotRL.` followed by `Config`, `NN`, `NN.Layers`,
+`NN.Networks`, `NN.Tracing`, `Tensors` and `Inference`. `ReadOnlySpan` is in `System`.
+
+The settings are a record of `[Hyper]` properties. In the model file each name is written in snake_case:
 
 <!-- snippet: research_layers.settings -->
 ```csharp
@@ -201,8 +204,9 @@ func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
 ```
 <!-- /snippet -->
 
-The kernel is found by itself. `context.whole` and `context.text` read the other kinds of settings. The two runtimes agree
-to 1e-5, and step 8 compares them, so a wrong parameter name shows there. More:
+The kernel is found by itself. `context.whole` and `context.text` read the other kinds of settings. A weight name the
+model does not have stops the load, with `The weights '...' are missing.` To compare the numbers, see
+[check a kernel against C#](../systems/behaviors-and-models.md#check-a-kernel-against-c). More:
 [write a layer kernel](../systems/behaviors-and-models.md#write-a-layer-kernel).
 
 ## 5. Check the layer
@@ -215,7 +219,8 @@ var layer = LayerType.Of(new PreluSettings());
 ```
 <!-- /snippet -->
 
-The **conformance kit** checks its shapes, its parameter count and its gradients:
+The **conformance kit** (`GodotRL.Testing`; the catalog's types are in `GodotRL.NN.Layers`) checks its shapes, its
+parameter count and its gradients:
 
 <!-- snippet: research_layers.conformance -->
 ```csharp
@@ -228,8 +233,9 @@ that takes a log or a square root. See [test an extension](../systems/training-l
 
 ## 6. Use it in a network
 
-Run **Project > Tools > GodotRL: Generate code**. It writes a class for your layer into `godot_rl_generated/networks/`,
-`Prelu` in C# and `RLPrelu` in GDScript:
+Press **Build**, run **Project > Tools > GodotRL: Generate code**, then press **Build** again. The action reads your
+built code and writes a class for your layer into `godot_rl_generated/networks/`, `Prelu` in C# and `RLPrelu` in
+GDScript:
 
 <!-- snippet: research_layers.network_build -->
 ```csharp
@@ -277,8 +283,16 @@ var config = new PpoConfig
 ```
 <!-- /snippet -->
 
-Train it with `TrainingLoop.Run`, [as an algorithm is trained](write-an-algorithm.md#8-train-it-from-code), then write the
-model:
+Train it on eight environments for 16,384 steps with seed 3 (`PpoConfig` is in `GodotRL.Algorithms.Ppo`, `TrainingLoop`
+in `GodotRL.Training`):
+
+<!-- snippet: research_layers.train -->
+```csharp
+var result = TrainingLoop.Run(new LitArmEnv(count: 8), config, totalSteps: 16_384, seed: 3);
+```
+<!-- /snippet -->
+
+Then write the model:
 
 <!-- snippet: research_layers.export -->
 ```csharp
@@ -315,7 +329,8 @@ var parameters := policy.parameters(observations, rows)
 
 ## 9. Go down a level: ops
 
-A layer's `Compute` is made of **ops**. An op is one function on tensors with its own backward rule. To add one, name it:
+A layer's `Compute` is made of **ops**. An op is one function on tensors with its own backward rule. Its types are in
+`GodotRL.Tensors`. To add one, name it:
 
 <!-- snippet: research_layers.op_declare -->
 ```csharp
@@ -370,7 +385,8 @@ there, wrap it in a layer with a GDScript kernel, as `PreluLayer` is.
 
 ## 10. Go up a level: action heads
 
-The network gives numbers, not actions. An **action head** turns them into one action. The built-in ones:
+The network gives numbers, not actions. An **action head** turns them into one action. Its types are in `GodotRL.Actions`
+(`Catalog` is in `GodotRL.Discovery`, `DiagnosticList` in `GodotRL.Diagnostics`). The built-in heads:
 
 <!-- snippet: research_layers.heads -->
 ```csharp
@@ -383,9 +399,10 @@ SAC needs a range head that stays inside its bounds and passes gradients through
 
 <!-- snippet: research_layers.resolve_heads -->
 ```csharp
-var forPpo = spec.ResolveHeads(HeadCaps.None, new DiagnosticList());
-var forSac = new ActionSpec(ActionBranch.Continuous("aim", 2, Range))
-    .ResolveHeads(HeadCaps.Reparameterized | HeadCaps.Bounded, new DiagnosticList());
+var move = ActionBranch.Discrete("move", 3);
+var aim = ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f));
+var forPpo = new ActionSpec(move, aim).ResolveHeads(HeadCaps.None, new DiagnosticList());
+var forSac = new ActionSpec(aim).ResolveHeads(HeadCaps.Reparameterized | HeadCaps.Bounded, new DiagnosticList());
 ```
 <!-- /snippet -->
 
@@ -394,23 +411,34 @@ Each head says how many numbers the network must give:
 <!-- snippet: research_layers.parameter_sizes -->
 ```csharp
 var choice = ActionBranch.Discrete("move", 5);
-var aim = ActionBranch.Continuous("aim", 2, Range);
+var aim = ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f));
 var logits = BuiltinHeads.Categorical.ParameterSource(choice);
 var gaussian = BuiltinHeads.Gaussian.ParameterSource(aim);
 ```
 <!-- /snippet -->
 
-A choice of five takes five. Two ranges take four: two means, and two spreads. GodotRL's own heads compute the means
-from the observation and learn the spreads as fixed numbers.
+A choice of five takes five. Two ranges take four: two means, and two spreads. `gaussian` computes the means from the
+observation and learns the spreads as fixed numbers. `tanh_gaussian` computes both from the observation.
 
-To add a head, derive from `ActionHeadKind`; read `GaussianHead` first. Write its `ParameterSource`, its training
-`IDistribution` (`Sample`, `RSample`, `Mode`, `LogProb`, `Entropy`), an allocation-free `IHeadKernel`, and a GDScript twin
-that extends `RLHeadKernel` ([write a head kernel](../systems/behaviors-and-models.md#write-a-head-kernel)). Then check it:
+To add a head, derive from `ActionHeadKind`; read `GaussianHead` first. You must write `Id`, `Caps`, `ParameterSize`,
+`Build` and `Kernel`; override `Label` to name it, and `ParameterSource` only when some numbers are learned as fixed.
+
+- `Build` returns your `IDistribution`, for training: `Sample`, `RSample`, `Mode`, `LogProb`, `Entropy` and
+  `WritePreview`.
+- `Kernel` returns your `IHeadKernel`, which picks actions without allocating.
+- A GDScript twin with the same id extends `RLHeadKernel`
+  ([write a head kernel](../systems/behaviors-and-models.md#write-a-head-kernel)).
+
+An action uses your head when `_rl_head_for` of its `RLActionSet` returns the twin
+([choose the head of a field](../systems/actions.md#choose-the-head-of-a-field)). In a C# environment, call
+`With<YourHead>()` on the `ActionBranch`.
+
+Then check it the way these built-in ones are checked, passing your own head, `Catalog<ActionHeadKind>.Of<YourHead>()`:
 
 <!-- snippet: research_layers.head_conformance -->
 ```csharp
 HeadConformance.Check(BuiltinHeads.Categorical, ActionBranch.Discrete("move", 5), Tolerance.Inference);
-HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, Range), Tolerance.Inference);
+HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f)), Tolerance.Inference);
 ```
 <!-- /snippet -->
 

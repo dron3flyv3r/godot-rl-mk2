@@ -722,9 +722,10 @@ gets a Gaussian. SAC needs `Reparameterized | Bounded`, so it gets a tanh Gaussi
 
 <!-- snippet: research_layers.resolve_heads -->
 ```csharp
-var forPpo = spec.ResolveHeads(HeadCaps.None, new DiagnosticList());
-var forSac = new ActionSpec(ActionBranch.Continuous("aim", 2, Range))
-    .ResolveHeads(HeadCaps.Reparameterized | HeadCaps.Bounded, new DiagnosticList());
+var move = ActionBranch.Discrete("move", 3);
+var aim = ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f));
+var forPpo = new ActionSpec(move, aim).ResolveHeads(HeadCaps.None, new DiagnosticList());
+var forSac = new ActionSpec(aim).ResolveHeads(HeadCaps.Reparameterized | HeadCaps.Bounded, new DiagnosticList());
 ```
 <!-- /snippet -->
 
@@ -735,7 +736,7 @@ observation:
 <!-- snippet: research_layers.parameter_sizes -->
 ```csharp
 var choice = ActionBranch.Discrete("move", 5);
-var aim = ActionBranch.Continuous("aim", 2, Range);
+var aim = ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f));
 var logits = BuiltinHeads.Categorical.ParameterSource(choice);
 var gaussian = BuiltinHeads.Gaussian.ParameterSource(aim);
 ```
@@ -749,7 +750,7 @@ the masks, the gradient and the allocations:
 <!-- snippet: research_layers.head_conformance -->
 ```csharp
 HeadConformance.Check(BuiltinHeads.Categorical, ActionBranch.Discrete("move", 5), Tolerance.Inference);
-HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, Range), Tolerance.Inference);
+HeadConformance.Check(BuiltinHeads.Gaussian, ActionBranch.Continuous("aim", 2, new ContinuousRange(-2f, 2f)), Tolerance.Inference);
 ```
 <!-- /snippet -->
 

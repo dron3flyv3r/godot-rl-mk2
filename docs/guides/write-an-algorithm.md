@@ -34,21 +34,22 @@ KlPenalty.cs             the penalty
 RLPenaltyPpoConfig.cs    the Inspector resource, generated
 ```
 
-The last step trains the coin chase with it, in this scene:
+The last step trains a small game with it, where a player collects a coin, in this scene:
 
 ```text
-Training (Node)          ← RLAcademy, Default Algorithm: RLPenaltyPpoConfig
-├── Arenas (Node2D)      ← RLArenaCopies of the coin chase
+Training (RLAcademy)         ← Default Algorithm: New RLPenaltyPpoConfig
+├── Arenas (RLArenaCopies)   ← Scene: collect.tscn, Play Behavior: collector.tres
 └── Camera (Camera2D)
 ```
 
-You need a project that [trains the coin chase](first-agent.md) and builds the core as a library of its own
-([Install](../../README.md#install)). What the settings of the built-in algorithms do is on
+You need a project with the coin game of [Basic setup](../start/basic-setup.md) that builds the core as a library of its
+own ([Install](../../README.md#install)). What the settings of the built-in algorithms do is on
 [Choose an algorithm](../systems/algorithms.md).
 
 ## 1. Read the built-in algorithms
 
-A **catalog** is the list GodotRL makes by scanning your code and its own. Yours will show up in it:
+A **catalog** is the list GodotRL makes by scanning your code and its own. The built-in algorithms in it are these;
+`Catalog<AlgorithmKind>.All` holds yours too:
 
 <!-- snippet: research_algorithms.catalog -->
 ```csharp
@@ -94,7 +95,21 @@ A **head** is one output of the network. A **loss group** is a set of loss terms
 
 ## 2. Add one loss term
 
-Start with the smallest extension. A `LossTerm` adds one number to the loss of a built-in algorithm:
+Start with the smallest extension, [a loss term](../systems/algorithms.md#add-a-loss-term): it adds one number to the loss
+of a built-in algorithm. It names the metric its value is charted under, and its weight:
+
+<!-- snippet: research_algorithms.term_record -->
+```csharp
+public sealed class RatioSpread : LossTerm
+{
+    public static readonly Metric Spread = new("guide.ratio_spread", MetricGroup.Learning, label: "Ratio spread");
+
+    public override Metric Metric => Spread;
+    public override float Coefficient(LossBatch b) => 0.5f;
+```
+<!-- /snippet -->
+
+`Compute` gives the number, from one minibatch:
 
 <!-- snippet: algorithms.compute -->
 ```csharp
@@ -103,17 +118,6 @@ public override Tensor Compute(LossBatch b)
     ArgumentNullException.ThrowIfNull(b);
     return (b.Get(LossValues.Ratio) - 1f).Square().Mean();
 }
-```
-<!-- /snippet -->
-
-It names the metric its value is charted under, and its weight:
-
-<!-- snippet: research_algorithms.term_record -->
-```csharp
-public static readonly Metric Spread = new("guide.ratio_spread", MetricGroup.Learning, label: "Ratio spread");
-
-public override Metric Metric => Spread;
-public override float Coefficient(LossBatch b) => 0.5f;
 ```
 <!-- /snippet -->
 
@@ -148,9 +152,16 @@ for columns and `Requires` for heads, and a loss group refuses a term the algori
 
 ## 3. Write the settings
 
-A config is a record that derives from `AlgorithmConfig`; `PpoConfig` and `A2cConfig` are built the same way. The types
-are in the `GodotRL.Algorithms`, `GodotRL.Config`, `GodotRL.Keys`, `GodotRL.Data`, `GodotRL.Optim`, `GodotRL.Tensors`,
-`GodotRL.Diagnostics` and `GodotRL.Training` namespaces. Each `[Hyper]` property is one setting:
+A config is a record that derives from `AlgorithmConfig`. `PpoConfig` and `A2cConfig` derive from `OnPolicyConfig`, which
+adds **Steps Per Update** and a [step floor](../systems/algorithms.md#know-how-many-steps-an-update-uses) to it. Yours
+declares its own `StepsPerUpdate` and has no floor.
+
+For the `using` lines, the types of this guide are in `GodotRL.` followed by `Actions`, `Algorithms`, `Algorithms.A2c`,
+`Algorithms.Ppo`, `Config`, `Data`, `Diagnostics`, `Discovery`, `Inference`, `Keys`, `NN.Networks`, `Observations`,
+`Optim`, `Seeding`, `Tensors` and `Training`. `Span` and `Math` are in `System`, and `IReadOnlyList` is in
+`System.Collections.Generic`. `[GlobalClass]` in step 9 is in `Godot`.
+
+Each `[Hyper]` property is one setting:
 
 <!-- snippet: algorithms.setting -->
 ```csharp
@@ -220,6 +231,15 @@ The built-in `A2cPolicyLoss` and `PpoPolicyLoss` are the ones to read beside the
 
 The new policy loss is PPO's without the clip. It reads the advantages:
 
+<!-- snippet: research_algorithms.surrogate_declare -->
+```csharp
+public sealed class PenaltySurrogate : LossTerm
+{
+    public override Metric Metric => Std.Metrics.PolicyLoss;
+    public override IReadOnlyList<StepColumn> Reads => [Std.Columns.Advantage];
+```
+<!-- /snippet -->
+
 <!-- snippet: research_algorithms.surrogate_compute -->
 ```csharp
 public override Tensor Compute(LossBatch b)
@@ -230,7 +250,19 @@ public override Tensor Compute(LossBatch b)
 ```
 <!-- /snippet -->
 
-The penalty is the approximate KL divergence:
+The second term is the penalty. Its weight comes from a **knob**, a setting with a typed key that can be read while
+training:
+
+<!-- snippet: research_algorithms.penalty_weight -->
+```csharp
+public sealed class KlPenalty : LossTerm
+{
+    public override Metric Metric => PenaltyPpo.ApproxKl;
+    public override float Coefficient(LossBatch b) => b.Value(PenaltyPpo.PenaltyCoef);
+```
+<!-- /snippet -->
+
+It computes the approximate KL divergence:
 
 <!-- snippet: research_algorithms.penalty_compute -->
 ```csharp
@@ -239,15 +271,6 @@ public override Tensor Compute(LossBatch b)
     ArgumentNullException.ThrowIfNull(b);
     return (b.Get(LossValues.Ratio) - 1f - b.Get(LossValues.LogRatio)).Mean();
 }
-```
-<!-- /snippet -->
-
-Its weight comes from a **knob**, a setting with a typed key that can be read while training:
-
-<!-- snippet: research_algorithms.penalty_weight -->
-```csharp
-public override Metric Metric => PenaltyPpo.ApproxKl;
-public override float Coefficient(LossBatch b) => b.Value(PenaltyPpo.PenaltyCoef);
 ```
 <!-- /snippet -->
 
@@ -396,7 +419,7 @@ Score the trained policy the way a game would play it:
 
 <!-- snippet: research_algorithms.evaluate -->
 ```csharp
-var model = _result!.Policy.Export();
+var model = result.Policy.Export();
 var policy = Policy.From(model, new DiagnosticList())!;
 var score = TrainingLoop.Evaluate(new LitArmEnv(count: 8), new PolicyDecider(policy), episodes: 200, SeedSequence.Root(99));
 ```
@@ -406,8 +429,9 @@ See [train without Godot](../systems/training-loop-and-modules.md#train-without-
 
 ## 9. Use it in the editor
 
-Run **Project > Tools > GodotRL: Generate code**. It writes `RLPenaltyPpoConfig` into `godot_rl_generated/configs/`.
-Commit the file. Run it again after you change a `[Hyper]` property; the editor warns when the file is out of date.
+Press **Build**, run **Project > Tools > GodotRL: Generate code**, then press **Build** again. The action reads your
+built code and writes `RLPenaltyPpoConfig` into `godot_rl_generated/configs/`. Commit the file. Do the same after you
+change a `[Hyper]` property; the editor warns when the file is out of date.
 
 Set the resource as **Default Algorithm** on an `RLAcademy`, or do it in code:
 
@@ -449,16 +473,32 @@ public partial class RLSmallNetPenaltyPpoConfig : RLPenaltyPpoConfig
 
 </details>
 
+Now make the training scene. It is the one of
+[Basic setup](../start/basic-setup.md#7-make-the-training-scene) with your algorithm and without `StopAtReward`:
+
+- `RLAcademy` (the root): **Default Algorithm**: **New RLPenaltyPpoConfig**, **Time Scale**: 16, **Total Steps**: 8192.
+- In that resource: **Steps Per Update**: 1024, **Epochs**: 4, **Penalty Coef**: 0.5, and no schedule.
+- `RLArenaCopies`: **Scene**: `collect.tscn`, **Play Behavior**: `collector.tres`, **Copies**: 16, **Spacing**: 400.
+- `Camera2D`: **Position**: 600, 600 and **Zoom**: 0.4.
+
+Then click **Train**. 8,192 steps is a short run that shows your algorithm working in a scene, not a finished agent.
+
 ## What you see
 
 - With seed 3, the policy of step 8 pulls the lit arm in at least 90 of 100 episodes. Guessing gets 25.
-- The penalty falls from 1.0 toward 0.1, charted as `knob/guide.penalty_coef` next to `guide.penalty_ppo/approx_kl`.
+- In step 8 the penalty falls from 1.0 toward 0.1. In the scene of step 9 it stays at 0.5. Both chart it as
+  `knob/guide.penalty_coef`, next to `guide.penalty_ppo/approx_kl`.
 - **Default Algorithm** offers `RLPenaltyPpoConfig` beside `RLPpoConfig`.
 - The run's **Setup** card shows **PPO with a KL penalty** and the settings marked `Summary`. Its `run.json` names the
   algorithm `guide.penalty_ppo`.
 
 It also trains on [worker processes](../systems/multi-process.md) with no change. The store decides how the workers'
-steps reach it. To set the fewest steps each agent adds to an update, implement `IStepFloor`.
+steps reach it.
+
+A [step floor](../systems/algorithms.md#know-how-many-steps-an-update-uses) is the fewest steps each agent adds to an
+update. To give yours one, derive the config from `OnPolicyConfig` (`GodotRL.Algorithms`) in place of `AlgorithmConfig`,
+and remove your `StepsPerUpdate`, which it brings. Then implement `IStepFloor` (`GodotRL.Data`) on the algorithm:
+**Step Floor** on **Auto** uses its number. Without the `OnPolicyConfig`, `IStepFloor` does nothing.
 
 ## The complete example
 

@@ -353,7 +353,7 @@ policy, load it the way a game does ([Models and inference](08-models-and-infere
 
 <!-- snippet: research_algorithms.evaluate -->
 ```csharp
-var model = _result!.Policy.Export();
+var model = result.Policy.Export();
 var policy = Policy.From(model, new DiagnosticList())!;
 var score = TrainingLoop.Evaluate(new LitArmEnv(count: 8), new PolicyDecider(policy), episodes: 200, SeedSequence.Root(99));
 ```

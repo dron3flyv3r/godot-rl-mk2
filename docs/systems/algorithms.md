@@ -218,17 +218,17 @@ halfway down.
 
 ## Know how many steps an update uses
 
-Take the larger of **Steps Per Update** and the number of agents times the **step floor**, the fewest steps each agent
-gives to one update. So with many agents, PPO and A2C make the update bigger. To change the floor, set **Step Floor** in the
-Inspector to **Off**, or to **Fixed** with your own **Min Steps Per Agent**. **Auto** is the default.
+An update uses the larger of **Steps Per Update** and the number of agents times the **step floor**, the fewest steps
+each agent gives to one update. So with many agents, PPO and A2C make the update bigger. To change the floor, set
+**Step Floor** in the Inspector to **Off**, or to **Fixed** with your own **Min Steps Per Agent**. **Auto** is the default.
 
 <details>
 <summary><b>Read more:</b> the numbers</summary>
 
 **Auto** is `ceil(3 / (1 − Gamma × Lambda))` for PPO, kept between 8 and 256: 51 at the defaults. For A2C it is 5.
 
-An update uses the larger of **Steps Per Update** and the number of agents times the floor. At PPO's defaults, 96 agents
-give 4,896 steps, not 2,048. GodotRL reports `training.floor_raises_update` when this happens. SAC has no floor.
+At PPO's defaults, 96 agents give 4,896 steps, not 2,048. GodotRL reports `training.floor_raises_update` when this
+happens. SAC has no floor.
 
 A short piece of one agent's play ends in a guess of the reward still to come. The floor keeps most of each advantage
 made of real rewards.
@@ -347,11 +347,12 @@ public sealed class PenaltyPpo : Algorithm<PenaltyPpoConfig, Rollout>
 ```
 <!-- /snippet -->
 
-The constructor gets an `AlgorithmSetup`. A **knob** is a setting that follows a schedule and is charted as
-`knob/<name>`:
+The constructor gets an `AlgorithmSetup`. `GaeAdvantages` computes the advantages. A **knob** is a
+setting that follows a schedule and is charted as `knob/<name>`:
 
 <!-- snippet: algorithms.knobs -->
 ```csharp
+_gae = new GaeAdvantages(setup, config.Gamma, config.Lambda);
 setup.Knob(PenaltyCoef, config.PenaltyCoef);
 setup.Knob(Std.Knobs.EntropyCoef, config.EntropyCoef);
 ```

@@ -103,6 +103,9 @@ at 400.
 > [!NOTE]
 > A warning never stops a run, so read the dialog before you click **Train anyway**.
 
+A check may also print `agent.random_without_training` in the Output panel. The check acts at random on purpose, so ignore
+it there.
+
 ## The reward stays flat
 
 Go through these in order.

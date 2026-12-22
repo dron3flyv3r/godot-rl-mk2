@@ -25,7 +25,7 @@ func forward(obs: RLInputs) -> RLTensor:
 **On this page you will learn how to:**
 
 - **Basic:** [make the default bigger](#make-the-default-network-bigger) · [write your own](#write-your-own-network) · [share layers](#let-the-actor-and-the-critic-share-layers) · [remember](#give-it-memory) · [read images](#read-images)
-- **Advanced:** [make the heads](#make-the-heads-yourself) · [group layers](#group-layers-into-a-module) · [do math](#do-math-on-values) · [use C#](#write-the-network-in-c) · [add a layer](#add-a-layer-of-your-own) · [rename](#rename-a-layer-without-losing-a-run)
+- **Advanced:** [make the heads](#make-the-heads-yourself) · [group layers](#group-layers-into-a-module) · [do math](#do-math-on-values) · [use C#](#write-the-network-in-c) · [see the graph](#see-what-your-network-became) · [weights per part](#know-which-parts-have-weights-of-their-own) · [in an algorithm](#give-a-network-to-an-algorithm) · [add a layer](#add-a-layer-of-your-own) · [rename](#rename-a-layer-without-losing-a-run)
 - **Fix a problem:** [`if` on a value](#the-network-cannot-look-at-a-value) · [`abs(x)` stops](#a-number-function-stops-the-script) · [wrong input size](#a-layer-cannot-take-its-input) · [other messages](#other-messages)
 - **Look up:** [reference](#reference) · [the complete examples](#the-complete-examples)
 
@@ -210,6 +210,20 @@ func forward(obs: RLInputs) -> RLTensor:
 A network script makes a graph of nodes. The script only runs to build that graph, so the graph is what trains, what
 the model file holds and what plays. Each node is named by its path in your code, such as `torso.layers.0`.
 
+<details>
+<summary><b>Read more:</b> how nodes are named</summary>
+
+- A part's path is its parent's path, a `.`, then its variable or field name in snake case. In C# a leading `_` is
+  dropped, so `_torso` and `Torso` are both `torso`.
+- A list entry adds its index: `eyes.layers.2`. `Sequential` and `Mlp` keep their parts in a list named `layers`.
+- A math step gets the name of the op and a count in its module: `concat_0`, `block.add_0`.
+- The node's id is its stream and path joined by `_`: `actor_torso_layers_0`. A **stream** is one run of `forward()` with
+  weights of its own.
+- The graph's inputs are named by their observation keys (`vector`, `terrain`), and `action` for a Q head's action.
+- The heads GodotRL adds keep fixed names: `policy` (with `policy_<branch>` parts), `value`, `q`, `q2`.
+
+</details>
+
 ## Make the heads yourself
 
 A **head** is one output the algorithm asks the network for. By default GodotRL puts them on what `forward()` returns.
@@ -243,6 +257,20 @@ Here `torso` is shared, `choose` belongs to the policy and `judge` to the value.
 - The policy head gives exactly the numbers the actions need: one for each option of a choice, two for a toggle
   (off and on) and two for each range value (its middle and its spread). A choice of 5 and one range need 7.
 - The value and Q heads give one number each.
+
+`RLStd.Heads` holds the four heads as typed keys (`POLICY`, `VALUE`, `Q`, `Q2`).
+
+<details>
+<summary><b>Read more:</b> what heads of your own change</summary>
+
+`forward()` then runs once, as the `shared` stream. A layer read by both the policy and the value counts as shared, one
+read by the policy alone as the actor's, and one read by the value alone as the critic's. The layers that feed one head
+only start with that head's small weights, as GodotRL's own heads do. The graph records `Sharing.Shared` when some node
+is read by both the policy and the value, else `Sharing.Separate`.
+
+In C#, `Std.Heads` holds `Policy`, `Value` and `Q`, and SAC's second critic is `Sac.Q2`.
+
+</details>
 
 ## Group layers into a module
 
@@ -302,6 +330,29 @@ func forward(obs: RLInputs) -> RLTensor:
 Each call is one step of the network, so it trains and plays in every build. `RLTensor.concat([a, b])` joins values.
 The full list is in the [reference](#values).
 
+In C# a value is a `Symbol`, with the same methods in PascalCase:
+
+<!-- snippet: research_networks.tensor_methods -->
+```csharp
+public override Symbol Forward(NetworkInputs inputs)
+{
+    var x = _torso.Forward(inputs.Vector);
+    var bounded = _careful.Forward(x).Clamp(-1f, 1f);
+    return bounded.Abs().Maximum(x);
+}
+```
+<!-- /snippet -->
+
+<details>
+<summary><b>Read more:</b> the math a symbol knows</summary>
+
+`Abs`, `Clamp`, `Exp`, `Log`, `Sqrt`, `Square`, `Pow`, `Affine(scale, shift)`, the activations (`Relu`, `Tanh`,
+`Sigmoid`, `Gelu`, `Silu`, `Identity`), and with a second value `Add`, `Sub`, `Mul`, `Div` (also `+ - * /`), `Minimum`
+and `Maximum`. `Map(op)` takes an op by its kind, `Flatten()` lays a grid flat and `Symbol.Concat` joins. `Math.Abs(x)`
+does not compile on a symbol.
+
+</details>
+
 ## Write the network in C#
 
 Extend `RLCsNetwork`, and override `Build` and `Forward`:
@@ -339,7 +390,8 @@ public sealed class GatedBlock(int width) : SymbolModule
 ```
 <!-- /snippet -->
 
-Use a module by making it in `Build` and calling its `Forward`:
+You write `Compute`, and callers call `Forward`, which names the nodes under the module. A module can hold modules.
+Use one by making it in `Build` and calling its `Forward`:
 
 <!-- snippet: networks_layers.use_gated -->
 ```csharp
@@ -355,6 +407,66 @@ public override void Build()
 public override Symbol Forward(NetworkInputs obs) => _gate.Forward(_torso.Forward(obs.Vector));
 ```
 <!-- /snippet -->
+
+### Read a map in C#
+
+A tensor observation is read by its key. Here a scout sees a 9 by 9 map with two channels, and a few values:
+
+<!-- snippet: research_networks.scout_fields -->
+```csharp
+public static readonly ObservationKey Terrain = ObservationKey.Tensor("terrain", 9, 9, 2);
+
+public int Hidden { get; init; } = 64;
+public int MemoryUnits { get; init; }
+
+Sequential _eyes = null!;
+Mlp _torso = null!;
+GatedBlock _gate = null!;
+Lstm? _memory;
+```
+<!-- /snippet -->
+
+<!-- snippet: research_networks.scout_build -->
+```csharp
+protected override void Build()
+{
+    _eyes = new(new Conv2D(8, 3, 3, strideHeight: 2, strideWidth: 2), Act.Relu, new Flatten());
+    _torso = new([Hidden, Hidden], Ops.Tanh);
+    _gate = new(Hidden);
+    _memory = MemoryUnits > 0 ? new Lstm(MemoryUnits) : null;
+}
+```
+<!-- /snippet -->
+
+<!-- snippet: research_networks.scout_forward -->
+```csharp
+public override Symbol Forward(NetworkInputs inputs)
+{
+    var seen = _eyes.Forward(inputs[Terrain]);
+    var x = _gate.Forward(_torso.Forward(Symbol.Concat(seen, inputs.Vector)));
+    return _memory is null ? x : _memory.Forward(x);
+}
+```
+<!-- /snippet -->
+
+The layers are found through the fields that hold them, also in an array or a list, so there is nothing to register.
+`Sequential` runs its parts in order, `Act.Relu` is an activation as a part of it, and `Mlp` is a stack of linear layers.
+`inputs.Vector` is every value observation in one row. `inputs[Terrain]` is the map of that key, the agent's or a
+sensor's. `inputs.Observations()` gives the row, then the maps in name order. Only what `Forward` reads becomes an input
+of the network.
+
+<details>
+<summary><b>Read more:</b> the shapes of this network</summary>
+
+The image layer turns the 9 by 9 by 2 map into 4 by 4 by 8, with 152 weights. Joined with 4 values it is 132 numbers
+wide. With `MemoryUnits = 32` there is one more node, `actor_memory`, which keeps 64 numbers between decisions.
+
+</details>
+
+A behavior takes a C# network as an `RLCsNetwork` resource. The plain `Network` class, as here, is for code that
+[trains without Godot](training-loop-and-modules.md#train-without-godot).
+
+### Make the heads in C#
 
 Heads of your own go in `Heads`, and their layers are made in `Build`:
 
@@ -383,7 +495,142 @@ public override HeadMap Heads(NetworkInputs inputs)
 ```
 <!-- /snippet -->
 
+## See what your network became
+
+`NetworkTracer.Trace` runs `Forward` once on stand-in values and records a graph. It needs to know what the algorithm
+asks for: the observations, the actions and the heads.
+
+<!-- snippet: research_networks.context -->
+```csharp
+var actions = new ActionSpec(ActionBranch.Discrete("move", Moves)).ResolveHeads(HeadCaps.None, new DiagnosticList());
+var context = new PolicyContext(observations, actions!.Layout, [Std.Heads.Policy, Std.Heads.Value], [], new DiagnosticList());
+```
+<!-- /snippet -->
+
+<!-- snippet: research_networks.trace -->
+```csharp
+TracedNetwork traced = NetworkTracer.Trace(new ScoutNetwork(), context);
+NetworkGraph graph = traced.Graph;
+```
+<!-- /snippet -->
+
+The graph lists the inputs, the nodes and the outputs by head. It is what a model file stores and the editor draws.
+
+<!-- snippet: research_networks.hash -->
+```csharp
+string networkHash = graph.Hash();
+string signatureHash = GraphPolicy.Exported(graph).Hash();
+```
+<!-- /snippet -->
+
+The first hash covers the whole trained network, and a resume refuses a run whose hash changed. The second covers what a
+model plays, without the critic: it is `signature.network`, checked when a model loads, a run resumes or a worker joins.
+
+<details>
+<summary><b>Read more:</b> what the hashes ignore, and the built-in layers</summary>
+
+The nodes are kept in a fixed order, walked from the outputs, so the order your script calls things in does not matter.
+Each node also remembers its path, stream and the source line that made it. The hashes leave that out, so moving a line
+changes nothing. A GDScript network and its C# twin give the same hash. A different setting gives another.
+
+The same call reads GodotRL's default network:
+
+<!-- snippet: research_layers.compile -->
+```csharp
+var context = new PolicyContext(observation, actions.Layout, [Std.Heads.Policy, Std.Heads.Value], [], new DiagnosticList());
+var graph = NetworkTracer.Trace(new MlpNetwork([32, 32], Ops.Tanh), context).Graph;
+```
+<!-- /snippet -->
+
+A node is a layer type plus its settings. These are the built-in layer types:
+
+<!-- snippet: research_layers.builtin_layers -->
+```csharp
+var ids = Catalog<LayerType>.All.Where(layer => layer.IsBuiltin).Select(layer => layer.Id);
+```
+<!-- /snippet -->
+
+They are `linear`, `conv1d`, `conv2d`, `max_pool2d`, `flatten`, `concat`, `layer_norm`, `lstm`, `gru`, `map` (math on each
+number), `binary` (two inputs) and `constant`. A layer type knows its output shape and weight count from the input shapes
+alone, so a layer that cannot take its input stops the run before any weight exists:
+
+<!-- snippet: research_layers.layer_of -->
+```csharp
+var layer = LayerType.Of(new LayerNormSettings());
+var report = layer.Analyze(new LayerNormSettings(), ShapeList.Of(16));
+```
+<!-- /snippet -->
+
+The GDScript names of the C# classes are `RLNetwork` for `Network`, `RLModule` for `SymbolModule`, `RLTensor` for
+`Symbol`, `RLHeadMap` for `HeadMap` and `RLRename` for `Rename`.
+
+</details>
+
+## Know which parts have weights of their own
+
+`Sharing` decides how many times `Forward` is traced. Each trace is a stream with its own weights:
+
+<!-- snippet: research_networks.sharing -->
+```csharp
+var shared = NetworkTracer.Trace(new ScoutNetwork { Sharing = Sharing.Shared }, context).Graph;
+var separate = NetworkTracer.Trace(new ScoutNetwork { Sharing = Sharing.Separate }, context).Graph;
+```
+<!-- /snippet -->
+
+- `Shared`: one stream, `shared`. The policy and the value read the same layers.
+- `Separate` (the default): `actor` and `critic`.
+- `PerHead`: `actor`, and one stream for each critic head, named after it.
+
+A head that reads the action, as SAC's Q heads do, always gets its own stream. There `inputs.HasAction` is true and
+`inputs.Action` is the action. A network does not have to read it:
+
+<!-- snippet: research_networks.ignores_action -->
+```csharp
+/// <summary>A torso that never reads the action, also under a Q head: the plugin joins the action before the head.</summary>
+public sealed class VectorOnlyNetwork : Network
+{
+    Mlp _torso = null!;
+
+    protected override void Build() => _torso = new([64, 64], Ops.Relu);
+
+    public override Symbol Forward(NetworkInputs inputs) => _torso.Forward(inputs.Vector);
+}
+```
+<!-- /snippet -->
+
+<details>
+<summary><b>Read more:</b> the action joined for you</summary>
+
+<!-- snippet: research_networks.sac_context -->
+```csharp
+var actions = new ActionSpec(ActionBranch.Continuous("aim", 2, new ContinuousRange(-1f, 1f))).ResolveHeads(HeadCaps.Reparameterized | HeadCaps.Bounded, new DiagnosticList());
+var context = new PolicyContext(observations, actions!.Layout, [Std.Heads.Policy, Std.Heads.Q, Sac.Q2], [], new DiagnosticList());
+var graph = NetworkTracer.Trace(new VectorOnlyNetwork { Sharing = Sharing.PerHead }, context).Graph;
+```
+<!-- /snippet -->
+
+The streams are `actor`, `q` and `q2`. This network never reads the action, so GodotRL joins it to the features before
+each Q head (the node `q_join`). `MlpNetwork` reads the action at its input, so it gets no join.
+
+</details>
+
+## Give a network to an algorithm
+
+In code, put it in the config's `Policy`:
+
+<!-- snippet: research_networks.config -->
+```csharp
+var config = new PpoConfig { Policy = new ScoutNetwork { MemoryUnits = 32 }, SequenceLength = 8 };
+```
+<!-- /snippet -->
+
+An algorithm takes the config's `Policy`, else the behavior's **Network** field, else its own default. A network with
+memory trains on runs of `SequenceLength` consecutive steps of one agent. SAC has no memory: an LSTM stops the run with
+`algorithm.no_memory`.
+
 ## Add a layer of your own
+
+The guide [Write a layer](../guides/write-a-layer.md) builds this from start to end, then trains and plays it.
 
 To add a layer, add these files. Nothing else changes: the layer is found by itself. The smallest built-in layer built
 the same way is `LayerNorm`. The example is PReLU, which multiplies negative numbers by a slope the network learns.
@@ -577,6 +824,34 @@ func _renames() -> Array[RLRename]:
 With this, **Resume last run** goes on with a run saved before the rename. Without it the run stops with
 `signature.network`, and the message writes the line you need. A model you already play keeps working either way,
 because it carries its own network.
+
+In C#, `Rename.Of` takes the old path and the field it is now:
+
+<!-- snippet: research_networks.renames -->
+```csharp
+public override IEnumerable<Rename> Renames() => [Rename.Of("body", _torso)];
+```
+<!-- /snippet -->
+
+<details>
+<summary><b>Read more:</b> how a saved network is matched</summary>
+
+<!-- snippet: research_networks.match -->
+```csharp
+var diagnostics = new DiagnosticList();
+RenamedGraph? match = new NetworkRenames(traced.Graph, traced.Renames, traced.Language).Match(saved, diagnostics);
+```
+<!-- /snippet -->
+
+`Match` moves the saved names (`actor_body_layers_0` becomes `actor_torso_layers_0`, and its weights with it), then the two
+graphs must be equal node for node. If they are not, it returns `null` and reports `signature.network`, with the rename
+that would fix it in your script's language. A rename that names nothing saved is the warning `network.stale_rename`.
+
+The renames are a history. A path one rename moved moves on while a later rename names it: after renaming `body` to
+`torso`, then `torso.layers.2` to `memory`, a run saved before both still resumes. Renames apply only when a run resumes
+from its checkpoint. A model file and worker processes need none.
+
+</details>
 
 ---
 
@@ -1083,6 +1358,59 @@ func _build() -> void:
 <!-- /api -->
 
 ## The complete examples
+
+<details>
+<summary><code>ScoutNetwork.cs</code></summary>
+
+<!-- snippet: research_networks.scout_network -->
+```csharp
+/// <summary>A scout that sees a terrain map and a few values: a conv encoder, a torso, a gated block, then memory.</summary>
+public sealed class ScoutNetwork : Network
+{
+    public static readonly ObservationKey Terrain = ObservationKey.Tensor("terrain", 9, 9, 2);
+
+    public int Hidden { get; init; } = 64;
+    public int MemoryUnits { get; init; }
+
+    Sequential _eyes = null!;
+    Mlp _torso = null!;
+    GatedBlock _gate = null!;
+    Lstm? _memory;
+
+    protected override void Build()
+    {
+        _eyes = new(new Conv2D(8, 3, 3, strideHeight: 2, strideWidth: 2), Act.Relu, new Flatten());
+        _torso = new([Hidden, Hidden], Ops.Tanh);
+        _gate = new(Hidden);
+        _memory = MemoryUnits > 0 ? new Lstm(MemoryUnits) : null;
+    }
+
+    public override Symbol Forward(NetworkInputs inputs)
+    {
+        var seen = _eyes.Forward(inputs[Terrain]);
+        var x = _gate.Forward(_torso.Forward(Symbol.Concat(seen, inputs.Vector)));
+        return _memory is null ? x : _memory.Forward(x);
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
+<summary>The mistake in C#: a value used as a condition</summary>
+
+<!-- snippet: research_networks.data_branch -->
+```csharp
+public override Symbol Forward(NetworkInputs inputs)
+{
+    var x = _torso.Forward(inputs.Vector);
+    return x ? _careful.Forward(x) : x;
+}
+```
+<!-- /snippet -->
+
+</details>
 
 <details>
 <summary>The smallest network</summary>

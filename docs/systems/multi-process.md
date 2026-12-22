@@ -31,6 +31,8 @@ Training (RLAcademy)
 The same happens when you [train from a terminal](academy-and-training.md#start-a-run). The run now has one **learner**, which trains, and several **workers**: copies of Godot without a window that only play your
 game and send what happened to the learner. The learner improves the agent and sends the new version back to them.
 
+**Check scene** always runs in one process and does not measure a layout, so it stays quick.
+
 > [!NOTE]
 > With **Train**, the game in the learner's window is a preview. It plays with the newest version of the agent, and nothing it does is
 > trained on.

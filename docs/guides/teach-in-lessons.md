@@ -12,7 +12,8 @@ farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 1000
 <!-- /snippet -->
 
 **Steps:** [build the game](#build-the-flag-run) · [see why it needs lessons](#see-why-it-needs-lessons) ·
-[say what changes](#say-what-changes) · [write the lessons](#write-the-lessons) · [train](#train-and-watch-the-lessons)
+[say what changes](#say-what-changes) · [write the lessons](#write-the-lessons) · [train](#train-and-watch-the-lessons) ·
+[the whole agent](#the-whole-agent)
 
 ## What you'll build
 
@@ -27,20 +28,49 @@ FlagRun (Node2D)                  Training (RLAcademy)            Default Algori
 
 The lessons move the flag from close to far, and only then put lava on the path:
 
-- `near`: flag 40 to 100 away, no lava.
-- `farther`: flag 100 away, moving to 200 over 10,000 steps, no lava.
+- `near`: flag 40 to 100 away, lava at a random spot.
+- `farther`: flag 100 away, moving to 200 over 10,000 steps, lava still at a random spot.
 - `lava`: flag 200 to 300 away, lava on the path.
 
 New to agents and training scenes? Start with [Your first agent](first-agent.md).
 
 ## Build the flag run
 
-Set the two areas and the agent in the Inspector. [Rewards](../systems/rewards.md) explains reward areas.
+Make the game scene, `flag_run.tscn`. The field starts at (0, 0), and each `Look` is a sprite, so you can see the parts:
 
 ```text
-Flag    Reward:  1, End Episode: on, Episode Result: Success
-Lava    Reward: -1, End Episode: on, Episode Result: Failure
-Agent   Step Penalty: 0.001, Max Steps: 150
+FlagRun (Node2D)
+├── Field (ColorRect)               Size: 400 x 400
+├── Flag (RLRewardArea2D)
+│   ├── Shape (CollisionShape2D)    CircleShape2D, Radius: 16
+│   └── Look (Sprite2D)
+├── Lava (RLRewardArea2D)
+│   ├── Shape (CollisionShape2D)    CircleShape2D, Radius: 36
+│   └── Look (Sprite2D)
+└── Player (CharacterBody2D)        Motion Mode: Floating
+    ├── Shape (CollisionShape2D)    CircleShape2D, Radius: 12
+    ├── Look (Sprite2D)
+    └── Agent (RLAgent2D)
+```
+
+Give `Agent` a script, `flag_agent.gd`, that extends `RLAgent2D`. The steps below show its important parts; paste
+[the whole agent](#the-whole-agent) to run it. It reads its settings from `flag_params.gd`, so
+[make that script](#say-what-changes) too. Then set the areas and the agent in the Inspector.
+[Rewards](../systems/rewards.md) explains reward areas.
+
+```text
+Flag    Reward:  1, Source: New RLRewardSource, End Episode: on, Episode Result: Success
+Lava    Reward: -1, Source: New RLRewardSource, End Episode: on, Episode Result: Failure
+Agent   Flag: Flag, Lava: Lava, Step Penalty: 0.001, Max Steps: 150
+        Behavior: New RLBehavior (Mode: Heuristic, Decision Period: 4), saved as flag_runner.tres
+```
+
+With **Mode: Heuristic** you play the game scene yourself with the arrow keys. Then make the training scene from the tree
+above, with two more settings so the copies train:
+
+```text
+Arenas (RLArenaCopies)    Play Behavior: flag_runner.tres
+Camera (Camera2D)         Position: (875, 875), Zoom: (0.35, 0.35)
 ```
 
 No reward pays for getting closer. The agent earns something only when it reaches the flag or the lava.
@@ -120,10 +150,10 @@ See [read it in your game](../systems/curriculum.md#read-it-in-your-game).
 ## Write the lessons
 
 Add an `RLCurriculumLearning` node under the academy, make a **New RLCurriculum** in its **Curriculum** setting, save it as
-`flag_lessons.tres` and set its **Param Set** to `flag_params.gd`. You can write the lessons in the
-[lesson editor](../systems/curriculum.md#write-the-lessons), or in code as here.
+`flag_lessons.tres` and set its **Param Set** to `flag_params.gd`. Write the three lessons of the list above in the
+[lesson editor](../systems/curriculum.md#write-the-lessons). The snippets show the same lessons in code.
 
-Start with what every lesson shares. 0 means no lava:
+Start with what every lesson shares. For `lava_on_path`, 0 means the lava is not on the path:
 
 <!-- snippet: curriculum.base -->
 ```gdscript
@@ -152,7 +182,7 @@ farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 1000
 ```
 <!-- /snippet -->
 
-The last lesson turns the lava on. It has no goal and runs until training stops:
+The last lesson puts the lava on the path. It has no goal and runs until training stops:
 
 <!-- snippet: curriculum.last_lesson -->
 ```gdscript
@@ -163,12 +193,27 @@ curriculum.lessons = [near, farther, lava]
 ```
 <!-- /snippet -->
 
-To get the file from code, call this once with `res://flag_lessons.tres`:
+To build the file from code instead of the editor, put the script folded below in `flag_curriculum.gd` and add this
+function to it:
 
 <!-- snippet: curriculum.save -->
 ```gdscript
 static func save_to(path: String) -> Error:
 	return ResourceSaver.save(build(), path)
+```
+<!-- /snippet -->
+
+Then make a new scene with one `Node` that has this script, and run it once (**F6**). It writes `flag_lessons.tres`:
+
+<!-- snippet: curriculum.write_file -->
+```gdscript
+extends Node
+
+@export var path := "res://flag_lessons.tres"
+
+
+func _ready() -> void:
+	FlagCurriculum.save_to(path)
 ```
 <!-- /snippet -->
 
@@ -212,13 +257,15 @@ Choose **Train > Check scene**. It says `curriculum with 3 lessons, parameters m
 In a test run without a window, training took less than a minute:
 
 - The second lesson started after about 8,000 steps, the last after about 22,000.
-- The reward fell below zero when the lava appeared, then climbed. The run stopped at 0.7, after about 47,000 steps.
+- The reward fell below zero when the lava moved onto the path, then climbed. The run stopped at 0.7, after about 47,000 steps.
 - The model reached the flag of the real game in about 6 of 10 episodes.
 
 Your game scene has no curriculum, so it plays with the values in `flag_params.gd`: the hardest game.
 
+## The whole agent
+
 <details>
-<summary>The whole agent</summary>
+<summary><code>flag_agent.gd</code></summary>
 
 <!-- snippet: curriculum.whole_script -->
 ```gdscript

@@ -19,8 +19,9 @@ The coin chase of [Your first agent](first-agent.md), with one extra node that m
 ```text
 HeavyCoinChase (the coin chase)   Training (RLAcademy)               Seed: 1234, Time Scale: 16
 ├── Field, Coin, Player           ├── Arenas (RLArenaCopies)         Scene: heavy_coin_chase.tscn, Copies: 16
-│   └── Agent (RLAgent2D)         ├── Camera (Camera2D)
-└── GameLoad (Node)               ├── StopAtReward (RLStopAtReward)  Reward: 1.2
+│   └── Agent (RLAgent2D)         │                                  Spacing: 450, Play Behavior: coin_chaser.tres
+└── GameLoad (Node)               ├── Camera (Camera2D)
+                                  ├── StopAtReward (RLStopAtReward)  Reward: 1.2
                                   ├── MultiProcess (RLMultiProcess)
                                   ├── Evaluation (RLEvaluation)
                                   └── WorkerLog (Node)
@@ -28,7 +29,9 @@ HeavyCoinChase (the coin chase)   Training (RLAcademy)               Seed: 1234,
 
 ## Make the game heavy
 
-`GameLoad` stands in for the physics and scripts of a bigger game:
+Make an inherited scene, `heavy_coin_chase.tscn`, from `coin_chase.tscn` (**Scene > New Inherited Scene**). Add a `Node`
+named `GameLoad` with this script, and set the **Scene** of `Arenas` to the new scene. `GameLoad` stands in for the
+physics and scripts of a bigger game:
 
 <!-- snippet: more_cores.game_load -->
 ```gdscript
@@ -43,8 +46,8 @@ func _physics_process(_delta: float) -> void:
 ```
 <!-- /snippet -->
 
-The plain coin chase trains in seconds in one process, so more cores could not help it. For a game with heavy real physics,
-train the `crate_push_3d` sample in the GodotRL repository.
+The plain coin chase trains in seconds in one process, so more cores could not help it. To see this with real physics
+instead, try the `crate_push_3d` sample in the GodotRL repository.
 
 ## Check that more cores will help
 
@@ -64,7 +67,8 @@ The first run [measures a layout](../systems/multi-process.md#let-auto-pick-the-
 copies each) before it trains. Later runs start at once. Follow it on the run's
 [Workers tab](../systems/multi-process.md#watch-the-workers).
 
-To print when a worker joins or is lost, add `WorkerLog` and set its **Multi Process** to the node:
+To print when a worker joins or is lost, add a `Node` named `WorkerLog` with this script, and set its **Multi Process**
+to the `MultiProcess` node:
 
 <!-- snippet: more_cores.worker_log -->
 ```gdscript
@@ -80,7 +84,7 @@ func _ready() -> void:
 ## Test the agent fairly
 
 Training episodes include random tries. An [evaluation](../systems/academy-and-training.md#test-the-agent-while-it-trains)
-plays the agent as it is, and its reward then decides when to stop:
+plays the agent as it is, and its reward then decides when to stop. Add an `RLEvaluation` node under the academy:
 
 ```text
 Evaluation (RLEvaluation)

@@ -3,13 +3,6 @@
 Find what you see below, and fix it. Start with a **scene check** (**Train > Check scene**): it plays your scene for a
 moment with random actions and finds most mistakes.
 
-<!-- snippet: troubleshooting.observations -->
-```gdscript
-func _collect_observations(obs: RLObservationWriter) -> void:
-	obs.add(TO_FLAG, flag.position.x - runner.position.x)
-```
-<!-- /snippet -->
-
 **What do you see?**
 
 - [A message with a code in brackets](#a-message-with-a-code-in-brackets)
@@ -52,11 +45,11 @@ A message such as `[behavior.no_algorithm]` says where the problem is and what i
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem) shows where the messages appear.
 
 <details>
-<summary><b>Read more:</b> codes you should not meet</summary>
+<summary><b>Read more:</b> how codes are grouped</summary>
 
-Codes are grouped by their first word: `agent` codes are about agents, `observation` codes about what they see. Groups such
-as `algorithm`, `catalog` or `steps` appear when you write code that extends GodotRL. A fix that says it points at a bug
-means the problem is not in your game.
+Codes are grouped by their first word: `agent` codes are about agents, `observation` codes about what they see. A fix that
+ends in "(in code that extends GodotRL)" is for extension authors. One that says it points at a bug is not a problem in your
+game.
 
 </details>
 
@@ -81,7 +74,16 @@ static var TO_FLAG := RLObservationKey.scalar(&"to_flag", -SIGHT, SIGHT)
 ```
 <!-- /snippet -->
 
-Make the lane longer than that, in the agent's **Lane Length**:
+The agent adds how far away the flag is under that key:
+
+<!-- snippet: troubleshooting.observations -->
+```gdscript
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add(TO_FLAG, flag.position.x - runner.position.x)
+```
+<!-- /snippet -->
+
+The lane's length is the agent's **Lane Length**, 400 here:
 
 <!-- snippet: troubleshooting.lane_length -->
 ```gdscript
@@ -89,7 +91,7 @@ Make the lane longer than that, in the agent's **Lane Length**:
 ```
 <!-- /snippet -->
 
-With 1000 there, the check still passes, but warns:
+Set it to 1000 in the Inspector. The check still passes, but warns:
 
 > The observation 'to_flag' went outside its range -400.0..400.0 in 196 of 200 steps (last -491.5499); the policy sees it
 > clamped.\

@@ -24,7 +24,7 @@ farther.with_value(FlagParams.FLAG_DISTANCE, RLParamRamp.over(100.0, 200.0, 1000
 
 The example is a flag run. A player has to reach a flag that is far away, with lava on the way. An agent that starts on the
 full task rarely touches the flag, so it has nothing to learn from. With lessons the flag starts close, moves away, and
-only then does the lava appear.
+only then does the lava move onto the path.
 
 ## Say what lessons can change
 
@@ -126,7 +126,7 @@ Click the curriculum. The Inspector shows a lesson editor:
 There are four ways to draw a value:
 
 - **Constant**: the same value every episode.
-- **Range**: a random value from **Min** to **Max**.
+- **Range**: a random value from **Min** to **Max**, both included. A whole-number setting gets whole numbers.
 - **Ramp**: moves from **From** to **To** over **Steps** training steps, then stays.
 - **Choice**: one of the **Options**, picked by **Weights**.
 

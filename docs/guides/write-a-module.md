@@ -15,7 +15,7 @@ public partial class PlateauModule : RLAcademyModule
 ```
 <!-- /snippet -->
 
-**Steps:** [declare the parameters](#declare-what-the-lessons-change) · [write the controller](#write-the-controller) · [make a source](#make-a-source) · [write the module](#write-the-module) · [build the scene](#build-the-scene) · [test the controller](#test-the-controller)
+**Steps:** [declare the parameters](#declare-what-the-lessons-change) · [write the controller](#write-the-controller) · [make a source](#make-a-source) · [write the module](#write-the-module) · [add the plateau watch](#add-the-plateau-watch) · [build the scene](#build-the-scene) · [test the controller](#test-the-controller)
 
 ## What you'll build
 
@@ -30,6 +30,18 @@ StaircaseChase (RLAcademy)
 ├── ...
 ├── Agent8 (LineAgent)
 └── StopAtReward (RLStopAtReward)
+```
+
+You write these files. The C# snippets leave out their `using` lines: see [Namespaces](how-godotrl-works.md#namespaces).
+
+```text
+line_agent.gd            the agent
+StaircaseParams.cs       what the lessons change
+StaircaseController.cs   when to move on
+Staircase.cs             the lessons
+StaircaseModule.cs       puts them into the run
+PlateauWatch.cs          ends a run that stops improving
+PlateauModule.cs         puts it into the run
 ```
 
 ## Declare what the lessons change
@@ -319,10 +331,95 @@ public partial class StaircaseModule : RLAcademyModule
 
 </details>
 
-The second module, at the top of this page, only hands every session a callback:
-[`PlateauWatch`](../systems/training-loop-and-modules.md#add-a-section-to-the-run), which ends the run when the reward has
-not gained for a number of updates. All a module can supply is under
-[RLAcademyModule](../systems/training-loop-and-modules.md#rlacademymodule).
+## Add the plateau watch
+
+`PlateauWatch` is a callback that ends the run when the reward has not gained for a number of updates. Copy it into your
+project. [The training loop page](../systems/training-loop-and-modules.md#add-a-section-to-the-run) explains it.
+
+<details>
+<summary>The whole callback: <code>PlateauWatch</code></summary>
+
+<!-- snippet: training_loop.plateau -->
+```csharp
+/// <summary>Ends the run when the reward has not gained for <paramref name="patience"/> updates in a row.</summary>
+public sealed class PlateauWatch(int patience, float minGain = 0.01f) : TrainingCallback, IRunSection, IStateful
+{
+    public static readonly RunSectionKey SectionKey = new("research.plateau");
+    public static readonly Metric SinceBest = new("research.plateau/updates_since_best", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
+
+    public const string BestRewardMetadata = "research_best_reward";
+
+    float _best = float.NegativeInfinity;
+    int _updatesSinceBest;
+
+    public RunSectionKey Key => SectionKey;
+    public float? Best => float.IsFinite(_best) ? _best : null;
+    public int UpdatesSinceBest => _updatesSinceBest;
+
+    public override void OnProgress(in ProgressReading progress, TrainingContext ctx)
+    {
+        if (ctx.IsPreflight) return;
+        if (progress.Reward > _best + minGain)
+        {
+            _best = progress.Reward;
+            _updatesSinceBest = 0;
+        }
+        else _updatesSinceBest++;
+        ctx.Record(SinceBest, _updatesSinceBest);
+        if (_updatesSinceBest >= patience)
+            ctx.Finish(FinishKind.StopCondition, string.Create(CultureInfo.InvariantCulture, $"no gain of {minGain} in {patience} updates (best {_best:0.###})"));
+    }
+
+    public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
+    {
+        if (Best is { } best) metadata[BestRewardMetadata] = best.ToString("R", CultureInfo.InvariantCulture);
+    }
+
+    public void Write(Utf8JsonWriter json)
+    {
+        json.WriteNumber(Keys.Patience, patience);
+        json.WriteNumber(Keys.UpdatesSinceBest, _updatesSinceBest);
+        if (Best is { } best) json.WriteNumber(Keys.BestReward, best);
+    }
+
+    public void Save(StateWriter w)
+    {
+        w.Floats(Keys.BestReward, [_best]);
+        w.Ints(Keys.UpdatesSinceBest, [_updatesSinceBest]);
+    }
+
+    public void Load(StateReader r)
+    {
+        _best = r.Floats(Keys.BestReward)[0];
+        _updatesSinceBest = r.Ints(Keys.UpdatesSinceBest)[0];
+    }
+
+    public static class Keys
+    {
+        public const string Patience = "patience", UpdatesSinceBest = "updates_since_best", BestReward = "best_reward";
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
+
+Its module only hands every session one watch:
+
+<!-- snippet: academy_modules.plateau_module -->
+```csharp
+/// <summary>An Academy module that gives every session a <see cref="PlateauWatch"/>.</summary>
+[GlobalClass]
+public partial class PlateauModule : RLAcademyModule
+{
+    [Export] public int Patience { get; set; } = 10;
+
+    protected internal override TrainingCallback? CreateCallback() => new PlateauWatch(Patience);
+}
+```
+<!-- /snippet -->
+
+All a module can supply is under [RLAcademyModule](../systems/training-loop-and-modules.md#rlacademymodule).
 
 ## Build the scene
 

@@ -15,7 +15,7 @@ using var route = new LearnerRoute(learner, SceneDrive.Idle);
 ```
 <!-- /snippet -->
 
-**On this page:** [who does what](#who-does-what) · [run it in plain C#](#run-it-in-plain-c) · [place a module](#place-a-module) · [sync a value](#sync-a-value) · [send messages](#send-messages) · [sync strategies](#sync-strategies) · [launchers](#launchers) · [repeat a run](#repeat-a-run) · [the wire](#the-wire) · [calibration](#calibration) · [evaluation](#evaluation)
+**On this page:** [who does what](#who-does-what) · [run it in plain C#](#run-it-in-plain-c) · [place a module](#place-a-module) · [sync a value](#sync-a-value) · [send messages](#send-messages) · [sync strategies](#sync-strategies) · [launchers](#launchers) · [repeat a run](#repeat-a-run) · [the wire](#the-wire) · [calibration](#calibration) · [evaluation](#evaluation) · [namespaces](#namespaces)
 
 ---
 
@@ -176,7 +176,8 @@ updating, however large its share. A session with no runner gets one too when it
 
 </details>
 
-With 2 workers of 2 copies, `FixedHorizonRollouts(32)` and 512 steps, the run makes 4 updates of 128 steps.
+With 2 workers of 2 copies, [`FixedHorizonRollouts(32)`](../systems/multi-process.md#write-a-sync-strategy) and 512 steps,
+the run makes 4 updates of 128 steps.
 
 ## Place a module
 
@@ -284,8 +285,9 @@ worker applies it when it loads them, before any agent acts. In one process ever
 The end of a run is a boundary too: the last published value reaches every worker the learner stops. A worker that lost its
 learner or was refused applies nothing more. A late or restarted worker gets every value when it is welcomed.
 
-In the example, a run of 3 updates ends with the clock at 2: the budget module's callback ends the run in the third
-`AfterUpdate`, and callbacks after it are not called.
+Put the `UpdateBudgetModule` of [How GodotRL works](../guides/how-godotrl-works.md#add-it-under-the-academy), set to 3
+updates, above the clock module. The clock then ends at 2: the budget's callback ends the run in the third `AfterUpdate`,
+and callbacks after it are not called.
 
 </details>
 
@@ -312,7 +314,7 @@ public RoundTrips(ModuleRouter router)
 ```
 <!-- /snippet -->
 
-<!-- snippet: research_multiple_processes.channel_send -->
+<!-- snippet: research_multiple_processes.channel_ping -->
 ```csharp
 public override void AfterUpdate(in UpdateInfo update, TrainingContext ctx)
 {
@@ -320,7 +322,13 @@ public override void AfterUpdate(in UpdateInfo update, TrainingContext ctx)
     BinaryPrimitives.WriteInt64LittleEndian(sent, Stopwatch.GetTimestamp());
     _router.Broadcast(Ping, sent);
 }
+```
+<!-- /snippet -->
 
+The other side answers, and the sender times the answer:
+
+<!-- snippet: research_multiple_processes.channel_reply -->
+```csharp
 void Answer(ModuleMessage ping) => _router.Send(Pong, ping.Payload.Span);
 
 void Time(ModuleMessage pong) =>
@@ -534,6 +542,56 @@ without a layout.
 (`MaxEpisodeSteps`, `MaxSeconds`; zero for none). By default the live workers play them, split and merged in id order
 (`EvaluationOnWorkers`). A plan's `Runner` makes an `IEvaluationRunner` that plays them another way, and hands each result
 to `TrainingSession.OnEvaluated`.
+
+## Namespaces
+
+The C# snippets leave out their `using` lines. These are the plugin types they name:
+
+<!-- namespaces -->
+| Type | Namespace |
+|---|---|
+| `CalibrationOutcome` | `GodotRL.Distributed.Calibration` |
+| `CalibrationSettings` | `GodotRL.Distributed.Calibration` |
+| `CallbackList` | `GodotRL.Training` |
+| `ErrorPolicy` | `GodotRL.Training` |
+| `FramedChannel` | `GodotRL.Distributed.Wire` |
+| `Hello` | `GodotRL.Distributed.Messages` |
+| `IUpdateRoute` | `GodotRL.Training` |
+| `IWorkerLauncher` | `GodotRL.Distributed.Launch` |
+| `IWorkerProcess` | `GodotRL.Distributed.Launch` |
+| `LayoutSearch` | `GodotRL.Distributed.Calibration` |
+| `Learner` | `GodotRL.Distributed` |
+| `LearnerOptions` | `GodotRL.Distributed` |
+| `LearnerRoute` | `GodotRL.Training` |
+| `LoopbackLink` | `GodotRL.Distributed.Transports` |
+| `ModuleChannel` | `GodotRL.Distributed` |
+| `ModuleMessage` | `GodotRL.Distributed` |
+| `ModulePlacement` | `GodotRL.Distributed` |
+| `ModuleRouter` | `GodotRL.Distributed` |
+| `ProcessRole` | `GodotRL.Distributed` |
+| `RLAcademyModule` | `GodotRL` |
+| `RunSetup` | `GodotRL` |
+| `SceneDrive` | `GodotRL.Training` |
+| `SeedSequence` | `GodotRL.Seeding` |
+| `SessionOptions` | `GodotRL.Training` |
+| `SyncCodecs` | `GodotRL.Distributed.Sync` |
+| `SyncedKey` | `GodotRL.Distributed.Sync` |
+| `SyncedValues` | `GodotRL.Distributed.Sync` |
+| `TrainerContext` | `GodotRL.Training` |
+| `TrainingCallback` | `GodotRL.Training` |
+| `TrainingContext` | `GodotRL.Training` |
+| `TrainingLoop` | `GodotRL.Training` |
+| `TrainingSession` | `GodotRL.Training` |
+| `TrialResult` | `GodotRL.Distributed.Calibration` |
+| `UpdateInfo` | `GodotRL.Training` |
+| `WireBuffer` | `GodotRL.Distributed.Wire` |
+| `WireMessages` | `GodotRL.Distributed.Wire` |
+| `WorkerArgs` | `GodotRL.Distributed.Launch` |
+| `WorkerClient` | `GodotRL.Distributed` |
+| `WorkerExitCode` | `GodotRL.Distributed.Launch` |
+| `WorkerLayout` | `GodotRL.Distributed.Layout` |
+| `WorkerRoute` | `GodotRL.Training` |
+<!-- /namespaces -->
 
 ---
 

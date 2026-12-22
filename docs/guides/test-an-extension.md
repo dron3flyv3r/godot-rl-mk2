@@ -84,7 +84,8 @@ public static class Softsign
 The kit at the top of this page compares `Forward` with your plain-number reference, and the gradient with finite
 differences. It throws `ConformanceFailure`, which names the op, the input and the element.
 
-The C# check turns that into a string, so a GDScript test reads one value:
+The GDScript test reads one value. `OpConformanceFailure()` calls `CheckSoftsign()`, catches `ConformanceFailure` and returns
+its message, or an empty string when the check passes:
 
 <!-- snippet: research_testing.gd_check -->
 ```gdscript
@@ -280,8 +281,53 @@ public float SuccessRate(string modelPath, int steps)
 
 </details>
 
+<details>
+<summary>The player: <code>CoinLinePlayer</code></summary>
+
+<!-- snippet: research_testing.player -->
+```csharp
+/// <summary>A model playing one <see cref="CoinLine"/> greedily, counting the episodes that found the coin.</summary>
+public sealed class CoinLinePlayer
+{
+    readonly CoinLine _env = new(1);
+    readonly PolicyAgent _agent;
+    readonly float[] _observation = new float[1], _action = new float[1], _reward = new float[1], _final = new float[1];
+    readonly StepOutcome[] _outcome = new StepOutcome[1];
+
+    public CoinLinePlayer(Policy policy, long seed)
+    {
+        _agent = new PolicyAgent(policy, new Rng((ulong)seed));
+        _env.Reset(seed, _observation);
+    }
+
+    public int Found { get; private set; }
+    public int Missed { get; private set; }
+    public float SuccessRate => Found / (float)System.Math.Max(Found + Missed, 1);
+
+    public void Play(int steps)
+    {
+        for (int step = 0; step < steps; step++)
+        {
+            _agent.Act(_observation, default).CopyTo(_action);
+            _env.Step(_action, _observation, _reward, _outcome, _final);
+            if (_outcome[0] == StepOutcome.Continued) continue;
+            if (_outcome[0] == StepOutcome.Terminated) Found++;
+            else Missed++;
+            _agent.ResetMemory();
+        }
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
+
 The session checks every model against C# inference before it writes the file, and loading it looks your op up in the
-catalog by id. The test then checks what a user would see:
+catalog by id. The test then checks what a user would see: the run completes, writes a model, and the model finds the coin
+and plays without allocating.
+
+<details>
+<summary>The GDScript test</summary>
 
 <!-- snippet: research_testing.gd_real_path -->
 ```gdscript
@@ -298,6 +344,8 @@ func test_a_policy_with_the_op_trains_exports_and_plays_without_allocating() -> 
 	assert_eq(checks.PlayAllocatedBytes(model, PLAY_STEPS), 0, "playing allocates nothing")
 ```
 <!-- /snippet -->
+
+</details>
 
 A fake environment or trainer may test a unit, but never stands in for this.
 

@@ -30,12 +30,13 @@ Training (RLAcademy)
 
 ## Know the parts
 
-The plugin is five folders in `addons/godot_rl/`. Each uses the ones below it:
+The plugin is six folders in `addons/godot_rl/`. Each uses only folders below it:
 
 | Folder | Language | Holds | Works without .NET |
 |---|---|---|---|
 | `editor/` | GDScript | the GodotRL screen, Agent dock, Train menu, Inspector additions | yes |
 | `training/` | C#, some GDScript | the engine under `RLAcademy`, modules, curriculum, launcher, Inspector resources | no |
+| `presets/` | GDScript | ready-made networks: `RLMlpNetwork`, `RLConvNetwork` | yes |
 | `runtime_cs/` | C# | the bridge from GDScript agents to C# training, C# sensor bases, `RL` in C# | no |
 | `runtime/` | GDScript | agents, observations, actions, sensors, reward areas, GDScript inference, the `RLAcademy` node | yes |
 | `core/` | C#, no Godot | tensors, layers, heads, algorithms, the training loop, model files, C# inference | no |
@@ -99,6 +100,73 @@ public static TrainResult Train(RLAlgorithmConfig inspectorConfig, int updates)
 The run stops after 2 updates of 2048 steps each (the resource's **Steps Per Update**), with
 `stopped by UpdateBudget: used its 2 updates`.
 
+<details>
+<summary>The whole environment: <code>CoinLine</code></summary>
+
+<!-- snippet: research_overview.coin_line -->
+```csharp
+/// <summary>
+/// A batch of one-dimensional coin chases, Godot-free: a player and a coin on a line from -1 to 1. The player steps
+/// left or right; reaching the coin pays 1 and ends the episode, every step costs a little, and an episode that takes
+/// too long is cut off.
+/// </summary>
+public sealed class CoinLine(int count) : IVectorEnv
+{
+    public const float StepSize = 0.1f;
+    public const float PickupDistance = 0.05f;
+    public const float CoinReward = 1f;
+    public const float StepCost = 0.01f;
+    public const int MaxSteps = 40;
+
+    readonly float[] _player = new float[count];
+    readonly float[] _coin = new float[count];
+    readonly int[] _steps = new int[count];
+    Rng _rng = new(0);
+
+    public int Count => count;
+    public ObservationSpec Observation { get; } = ObservationSpec.Vector(1, ["to_coin"]);
+    public ActionSpec Actions { get; } = new(ActionBranch.Discrete("move", 2, ["left", "right"]));
+
+    public void Reset(long seed, Span<float> observations)
+    {
+        _rng = new Rng((ulong)seed);
+        for (int i = 0; i < count; i++) Begin(i, observations);
+    }
+
+    public void Step(ReadOnlySpan<float> actions, Span<float> observations, Span<float> rewards,
+                     Span<StepOutcome> outcomes, Span<float> finalObservations)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            float direction = actions[i] >= 0.5f ? 1f : -1f;
+            _player[i] = Math.Clamp(_player[i] + direction * StepSize, -1f, 1f);
+            _steps[i]++;
+            bool found = MathF.Abs(_coin[i] - _player[i]) <= PickupDistance;
+            rewards[i] = (found ? CoinReward : 0f) - StepCost;
+            outcomes[i] = found ? StepOutcome.Terminated : _steps[i] >= MaxSteps ? StepOutcome.Truncated : StepOutcome.Continued;
+            Observe(i, observations);
+            if (outcomes[i] == StepOutcome.Continued) continue;
+            finalObservations[i] = observations[i];
+            Begin(i, observations);
+        }
+    }
+
+    void Begin(int i, Span<float> observations)
+    {
+        _player[i] = _rng.NextFloat() * 2f - 1f;
+        do _coin[i] = _rng.NextFloat() * 2f - 1f;
+        while (MathF.Abs(_coin[i] - _player[i]) <= 2f * StepSize);
+        _steps[i] = 0;
+        Observe(i, observations);
+    }
+
+    void Observe(int i, Span<float> observations) => observations[i] = (_coin[i] - _player[i]) / 2f;
+}
+```
+<!-- /snippet -->
+
+</details>
+
 GodotRL has **two API levels** that build the same objects. The nodes and resources you set in the Inspector are generated
 from, or wrap, the C# core underneath: `RLPpoConfig` turns into the `PpoConfig` record with `ToCore`. So a part you write
 plugs into a scene, and a resource drives a run without one.
@@ -108,8 +176,12 @@ plugs into a scene, and a resource drives a run without one.
 A **module** is a node under `RLAcademy`. The module at the top of this page hands the Academy your callback:
 
 1. Build the C# project.
-2. Open the training scene and add an **UpdateBudgetModule** node under the `RLAcademy`.
+2. Open the training scene, add an **UpdateBudgetModule** node under the `RLAcademy` and rename it `UpdateBudget`. The run
+   names a module by its node name.
 3. Set **Updates** to 2 and click **Train**.
+
+In your game, override a module's methods as `protected internal`, not `protected`: your code compiles into the same
+assembly as `training/`.
 
 The run stops with the same line as before. The Academy asks each module for one callback per behavior. More in
 [Write an Academy module](write-a-module.md).
@@ -250,6 +322,8 @@ in the guides' snippets:
 <!-- namespaces -->
 | Type | Namespace |
 |---|---|
+| `ActionBranch` | `GodotRL.Actions` |
+| `ActionSpec` | `GodotRL.Actions` |
 | `AlgorithmKind` | `GodotRL.Discovery` |
 | `BackwardContext` | `GodotRL.Tensors` |
 | `Catalog` | `GodotRL.Discovery` |
@@ -265,14 +339,22 @@ in the guides' snippets:
 | `ForwardContext` | `GodotRL.NN` |
 | `IParamController` | `GodotRL.Curriculum` |
 | `IParameterSource` | `GodotRL.Curriculum` |
+| `IRunSection` | `GodotRL.Training.Session` |
+| `IStateful` | `GodotRL.State` |
+| `IVectorEnv` | `GodotRL.Training` |
 | `InputDomain` | `GodotRL.Testing` |
+| `Key` | `GodotRL.Keys` |
 | `LayerCategory` | `GodotRL.NN.Layers` |
 | `LayerConformance` | `GodotRL.Testing` |
 | `LayerInputs` | `GodotRL.NN.Layers` |
 | `LayerModule` | `GodotRL.NN.Layers` |
 | `LayerSettings` | `GodotRL.NN.Layers` |
 | `LayerType` | `GodotRL.NN.Layers` |
+| `Metric` | `GodotRL.Keys` |
+| `MetricFormat` | `GodotRL.Keys` |
+| `MetricGroup` | `GodotRL.Keys` |
 | `MlpNetwork` | `GodotRL.NN.Networks` |
+| `ObservationSpec` | `GodotRL.Observations` |
 | `OpArgs` | `GodotRL.Tensors` |
 | `OpCase` | `GodotRL.Testing` |
 | `OpConformance` | `GodotRL.Testing` |
@@ -282,10 +364,15 @@ in the guides' snippets:
 | `ParamDraw` | `GodotRL.Curriculum` |
 | `ParamSpec` | `GodotRL.NN` |
 | `Policy` | `GodotRL.Inference` |
+| `PolicyAgent` | `GodotRL.Inference` |
 | `PpoConfig` | `GodotRL.Algorithms.Ppo` |
+| `ProgressReading` | `GodotRL.Training` |
 | `RLAcademyModule` | `GodotRL` |
 | `RLAlgorithmConfig` | `GodotRL` |
+| `Reduce` | `GodotRL.Keys` |
+| `Rng` | `GodotRL.Seeding` |
 | `RunFolder` | `GodotRL.Training.Session` |
+| `RunSectionKey` | `GodotRL.Training.Session` |
 | `RunSetup` | `GodotRL` |
 | `SessionOptions` | `GodotRL.Training` |
 | `Shape` | `GodotRL.Tensors` |
@@ -293,6 +380,7 @@ in the guides' snippets:
 | `StageRef` | `GodotRL.Curriculum` |
 | `StateReader` | `GodotRL.State` |
 | `StateWriter` | `GodotRL.State` |
+| `StepOutcome` | `GodotRL.Training` |
 | `Tensor` | `GodotRL.Tensors` |
 | `Tolerance` | `GodotRL.Testing` |
 | `TrainResult` | `GodotRL.Training` |

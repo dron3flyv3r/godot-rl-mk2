@@ -63,8 +63,13 @@ func read(data: Dictionary) -> void:
 <details>
 <summary>The whole reader</summary>
 
-<!-- snippet: editor_views.section_reader -->
+<!-- snippet: editor_views.reader_file -->
 ```gdscript
+@tool
+class_name PlateauSection
+extends RLRunSection
+
+
 class Keys:
 	const SECTION := "research.plateau"
 	const PATIENCE := "patience"
@@ -92,12 +97,12 @@ func read(data: Dictionary) -> void:
 
 </details>
 
-A number the section lacks stays `null`: unknown is never zero. Nothing generates this twin, so keep the names in step by
+`best_reward` stays `null` when the section lacks it, so an unknown reward never shows as zero. Nothing generates this twin, so keep the names in step by
 hand, and [test it](#test-it) on a section a real run wrote.
 
 ## Show it on a card
 
-A card says where it goes, and makes its nodes once:
+A card extends `RLRunCard`, says where it goes, and makes its nodes once:
 
 <!-- snippet: editor_views.card_body -->
 ```gdscript
@@ -120,8 +125,12 @@ The **Overview** tab puts each card in the column its `column()` names (left unl
 <details>
 <summary>The whole card</summary>
 
-<!-- snippet: editor_views.run_card -->
+<!-- snippet: editor_views.card_file -->
 ```gdscript
+@tool
+class_name PlateauRunCard
+extends RLRunCard
+
 const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 
 const BEST := "Best reward"
@@ -181,7 +190,7 @@ path. Take colors and sizes from `RLTheme`, so your view follows the user's them
 ## Add a check
 
 The [scene check](../systems/editor-and-debugging.md#check-your-scene-before-you-train) calls a rule after every tick, for
-every agent:
+every agent. A rule extends `RLSceneCheckRule`:
 
 <!-- snippet: editor_views.rule_observe -->
 ```gdscript
@@ -209,8 +218,11 @@ An `ERROR` fails the check. A rule runs in every check of your project, so test 
 <details>
 <summary>The whole rule</summary>
 
-<!-- snippet: editor_views.rule -->
+<!-- snippet: editor_views.rule_file -->
 ```gdscript
+class_name LineReachableRule
+extends RLSceneCheckRule
+
 const UNREACHABLE := &"line_chase.unreachable"
 
 var _unreachable := {}
@@ -231,11 +243,12 @@ func finish(_status: RefCounted, check: SceneCheck) -> void:
 
 </details>
 
-Rules live in `runtime/`, not only in the editor, so a game or a test can run them.
+Rules live in `runtime/`, not only in the editor, so a game or a test can run them. The rule above needs no `@tool`: the
+check runs it in the game.
 
 ## Say how to fix it
 
-An advice gives your code its **Fix:** line in the dialog:
+An advice extends `RLCheckAdvice` and gives your code its **Fix:** line in the dialog:
 
 <!-- snippet: editor_views.advice -->
 ```gdscript
@@ -247,6 +260,27 @@ func how_to_fix(_diagnostic: RLDiagnostic) -> String:
 	return "Raise Max Steps on the agent, or draw a shorter distance."
 ```
 <!-- /snippet -->
+
+<details>
+<summary>The whole advice</summary>
+
+<!-- snippet: editor_views.advice_file -->
+```gdscript
+@tool
+class_name LineReachableAdvice
+extends RLCheckAdvice
+
+
+func codes() -> Array[StringName]:
+	return [LineReachableRule.UNREACHABLE]
+
+
+func how_to_fix(_diagnostic: RLDiagnostic) -> String:
+	return "Raise Max Steps on the agent, or draw a shorter distance."
+```
+<!-- /snippet -->
+
+</details>
 
 The plugin's own codes need none: each declares its fix in `## Fix:` doc lines beside its constant.
 
@@ -287,7 +321,10 @@ methods of its place, and a built-in view to read:
 
 Pages and tabs share `RLTabView`, cards share `RLCard`, buttons share `RLAction` (`is_shown`, `title_for`, `is_enabled`,
 `tooltip`, `activate`, `in_menu`). The subject they get is the chosen run (`RunEntry`), the chosen model (`ModelDetails`)
-or a model row (`ModelRow`). See [launch modes](../systems/training-loop-and-modules.md#add-a-launch-mode) for their rules.
+or a model row (`ModelRow`).
+
+A launch mode has rules for its id and for check modes: see
+[add a launch mode](../systems/training-loop-and-modules.md#add-a-launch-mode).
 
 </details>
 
@@ -306,8 +343,8 @@ Look at a change to the editor's looks too: open it in the editor, or screenshot
 
 - A run of the staircase scene has a **Plateau watch** card with **Best reward** (such as `0.98`) and **Updates since best**
   (such as `12 of 40`). A run without the section shows no card.
-- An agent with **Max Steps** 2 and a target 3 away fails **Check scene**, with
-  **Fix: Raise Max Steps on the agent, or draw a shorter distance.**
+- In a copy of the scene without the Staircase module (the target is then 3 away), an agent with **Max Steps** 2 fails
+  **Check scene**, with **Fix: Raise Max Steps on the agent, or draw a shorter distance.**
 
 The editor looks for views when it builds the screen that holds them. To see a new one, restart the editor, or turn the
 plugin off and on. Outside the editor,

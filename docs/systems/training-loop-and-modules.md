@@ -15,7 +15,7 @@ public sealed class RewardPrinter : TrainingCallback
 **On this page you will learn how to:**
 
 - **Basic:** [run code during training](#run-code-during-training) · [add it to your scene](#add-it-to-your-scene) · [start training from a script](#start-training-from-a-script) · [check or play a scene](#check-or-play-a-scene) · [resume a run](#resume-a-run) · [train from the command line](#train-from-the-command-line)
-- **Advanced:** [end a run](#end-a-run) · [record a number](#record-a-number) · [add a section to the run](#add-a-section-to-the-run) · [change a setting while training](#change-a-setting-while-training) · [train without Godot](#train-without-godot) · [follow the loop](#follow-the-loop) · [add a launch mode](#add-a-launch-mode) · [add an extension](#add-an-extension) · [test an extension](#test-an-extension)
+- **Advanced:** [end a run](#end-a-run) · [record a number](#record-a-number) · [add a section to the run](#add-a-section-to-the-run) · [change a setting while training](#change-a-setting-while-training) · [keep state across a resume](#keep-state-across-a-resume) · [train without Godot](#train-without-godot) · [follow the loop](#follow-the-loop) · [add a launch mode](#add-a-launch-mode) · [add an extension](#add-an-extension) · [test an extension](#test-an-extension)
 - **Fix a problem:** [the callback never runs](#the-callback-never-runs) · [`--rl-scene` gives a script error](#--rl-scene-gives-a-script-error) · [the launchers pile up](#the-launchers-pile-up)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -305,19 +305,11 @@ A `Metric` is a name, a `MetricGroup` (its chart), a `MetricFormat` and a `Reduc
 ## Add a section to the run
 
 A **run section** is a named part of what a run reports. A callback that is also an `IRunSection` is written into
-`run.json` and into the live status the editor reads. `PlateauWatch` ends a run whose reward has stopped improving:
+`run.json` and into the live status the editor reads. `PlateauWatch` ends a run whose reward has stopped improving, and reports how close it is:
 
-<!-- snippet: training_loop.plateau_progress -->
+<!-- snippet: training_loop.plateau_class -->
 ```csharp
-if (progress.Reward > _best + minGain)
-{
-    _best = progress.Reward;
-    _updatesSinceBest = 0;
-}
-else _updatesSinceBest++;
-ctx.Record(SinceBest, _updatesSinceBest);
-if (_updatesSinceBest >= patience)
-    ctx.Finish(FinishKind.StopCondition, string.Create(CultureInfo.InvariantCulture, $"no gain of {minGain} in {patience} updates (best {_best:0.###})"));
+public sealed class PlateauWatch(int patience, float minGain = 0.01f) : TrainingCallback, IRunSection, IStateful
 ```
 <!-- /snippet -->
 
@@ -572,8 +564,8 @@ TrainingLoop.Run(env, Config, totalSteps: 2_048, callbacks, options, seed: 3);
 <!-- /snippet -->
 
 The folder gets `model.rlmodel` (rewritten after each update), `best.rlmodel` (the best progress reward), `metrics.bin`,
-`run.json` (status, finish reason, sections), `checkpoints/update_<n>.rlckpt` (every `CheckpointEvery` updates) and
-`checkpoints/run_state.rlckpt` (the run as a whole).
+`run.json` (status, finish reason, sections) and `checkpoints/update_<n>.rlckpt` (every `CheckpointEvery` updates). An
+Academy run also writes `checkpoints/run_state.rlckpt` (the run as a whole), in the folder above its behaviors' folders.
 
 An algorithm resource from the Inspector converts into the plain C# config:
 

@@ -55,7 +55,17 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 ```
 <!-- /snippet -->
 
-The agent calls it every time it decides.
+The agent calls it every time it decides. `player` and `hurt` are ordinary variables of the agent:
+
+<!-- snippet: observations.nodes -->
+```gdscript
+@export var coins: Array[Node2D]
+
+@onready var player := get_parent() as CharacterBody2D
+@onready var rng := RL.rng_for(self)
+var hurt := false
+```
+<!-- /snippet -->
 
 > [!WARNING]
 > Write the same keys, in the same order, every time. The agent knows a number only by its place in the list. GodotRL
@@ -146,6 +156,8 @@ static func write(obs: RLObservationWriter) -> void:
 `scalar` takes a `float` or an `int`, and `values` takes a packed array of the size you gave. A flag is not scaled: it is
 written as 0 or 1. Everything else is scaled from its range, each number of a vector by the same one.
 
+A value of the wrong type or size is refused and reported (`observation.bad_value`).
+
 ## Give it a map
 
 Use a **tensor** key for a small grid, such as the walls around the agent:
@@ -200,7 +212,7 @@ Each key in the array is declared, as if it had a `static var` of its own.
 You have three places to look, and none needs extra code.
 
 **Before the game runs**, select the agent or its behavior file and find **What the agents send** in the Inspector. It lists
-the agent's keys with their sizes and ranges, and names the sensors below the agent:
+the agent's keys with their sizes and ranges, and names the sensors below the agent, without the keys inside them:
 
 ![The What the agents send box: the name and size of each observation key, the range of each, then actions, rewards and metrics (shown for a sample agent)](images/observations-agents-send.png)
 

@@ -81,7 +81,8 @@ func _physics_process(_delta: float) -> void:
 ```
 <!-- /snippet -->
 
-`SUCCESS` and `FAILURE` are what the success rate in the training charts counts.
+`SUCCESS` and `FAILURE` are what the success rate and failure rate in the training charts count. An episode ended without
+a result counts in neither.
 
 > [!NOTE]
 > The result is not a reward. The agent learns from rewards only, so pay it too: see

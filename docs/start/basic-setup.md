@@ -25,6 +25,7 @@ func _on_actions() -> void:
 Reinforcement learning (RL) teaches a program by trial and error: it tries actions, gets a reward when they go well, and
 learns to pick the actions that earn the most. The example is one small game, a player that collects a coin. The same
 ten steps work for any game.
+[Your first agent](../guides/first-agent.md) builds a game like it click by click.
 
 Before the first step, [install GodotRL](../../README.md#install). Training needs the .NET build of Godot.
 

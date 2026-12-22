@@ -46,6 +46,9 @@ var act := Actions.new()
 Each time the agent makes a **decision** (one moment when it picks its actions), GodotRL writes the chosen values into these
 variables. You can name the set and its variable as you like.
 
+Select the agent and find **What the agents send** in the Inspector: it lists each action it read from the script, and
+marks choices as `masked` when the script forbids options.
+
 > [!NOTE]
 > Every variable of the class is an action. Start a name with `_` to keep a helper variable in the class.
 
@@ -75,6 +78,11 @@ Each axis of a vector has the range on its own, so the range of `move` is a squa
 <summary><b>Read more:</b> what a range promises</summary>
 
 A value stays inside its range, whether training, a model or your keyboard picks it.
+
+Any other type of variable is refused (`schema.unsupported_field`).
+
+PPO and A2C train choices and numbers, alone or together. SAC trains numbers only: an agent with a choice or a toggle is
+refused under SAC (`algorithm.unsupported_actions`).
 
 </details>
 
@@ -115,6 +123,19 @@ var steer := RLRange2.new(-TURN, TURN)
 
 `RLRange` gives a `float`, `RLRange2` a `Vector2` and `RLRange3` a `Vector3`. You read all of these objects through `value`.
 
+<details>
+<summary><b>Read more:</b> option names, start values and ranges</summary>
+
+An enum's options are named after its members, in lowercase (`SWORD` is `sword`). The editor and the model show these
+names. `RLChoice.new(4)` has numbers only.
+
+To start from another option, give `value` one: `var value: Weapon = Weapon.BOW`. An `RLEnumChoice` whose `value` is not
+typed as an enum is refused (`schema.enum_choice_without_enum`).
+
+A range object's two ends are read once, so changing them while the game runs does nothing.
+
+</details>
+
 ## Carry them out
 
 Override `_on_actions()` and read the variables:
@@ -145,7 +166,8 @@ func _write_action_mask() -> void:
 ```
 <!-- /snippet -->
 
-This is a **mask**: the agent cannot pick what it forbids. It is cleared before every decision, so forbid again each time.
+This is a **mask**: the agent cannot pick what it forbids, whether it is training or playing a model. It is cleared before
+every decision, so forbid again each time.
 
 Only `RLChoice`, `RLEnumChoice` and `RLToggle` have a mask. Plain variables and ranges have none.
 
@@ -223,6 +245,11 @@ A head of your own has two halves with the same id: a C# `ActionHeadKind`, which
 
 # Fix a problem
 
+## The agent has no action set
+
+The error is `schema.missing_member`: no variable of the agent holds an instance of your `RLActionSet` class. With two, the
+error is `schema.ambiguous_member`: keep one.
+
 ## A float field is refused
 
 The error is `schema.missing_range`. A float has no range of its own.
@@ -261,7 +288,7 @@ if act.grab.value:
 ## A key does something else
 
 The warning is `agent.heuristic_choice_forbidden`: `_heuristic()` asked for an option the mask forbids, so the agent used the
-nearest allowed one.
+nearest allowed one. It warns once.
 
 ## The agent stops deciding
 

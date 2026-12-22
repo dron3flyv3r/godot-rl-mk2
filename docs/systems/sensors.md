@@ -53,6 +53,9 @@ The ray sensor adds one number per ray, named after the node: `rays/distance/0`,
 
 The rays are cast when the agent decides, not on every frame.
 
+With **Detect Groups**, the values are named `rays/hit_class/0` and on. They go ray by ray: ray 0's groups in the order of
+the list, then ray 1's.
+
 </details>
 
 ## Tell things apart
@@ -117,7 +120,8 @@ func _write(obs: RLObservationWriter) -> void:
 <!-- /snippet -->
 
 Add a node with this script under the agent. The node's name goes in front of the value's name: a node called `Smell`
-writes `smell/to_cheese`.
+writes `smell/to_cheese`, and one called `NearestCoin` would write `nearest_coin/to_cheese`. So two sensors may use the
+same key name.
 
 The `static var` is a key: it names the value and gives its range. See [Observations](observations.md).
 

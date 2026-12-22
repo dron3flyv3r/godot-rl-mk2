@@ -49,6 +49,41 @@ Use `RLAgent2D` in a 2D game, `RLAgent3D` in a 3D game and `RLAgent` when there 
 game. All three have the same settings and functions.
 
 <details>
+<summary><b>Read more:</b> the same moth in 3D</summary>
+
+The body is a `CharacterBody3D`, the agent sees a `Vector3`, and it moves on the ground:
+
+<!-- snippet: agents.header_3d -->
+```gdscript
+class_name MothAgent3D
+extends RLAgent3D
+
+enum Move { STAY, LEFT, RIGHT, FORWARD, BACK }
+
+const DIRECTIONS: Dictionary[Move, Vector3] = {
+	Move.STAY: Vector3.ZERO, Move.LEFT: Vector3.LEFT, Move.RIGHT: Vector3.RIGHT, Move.FORWARD: Vector3.FORWARD, Move.BACK: Vector3.BACK,
+}
+
+const FIELD_SIZE := 10.0
+const SPEED := 3.0
+const HOME_DISTANCE := 0.5
+
+static var TO_LAMP := RLObservationKey.vector3(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
+static var HOME := RLRewardSource.named(&"home")
+```
+<!-- /snippet -->
+
+<!-- snippet: agents.body_3d -->
+```gdscript
+@export var lamp: Node3D
+
+@onready var moth := get_parent() as CharacterBody3D
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
 <summary><b>Read more:</b> why under the body?</summary>
 
 A 2D or 3D agent has a position, so everything under it moves with the body. A [sensor](sensors.md) you add under the
@@ -211,7 +246,10 @@ They then share one **policy** (the part that picks actions). Training learns fr
 model plays all of them. Give a different kind of agent its own behavior file.
 
 > [!WARNING]
-> Agents that share a behavior must see the same number of values.
+> Agents that share a behavior must see the same number of values, else one is refused (`agent.shape_differs`).
+>
+> Two different behavior files with the same name cannot train together (`behavior.duplicate_name`). Give one another
+> **Behavior Name**.
 
 More on the file itself: [Behaviors and models](behaviors-and-models.md).
 
@@ -231,11 +269,15 @@ agent.decision_period = 2
 ```
 <!-- /snippet -->
 
+While **Override Decision Period** is off, the agent's **Decision Period** is read-only and shows the behavior's value.
+**Repeat Actions** has an override of the same kind.
+
 At 60 physics ticks per second, a period of 2 means 30 decisions per second. **Repeat Actions** (on by default) keeps
 `_on_actions()` running on the ticks in between. Turn it off for one-time actions, such as a jump.
 
 > [!WARNING]
-> Keep one period for all agents of a behavior while you train. The scene check warns when they differ.
+> Keep one period for all agents of a behavior while you train. The scene check warns when they differ
+> (`training.mixed_decision_periods`).
 
 <details>
 <summary><b>Read more:</b> what an agent does on a physics tick</summary>

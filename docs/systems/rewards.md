@@ -95,7 +95,7 @@ It pays the agent whose body touches it. Set the rest in the Inspector:
 Set **Step Penalty** on the agent, for example to `0.002`. No code is needed.
 
 The agent then loses that much at every **decision** (each time it picks its actions), so a faster way scores higher. The
-default is 0, and the penalty is counted under the source `step_penalty`.
+default is 0, the most is 1, and the penalty is counted under the source `step_penalty`.
 
 <details>
 <summary><b>Read more:</b> how large should it be?</summary>

@@ -2,14 +2,16 @@
 @tool
 class_name RLGru
 extends RLLayer
-## The GRU layer (&"gru") of a network script, generated from
-## GodotRL.NN.Layers.GruSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A GRU layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"gru", generated from GodotRL.NN.Layers.GruSettings.
 
 ## Memory size: the output's values and the state's.
 var units: int
 
 
+## Makes the layer; call it in _build().
 func _init(units_: int) -> void:
 	units = units_
 

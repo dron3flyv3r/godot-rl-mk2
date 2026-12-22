@@ -2,14 +2,16 @@
 @tool
 class_name RLLstm
 extends RLLayer
-## The LSTM layer (&"lstm") of a network script, generated from
-## GodotRL.NN.Layers.LstmSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A LSTM layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"lstm", generated from GodotRL.NN.Layers.LstmSettings.
 
 ## Memory size: the output's values, and each half of the state.
 var units: int
 
 
+## Makes the layer; call it in _build().
 func _init(units_: int) -> void:
 	units = units_
 

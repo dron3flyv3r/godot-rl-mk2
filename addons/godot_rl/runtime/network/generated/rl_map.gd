@@ -2,10 +2,12 @@
 @tool
 class_name RLMap
 extends RLLayer
-## The Map layer (&"map") of a network script, generated from
-## GodotRL.NN.Layers.MapSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A Map layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"map", generated from GodotRL.NN.Layers.MapSettings.
 
+## The elementwise op of RLOp that every value goes through.
 var op: RLOpKind
 ## Lower bound (clamp).
 var low: float
@@ -19,6 +21,7 @@ var shift: float
 var exponent: float
 
 
+## Makes the layer; call it in _build().
 func _init(op_: RLOpKind, low_: float = -INF, high_: float = INF, scale_: float = 1.0, shift_: float = 0.0, exponent_: float = 1.0) -> void:
 	op = op_
 	low = low_

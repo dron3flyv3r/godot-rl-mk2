@@ -7,13 +7,13 @@ extends RefCounted
 
 ## Absolute value
 static var ABS := RLOpKind.named(&"abs")
-## Add (binary)
+## Add: takes two values
 static var ADD := RLOpKind.named(&"add")
 ## Affine
 static var AFFINE := RLOpKind.named(&"affine")
 ## Clamp
 static var CLAMP := RLOpKind.named(&"clamp")
-## Divide (binary)
+## Divide: takes two values
 static var DIV := RLOpKind.named(&"div")
 ## Exp
 static var EXP := RLOpKind.named(&"exp")
@@ -23,11 +23,11 @@ static var GELU := RLOpKind.named(&"gelu")
 static var IDENTITY := RLOpKind.named(&"identity")
 ## Log
 static var LOG := RLOpKind.named(&"log")
-## Maximum (binary)
+## Maximum: takes two values
 static var MAXIMUM := RLOpKind.named(&"maximum")
-## Minimum (binary)
+## Minimum: takes two values
 static var MINIMUM := RLOpKind.named(&"minimum")
-## Multiply (binary)
+## Multiply: takes two values
 static var MUL := RLOpKind.named(&"mul")
 ## Power
 static var POW := RLOpKind.named(&"pow")
@@ -41,7 +41,7 @@ static var SILU := RLOpKind.named(&"silu")
 static var SQRT := RLOpKind.named(&"sqrt")
 ## Square
 static var SQUARE := RLOpKind.named(&"square")
-## Subtract (binary)
+## Subtract: takes two values
 static var SUB := RLOpKind.named(&"sub")
 ## Tanh
 static var TANH := RLOpKind.named(&"tanh")

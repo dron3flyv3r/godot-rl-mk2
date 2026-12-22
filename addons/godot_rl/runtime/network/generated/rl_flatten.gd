@@ -2,11 +2,13 @@
 @tool
 class_name RLFlatten
 extends RLLayer
-## The Flatten layer (&"flatten") of a network script, generated from
-## GodotRL.NN.Layers.FlattenSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A Flatten layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"flatten", generated from GodotRL.NN.Layers.FlattenSettings.
 
 
+## Makes the layer; call it in _build().
 func _init() -> void:
 	pass
 

@@ -42,7 +42,7 @@ public sealed class GdOpEmitter : CodegenEmitter
         var ops = Catalog<OpKind>.All.Where(IsNetworkOp).ToArray();
         foreach (var op in ops)
         {
-            b.Append("## ").Append(op.Label).Append(op.Family == OpFamily.Binary ? " (binary)" : "").Append('\n');
+            b.Append("## ").Append(op.Label).Append(op.Family == OpFamily.Binary ? ": takes two values" : "").Append('\n');
             b.Append("static var ").Append(GdText.Upper(op.Id)).Append(" := RLOpKind.named(").Append(GdText.Name(op.Id)).Append(")\n");
         }
         b.Append("## Every op above.\n");
@@ -66,12 +66,14 @@ public sealed class GdOpEmitter : CodegenEmitter
         b.Append("@tool\n");
         b.Append("class_name RLActivation\n");
         b.Append("extends RefCounted\n");
-        b.Append("## Each activation as a layer of its own (a map node), for a list of layers:\n");
+        b.Append("## Each activation as a layer of its own, for a list of layers:\n");
         b.Append("##     RLSequential.new([RLConv2D.new(16, 3, 3), RLActivation.relu(), RLFlatten.new()])\n");
-        b.Append("## Generated from the built-in ops with the activation trait.\n");
+        b.Append("##\n");
+        b.Append("## Generated from the built-in ops with the activation trait; each is a map node.\n");
         foreach (string id in OpGdLists.Activations())
         {
             b.Append("\n\n");
+            b.Append("## The ").Append(id).Append(" activation as a layer of its own.\n");
             b.Append("static func ").Append(id).Append("() -> ").Append(mapClass).Append(":\n");
             b.Append("\treturn ").Append(mapClass).Append(".new(RLOp.").Append(GdText.Upper(id)).Append(")\n");
         }

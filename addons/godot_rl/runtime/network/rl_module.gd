@@ -2,8 +2,8 @@
 @abstract
 class_name RLModule
 extends RefCounted
-## A part of a network script: a layer, a composite (RLSequential, RLMlp, or your own), with one input and one output.
-## Its children are its variables of module type; their names become weight paths (torso.layers.0.weight).
+## A part of a network: one value in, one value out. Extend it to group layers of your own; make them in _build() and
+## connect them in forward(). Each variable that holds a layer or module names its weights (torso.layers.0.weight).
 ##
 ##     class_name ResidualBlock
 ##     extends RLModule
@@ -30,9 +30,10 @@ var _rl_recorder: Recorder
 var _rl_source := TraceSource.caller()
 
 
-## Makes the children. Called by the tracer once the module's settings are final.
+## Make the module's layers here. Arguments of your _init() are already set.
 func _build() -> void:
 	pass
 
 
+## Connect the module's layers: take `x`, return the result.
 @abstract func forward(x: RLTensor) -> RLTensor

@@ -1,12 +1,16 @@
 @tool
 class_name RLHead
 extends RefCounted
-## Twin of GodotRL.Keys.Head: a head an algorithm asks a network for, a key of RLHeadMap in _heads(). The ones the
-## plugin's algorithms ask for are RLStd.Heads'; named() names an outside algorithm's head.
+## A head: one output an algorithm asks a network for, set in _heads(). The built-in algorithms' heads are in
+## RLStd.Heads.
+##
+## Twin of GodotRL.Keys.Head.
 
+## The head's name.
 var name: StringName
 
 
+## The head of an algorithm from outside the plugin, by its name.
 static func named(name_: StringName) -> RLHead:
 	var head := RLHead.new()
 	head.name = name_

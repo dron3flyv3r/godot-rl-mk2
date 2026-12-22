@@ -2,9 +2,10 @@
 @tool
 class_name RLMaxPool2D
 extends RLLayer
-## The MaxPool2D layer (&"max_pool2d") of a network script, generated from
-## GodotRL.NN.Layers.MaxPool2DSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A MaxPool2D layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"max_pool2d", generated from GodotRL.NN.Layers.MaxPool2DSettings.
 
 ## Window rows.
 var pool_height: int
@@ -16,6 +17,7 @@ var stride_height: int
 var stride_width: int
 
 
+## Makes the layer; call it in _build().
 func _init(pool_height_: int, pool_width_: int, stride_height_: int = 0, stride_width_: int = 0) -> void:
 	pool_height = pool_height_
 	pool_width = pool_width_

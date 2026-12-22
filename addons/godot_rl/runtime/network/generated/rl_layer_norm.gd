@@ -2,14 +2,16 @@
 @tool
 class_name RLLayerNorm
 extends RLLayer
-## The LayerNorm layer (&"layer_norm") of a network script, generated from
-## GodotRL.NN.Layers.LayerNormSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A LayerNorm layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"layer_norm", generated from GodotRL.NN.Layers.LayerNormSettings.
 
 ## Added to the variance before its square root.
 var epsilon: float
 
 
+## Makes the layer; call it in _build().
 func _init(epsilon_: float = 1e-05) -> void:
 	epsilon = epsilon_
 

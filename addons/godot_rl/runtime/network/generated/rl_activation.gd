@@ -2,30 +2,37 @@
 @tool
 class_name RLActivation
 extends RefCounted
-## Each activation as a layer of its own (a map node), for a list of layers:
+## Each activation as a layer of its own, for a list of layers:
 ##     RLSequential.new([RLConv2D.new(16, 3, 3), RLActivation.relu(), RLFlatten.new()])
-## Generated from the built-in ops with the activation trait.
+##
+## Generated from the built-in ops with the activation trait; each is a map node.
 
 
+## The gelu activation as a layer of its own.
 static func gelu() -> RLMap:
 	return RLMap.new(RLOp.GELU)
 
 
+## The identity activation as a layer of its own.
 static func identity() -> RLMap:
 	return RLMap.new(RLOp.IDENTITY)
 
 
+## The relu activation as a layer of its own.
 static func relu() -> RLMap:
 	return RLMap.new(RLOp.RELU)
 
 
+## The sigmoid activation as a layer of its own.
 static func sigmoid() -> RLMap:
 	return RLMap.new(RLOp.SIGMOID)
 
 
+## The silu activation as a layer of its own.
 static func silu() -> RLMap:
 	return RLMap.new(RLOp.SILU)
 
 
+## The tanh activation as a layer of its own.
 static func tanh() -> RLMap:
 	return RLMap.new(RLOp.TANH)

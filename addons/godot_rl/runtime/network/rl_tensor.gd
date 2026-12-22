@@ -1,20 +1,18 @@
 @tool
 class_name RLTensor
 extends RefCounted
-## A value in a network while it is traced: the node that makes it, never numbers. Each method records one node,
-## named after the op in the module whose code runs (torso.block.add_0).
+## A value inside a network. It holds no numbers: forward() runs once, before training, and each method adds one step
+## to the network. So branch on the network's settings, never on a value.
+##
+## Each method records one node, named after the op in the module whose code runs (torso.block.add_0).
 ##
 ##     func forward(x: RLTensor) -> RLTensor:
 ##         return x.add(b.forward(a.forward(x).relu())).relu()
 ##
-## The methods are the elementwise and binary ops of the op catalog (RLOp), named as torch names them: x.abs(),
-## x.clamp(0.0, 1.0), x.maximum(y). A GDScript number function cannot take a traced value (abs(x), clamp(x, 0, 1),
-## max(x, y) stop the script: network.script_error); call the method instead.
-##
-## A traced value has no number in it, so branch on the network's settings, never on a value: comparing one with a number
-## or converting it (x > 0, float(x)) is network.data_branch. GDScript cannot report a value used as a bare
-## condition (if x:, x and y, x in [...]), which always comes out the same; do not write it. An error in a statement
-## written over several lines is reported at its first line (GDScript gives no other).
+## The methods are named as torch names them: x.abs(), x.clamp(0.0, 1.0), x.maximum(y). A GDScript number function
+## cannot take a value (abs(x) stops with network.script_error), and comparing or converting one (x > 0, float(x)) is
+## network.data_branch. GDScript cannot report a value used as a bare condition (if x:), which always comes out the
+## same; do not write it. An error in a statement over several lines is reported at its first line.
 
 const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
@@ -24,18 +22,22 @@ var _node := ""
 var _recorder: Recorder
 
 
+## Adds `other`, value by value.
 func add(other: RLTensor) -> RLTensor:
 	return binary(RLOp.ADD, other)
 
 
+## Subtracts `other`, value by value.
 func sub(other: RLTensor) -> RLTensor:
 	return binary(RLOp.SUB, other)
 
 
+## Multiplies by `other`, value by value.
 func mul(other: RLTensor) -> RLTensor:
 	return binary(RLOp.MUL, other)
 
 
+## Divides by `other`, value by value.
 func div(other: RLTensor) -> RLTensor:
 	return binary(RLOp.DIV, other)
 
@@ -50,51 +52,62 @@ func maximum(other: RLTensor) -> RLTensor:
 	return binary(RLOp.MAXIMUM, other)
 
 
+## The value unchanged.
 func identity() -> RLTensor:
 	return map(RLOp.IDENTITY)
 
 
+## Negative values become 0.
 func relu() -> RLTensor:
 	return map(RLOp.RELU)
 
 
+## The hyperbolic tangent of each value, between -1 and 1.
 func tanh() -> RLTensor:
 	return map(RLOp.TANH)
 
 
+## The sigmoid of each value, between 0 and 1.
 func sigmoid() -> RLTensor:
 	return map(RLOp.SIGMOID)
 
 
+## The GELU activation of each value.
 func gelu() -> RLTensor:
 	return map(RLOp.GELU)
 
 
+## The SiLU activation of each value.
 func silu() -> RLTensor:
 	return map(RLOp.SILU)
 
 
+## e to the power of each value.
 func exp() -> RLTensor:
 	return map(RLOp.EXP)
 
 
+## The natural logarithm of each value.
 func log() -> RLTensor:
 	return map(RLOp.LOG)
 
 
+## The square root of each value.
 func sqrt() -> RLTensor:
 	return map(RLOp.SQRT)
 
 
+## Each value times itself.
 func square() -> RLTensor:
 	return map(RLOp.SQUARE)
 
 
+## Each value without its sign.
 func abs() -> RLTensor:
 	return map(RLOp.ABS)
 
 
-## Each value times `scale` plus `shift`: affine(-1.0, 0.0) negates.
+## Each value times `scale` plus `shift`: affine(-1.0, 0.0) flips the sign.
 func affine(scale: float, shift: float) -> RLTensor:
 	var settings := RLMap.new(RLOp.AFFINE)
 	settings.scale = scale
@@ -114,34 +127,36 @@ func clamp(low := -INF, high := INF) -> RLTensor:
 	return map_with(RLMap.new(RLOp.CLAMP, low, high))
 
 
-## One flatten node: every value in one row (an image before a linear layer).
+## Every value in one row, such as an image before a linear layer.
 func flatten() -> RLTensor:
 	return _recorder.flatten(self)
 
 
-## The shape of a graph input (an observation as the agents declare it, the action); empty for a value a layer or op
-## made: GDScript records the network, C# works out the rest of the shapes.
+## The shape of an observation or of the action; empty for a value a layer or op made.
+##
+## GDScript records the network, C# works out the other shapes.
 func shape() -> PackedInt32Array:
 	return _recorder.shape_of(self)
 
 
-## One map node: `op` (an RLOp elementwise op) applied to every value.
+## Applies an elementwise op of RLOp to every value.
 func map(op: RLOpKind) -> RLTensor:
 	return map_with(RLMap.new(op))
 
 
-## One map node with its arguments (a clamp's bounds): `settings.op` applied to every value. `settings` only describes
-## the node; it is no layer of the network.
+## Applies an elementwise op together with its numbers, such as a clamp's limits.
+##
+## `settings` only describes the node; it is no layer of the network.
 func map_with(settings: RLMap) -> RLTensor:
 	return _recorder.map(settings, self)
 
 
-## One binary node: `op` (an RLOp binary op) of this value and `other`, broadcasting.
+## Combines this value and `other` with a two-value op of RLOp.
 func binary(op: RLOpKind, other: RLTensor) -> RLTensor:
 	return _recorder.binary(op, self, other)
 
 
-## One concat node joining the parts along their last axis.
+## Joins the parts end to end along their last axis.
 static func concat(parts: Array[RLTensor]) -> RLTensor:
 	for part in parts:
 		if part != null:

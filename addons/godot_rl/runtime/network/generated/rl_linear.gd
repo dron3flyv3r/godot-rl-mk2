@@ -2,17 +2,20 @@
 @tool
 class_name RLLinear
 extends RLLayer
-## The Linear layer (&"linear") of a network script, generated from
-## GodotRL.NN.Layers.LinearSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A Linear layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"linear", generated from GodotRL.NN.Layers.LinearSettings.
 
 ## Output features.
 var units: int
+## The function applied to the output, an elementwise op of RLOp; null for none.
 var activation: RLOpKind
 ## Add a learned offset.
 var bias: bool
 
 
+## Makes the layer; call it in _build().
 func _init(units_: int, activation_: RLOpKind = null, bias_: bool = true) -> void:
 	units = units_
 	activation = activation_

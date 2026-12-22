@@ -2,10 +2,13 @@
 @tool
 class_name RLConv2D
 extends RLLayer
-## The Conv2D layer (&"conv2d") of a network script, generated from
-## GodotRL.NN.Layers.Conv2DSettings. Make it in _build() with its output sizes only: its input sizes
-## come from the observations when the network is traced.
+## A Conv2D layer of a network script. Make it in _build() with its output sizes and
+## settings only: its input sizes come from the observations.
+##
+## The layer &"conv2d", generated from GodotRL.NN.Layers.Conv2DSettings.
 
+## The choices of ConvPadding.
+##
 ## Mirrors GodotRL.Tensors.ConvPadding.
 enum ConvPadding { VALID = 0, SAME = 1 }
 const _CONV_PADDING_KEYS := {ConvPadding.VALID: "valid", ConvPadding.SAME: "same"}
@@ -22,11 +25,13 @@ var stride_height: int
 var stride_width: int
 ## Valid: windows inside the grid. Same: zero border, ceil(size / stride) outputs.
 var padding: ConvPadding
+## The function applied to the output, an elementwise op of RLOp; null for none.
 var activation: RLOpKind
 ## Add a learned offset per filter.
 var bias: bool
 
 
+## Makes the layer; call it in _build().
 func _init(filters_: int, kernel_height_: int, kernel_width_: int, stride_height_: int = 1, stride_width_: int = 1, padding_: ConvPadding = ConvPadding.VALID, activation_: RLOpKind = null, bias_: bool = true) -> void:
 	filters = filters_
 	kernel_height = kernel_height_

@@ -120,9 +120,10 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
         b.Append("@tool\n");
         b.Append("class_name ").Append(ClassName(layer)).Append('\n');
         b.Append("extends RLLayer\n");
-        b.Append("## The ").Append(layer.Label).Append(" layer (").Append(GdText.Name(layer.Id)).Append(") of a network script, generated from\n");
-        b.Append("## ").Append(layer.SettingsType.FullName).Append(". Make it in _build() with its output sizes only: its input sizes\n");
-        b.Append("## come from the observations when the network is traced.\n");
+        b.Append("## A ").Append(layer.Label).Append(" layer of a network script. Make it in _build() with its output sizes and\n");
+        b.Append("## settings only: its input sizes come from the observations.\n");
+        b.Append("##\n");
+        b.Append("## The layer ").Append(GdText.Name(layer.Id)).Append(", generated from ").Append(layer.SettingsType.FullName).Append(".\n");
         var enums = fields.Select(f => f.Enum).OfType<Type>().Distinct().ToArray();
         foreach (var type in enums) AppendEnum(b, type);
         if (fields.Count > 0) b.Append('\n');
@@ -132,6 +133,7 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
             b.Append("var ").Append(field.Name).Append(": ").Append(field.Type).Append('\n');
         }
         b.Append("\n\n");
+        b.Append("## Makes the layer; call it in _build().\n");
         b.Append("func _init(").Append(string.Join(", ", fields.Select(f => f.Parameter))).Append(") -> void:\n");
         foreach (var field in fields) b.Append('\t').Append(field.Name).Append(" = ").Append(field.Name).Append("_\n");
         if (fields.Count == 0) b.Append("\tpass\n");
@@ -148,7 +150,9 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
 
     static void AppendEnum(StringBuilder b, Type type)
     {
-        b.Append("\n## Mirrors ").Append(type.FullName).Append(".\n");
+        b.Append("\n## The choices of ").Append(type.Name).Append(".\n");
+        b.Append("##\n");
+        b.Append("## Mirrors ").Append(type.FullName).Append(".\n");
         var members = Enum.GetNames(type).Select(name =>
             $"{GdText.Upper(name)} = {Convert.ToInt64(Enum.Parse(type, name), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}");
         b.Append("enum ").Append(type.Name).Append(" { ").Append(string.Join(", ", members)).Append(" }\n");
@@ -160,7 +164,11 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
     /// <summary>One setting as a GDScript member: its name, type, constructor default and how it is written into the node.</summary>
     sealed record GdField(SettingsField Field, string Name, string Type, Kind Form, Type? Enum)
     {
-        public string? Help => Field.Property.GetCustomAttribute<HyperAttribute>()?.Help;
+        public string? Help => Field.Property.GetCustomAttribute<HyperAttribute>()?.Help ?? OpHelp;
+
+        string? OpHelp => Form != Kind.Op ? null
+            : Field.Required ? "The elementwise op of RLOp that every value goes through."
+            : "The function applied to the output, an elementwise op of RLOp; null for none.";
 
         public string Parameter => Field.Required ? $"{Name}_: {Type}" : $"{Name}_: {Type} = {Literal(Field.Default)}";
 

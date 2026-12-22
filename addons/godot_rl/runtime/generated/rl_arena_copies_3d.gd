@@ -2,34 +2,38 @@
 @tool
 class_name RLArenaCopies3D
 extends Node3D
-## Fills a training scene with copies of a play scene, all learning as one behavior. The copies are named Arena0,
-## Arena1, ... and laid out on a grid, `spacing` apart. Every agent in them that plays `play_behavior` (the same
-## resource, or one with its name) gets one shared training copy of it: mode TRAIN, the same name, and the algorithm
-## in force: the copies node's when it overrides, else the play behavior's own when it overrides, else the Academy's.
-## The play scene stays the single place that names the behavior. RLArenaCopies (a grid in the plane) and
-## RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
+## Fills a training scene with copies of your game scene, so many agents learn one behavior at once.
+##
+## The copies are named Arena0, Arena1, ... and laid out on a grid, `spacing` apart. Every agent in them that plays
+## `play_behavior` (the same resource, or one with its name) gets one shared training copy of it: mode TRAIN, the same
+## name, and the algorithm in force: the copies node's when it overrides, else the play behavior's own when it
+## overrides, else the Academy's. The play scene stays the single place that names the behavior. RLArenaCopies (a grid
+## in the plane) and RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
 ## runtime/env/arena_copies_leaf.gd.template.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 ## The agent property the training behavior goes into (every agent leaf exports it).
 const AGENT_BEHAVIOR := &"behavior"
 
-## The play scene to copy.
+## Your game scene, the one to copy.
 @export var scene: PackedScene
+## How many copies to make. More give more experience per physics tick, and each tick costs more.
 @export_range(1, 256, 1) var copies := 16
-## The distance between two neighboring copies, along both axes of the grid.
+## The distance between two neighboring copies, in both directions of the grid. Make it larger than your game, so the
+## copies do not touch.
 @export var spacing := 100.0
-## The behavior the play scene's agents use; its training copy replaces it in every copy.
+## The behavior your game scene's agents use. In the copies it trains, whatever its Mode says; the game scene and the
+## behavior file stay as they are.
 @export var play_behavior: RLBehavior
-## Train the copies with `algorithm` below instead of what the play behavior or the Academy would give them.
+## Train the copies with `algorithm` below, not with the behavior's or the Academy's.
 @export var override_algorithm := false:
 	set(value):
 		override_algorithm = value
 		RLInherit.changed(self)
-## The algorithm config (an RLAlgorithmConfig resource, C#) the training copy trains with while override_algorithm is on.
+## The algorithm the copies train with while override_algorithm is on: an RLPpoConfig, RLA2cConfig or RLSacConfig.
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var algorithm: Resource
 
-## The behavior every copy's agents learn as; made in _ready().
+## The behavior the agents in the copies train with, made when the scene starts.
 var training_behavior: RLBehavior
 ## The copies _ready() built, by index.
 var _copies: Array[Node] = []
@@ -66,13 +70,14 @@ func _rl_arena_copies() -> void:
 	pass
 
 
-## The root of copy `index` (named Arena<index>) once _ready() built the copies; null otherwise.
+## The root node of copy `index` (named Arena<index>), counted from 0. Null before the copies exist, or past the last.
 func copy_at(index: int) -> Node:
 	if index < 0 or index >= _copies.size():
 		return null
 	return _copies[index]
 
 
+# docs: internal
 ## A copy of `play` that trains under the same name. With `override_algorithm_` it trains `algorithm_`; without, it keeps
 ## the play behavior's own inherit-or-override pair (RLInherit), so the Academy's default applies only when neither
 ## overrides.
@@ -87,6 +92,7 @@ static func training_copy_of(play: RLBehavior, override_algorithm_: bool, algori
 	return training
 
 
+# docs: internal
 ## Every agent node under `root` (itself included): a node with the agent protocol and a behavior property.
 static func agents_in(root: Node) -> Array[Node]:
 	var found: Array[Node] = []

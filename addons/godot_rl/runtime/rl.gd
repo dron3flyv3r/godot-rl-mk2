@@ -87,7 +87,10 @@ static func is_worker() -> bool:
 	return current == ProcessRole.WORKER or current == ProcessRole.CALIBRATE
 
 
-## The node's reproducible random stream (node/<path> under the run's seed); random without an Academy.
+## A random number generator for the node: in training it follows the Academy's Seed, so a run repeats. Without an
+## Academy it is random. Call it once and keep what it returns: every call starts the same numbers again.
+##
+## The stream is node/<path> under the run's seed.
 static func rng_for(node: Node) -> RandomNumberGenerator:
 	if not Engine.has_meta(Contract.Meta.SEED):
 		var generator := RandomNumberGenerator.new()

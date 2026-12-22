@@ -8,7 +8,7 @@ namespace GodotRL;
 [GlobalClass]
 public partial class RLStopAfterTime : RLStopCondition
 {
-    /// <summary>Minutes of wall time a session trains for at most.</summary>
+    /// <summary>Minutes of real time to train for at most, counting the time before a resume.</summary>
     [Export(PropertyHint.Range, "0.1,1440,0.1,or_greater,suffix:min")]
     public double Minutes { get; set; } = 60;
 

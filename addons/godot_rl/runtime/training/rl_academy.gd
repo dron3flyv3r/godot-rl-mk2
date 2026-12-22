@@ -1,8 +1,9 @@
 class_name RLAcademy
 extends Node
-## Trains the behaviors of the agents in its scene: one training session per behavior, until total_steps
-## (or a stop condition child such as RLStopAtReward, or stop_training()). Each session writes its run to
-## runs_folder; when it ends, its agents play the model it wrote. Children that are RLAcademyModule nodes add
+## Trains the agents in its scene and writes each run to a folder.
+##
+## One training session per behavior, until total_steps, a stop condition child such as RLStopAtReward, or
+## stop_training(). When a session ends, its agents play the model it wrote. Children that are RLAcademyModule nodes add
 ## to training (a curriculum, stop conditions).
 ## Training runs in C#: the Academy makes the engine (AcademyRunner.cs) its first child when it enters
 ## the tree. Without .NET it reports academy.needs_dotnet once and does nothing; the agents play as
@@ -16,34 +17,37 @@ const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_s
 ## needs no Academy.
 const NEEDS_DOTNET := &"academy.needs_dotnet"
 
-## When the game quits after every session ended. HEADLESS and ALWAYS quit only when the Academy is part
-## of the main scene (not when a test or tool adds it).
+## When the game quits after training ended: NEVER, HEADLESS (only without a window) or ALWAYS. It quits only when the
+## Academy is part of the main scene.
 enum QuitWhen { NEVER, HEADLESS, ALWAYS }
 
-## A session finished update `update`; `reward` is the mean reward of its recent episodes.
+## A behavior finished policy update `update`. `reward` is the mean reward of its recent episodes.
 signal update_finished(behavior: RLBehavior, update: int, reward: float)
-## A session ended; its run (model.rlmodel, checkpoints, metrics) is in `run_folder`.
+## A behavior finished training. `run_folder` holds its model.rlmodel, checkpoints and charts.
 signal training_finished(behavior: RLBehavior, run_folder: String)
-## A curriculum moved a behavior to lesson `lesson`.
+## A curriculum moved a behavior to lesson `lesson`, counted from 0.
 signal lesson_changed(behavior: RLBehavior, lesson: int)
 
-## Steps each behavior trains for.
+## How many steps each behavior trains for. A step is one decision of one agent.
 @export_range(1, 1_000_000_000, 1, "or_greater", "suffix:steps") var total_steps := 1_000_000
-## Physics runs this many times faster while training (same step length).
+## How many times faster than real time the game runs while the Academy is in the scene. Each physics tick stays the
+## same length, so the game behaves the same.
 @export_range(1, 100, 1) var time_scale := 1.0
-## The run's root seed: sessions, curricula and RL.rng_for() streams derive from it. -1 picks a new seed for every run;
-## any other number gives the same run each time. The Runs page shows the seed a run used: set it here to repeat that run.
-## A resumed run keeps the seed it started with.
+## The number all randomness of the run comes from, RL.rng_for() too. -1 picks a new one for every run; set the seed a
+## run showed on the Runs page to repeat it. A resumed run keeps the seed it started with.
 @warning_ignore("shadowed_global_identifier")
 @export var seed := AcademyContract.RANDOM_SEED
-## The algorithm config (an RLAlgorithmConfig resource, C#) of every TRAIN behavior that does not override it with its
-## own (RLBehavior.override_algorithm).
+## The algorithm every training behavior uses, unless the behavior or the arena copies override it: an RLPpoConfig,
+## RLA2cConfig or RLSacConfig.
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var default_algorithm: Resource
+## Where run folders are written.
 @export_dir var runs_folder := "user://runs"
-## How many recent episodes the progress reward (RLStopAtReward, best model, update_finished) averages.
+## How many recent episodes the mean reward is taken over: for RLStopAtReward, the best model and update_finished.
+## There is no mean reward until that many episodes have ended.
 @export_range(1, 10000, 1) var progress_episodes := 100
-## Log one line per update.
+## Print one line in the Output panel or terminal for every policy update.
 @export var print_progress := true
+## Whether the game quits when training ends (see QuitWhen).
 @export var quit_when_done := QuitWhen.HEADLESS
 
 var _engine: Node
@@ -54,28 +58,31 @@ func _enter_tree() -> void:
 		_engine = _find_or_make_engine()
 
 
+# docs: internal
 ## The C# engine node (AcademyRunner), or null without .NET.
 func engine() -> Node:
 	return _engine
 
 
+# docs: internal
 ## The run so far (academy_status.gd): sessions, their progress, the problems found; null without .NET.
 func status() -> RefCounted:
 	return AcademyStatus.read(self)
 
 
-## Ends every session now (StoppedByUser): each writes its model and a checkpoint.
+## Ends training now. Each behavior writes its model and a checkpoint, so the run can be resumed.
 func stop_training() -> void:
 	if _engine != null:
 		_engine.call(AcademyContract.STOP_TRAINING)
 
 
-## Every running session writes a checkpoint after its next update.
+## Saves a checkpoint after each behavior's next policy update, to resume from if the game crashes later.
 func request_checkpoint() -> void:
 	if _engine != null:
 		_engine.call(AcademyContract.REQUEST_CHECKPOINT)
 
 
+## Changes time_scale while training runs.
 func set_time_scale(scale: float) -> void:
 	time_scale = scale
 	if _engine != null:

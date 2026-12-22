@@ -43,7 +43,7 @@ public abstract partial class RLStopConditionGroup : RLStopCondition
         return Combine(conditions);
     }
 
-    /// <summary>The group's condition over its members' fresh conditions, in child order.</summary>
+    /// <summary>Return one condition that combines the children's conditions, given in child order.</summary>
     protected abstract StopCondition Combine(StopCondition[] members);
 
     /// <summary>The enabled stop condition children, in child order.</summary>

@@ -5,13 +5,14 @@ using GodotRL.Training.Stopping;
 namespace GodotRL;
 
 /// <summary>
-/// Ends training when a GDScript rule says so: <see cref="Rule"/> is a resource whose script extends <c>RLStopRule</c>,
-/// asked through its <c>_stop_reason</c>. Every session works on its own copy of the rule.
+/// Ends training when a GDScript rule says so.
+/// <para><see cref="Rule"/> is a resource whose script extends <c>RLStopRule</c>, asked through its
+/// <c>_stop_reason</c>. Every session works on its own copy of the rule.</para>
 /// </summary>
 [GlobalClass]
 public partial class RLStopByRule : RLStopCondition
 {
-    /// <summary>The rule: a resource whose script extends <c>RLStopRule</c>.</summary>
+    /// <summary>Your rule: a resource whose script extends <c>RLStopRule</c>.</summary>
     [Export(PropertyHint.ResourceType, "RLStopRule")]
     public Resource? Rule { get; set; }
 

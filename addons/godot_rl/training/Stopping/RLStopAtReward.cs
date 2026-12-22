@@ -6,14 +6,15 @@ namespace GodotRL;
 
 /// <summary>
 /// Ends training once the mean reward of the recent episodes (the Academy's Progress Episodes) reaches
-/// <see cref="Reward"/>. With a curriculum only the last lesson counts, unless <see cref="AnyLesson"/>.
+/// <see cref="Reward"/>.
+/// <para>With a curriculum only the last lesson counts, unless <see cref="AnyLesson"/>.</para>
 /// </summary>
 [GlobalClass]
 public partial class RLStopAtReward : RLStopCondition
 {
-    /// <summary>The mean reward of the recent episodes that ends training.</summary>
+    /// <summary>Training ends once the mean reward is at least this.</summary>
     [Export] public double Reward { get; set; } = 1;
-    /// <summary>A reward reached in any lesson of a curriculum ends training, not only one in the last lesson.</summary>
+    /// <summary>With a curriculum, also stop in an earlier lesson. Off: only the last lesson counts.</summary>
     [Export] public bool AnyLesson { get; set; }
 
     bool Usable => float.IsFinite((float)Reward);

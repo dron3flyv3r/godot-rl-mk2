@@ -899,16 +899,14 @@ Trains or plays an `IVectorEnv`.
 
 Your game in plain C#.
 
-You must write `Count`, `Observation`, `Actions`, `Reset` and `Step`. The others have a default.
-
 <!-- api: IVectorEnv -->
 **Functions you override**
 
-- `Count`: How many copies of the game there are.
-- `Observation`: What the policy sees.
-- `Actions`: What the policy picks.
-- `Reset(long seed, Span<float> observations)`: Starts a new episode in every copy and writes its first observation.
-- `Step(ReadOnlySpan<float> actions, Span<float> observations, Span<float> rewards, Span<StepOutcome> outcomes, Span<float> finalObservations)`: Takes one action per copy and writes observation, reward and outcome. A copy whose episode ended starts the next by itself.
+- `Count`: How many copies of the game there are. Required.
+- `Observation`: What the policy sees. Required.
+- `Actions`: What the policy picks. Required.
+- `Reset(long seed, Span<float> observations)`: Starts a new episode in every copy and writes its first observation. Required.
+- `Step(ReadOnlySpan<float> actions, Span<float> observations, Span<float> rewards, Span<StepOutcome> outcomes, Span<float> finalObservations)`: Takes one action per copy and writes observation, reward and outcome. A copy whose episode ended starts the next by itself. Required.
 - `WriteMasks(Span<byte> masks)`: Marks which choices each copy may pick now (0 is off). All are allowed unless implemented.
 - `UseParams(EpisodeParams parameters)`: Receives a curriculum's parameters; call `Draw` at each reset. Ignored unless implemented.
 - `Annotate(int env, EpisodeSummary episode) -> EpisodeSummary`: Adds how an episode went (success or failure) and its reward sources. Nothing is added unless implemented.

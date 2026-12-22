@@ -7,16 +7,16 @@ namespace GodotRL.Training;
 /// <summary>Your game in plain C#: many copies stepped together. Training needs nothing else from a game.</summary>
 public interface IVectorEnv
 {
-    /// <summary>How many copies of the game there are.</summary>
+    /// <summary>How many copies of the game there are. Required.</summary>
     int Count { get; }
-    /// <summary>What the policy sees.</summary>
+    /// <summary>What the policy sees. Required.</summary>
     ObservationSpec Observation { get; }
-    /// <summary>What the policy picks.</summary>
+    /// <summary>What the policy picks. Required.</summary>
     ActionSpec Actions { get; }
-    /// <summary>Starts a new episode in every copy and writes its first observation.</summary>
+    /// <summary>Starts a new episode in every copy and writes its first observation. Required.</summary>
     void Reset(long seed, Span<float> observations);
     /// <summary>
-    /// Takes one action per copy and writes observation, reward and outcome. A copy whose episode ended starts the next by itself.
+    /// Takes one action per copy and writes observation, reward and outcome. A copy whose episode ended starts the next by itself. Required.
     /// <para><paramref name="finalObservations"/> gets the last observation of every ended episode (terminated or truncated), at the env's row;
     /// <paramref name="observations"/> then holds the new episode's first.</para>
     /// </summary>

@@ -51,27 +51,24 @@ game. All three have the same settings and functions.
 <details>
 <summary><b>Read more:</b> the same moth in 3D</summary>
 
-The body is a `CharacterBody3D`, the agent sees a `Vector3`, and it moves on the ground:
+The code has the same shape, with 3D types. The agent extends `RLAgent3D`:
 
-<!-- snippet: agents.header_3d -->
+<!-- snippet: agents.class_3d -->
 ```gdscript
 class_name MothAgent3D
 extends RLAgent3D
-
-enum Move { STAY, LEFT, RIGHT, FORWARD, BACK }
-
-const DIRECTIONS: Dictionary[Move, Vector3] = {
-	Move.STAY: Vector3.ZERO, Move.LEFT: Vector3.LEFT, Move.RIGHT: Vector3.RIGHT, Move.FORWARD: Vector3.FORWARD, Move.BACK: Vector3.BACK,
-}
-
-const FIELD_SIZE := 10.0
-const SPEED := 3.0
-const HOME_DISTANCE := 0.5
-
-static var TO_LAMP := RLObservationKey.vector3(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
-static var HOME := RLRewardSource.named(&"home")
 ```
 <!-- /snippet -->
+
+It sees a `Vector3`:
+
+<!-- snippet: agents.key_3d -->
+```gdscript
+static var TO_LAMP := RLObservationKey.vector3(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
+```
+<!-- /snippet -->
+
+And its body is a `CharacterBody3D`:
 
 <!-- snippet: agents.body_3d -->
 ```gdscript

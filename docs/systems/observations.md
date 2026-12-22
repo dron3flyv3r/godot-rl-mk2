@@ -55,15 +55,13 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 ```
 <!-- /snippet -->
 
-The agent calls it every time it decides. `player` and `hurt` are ordinary variables of the agent:
+The agent calls it every time it decides. `player` is the agent's body and `hurt` is an ordinary variable, set after each
+move:
 
-<!-- snippet: observations.nodes -->
+<!-- snippet: observations.hurt -->
 ```gdscript
-@export var coins: Array[Node2D]
-
-@onready var player := get_parent() as CharacterBody2D
-@onready var rng := RL.rng_for(self)
-var hurt := false
+player.move_and_slide()
+hurt = player.get_slide_collision_count() > 0
 ```
 <!-- /snippet -->
 

@@ -13,7 +13,7 @@ func _reward_progress() -> void:
 
 **Steps:** [make the field](#1-make-the-lava-field) · [let areas pay](#2-let-the-goal-and-the-lava-pay) ·
 [pay for progress](#3-pay-for-progress) · [make waiting cost](#4-make-waiting-cost) · [start over](#5-start-each-attempt) ·
-[train](#6-train) · [see what was paid](#7-see-what-was-paid)
+[train](#6-train) · [use the model](#7-use-the-trained-model) · [see what was paid](#8-see-what-was-paid)
 
 ## What you'll build
 
@@ -39,12 +39,15 @@ Do [Your first agent](first-agent.md) first. This guide does not explain its cli
 Make `lava_field.tscn` with the tree above. `Field` and `Player` are the ones of
 [your first agent](first-agent.md#1-make-the-game-scene).
 
-Give `Goal` a **CircleShape2D** with **Radius** 16 and a green sprite of **Scale** 0.25. Give `Lava` one with **Radius** 36 and
-a red sprite of **Scale** 0.56.
+Give `Goal` a `Shape` with a **CircleShape2D** of **Radius** 16, and a `Look` (a **Sprite2D**) with **Texture** `icon.svg`,
+**Scale** 0.25 and a green **Modulate**. Give `Lava` the same with **Radius** 36, **Scale** 0.56 and a red **Modulate**.
 
 Add the agent under `Player` with the script `lava_agent.gd`, and paste in [the whole script](#the-whole-script). Set its
 **Goal** and **Lava** fields to the two areas. Give it a behavior saved as `lava_runner.tres`, with **Decision Period** 4
 and **Mode** **Heuristic**.
+
+Steps 3 to 5 explain parts of the script you just pasted: add nothing to it. It also counts your wins in
+`_on_episode_ended()`, which training does not use.
 
 ## 2. Let the goal and the lava pay
 
@@ -65,7 +68,7 @@ More: [let an area pay](../systems/rewards.md#let-an-area-pay).
 
 ## 3. Pay for progress
 
-A small hint from code helps the agent find the goal. First name what it sees and the source of the hint:
+A small hint from code helps the agent find the goal. The script names what the agent sees and the source of the hint:
 
 <!-- snippet: rewards.keys -->
 ```gdscript
@@ -75,7 +78,17 @@ static var CLOSER := RLRewardSource.named(&"closer")
 ```
 <!-- /snippet -->
 
-Then pay the distance gained, each time the player moves:
+It sees one arrow to the goal and one to the lava:
+
+<!-- snippet: rewards.observations -->
+```gdscript
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add(TO_GOAL, goal.position - player.position)
+	obs.add(TO_LAVA, lava.position - player.position)
+```
+<!-- /snippet -->
+
+It pays the distance gained, each time the player moves:
 
 <!-- snippet: rewards.shaping -->
 ```gdscript
@@ -112,7 +125,7 @@ The penalty is taken at every decision, so a faster way scores higher. **Max Ste
 
 Put the player, the goal and the lava at random places when an **episode** (one attempt) begins:
 
-<!-- snippet: rewards.episode_begin -->
+<!-- snippet: rewards.new_attempt -->
 ```gdscript
 func _on_episode_begin() -> void:
 	var previous := player.position
@@ -120,15 +133,6 @@ func _on_episode_begin() -> void:
 	goal.position = _free_spot([player.position, previous])
 	lava.position = _free_spot([player.position, previous, goal.position])
 	distance = player.position.distance_to(goal.position)
-
-
-func _free_spot(taken: Array[Vector2]) -> Vector2:
-	var spot := Vector2.ZERO
-	for attempt in SPOT_ATTEMPTS:
-		spot = Vector2(rng.randf_range(0.0, FIELD_SIZE), rng.randf_range(0.0, FIELD_SIZE))
-		if taken.all(func(other: Vector2) -> bool: return spot.distance_to(other) >= MIN_GAP):
-			break
-	return spot
 ```
 <!-- /snippet -->
 
@@ -151,7 +155,13 @@ Make the training scene as in [your first agent](first-agent.md#5-make-the-train
 Click **Train**. The episode reward starts near 0 and passes 0.8 within a minute. The trained model reaches the goal in
 about 9 of 10 attempts and ends in the lava in a few.
 
-## 7. See what was paid
+## 7. Use the trained model
+
+Click **Use Model…** as in [your first agent](first-agent.md#8-use-the-trained-model), with the behavior
+`lava_runner.tres`. Then run
+`lava_field.tscn` with F6: the model plays instead of your keyboard.
+
+## 8. See what was paid
 
 Run the game from the editor, open the **Agent** dock and pick the agent. Its **Reward** section lists `closer`,
 `reached`, `lava` and `step_penalty` apart. More: [see what was paid](../systems/rewards.md#see-what-was-paid).

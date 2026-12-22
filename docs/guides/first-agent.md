@@ -72,7 +72,7 @@ Replace everything in `coin_agent.gd` with the blocks of this step, one after an
 
 ### Name the moves and sizes
 
-<!-- snippet: getting_started.header -->
+<!-- snippet: getting_started.moves -->
 ```gdscript
 class_name CoinAgent
 extends RLAgent2D
@@ -82,7 +82,11 @@ enum Move { STAY, LEFT, RIGHT, UP, DOWN }
 const DIRECTIONS: Dictionary[Move, Vector2] = {
 	Move.STAY: Vector2.ZERO, Move.LEFT: Vector2.LEFT, Move.RIGHT: Vector2.RIGHT, Move.UP: Vector2.UP, Move.DOWN: Vector2.DOWN,
 }
+```
+<!-- /snippet -->
 
+<!-- snippet: getting_started.sizes -->
+```gdscript
 const FIELD_SIZE := 400.0
 const SPEED := 200.0
 const PICKUP_DISTANCE := 24.0
@@ -96,6 +100,8 @@ const PICKUP_DISTANCE := 24.0
 static var TO_COIN := RLObservationKey.vector2(&"to_coin", -FIELD_SIZE, FIELD_SIZE)
 ```
 <!-- /snippet -->
+
+Name the coin, the player, a random generator, and the last distance to the coin:
 
 <!-- snippet: getting_started.nodes -->
 ```gdscript
@@ -207,6 +213,7 @@ Save the script. Select `Agent` again and set its new **Coin** field to the `Coi
 Open `coin_chaser.tres`, set **Mode** to **Heuristic** (your code plays), and run the scene with F6.
 
 Move with the arrow keys. When you reach the coin, the player and the coin jump to new places: a new episode began.
+They also jump after about 7 seconds without the coin: that is **Max Steps**.
 
 > [!NOTE]
 > Leave **Mode** on **Heuristic**. The training scene trains copies of the behavior whatever its mode says.

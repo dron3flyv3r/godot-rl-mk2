@@ -29,6 +29,9 @@ ten steps work for any game.
 
 Before the first step, [install GodotRL](../../README.md#install). Training needs the .NET build of Godot.
 
+Do not skip the `.csproj` lines there: without them the build fails with "Duplicate 'GodotRLExtension' attribute". After
+you update the plugin, build the C# project again.
+
 ---
 
 ## 1. Set up the scene

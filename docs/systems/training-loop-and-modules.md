@@ -15,7 +15,7 @@ public sealed class RewardPrinter : TrainingCallback
 **On this page you will learn how to:**
 
 - **Basic:** [run code during training](#run-code-during-training) · [add it to your scene](#add-it-to-your-scene) · [start training from a script](#start-training-from-a-script) · [check or play a scene](#check-or-play-a-scene) · [resume a run](#resume-a-run) · [train from the command line](#train-from-the-command-line)
-- **Advanced:** [end a run](#end-a-run) · [record a number](#record-a-number) · [change a setting while training](#change-a-setting-while-training) · [train without Godot](#train-without-godot) · [follow the loop](#follow-the-loop) · [add a launch mode](#add-a-launch-mode) · [add an extension](#add-an-extension) · [test an extension](#test-an-extension)
+- **Advanced:** [end a run](#end-a-run) · [record a number](#record-a-number) · [add a section to the run](#add-a-section-to-the-run) · [change a setting while training](#change-a-setting-while-training) · [train without Godot](#train-without-godot) · [follow the loop](#follow-the-loop) · [add a launch mode](#add-a-launch-mode) · [add an extension](#add-an-extension) · [test an extension](#test-an-extension)
 - **Fix a problem:** [the callback never runs](#the-callback-never-runs) · [`--rl-scene` gives a script error](#--rl-scene-gives-a-script-error) · [the launchers pile up](#the-launchers-pile-up)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -224,7 +224,7 @@ public sealed class MinimumSteps(long steps) : StopCondition
 ```
 <!-- /snippet -->
 
-`RewardReached` and `TimeElapsed` are built in. `AllOf` and `AnyOf` combine conditions. In plain C#, pass them to the
+`RewardReached` and `TimeElapsed` are built in. `AllOf` and `AnyOf` combine conditions, and nest. In plain C#, pass them to the
 loop. `CueEnv` is the game from [Train without Godot](#train-without-godot) and `Config` is a `PpoConfig`:
 
 <!-- snippet: training_loop.stop_all -->
@@ -240,9 +240,13 @@ Under an `RLAcademy` a node creates the condition: see
 <details>
 <summary><b>Read more:</b> goals, scene checks and errors</summary>
 
-A scene check builds your callbacks too, with `ctx.IsPreflight` set. `ctx.Finish()` there only leaves a note.
+A scene check builds your callbacks too, with `ctx.IsPreflight` set, so a callback that keeps state returns early then.
+`ctx.Finish()` there only leaves a note.
 
 In plain C#, `SessionOptions.KeepTrainingAfterGoal` only logs a finish for a reached goal, and training goes on.
+
+A group asks every member at every check, about once a second as well as after each progress reading, so count with
+`ctx.Clock`, not with calls. `Finish.By` names what ended the run (`AllOf`), and `Finish.Detail` says why.
 
 A callback that throws is reported as `training.callback_failed`, with the callback's name. In the game the run goes
 on. In `TrainingLoop.Run` the run ends as failed.
@@ -265,7 +269,170 @@ public sealed class LongestEpisode : TrainingCallback
 ```
 <!-- /snippet -->
 
-The second argument of `Metric.Game` says how several values of one update become one.
+The second argument of `Metric.Game` says how several values of one update become one. The value goes into the **next**
+update's numbers, which a callback reads in `OnMetrics`:
+
+<!-- snippet: training_loop.reward_tape -->
+```csharp
+sealed class RewardTape(List<float> rewards) : TrainingCallback
+{
+    public override void OnMetrics(MetricFrame frame, TrainingContext ctx)
+    {
+        if (frame.TryGet(Std.Metrics.EpisodeReward, out float reward)) rewards.Add(reward);
+    }
+}
+```
+<!-- /snippet -->
+
+`CsvMetrics` writes them all as `step,metric,value` rows, the quickest way into a spreadsheet:
+
+<!-- snippet: training_loop.csv -->
+```csharp
+var callbacks = new TrainingCallback[] { new PlateauWatch(patience: 50), new CsvMetrics(path) };
+TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 2_048, callbacks, seed: 3);
+```
+<!-- /snippet -->
+
+<details>
+<summary><b>Read more:</b> metric names</summary>
+
+A `Metric` is a name, a `MetricGroup` (its chart), a `MetricFormat` and a `Reduce`. The built-ins are in `Std.Metrics`.
+`Metric.Game("cue_hits")` is written as `game/cue_hits`. A metric of your own needs an owner and a dot in its name, as
+`research.plateau/updates_since_best` has: without one it is reported as `key.missing_owner`.
+
+</details>
+
+## Add a section to the run
+
+A **run section** is a named part of what a run reports. A callback that is also an `IRunSection` is written into
+`run.json` and into the live status the editor reads. `PlateauWatch` ends a run whose reward has stopped improving:
+
+<!-- snippet: training_loop.plateau_progress -->
+```csharp
+if (progress.Reward > _best + minGain)
+{
+    _best = progress.Reward;
+    _updatesSinceBest = 0;
+}
+else _updatesSinceBest++;
+ctx.Record(SinceBest, _updatesSinceBest);
+if (_updatesSinceBest >= patience)
+    ctx.Finish(FinishKind.StopCondition, string.Create(CultureInfo.InvariantCulture, $"no gain of {minGain} in {patience} updates (best {_best:0.###})"));
+```
+<!-- /snippet -->
+
+`Write` fills its section, under a `Key` with an owner and a dot (`research.plateau`):
+
+<!-- snippet: training_loop.plateau_section -->
+```csharp
+public void Write(Utf8JsonWriter json)
+{
+    json.WriteNumber(Keys.Patience, patience);
+    json.WriteNumber(Keys.UpdatesSinceBest, _updatesSinceBest);
+    if (Best is { } best) json.WriteNumber(Keys.BestReward, best);
+}
+```
+<!-- /snippet -->
+
+Pass it to a run like any callback:
+
+<!-- snippet: training_loop.plateau_run -->
+```csharp
+var options = new SessionOptions { ProgressEpisodes = 20 };
+var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 200_000,
+    callbacks: [watch], options: options, seed: 3);
+```
+<!-- /snippet -->
+
+Read the section back from the run folder:
+
+<!-- snippet: training_loop.read_run_json -->
+```csharp
+using var json = JsonDocument.Parse(File.ReadAllText(temp.Of(RunFolder.RunJson)));
+var section = json.RootElement.GetProperty(PlateauWatch.SectionKey.Name);
+```
+<!-- /snippet -->
+
+To add something to the model file's header, override `OnExport`:
+
+<!-- snippet: training_loop.plateau_export -->
+```csharp
+public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
+{
+    if (Best is { } best) metadata[BestRewardMetadata] = best.ToString("R", CultureInfo.InvariantCulture);
+}
+```
+<!-- /snippet -->
+
+To show the section in the editor, see [Extend the editor](../guides/extend-the-editor.md).
+
+<details>
+<summary>The whole callback</summary>
+
+<!-- snippet: training_loop.plateau -->
+```csharp
+/// <summary>Ends the run when the reward has not gained for <paramref name="patience"/> updates in a row.</summary>
+public sealed class PlateauWatch(int patience, float minGain = 0.01f) : TrainingCallback, IRunSection, IStateful
+{
+    public static readonly RunSectionKey SectionKey = new("research.plateau");
+    public static readonly Metric SinceBest = new("research.plateau/updates_since_best", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
+
+    public const string BestRewardMetadata = "research_best_reward";
+
+    float _best = float.NegativeInfinity;
+    int _updatesSinceBest;
+
+    public RunSectionKey Key => SectionKey;
+    public float? Best => float.IsFinite(_best) ? _best : null;
+    public int UpdatesSinceBest => _updatesSinceBest;
+
+    public override void OnProgress(in ProgressReading progress, TrainingContext ctx)
+    {
+        if (ctx.IsPreflight) return;
+        if (progress.Reward > _best + minGain)
+        {
+            _best = progress.Reward;
+            _updatesSinceBest = 0;
+        }
+        else _updatesSinceBest++;
+        ctx.Record(SinceBest, _updatesSinceBest);
+        if (_updatesSinceBest >= patience)
+            ctx.Finish(FinishKind.StopCondition, string.Create(CultureInfo.InvariantCulture, $"no gain of {minGain} in {patience} updates (best {_best:0.###})"));
+    }
+
+    public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
+    {
+        if (Best is { } best) metadata[BestRewardMetadata] = best.ToString("R", CultureInfo.InvariantCulture);
+    }
+
+    public void Write(Utf8JsonWriter json)
+    {
+        json.WriteNumber(Keys.Patience, patience);
+        json.WriteNumber(Keys.UpdatesSinceBest, _updatesSinceBest);
+        if (Best is { } best) json.WriteNumber(Keys.BestReward, best);
+    }
+
+    public void Save(StateWriter w)
+    {
+        w.Floats(Keys.BestReward, [_best]);
+        w.Ints(Keys.UpdatesSinceBest, [_updatesSinceBest]);
+    }
+
+    public void Load(StateReader r)
+    {
+        _best = r.Floats(Keys.BestReward)[0];
+        _updatesSinceBest = r.Ints(Keys.UpdatesSinceBest)[0];
+    }
+
+    public static class Keys
+    {
+        public const string Patience = "patience", UpdatesSinceBest = "updates_since_best", BestReward = "best_reward";
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
 
 ## Change a setting while training
 
@@ -282,11 +449,46 @@ var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 4_096, c
 
 In your own callback, `ctx.Knob()` hands you the knob. Change it in `BeforeUpdate`.
 
-<details>
-<summary><b>Read more:</b> keep state across a resume</summary>
+## Keep state across a resume
 
-A callback that implements `IStateful` is saved in every checkpoint and loaded when the run resumes. A stop condition is not:
-it starts fresh.
+A callback that implements `IStateful` is saved in every checkpoint:
+
+<!-- snippet: training_loop.plateau_state -->
+```csharp
+public void Save(StateWriter w)
+{
+    w.Floats(Keys.BestReward, [_best]);
+    w.Ints(Keys.UpdatesSinceBest, [_updatesSinceBest]);
+}
+
+public void Load(StateReader r)
+{
+    _best = r.Floats(Keys.BestReward)[0];
+    _updatesSinceBest = r.Ints(Keys.UpdatesSinceBest)[0];
+}
+```
+<!-- /snippet -->
+
+Open the folder with `RunFolder.Resume`, and the session restores everything from its checkpoint:
+
+<!-- snippet: training_loop.resume -->
+```csharp
+var resumed = new PlateauWatch(patience: 50);
+var env = new CueEnv(count: 8);
+var context = new TrainerContext(env.Observation, env.Actions, SeedSequence.Root(3).Spawn("behavior")) { TotalSteps = 4_096 };
+var options = new SessionOptions { Folder = RunFolder.Resume(temp.Path), TotalSteps = 4_096 };
+var callbacks = new CallbackList(ErrorPolicy.Throw);
+callbacks.Add(resumed);
+using var session = new TrainingSession(context, Config, options, callbacks);
+session.Begin();
+```
+<!-- /snippet -->
+
+<details>
+<summary><b>Read more:</b> what is not saved</summary>
+
+The state is stored under `callbacks/<type name in snake_case>`. A `StopCondition` is not saved: it starts fresh. One whose
+state must survive is a callback.
 
 </details>
 
@@ -369,6 +571,10 @@ TrainingLoop.Run(env, Config, totalSteps: 2_048, callbacks, options, seed: 3);
 ```
 <!-- /snippet -->
 
+The folder gets `model.rlmodel` (rewritten after each update), `best.rlmodel` (the best progress reward), `metrics.bin`,
+`run.json` (status, finish reason, sections), `checkpoints/update_<n>.rlckpt` (every `CheckpointEvery` updates) and
+`checkpoints/run_state.rlckpt` (the run as a whole).
+
 An algorithm resource from the Inspector converts into the plain C# config:
 
 <!-- snippet: training_loop_and_modules.inspector -->
@@ -400,7 +606,8 @@ these things, in this order:
 <summary><b>Read more:</b> states, and where a module's parts run</summary>
 
 A session is `Created`, then `Running`, then `Finished` or `Failed`. A scene check is a run of its own: its sessions are
-in `Preflight` instead of `Running`, with a throwaway trainer and no folder.
+in `Preflight` instead of `Running`, with a throwaway trainer and no folder. In plain C#, `session.BeginPreflight()` starts
+one; `TrainingLoop.Run` skips it.
 
 The Academy asks each module for a callback once per behavior in each run. Make your random streams in `ConfigureRun`,
 from `setup.Seeds`.
@@ -410,6 +617,36 @@ both. See [Multi-process](multi-process.md).
 
 A module can supply more than a callback. In `ConfigureRun()` it can hand the run a [curriculum](curriculum.md), a way to
 rank models or the parameters of each episode, listed under [RunSetup](#runsetup).
+
+</details>
+
+<details>
+<summary><b>Read more:</b> the same run under an Academy, from a script</summary>
+
+The Academy makes one session per behavior, collects every agent's decision into the arrays an `IVectorEnv` would fill
+(`AgentStepper`), and writes the same run folder. Its [signals](academy-and-training.md#act-on-training-from-a-script) are
+its version of callbacks. This script
+trains a scene and listens:
+
+<!-- snippet: training_loop.academy_run -->
+```gdscript
+func train(parent: Node, runs_folder: String) -> RLAcademy:
+	var academy: RLAcademy = (load(SCENE) as PackedScene).instantiate()
+	academy.runs_folder = runs_folder
+	academy.update_finished.connect(_on_update_finished)
+	academy.training_finished.connect(_on_training_finished)
+	parent.add_child(academy)
+	return academy
+
+
+func _on_update_finished(_behavior: RLBehavior, _update: int, reward: float) -> void:
+	rewards.append(reward)
+
+
+func _on_training_finished(_behavior: RLBehavior, folder: String) -> void:
+	run_folder = folder
+```
+<!-- /snippet -->
 
 </details>
 
@@ -484,7 +721,9 @@ A **catalog** is the list of one kind of part, which GodotRL builds by scanning 
 up public static readonly fields, classes with a parameterless constructor, and descriptor sources. Problems, such as two
 parts with one id, are in the catalog's `Problems`.
 
-GDScript parts, launch modes among them, are found by their `class_name`.
+GDScript parts, launch modes among them, are found by their `class_name`. A launch mode's `id()` is snake_case, and one from
+outside the plugin starts with its owner (`lab.benchmark`). A check mode (`is_check()`) acts randomly for a number of ticks
+and writes nothing. [How GodotRL works](../guides/how-godotrl-works.md) lists every place you can add to.
 
 </details>
 
@@ -518,6 +757,7 @@ public static void CheckLearnedScale()
 <!-- /snippet -->
 
 A failed check throws `ConformanceFailure`, which names what differed. `HeadConformance` does the same for action heads.
+[Test an extension](../guides/test-an-extension.md) walks through all of it.
 
 Then run the part for real: train with it. The run folder gets a model you can play:
 

@@ -8,30 +8,31 @@ extends RLSensor2D
 
 const RayFan := preload("res://addons/godot_rl/runtime/sensors/ray_fan.gd")
 
-## Number of rays.
+## How many rays the fan has. Each adds one distance to the observation.
 @export_range(1, 128) var ray_count := 8:
 	set(value):
 		ray_count = value
 		_directions.clear()
 		queue_redraw()
-## Angle covered by the fan, in degrees. 360 spreads the rays evenly all around.
+## The angle the fan covers, in degrees, around the sensor's forward direction. 360 spreads the rays evenly all around.
 @export_range(0.0, 360.0, 0.1) var spread_degrees := 120.0:
 	set(value):
 		spread_degrees = value
 		_directions.clear()
 		queue_redraw()
-## Length of each ray, in pixels.
+## How far each ray sees, in pixels. A distance is written as a share of this.
 @export_range(0.01, 10000.0, 0.01, "or_greater") var ray_length := 300.0:
 	set(value):
 		ray_length = value
 		queue_redraw()
-## Physics layers the rays collide with.
+## The physics layers the rays hit.
 @export_flags_2d_physics var collision_mask := 1
-## Groups to tell apart ("wall", "coin", "enemy"): each adds one `hit_class` value per ray.
+## Node groups to tell apart, such as wall and enemy. Each adds one `hit_class` value per ray: whether the body or area
+## the ray hit is itself in that group.
 @export var detect_groups: Array[StringName] = []
-## Whether rays hit areas.
+## Whether rays hit areas. Turn it on to see an Area2D such as a pickup.
 @export var collide_with_areas := false
-## Whether rays hit bodies.
+## Whether rays hit physics bodies, such as walls and characters.
 @export var collide_with_bodies := true
 ## Draw the rays: in the editor, and while the game runs (red up to a hit, green on a miss).
 @export var debug_draw := false:

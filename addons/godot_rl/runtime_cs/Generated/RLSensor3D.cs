@@ -5,12 +5,13 @@ using Godot;
 namespace GodotRL;
 
 /// <summary>
-/// A sensor on a <c>Node3D</c>: a node that adds observations for the agent it belongs to. <c>RLSensor</c>,
-/// <c>RLSensor2D</c> and <c>RLSensor3D</c> share their API and differ only in their base; the 2D and 3D sensors have a
-/// position, for rays and areas that follow the body. Generated from <c>runtime_cs/Sensors/sensor_leaf.cs.template</c>, the one
-/// place the sensor protocol is written for C#; <c>runtime/sensors/sensor_leaf.gd.template</c> is its GDScript twin.
-/// <para>Override <see cref="Write"/>. A GDScript agent finds the sensor by the protocol, as it finds a GDScript sensor, and
-/// writes it before its own observations; the keys' names get the sensor's node name in front as a key segment (<c>coin_sensor/distance</c>).
+/// A node under an agent that adds to what the agent sees, written in C#. Extend it and override <see cref="Write"/>.
+/// <para>Generated from <c>runtime_cs/Sensors/sensor_leaf.cs.template</c>, the one place the sensor protocol is written for C#;
+/// <c>runtime/sensors/sensor_leaf.gd.template</c> is its GDScript twin. <c>RLSensor</c>, <c>RLSensor2D</c> and
+/// <c>RLSensor3D</c> share their API and differ only in their base (<c>Node3D</c> here); the 2D and 3D sensors have a
+/// position, for rays and areas that follow the body.</para>
+/// <para>A GDScript agent finds the sensor by the protocol, as it finds a GDScript sensor, and writes it before its own
+/// observations; the keys' names get the sensor's node name in front as a key segment (<c>coin_sensor/distance</c>).
 /// Every decision must write the same number of values. The sensor declares them up front: by default its static
 /// <c>ObservationKey</c> fields; override <see cref="Declare"/> when they follow its settings.</para>
 /// </summary>
@@ -27,22 +28,28 @@ public abstract partial class RLSensor3D : Node3D
 {
     RLObservationWriter? _writer;
 
-    /// <summary>Write this sensor on its own when it is below an agent. Turn it off to add it yourself with the agent's writer.</summary>
+    /// <summary>
+    /// On: the agent above writes this sensor by itself, before its own observations. Off: add it in the agent's
+    /// <c>_collect_observations()</c> yourself with <c>obs.add_sensor()</c>, at every decision; the sensor stays below the agent.
+    /// </summary>
     [Export] public bool AutoCollect { get; set; } = true;
 
-    /// <summary>The agent being observed for, set before every <see cref="Write"/>.</summary>
+    /// <summary>The agent this sensor is writing for. Set before every <see cref="Write"/>; not yet set in <see cref="Declare"/>.</summary>
     public Node? Agent { get; private set; }
 
-    /// <summary>Writes this sensor's observations.</summary>
+    /// <summary>Write what the sensor sees, with <c>obs.Add(key, value)</c>. Runs when the agent observes; write as many values every time.</summary>
     protected abstract void Write(RLObservationWriter obs);
 
     /// <summary>
-    /// Declares the keys <see cref="Write"/> writes, without running the game: the editor shows the network from them, and a
-    /// session checks them against what is written (<c>observation.undeclared</c>). By default the static
-    /// <c>ObservationKey</c> fields of the sensor's class and its bases; override it when the keys follow the sensor's settings.
+    /// Override this when the number of values follows a setting: call <c>declaration.Add()</c> with each key
+    /// <see cref="Write"/> writes. Without it, the static <c>ObservationKey</c> fields of the class and its bases are declared.
+    /// It also runs in the editor, without the game, so use only the sensor's own settings here.
+    /// <para>The editor shows the network from the declaration, and a session checks it against what is written
+    /// (<c>observation.undeclared</c>).</para>
     /// </summary>
     protected virtual void Declare(RLObservationDeclaration declaration) => declaration.AddStaticKeys(GetType());
 
+    // docs: internal
     /// <summary>The sensor protocol (<c>RLContract.Sensor.Write</c>); the agent's writer calls it, not game code.</summary>
     public void _rl_sensor_write(GodotObject writer, Node agent)
     {
@@ -53,9 +60,11 @@ public abstract partial class RLSensor3D : Node3D
         _writer.Finish();
     }
 
+    // docs: internal
     /// <summary>The sensor protocol (<c>RLContract.Sensor.AutoCollect</c>).</summary>
     public bool _rl_sensor_auto_collect() => AutoCollect;
 
+    // docs: internal
     /// <summary>The sensor protocol (<c>RLContract.Sensor.Declare</c>); the agent's declaration calls it, not game code.</summary>
     public void _rl_sensor_declare(GodotObject declaration) => Declare(new RLObservationDeclaration(declaration));
 }

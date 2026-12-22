@@ -4,15 +4,17 @@
 @tool
 class_name {{class}}
 extends {{base}}
-## A sensor on a {{base}}: a node that adds observations for the agent it belongs to. RLSensor, RLSensor2D and
-## RLSensor3D share their API and differ only in their base; the 2D and 3D sensors have a position, for rays and
-## areas that follow the body. Generated from runtime/sensors/sensor_leaf.gd.template, the one place the sensor
-## protocol is written for GDScript. runtime_cs/Sensors/sensor_leaf.cs.template is its C# twin.
+## A node under an agent that adds to what the agent sees. Extend it and override _write() to make a sensor of your own.
 ##
-## Override _write(). An agent finds every sensor below it by this protocol and writes it before its own
-## _collect_observations(); the keys' names get the sensor's node name in front as a key segment ("coin_sensor/distance"). Every
-## decision must write the same number of values. The sensor declares them up front: by default its static
-## RLObservationKey variables; override _declare() when they follow its settings (a ray count).
+## Generated from runtime/sensors/sensor_leaf.gd.template, the one place the sensor protocol is written for GDScript.
+## runtime_cs/Sensors/sensor_leaf.cs.template is its C# twin. RLSensor, RLSensor2D and RLSensor3D share their API and
+## differ only in their base ({{base}} here); the 2D and 3D sensors have a position, for rays and areas that follow
+## the body.
+##
+## An agent finds every sensor below it by this protocol and writes it before its own _collect_observations(); the
+## keys' names get the sensor's node name in front as a key segment ("coin_sensor/distance"). Every decision must write
+## the same number of values. The sensor declares them up front: by default its static RLObservationKey variables;
+## override _declare() when they follow its settings (a ray count).
 ## [codeblock]
 ## extends RLSensor3D
 ## static var DISTANCE := RLObservationKey.scalar(&"distance", 0.0, 20.0)
@@ -22,23 +24,26 @@ extends {{base}}
 
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
-## Write this sensor on its own when it is below an agent. Turn it off to add it yourself with
-## RLObservationWriter.add_sensor().
+## On: the agent above writes this sensor by itself, before its own _collect_observations(). Off: add it there
+## yourself with obs.add_sensor(), at every decision; the sensor stays below the agent.
 @export var auto_collect := true
 
-## The agent being observed for, set before every _write().
+## The agent this sensor is writing for. Set before every _write(); not yet set in _declare().
 var agent: Node
 
 
-## Writes this sensor's observations. Override this.
+## Write what the sensor sees, with obs.add(key, value). Runs when the agent observes; write as many values every time.
 func _write(_obs: RLObservationWriter) -> void:
 	pass
 
 
 # docs: hook
-## Declares the keys _write() writes, without running the game: the editor shows the network from them, and a session
-## checks them against what is written (observation.undeclared). By default the sensor's static RLObservationKey
-## variables; override it when the keys follow the sensor's settings.
+## Override this when the number of values follows a setting: call declaration.add() with each key _write() writes.
+## Without it, the script's static RLObservationKey variables are declared. It also runs in the editor, without the
+## game, so use only the sensor's own settings here.
+##
+## The editor shows the network from the declaration, and a session checks it against what is written
+## (observation.undeclared).
 func _declare(declaration: RLObservationDeclaration) -> void:
 	declaration.add_static_keys(get_script())
 

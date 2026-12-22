@@ -1,3 +1,481 @@
 # Sensors
 
-This page is being written.
+A **sensor** is a node under your agent that adds to what the agent sees each time it decides. GodotRL has ray casts ready
+to use, and you can write your own:
+
+<!-- snippet: sensors.cheese_sensor -->
+```gdscript
+extends RLSensor2D
+
+static var TO_CHEESE := RLObservationKey.vector2(&"to_cheese", -400.0, 400.0)
+@export var cheese: Node2D
+
+
+func _write(obs: RLObservationWriter) -> void:
+	obs.add(TO_CHEESE, cheese.global_position - global_position)
+```
+<!-- /snippet -->
+
+**On this page you will learn how to:**
+
+- **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
+- **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d)
+- **Fix a problem:** [the rays miss things](#the-rays-miss-something) · [the rays start in the wrong place](#the-rays-start-in-the-wrong-place) · [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed)
+- **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
+
+---
+
+# Basic
+
+## Add a ray sensor
+
+Add an `RLRayCastSensor2D` (or `RLRayCastSensor3D`) as a child of the agent:
+
+```text
+Mouse (CharacterBody2D)
+└── Agent (RLAgent2D)
+    └── Rays (RLRayCastSensor2D)
+```
+
+It casts a fan of rays and tells the agent how far away each one hit something. You write no code: the agent finds every
+sensor below it by itself.
+
+Set the fan in the Inspector: **Ray Count**, **Spread Degrees** (360 is all around) and **Ray Length**. The rays pass
+through the body the sensor sits under.
+
+<details>
+<summary><b>Read more:</b> what the agent gets from the rays</summary>
+
+An **observation** is what the agent sees when it decides, as a list of numbers. The ray sensor adds one number per ray,
+named after the node: `rays/distance/0`, `rays/distance/1` and so on.
+
+The number is -1 for a hit right at the sensor, 0 for a hit halfway along the ray, and 1 for a hit at the far end or no
+hit at all.
+
+The rays are cast when the agent decides, not on every frame.
+
+</details>
+
+## Tell things apart
+
+Put the things the agent should recognize in a group, here from the cheese's own script:
+
+<!-- snippet: sensors.cheese_group -->
+```gdscript
+extends Area2D
+
+
+func _ready() -> void:
+	add_to_group(&"cheese")
+```
+<!-- /snippet -->
+
+Then list the groups in **Detect Groups** on the ray sensor, for example `wall` and `cheese`. For each ray, the agent now
+also gets one number per group: 1 when the ray hit something in that group, else -1.
+
+You can also add a node to a group in the editor, under **Node > Groups**.
+
+> [!WARNING]
+> Put the group on the body or area that the ray hits, not on its parent.
+>
+> Rays skip areas until you turn **Collide With Areas** on.
+
+## See the rays
+
+Turn **Debug Draw** on. The rays show in the editor and in the running game: red up to what they hit, green when they hit
+nothing.
+
+## Turn the rays with the player
+
+The fan is centred on the sensor's forward direction, so rotate the sensor to where the player heads:
+
+<!-- snippet: sensors.turn_rays -->
+```gdscript
+func turn_rays() -> void:
+	if body.velocity != Vector2.ZERO:
+		rays.rotation = body.velocity.angle()
+```
+<!-- /snippet -->
+
+Forward is +X in 2D and -Z in 3D. A body that rotates turns the sensor with it, and then you need no code.
+
+## Write your own sensor
+
+Extend `RLSensor2D`, `RLSensor3D` or `RLSensor` (no position) and override `_write()`:
+
+<!-- snippet: sensors.cheese_sensor -->
+```gdscript
+extends RLSensor2D
+
+static var TO_CHEESE := RLObservationKey.vector2(&"to_cheese", -400.0, 400.0)
+@export var cheese: Node2D
+
+
+func _write(obs: RLObservationWriter) -> void:
+	obs.add(TO_CHEESE, cheese.global_position - global_position)
+```
+<!-- /snippet -->
+
+Add a node with this script under the agent. The node's name goes in front of the value's name: a node called `Smell`
+writes `smell/to_cheese`.
+
+The `static var` is a key: it names the value and gives its range. See [Observations](observations.md).
+
+> [!WARNING]
+> Write the same number of values every time, even when there is nothing to report.
+
+## Write it in C#
+
+Extend the C# `RLSensor2D` and override `Write`:
+
+<!-- snippet: sensors.cheese_sensor_cs -->
+```csharp
+public partial class CheeseSensorCs : RLSensor2D
+{
+    static readonly ObservationKey<Vector2> ToCheese = new("to_cheese", -400f, 400f);
+
+    [Export] public Node2D Cheese { get; set; } = null!;
+
+    protected override void Write(RLObservationWriter obs) =>
+        obs.Add(ToCheese, Cheese.GlobalPosition - GlobalPosition);
+}
+```
+<!-- /snippet -->
+
+Attach it to a node under the agent and build the project. A GDScript agent reads it like any other sensor. The file also
+needs `using Godot;` and `using GodotRL.Observations;`.
+
+---
+
+# Advanced
+
+## Read something from the agent
+
+Inside `_write()`, `agent` is the agent the sensor is writing for:
+
+<!-- snippet: sensors.body_velocity -->
+```gdscript
+extends RLSensor
+
+static var VELOCITY := RLObservationKey.vector2(&"velocity", -200.0, 200.0)
+
+
+func _write(obs: RLObservationWriter) -> void:
+	var body := agent.get_parent() as CharacterBody2D
+	obs.add(VELOCITY, body.velocity)
+```
+<!-- /snippet -->
+
+This sensor has no settings, so you can put it under any agent whose parent is a `CharacterBody2D`.
+
+<details>
+<summary><b>Read more:</b> which agent a sensor belongs to, and in what order</summary>
+
+A sensor belongs to the nearest agent above it. It may sit deeper than a direct child, under a plain grouping node for
+instance.
+
+Sensors are written in the order of the scene tree, before the agent's own `_collect_observations()`. So a row of
+observations starts with the sensors' values and ends with the agent's.
+
+</details>
+
+## Let a setting decide the number of values
+
+A `static var` key has one size. When the size follows a setting, override `_declare()` and add the key there:
+
+<!-- snippet: sensors.declare -->
+```gdscript
+func _declare(declaration: RLObservationDeclaration) -> void:
+	declaration.add(distances_key())
+
+
+func _write(obs: RLObservationWriter) -> void:
+	obs.add(distances_key(), nearest_distances())
+```
+<!-- /snippet -->
+
+Both functions ask the same function for the key, so they always agree:
+
+<!-- snippet: sensors.sized_key -->
+```gdscript
+func distances_key() -> RLObservationKey:
+	if distances == null or distances.size != slots:
+		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
+	return distances
+```
+<!-- /snippet -->
+
+`_declare()` tells GodotRL what the sensor will write before the game runs. It also runs in the editor, so use only the
+sensor's own settings in it. In C#, override `Declare`.
+
+<details>
+<summary><b>Read more:</b> why a sensor declares its values</summary>
+
+The network has one input for each number the agent sees, so GodotRL must know the count before the first decision. The
+editor uses the declaration to show the network. When training starts, it is compared with what the agent writes.
+
+Without `_declare()`, a sensor declares the `static var` keys of its script.
+
+</details>
+
+## Add a sensor yourself
+
+Turn **Auto Collect** off on a sensor, then add it where you want it in the agent:
+
+<!-- snippet: sensors.add_by_hand -->
+```gdscript
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add_sensor(crumbs)
+```
+<!-- /snippet -->
+
+Its values then take that place among the agent's own, not among the other sensors'.
+
+> [!WARNING]
+> Add it at every decision, with no `if` around it, and keep the node below the agent. Otherwise training stops with
+> `observation.undeclared`.
+
+## Look up and down in 3D
+
+The 3D fan lies flat. Set the sensor's **Rotation** to 90 degrees around Z to make it stand upright:
+
+```text
+Agent (RLAgent3D)
+├── Rays (RLRayCastSensor3D)        ← left, ahead, right
+└── HeightRays (RLRayCastSensor3D)  ← up, ahead, down (Rotation z = 90)
+```
+
+With a **Spread Degrees** of 180, the upright fan reaches from straight up to straight down.
+
+---
+
+# Fix a problem
+
+## The rays miss something
+
+**Collide With Areas** is off by default, so an `Area2D` or `Area3D` is invisible to the rays. Turn it on.
+
+If the rays miss a body too, check that its physics layer is in the sensor's **Collision Mask**.
+
+## The rays start in the wrong place
+
+A plain `Node` between the body and the sensor breaks the chain of positions.
+
+```text
+❌ Wrong                              ✅ Right
+
+Mouse (CharacterBody2D)               Mouse (CharacterBody2D)
+└── Senses (Node)                     └── Senses (Node2D)
+    └── Rays (RLRayCastSensor2D)          └── Rays (RLRayCastSensor2D)
+```
+
+The same goes for an agent that is a plain `RLAgent`: use `RLAgent2D` or `RLAgent3D` above sensors that need a position.
+
+## Training stops with `observation.undeclared`
+
+The values the agent declares and the values it writes differ. The message names the value. Check for:
+
+- a sensor with **Auto Collect** off that the agent does not add,
+- a sensor passed to `obs.add_sensor()` that is not below the agent,
+- a `_declare()` that leaves out a key that `_write()` writes.
+
+## The agent reports `agent.observation_changed`
+
+A sensor wrote more or fewer values than the first time. Fill the empty places with a fixed value, for example the
+largest distance. Adding or removing a sensor while the game runs changes the number too.
+
+---
+
+# Reference
+
+## Your own sensor
+
+`RLSensor`, `RLSensor2D` and `RLSensor3D` have the same members.
+
+<!-- api: RLSensor RLSensor2D RLSensor3D -->
+**Settings in the Inspector**
+
+- **Auto Collect** (`auto_collect`, default `true`): On: the agent above writes this sensor by itself, before its own `_collect_observations()`. Off: add it there yourself with `obs.add_sensor()`, at every decision; the sensor stays below the agent.
+
+**Properties**
+
+- `agent`: The agent this sensor is writing for. Set before every `_write()`; not yet set in `_declare()`.
+
+**Functions you override**
+
+- `_write(obs: RLObservationWriter)`: Write what the sensor sees, with `obs.add(key, value)`. Runs when the agent observes; write as many values every time.
+- `_declare(declaration: RLObservationDeclaration)`: Override this when the number of values follows a setting: call `declaration.add()` with each key `_write()` writes. Without it, the script's static `RLObservationKey` variables are declared. It also runs in the editor, without the game, so use only the sensor's own settings here.
+<!-- /api -->
+
+### In C#
+
+<!-- api: RLSensor RLSensor2D RLSensor3D (C#) -->
+**Settings in the Inspector**
+
+- **Auto Collect** (`AutoCollect`, default `true`): On: the agent above writes this sensor by itself, before its own observations. Off: add it in the agent's `_collect_observations()` yourself with `obs.add_sensor()`, at every decision; the sensor stays below the agent.
+
+**Properties**
+
+- `Agent`: The agent this sensor is writing for. Set before every `Write`; not yet set in `Declare`.
+
+**Functions you override**
+
+- `Write(RLObservationWriter obs)`: Write what the sensor sees, with `obs.Add(key, value)`. Runs when the agent observes; write as many values every time.
+- `Declare(RLObservationDeclaration declaration)`: Override this when the number of values follows a setting: call `declaration.Add()` with each key `Write` writes. Without it, the static `ObservationKey` fields of the class and its bases are declared. It also runs in the editor, without the game, so use only the sensor's own settings here.
+<!-- /api -->
+
+## RLRayCastSensor2D
+
+It also has **Auto Collect**, from `RLSensor2D`.
+
+<!-- api: RLRayCastSensor2D -->
+**Settings in the Inspector**
+
+- **Ray Count** (`ray_count`, default `8`): How many rays the fan has. Each adds one distance to the observation.
+- **Spread Degrees** (`spread_degrees`, default `120.0`): The angle the fan covers, in degrees, around the sensor's forward direction. 360 spreads the rays evenly all around.
+- **Ray Length** (`ray_length`, default `300.0`): How far each ray sees, in pixels. A distance is written as a share of this.
+- **Collision Mask** (`collision_mask`, default `1`): The physics layers the rays hit.
+- **Detect Groups** (`detect_groups`): Node groups to tell apart, such as wall and enemy. Each adds one `hit_class` value per ray: whether the body or area the ray hit is itself in that group.
+- **Collide With Areas** (`collide_with_areas`, default `false`): Whether rays hit areas. Turn it on to see an Area2D such as a pickup.
+- **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether rays hit physics bodies, such as walls and characters.
+- **Debug Draw** (`debug_draw`, default `false`): Draw the rays: in the editor, and while the game runs (red up to a hit, green on a miss).
+<!-- /api -->
+
+## RLRayCastSensor3D
+
+It also has **Auto Collect**, from `RLSensor3D`.
+
+<!-- api: RLRayCastSensor3D -->
+**Settings in the Inspector**
+
+- **Ray Count** (`ray_count`, default `8`): How many rays the fan has. Each adds one distance to the observation.
+- **Spread Degrees** (`spread_degrees`, default `120.0`): The angle the fan covers, in degrees, around the sensor's forward direction. 360 spreads the rays evenly all around.
+- **Ray Length** (`ray_length`, default `10.0`): How far each ray sees. A distance is written as a share of this.
+- **Collision Mask** (`collision_mask`, default `1`): The physics layers the rays hit.
+- **Detect Groups** (`detect_groups`): Node groups to tell apart, such as wall and enemy. Each adds one `hit_class` value per ray: whether the body or area the ray hit is itself in that group.
+- **Collide With Areas** (`collide_with_areas`, default `false`): Whether rays hit areas. Turn it on to see an Area3D such as a pickup.
+- **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether rays hit physics bodies, such as walls and characters.
+- **Debug Draw** (`debug_draw`, default `false`): Draw the rays: in the editor, and while the game runs (red up to a hit, green on a miss).
+<!-- /api -->
+
+## The complete example
+
+A mouse looks for cheese. The cheese sensor, the velocity sensor and the cheese script are shown whole above.
+
+```text
+Maze (Node2D)
+├── Wall (StaticBody2D)           ← in the group "wall"
+├── Cheese (Area2D)               ← puts itself in the group "cheese"
+├── Crumb (Node2D)
+└── Mouse (CharacterBody2D)
+    └── Agent (RLAgent2D)
+        ├── Rays (RLRayCastSensor2D)
+        ├── Smell (CheeseSensor)
+        ├── Crumbs (CrumbSensor)  ← Auto Collect off
+        └── Motion (BodyVelocitySensor)
+```
+
+<details>
+<summary>The agent, under the mouse's body</summary>
+
+<!-- snippet: sensors.whole_agent -->
+```gdscript
+class_name MazeMouseAgent
+extends RLAgent2D
+## Under the mouse's body. It sees through its sensors only.
+
+const SPEED := 120.0
+const REACH := 20.0
+
+class Actions:
+	extends RLActionSet
+	var move := Vector2.ZERO
+
+
+var act := Actions.new()
+
+@export var cheese: Node2D
+
+@onready var body := get_parent() as CharacterBody2D
+@onready var rays := $Rays as RLRayCastSensor2D
+@onready var crumbs := $Crumbs as CrumbSensor
+@onready var start := body.position
+
+
+func _on_episode_begin() -> void:
+	body.position = start
+
+
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add_sensor(crumbs)
+
+
+func _on_actions() -> void:
+	body.velocity = act.move * SPEED
+	body.move_and_slide()
+	turn_rays()
+	if body.position.distance_to(cheese.position) < REACH:
+		add_reward(1.0)
+		end_episode(RL.EpisodeResult.SUCCESS)
+
+
+func turn_rays() -> void:
+	if body.velocity != Vector2.ZERO:
+		rays.rotation = body.velocity.angle()
+
+
+func _heuristic() -> void:
+	act.move = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
+<summary>The crumb sensor</summary>
+
+<!-- snippet: sensors.whole_crumbs -->
+```gdscript
+class_name CrumbSensor
+extends RLSensor2D
+## The distances to the nearest crumbs. Slots says how many, so the number of values follows a setting.
+
+const MAX_DISTANCE := 400.0
+
+@export var crumbs: Array[Node2D]
+@export_range(1, 8) var slots := 3
+
+var distances: RLObservationKey
+
+
+func _declare(declaration: RLObservationDeclaration) -> void:
+	declaration.add(distances_key())
+
+
+func _write(obs: RLObservationWriter) -> void:
+	obs.add(distances_key(), nearest_distances())
+
+
+func distances_key() -> RLObservationKey:
+	if distances == null or distances.size != slots:
+		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
+	return distances
+
+
+## Nearest first; a slot without a crumb reads as far away.
+func nearest_distances() -> PackedFloat32Array:
+	var found := PackedFloat32Array()
+	for crumb in crumbs:
+		found.append(global_position.distance_to(crumb.global_position))
+	found.sort()
+	while found.size() < slots:
+		found.append(MAX_DISTANCE)
+	return found.slice(0, slots)
+```
+<!-- /snippet -->
+
+</details>
+
+---
+
+**Next:** [Observations](observations.md) · [Actions](actions.md) · [Editor and debugging](editor-and-debugging.md)

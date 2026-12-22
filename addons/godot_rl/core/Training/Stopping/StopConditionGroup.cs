@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace GodotRL.Training.Stopping;
 
 /// <summary>
-/// Conditions combined into one. Every check asks every member, so a member that keeps state sees every check; the
-/// group then answers from all of their answers.
+/// Several stop conditions combined into one.
+/// <para>Every check asks every member, so a member that keeps state sees every check; the group then answers from all of their answers.</para>
 /// </summary>
 public abstract class StopConditionGroup : StopCondition
 {
@@ -21,6 +21,7 @@ public abstract class StopConditionGroup : StopCondition
         _answers = new string?[members.Length];
     }
 
+    /// <summary>The combined conditions.</summary>
     public IReadOnlyList<StopCondition> Members => _members;
 
     public sealed override string? Check(TrainingContext ctx)

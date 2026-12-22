@@ -4,13 +4,18 @@ using GodotRL.Diagnostics;
 namespace GodotRL.Training;
 
 /// <summary>Why a run ended, and who ended it.</summary>
+/// <param name="Kind">How it ended: completed, stop condition, user, failed, diverged or preflight failed.</param>
+/// <param name="Detail">The reason in words.</param>
+/// <param name="By">The label of the callback that ended it; null when none did.</param>
+/// <param name="ByType">The type of what ended it; null when unknown.</param>
 public sealed record FinishReason(FinishKind Kind, string Detail = "", string? By = null, string? ByType = null)
 {
+    /// <summary>The problem code of a run that a throwing callback ended.</summary>
     public static readonly DiagnosticCode CallbackFailed = new("training.callback_failed", Severity.Error,
         "A part of training (an Academy module or a callback) threw an error, and the run stopped.",
         "Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel.");
 
-    /// <summary>The one FinishKind to RunStatus mapping.</summary>
+    /// <summary>Finished, stopped or failed, as <c>run.json</c> says it.</summary>
     public RunStatus Status => Kind switch
     {
         FinishKind.Completed or FinishKind.StopCondition => RunStatus.Finished,
@@ -19,22 +24,22 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
     };
 
     /// <summary>
-    /// True when the run failed around a sound trainer (every worker of a learner was given up, say): its model and a
-    /// checkpoint are written as for a run that ended well, so the training done so far is kept. Every run that does not
-    /// fail writes them anyway.
+    /// True when the run failed but the training done so far is sound, so it is saved.
+    /// <para>Every worker of a learner was given up, say: its model and a checkpoint are written as for a run that ended well.</para>
     /// </summary>
     public bool TrainerIntact { get; init; }
 
     /// <summary>
-    /// The problems that stopped a session before it trained (a network that does not trace, a shape error), each with its
-    /// own code and where it is; empty for every other end.
+    /// The problems that stopped a run before it trained; empty otherwise.
+    /// <para>The problems that stopped a session before it trained (a network that does not trace, a shape error), each with its
+    /// own code and where it is; empty for every other end.</para>
     /// </summary>
     public IReadOnlyList<Diagnostic> Problems { get; init; } = [];
 
-    /// <summary>Whether the session writes its model and a checkpoint when it ends this way.</summary>
+    /// <summary>Whether the model and a checkpoint are written for this end.</summary>
     public bool KeepsTraining => Status != RunStatus.Failed || TrainerIntact;
 
-    /// <summary>"stopped by StopAtGoal: reached reward 0.95 (target 0.9)".</summary>
+    /// <summary>The reason as one line: "stopped by StopAtGoal: reached reward 0.95 (target 0.9)".</summary>
     public string Describe()
     {
         string what = Kind switch

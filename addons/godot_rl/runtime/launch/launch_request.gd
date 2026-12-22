@@ -1,8 +1,10 @@
 @tool
 class_name RLLaunchRequest
 extends RefCounted
-## What to do with a scene in a process of its own: its mode (an RLLaunchMode: train it, check it with a few physics
-## ticks of random actions, play it, or a project's own mode) and the scene. A request travels to the new process as
+## Says what to do with a scene: train it, check it, play it or resume a run, with a few settings that replace the
+## Academy's own. Hand it to RLLauncher.start(), or turn it into command-line arguments.
+##
+## A request travels to the new process as
 ## command-line arguments (to_args(), from_args()) and reaches the Academy as a meta entry (META, Keys) that carries
 ## the mode's id and what it does, so the Academy needs no list of modes. Overrides (time scale, total steps, runs
 ## folder, the Workers pick) replace the Academy's own only when set.
@@ -36,6 +38,7 @@ class Args:
 	const PREFIX := "--rl-"
 
 
+## What the launch does with the scene: an RLTrainMode unless you set another.
 var mode: RLLaunchMode = RLTrainMode.new()
 ## The scene to run (res:// path).
 var scene := ""
@@ -43,28 +46,34 @@ var scene := ""
 var resume_from := ""
 ## The run's name in run.json; empty: the run folder's name.
 var run_name := ""
+## How many physics ticks a scene check runs.
 var preflight_ticks := 200
-## Replaces the Academy's time scale when not null.
+## Replaces the Academy's Time Scale when not null.
 var time_scale: Variant = null
-## Replaces the Academy's total steps when not null.
+## Replaces the Academy's Total Steps when not null.
 var total_steps: Variant = null
-## Replaces the Academy's runs folder when not empty.
+## Replaces the Academy's Runs Folder when not empty.
 var runs_folder := ""
-## Set when the process joins a learner: its worker arguments (WorkerArgsCodec's text). Empty otherwise.
+# docs: internal
+## Set when the process joins a learner: its worker arguments. Empty otherwise.
 var worker := ""
-## The Train menu's Workers pick for this launch, over the RLMultiProcess node's own layout: 0 for one process, a number
-## for that many worker processes; null keeps the node's.
+## How many worker processes this launch uses, over the RLMultiProcess node's own layout: 0 for one process.
+## null keeps the node's.
+##
+## The Train menu's Workers pick sets it; a number is that many worker processes.
 var workers: Variant = null
-## Measure the layout again before the run (the Train menu's "Recalibrate before the next run").
+## Measure the worker layout again before the run.
 var recalibrate := false
 
 
+## A request that trains `scene_`.
 static func train(scene_: String) -> RLLaunchRequest:
 	var request := RLLaunchRequest.new()
 	request.scene = scene_
 	return request
 
 
+## A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
 static func preflight(scene_: String, ticks := 200) -> RLLaunchRequest:
 	var request := train(scene_)
 	request.mode = RLPreflightMode.new()
@@ -72,19 +81,22 @@ static func preflight(scene_: String, ticks := 200) -> RLLaunchRequest:
 	return request
 
 
+## A request that runs `scene_` without training: the agents play their model or heuristic.
 static func play(scene_: String) -> RLLaunchRequest:
 	var request := train(scene_)
 	request.mode = RLPlayMode.new()
 	return request
 
 
-## Continues a run (a timestamped folder under the runs folder) from its newest checkpoint.
+## A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs
+## folder, the one that holds a folder for each behavior.
 static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
 	var request := train(scene_)
 	request.resume_from = run_folder
 	return request
 
 
+# docs: internal
 ## The request as the Academy reads it (Keys): the mode's id and what it does; the check's length only for a check;
 ## overrides only when set.
 func to_dict() -> Dictionary:
@@ -113,6 +125,7 @@ func to_dict() -> Dictionary:
 	return data
 
 
+# docs: internal
 ## The request `data` holds. Without a mode (no --rl-mode, or an empty one) it trains, quietly; a mode no launch mode
 ## answers is reported (launch.unknown_mode) and the request trains too.
 static func from_dict(data: Dictionary) -> RLLaunchRequest:
@@ -138,6 +151,7 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	return request
 
 
+# docs: internal
 ## The command-line arguments of a worker the learner starts for `scene_` (an RLWorkerMode request carrying `worker_`,
 ## WorkerArgsCodec's text). The learner's launcher (C#, WorkerCommandLine) calls this, so one encoder writes every
 ## request's arguments and from_args() always reads what was written.
@@ -148,7 +162,7 @@ static func worker_args(scene_: String, worker_: String) -> PackedStringArray:
 	return request.to_args()
 
 
-## Command-line arguments for the user part of a Godot command line (after "--").
+## The request as command-line arguments, for after the "--" of a Godot command line.
 func to_args() -> PackedStringArray:
 	var args := PackedStringArray()
 	var data := to_dict()
@@ -157,7 +171,9 @@ func to_args() -> PackedStringArray:
 	return args
 
 
-## The request in `args`; null when they hold none (no scene).
+## The request in `args`; null when they name no scene.
+##
+## Each value is a Godot literal (str_to_var), so a string needs its quotes.
 static func from_args(args: PackedStringArray) -> RLLaunchRequest:
 	var data := {}
 	var keys := {}
@@ -180,6 +196,7 @@ static func from_command_line() -> RLLaunchRequest:
 	return from_args(OS.get_cmdline_user_args())
 
 
+# docs: internal
 ## Leaves the request where the Academy reads it; before the Academy enters the tree.
 func apply_to(academy: Node) -> void:
 	academy.set_meta(META, to_dict())

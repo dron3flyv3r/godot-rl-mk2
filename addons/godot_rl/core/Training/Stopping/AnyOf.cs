@@ -2,7 +2,10 @@ using System;
 
 namespace GodotRL.Training.Stopping;
 
-/// <summary>Met once any member is met; the reason is the first met member's.</summary>
+/// <summary>
+/// Met once any member is met.
+/// <para>The reason is the first met member's.</para>
+/// </summary>
 public sealed class AnyOf(params StopCondition[] members) : StopConditionGroup(members)
 {
     protected override string? Answer(ReadOnlySpan<string?> answers)

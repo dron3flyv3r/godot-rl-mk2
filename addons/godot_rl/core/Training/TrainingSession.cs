@@ -14,16 +14,16 @@ using GodotRL.Training.Session;
 namespace GodotRL.Training;
 
 /// <summary>
-/// One behavior's run: a state machine with one after-update sequence (<see cref="EndUpdate"/>) and one finish
-/// sequence (<see cref="Finish"/>). Every driver (TrainingLoop, the Academy) goes through it.
-/// <para>States: <c>Created</c> → <see cref="BeginPreflight"/> → <c>Preflight</c> (a throwaway run: its own trainer
+/// One behavior's training run, from start to finish. The Academy and <c>TrainingLoop</c> both drive one.
+/// <para>A state machine with one after-update sequence (<see cref="EndUpdate"/>) and one finish sequence (<see cref="Finish"/>).
+/// States: <c>Created</c> → <see cref="BeginPreflight"/> → <c>Preflight</c> (a throwaway run: its own trainer
 /// from <c>Seeds.Spawn("preflight")</c>, no folder, callback errors collected) → <see cref="Begin"/> → <c>Running</c>
 /// (a fresh run); <see cref="Finish"/> ends in <c>Finished</c> or <c>Failed</c> by the reason's status, once. A factory
-/// that throws, or two callbacks answering one exclusive contract, leave the session <c>Failed</c> from the start.</para>
-/// <para>Ranking: <see cref="SessionOptions.Ranking"/>, else the one callback implementing
+/// that throws, or two callbacks answering one exclusive contract, leave the session <c>Failed</c> from the start.
+/// Ranking: <see cref="SessionOptions.Ranking"/>, else the one callback implementing
 /// <see cref="IProgressRanking"/> (two is <see cref="CallbackList.ExclusiveConflict"/>), else
-/// <c>DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.</para>
-/// <para>Curriculum (when <see cref="SessionOptions.Curriculum"/> is set): <see cref="Begin"/> joins the behavior
+/// <c>DefaultRanking(byStage: Curriculum?.StageCount &gt; 0)</c>.
+/// Curriculum (when <see cref="SessionOptions.Curriculum"/> is set): <see cref="Begin"/> joins the behavior
 /// (<c>CurriculumDriver.Join(behavior, totalSteps)</c>), ended episodes go to
 /// <c>CurriculumDriver.OnEpisodeEnded</c>, game metrics to <c>OnMetric</c>, and step 2 of
 /// <see cref="EndUpdate"/> calls <c>AfterUpdate(behavior, totalSteps)</c>. On a stage change the session
@@ -55,6 +55,7 @@ public sealed class TrainingSession : IDisposable
     bool _listening;
     bool _finishing;
 
+    /// <summary>Builds the trainer and the run; call <see cref="Begin"/> to start (<c>TrainingLoop</c> does).</summary>
     public TrainingSession(TrainerContext context, ITrainerFactory factory, SessionOptions options, CallbackList callbacks)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -89,19 +90,30 @@ public sealed class TrainingSession : IDisposable
         _run = TryBuildRun(context.Seeds, preflight: false);
     }
 
+    /// <summary>Created, preflight, running, finished or failed.</summary>
     public SessionState State { get; private set; }
+    /// <summary>True while the run is in preflight or running.</summary>
     public bool IsActive => State is SessionState.Preflight or SessionState.Running;
+    /// <summary>The options the session was made with.</summary>
     public SessionOptions Options { get; }
+    /// <summary>Why the run ended; null while it goes on.</summary>
     public FinishReason? Finished { get; private set; }
-    /// <summary>Null only when the factory failed (<see cref="SessionState.Failed"/>).</summary>
+    /// <summary>The algorithm at work; null when it could not be built.</summary>
     public ITrainer? Trainer => _run?.Trainer;
+    /// <summary>The policy being trained.</summary>
     public TrainedPolicy Policy => _run?.Policy ?? throw new InvalidOperationException("The session has no trainer: " + Finished?.Describe());
+    /// <summary>What the session's callbacks receive.</summary>
     public TrainingContext Context { get; }
+    /// <summary>What decides which model is the best.</summary>
     public IProgressRanking Ranking { get; }
-    /// <summary>What the session reports about its run (run.json and the live status): its shape and every callback that is a section.</summary>
+    /// <summary>
+    /// What the run reports in <c>run.json</c> and to the editor.
+    /// <para>Its shape and every callback that is a section.</para>
+    /// </summary>
     public RunSections Sections { get; }
 
     internal CallbackList Callbacks { get; }
+    /// <summary>The name of the behavior.</summary>
     public string Behavior => _trainerContext.Behavior;
     internal TrainerContext TrainerContext => _trainerContext;
     internal bool IsPreflight => _run?.IsPreflight ?? false;
@@ -123,6 +135,7 @@ public sealed class TrainingSession : IDisposable
     SessionRun Run => _run ?? throw new InvalidOperationException("The session has no trainer: " + Finished?.Describe());
     CurriculumDriver? Curriculum => Options.Curriculum;
 
+    /// <summary>Starts a short throwaway run that finds problems before the real one.</summary>
     public void BeginPreflight()
     {
         if (State != SessionState.Created) throw new InvalidOperationException($"Preflight starts from Created, not {State}.");
@@ -134,6 +147,7 @@ public sealed class TrainingSession : IDisposable
         Callbacks.TrainingStarted(Context);
     }
 
+    /// <summary>Starts the run, or resumes it when the run folder holds a checkpoint.</summary>
     public void Begin()
     {
         if (State == SessionState.Preflight)
@@ -158,7 +172,7 @@ public sealed class TrainingSession : IDisposable
         Callbacks.TrainingStarted(Context);
     }
 
-    /// <summary>BeforeUpdate callbacks; false if the run ended, or if its updates run in another process (a worker's).</summary>
+    /// <summary>Opens an update: callbacks run first. False when the run ended or updates run in another process.</summary>
     public bool TryBeginUpdate()
     {
         if (!IsActive || !_runner.UpdatesLocally) return false;
@@ -170,9 +184,10 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
-    /// 1 progress candidate, 2 curriculum <c>AfterUpdate</c> (and its stage-change effects), 3 speed + metric
+    /// Closes an update: metrics, files, callbacks, stop checks.
+    /// <para>1 progress candidate, 2 curriculum <c>AfterUpdate</c> (and its stage-change effects), 3 speed + metric
     /// frame (non-finite → Diverged), 4 <c>OnMetrics</c>, 5 run folder, 6 <c>AfterUpdate</c>, 7 progress,
-    /// 8 budget, 9 evaluation, 10 checkpoint. Returns after any step that ended the run.
+    /// 8 budget, 9 evaluation, 10 checkpoint. Returns after any step that ended the run.</para>
     /// </summary>
     public void EndUpdate(in UpdateInfo info)
     {
@@ -228,8 +243,9 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
-    /// <see cref="TryBeginUpdate"/>, then <c>Trainer.Update</c> on the session's <see cref="IUpdateRunner"/>, then
-    /// <see cref="EndUpdate"/> when it ended: at once inline, at a later <see cref="Poll"/> in the background.
+    /// Makes one update now.
+    /// <para><see cref="TryBeginUpdate"/>, then <c>Trainer.Update</c> on the session's <see cref="IUpdateRunner"/>, then
+    /// <see cref="EndUpdate"/> when it ended: at once inline, at a later <see cref="Poll"/> in the background.</para>
     /// </summary>
     public void UpdateNow()
     {
@@ -239,15 +255,18 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
-    /// <see cref="UpdateNow"/> when the trainer is ready, no update is running and the session updates in this process (its
-    /// runner's <see cref="IUpdateRunner.UpdatesLocally"/>: never on a worker, whose learner updates).
+    /// Makes an update when the trainer has enough steps.
+    /// <para>When no update is running and the session updates in this process (never on a worker, whose learner updates).</para>
     /// </summary>
     public void UpdateIfReady()
     {
         if (IsActive && _runner.UpdatesLocally && !_updating && Run.Trainer.ReadyToUpdate) UpdateNow();
     }
 
-    /// <summary>An update is running on the session's runner (a background update between its start and its end).</summary>
+    /// <summary>
+    /// True while an update runs in the background.
+    /// <para>An update is running on the session's runner (a background update between its start and its end).</para>
+    /// </summary>
     public bool IsUpdating => _updating;
 
     /// <summary>The started update's end, once it has ended: <see cref="EndUpdate"/>, or <c>Failed</c> when it threw.</summary>
@@ -263,7 +282,10 @@ public sealed class TrainingSession : IDisposable
         EndUpdate(info);
     }
 
-    /// <summary>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric (a mean per update).</summary>
+    /// <summary>
+    /// Tells the session an episode ended.
+    /// <para>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric (a mean per update).</para>
+    /// </summary>
     public void OnEpisodeEnded(in EpisodeSummary episode)
     {
         if (!IsActive) return;
@@ -275,7 +297,7 @@ public sealed class TrainingSession : IDisposable
         Callbacks.EpisodeEnded(episode, Context);
     }
 
-    /// <summary>A game metric from an agent whose draw had <paramref name="version"/>.</summary>
+    /// <summary>Records a game metric from an agent whose parameters had <paramref name="version"/>.</summary>
     public void Record(Metric metric, float value, TableVersion version)
     {
         if (!IsActive) return;
@@ -284,9 +306,9 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
-    /// An evaluation's result is a progress reading and goes into the metrics file (<c>eval/reward</c>, <c>eval/length</c>);
-    /// an empty one is a refusal, logged once. One that comes while an update runs (a background update) is held until that
-    /// update's after-update steps, so the kept best model is never exported from a trainer that is being updated.
+    /// Takes an evaluation's result as the progress reward.
+    /// <para>It goes into the metrics file (<c>eval/reward</c>, <c>eval/length</c>); an empty one is a refusal, logged once. One that comes while
+    /// an update runs is held until that update's after-update steps, so the kept best model is never exported from a trainer that is being updated.</para>
     /// </summary>
     public void OnEvaluated(in EvaluationResult result)
     {
@@ -318,17 +340,20 @@ public sealed class TrainingSession : IDisposable
         return IsActive;
     }
 
+    /// <summary>An evaluation played no episodes.</summary>
     public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused", Severity.Warning,
         "An evaluation played no episodes, so it gave no progress.",
         "Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code).");
+    /// <summary>The session and its trainer got different step budgets.</summary>
     public static readonly DiagnosticCode BudgetConflict = new("session.budget_conflict", Severity.Warning,
         "The training session and its trainer were given different step budgets; the session's is used.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
+    /// <summary>The written model would not act like the trained policy.</summary>
     public static readonly DiagnosticCode ExportVerifyFailed = new("session.export_verify_failed", Severity.Error,
         "The model file exported at the end of training acts unlike the trained policy, so it was not written.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
-    /// <summary>Module messages every call; <c>OnPoll</c> about once a second of wall time, never during an update.</summary>
+    /// <summary>Call often: runs <c>OnPoll</c> about once a second and finishes background updates.</summary>
     public void Poll()
     {
         if (!IsActive) return;
@@ -343,7 +368,7 @@ public sealed class TrainingSession : IDisposable
         Callbacks.Poll(Context);
     }
 
-    /// <summary>The one transition to an end state. No-op once ended.</summary>
+    /// <summary>Ends the run: saves the model and tells the callbacks. Does nothing once ended.</summary>
     public void Finish(FinishReason reason)
     {
         ArgumentNullException.ThrowIfNull(reason);
@@ -366,11 +391,13 @@ public sealed class TrainingSession : IDisposable
         RaiseEnded();
     }
 
+    /// <summary>Raised once the run has ended.</summary>
     public event Action<TrainingSession>? Ended;
 
     /// <summary>
-    /// Writes run.json again with the end the session recorded, for a section that changed after it ended (a learner's
-    /// workers, which stop after its last session ended). Nothing for a preflight or a session that has not ended.
+    /// Writes <c>run.json</c> again after the end, for a section that changed since.
+    /// <para>Writes run.json again with the end the session recorded, for a section that changed after it ended (a learner's
+    /// workers, which stop after its last session ended). Nothing for a preflight or a session that has not ended.</para>
     /// </summary>
     public void RewriteRunJson()
     {
@@ -379,6 +406,7 @@ public sealed class TrainingSession : IDisposable
 
     void RaiseEnded() => Ended?.Invoke(this);
 
+    /// <summary>Frees the trainer and stops any running update.</summary>
     public void Dispose()
     {
         StopListening();
@@ -426,6 +454,7 @@ public sealed class TrainingSession : IDisposable
         Finish(reason);
     }
 
+    /// <summary>A scene check found that the run would finish.</summary>
     public static readonly DiagnosticCode FinishNote = new("training.would_finish", Severity.Info,
         "The scene check found that this training would finish (for example a goal is already met).",
         "Nothing to fix: it tells you what a real run would do.");

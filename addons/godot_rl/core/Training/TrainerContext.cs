@@ -10,17 +10,33 @@ using GodotRL.Seeding;
 
 namespace GodotRL.Training;
 
-/// <summary>What a trainer is built against.</summary>
+/// <summary>What a trainer is built for.</summary>
+/// <param name="Observation">What the policy sees.</param>
+/// <param name="Actions">What the policy picks.</param>
+/// <param name="Seeds">Where the trainer's random numbers come from.</param>
 public sealed record TrainerContext(ObservationSpec Observation, ActionSpec Actions, SeedSequence Seeds)
 {
+    /// <summary>The behavior's name.</summary>
     public string Behavior { get; init; } = "";
+    /// <summary>What this process is: the only one, a learner or a worker.</summary>
     public ProcessRole Role { get; init; } = ProcessRole.Local;
+    /// <summary>The device that does the math.</summary>
     public Device Device { get; init; } = Device.Current;
+    /// <summary>Changes made to the steps before they are learned from.</summary>
     public IReadOnlyList<StepTransform> Transforms { get; init; } = [];
-    /// <summary>The behavior's network (its script, traced when the policy is built); null = the config's default.</summary>
+    /// <summary>
+    /// Your own network; null: the config's.
+    /// <para>The behavior's network script, traced when the policy is built.</para>
+    /// </summary>
     public PolicySource? Network { get; init; }
-    /// <summary>Run length (null = no budget); the source of <see cref="Config.TrainingClock"/>.</summary>
+    /// <summary>
+    /// The run's length in steps; null: no budget.
+    /// <para>The source of <see cref="Config.TrainingClock"/>.</para>
+    /// </summary>
     public long? TotalSteps { get; init; }
-    /// <summary>What the environment runs at (decision period); written into every model the trainer exports. Null: unknown.</summary>
+    /// <summary>
+    /// How the game runs (decision period), written into each model.
+    /// <para>What the environment runs at (decision period); written into every model the trainer exports. Null: unknown.</para>
+    /// </summary>
     public TrainingConditions? Conditions { get; init; }
 }

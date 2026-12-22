@@ -4,8 +4,9 @@ using System.Globalization;
 namespace GodotRL.Training.Stopping;
 
 /// <summary>
-/// Met once the progress reward (the mean reward of the recent episodes) reaches <see cref="Target"/>. With a
-/// curriculum only a reward from the final lesson counts, unless <see cref="AnyStage"/>.
+/// Met when the mean reward of recent episodes reaches a target.
+/// <para>Met once the progress reward (the mean reward of the recent episodes) reaches <see cref="Target"/>. With a
+/// curriculum only a reward from the final lesson counts, unless <see cref="AnyStage"/>.</para>
 /// </summary>
 public sealed class RewardReached : StopCondition
 {
@@ -16,7 +17,9 @@ public sealed class RewardReached : StopCondition
         AnyStage = anyStage;
     }
 
+    /// <summary>The mean reward to reach.</summary>
     public float Target { get; }
+    /// <summary>True: any lesson counts; false: only the last one.</summary>
     public bool AnyStage { get; }
 
     public override string? Check(TrainingContext ctx)

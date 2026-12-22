@@ -10,19 +10,18 @@ using GodotRL.Seeding;
 namespace GodotRL.Training;
 
 /// <summary>
-/// Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). After each step the env's game
+/// Trains or plays a game written in plain C# (an <c>IVectorEnv</c>), without Godot.
+/// <para>Steps an <see cref="IVectorEnv"/> with a session (trains) or a decider (plays). After each step the env's game
 /// metrics (<see cref="IVectorEnv.TakeMetrics"/>) go to <see cref="TrainingSession.Record"/>, as an agent's
 /// <c>RL.record</c> does in a scene. With <c>SessionOptions.Curriculum</c> set, the loop makes an
 /// <see cref="EpisodeParams"/> over the driver, hands it to <see cref="IVectorEnv.UseParams"/> before the first reset,
-/// and tags each ended episode and each game metric with the draw its env played; curriculum controllers are testable
-/// in pure C# against a fake env.
-/// <para>One decision batch per tick, row <c>i</c> = env <c>i</c>: <c>Agent</c>, <c>Observation</c>, the previous step's
+/// and tags each ended episode and each game metric with the draw its env played.
+/// One decision batch per tick, row <c>i</c> = env <c>i</c>: <c>Agent</c>, <c>Observation</c>, the previous step's
 /// <c>Reward</c> and <c>Outcome</c>, its <c>FinalObservation</c> when it ended, <c>Start</c> (1 on an episode's first
 /// decision), <c>Mask</c> (the env's <see cref="IVectorEnv.WriteMasks"/>); the decider writes <c>Action</c> rows in
-/// agent units, which go to the env as they are. Allocation-free after the first step.</para>
-/// <para>After each step the session polls and updates when its trainer is ready, where its route lets it: a session
-/// whose updates run in another process (a worker's, with its route's <see cref="RemoteUpdateRunner"/>) never updates
-/// here, however large the worker's share; its route ships the steps instead.</para>
+/// agent units, which go to the env as they are. Allocation-free after the first step.
+/// After each step the session polls and updates when its trainer is ready, where its route lets it: a session
+/// whose updates run in another process never updates here.</para>
 /// </summary>
 public sealed class TrainingLoop
 {
@@ -44,9 +43,11 @@ public sealed class TrainingLoop
     int _ended;
     double _endedRewardSum, _endedLengthSum;
 
+    /// <summary>A loop that trains: the session decides and learns.</summary>
     public TrainingLoop(IVectorEnv env, TrainingSession session)
         : this(env, session ?? throw new ArgumentNullException(nameof(session)), null, session.TrainerContext.Seeds.Spawn("env")) { }
 
+    /// <summary>A loop that only plays: the decider picks the actions.</summary>
     public TrainingLoop(IVectorEnv env, IDecider decider, SeedSequence seeds)
         : this(env, null, decider ?? throw new ArgumentNullException(nameof(decider)), seeds.Spawn("env")) { }
 
@@ -72,11 +73,12 @@ public sealed class TrainingLoop
         Array.Fill(_played, ParamDraw.None);
     }
 
+    /// <summary>Steps taken so far, over all the copies of the game.</summary>
     public long Steps { get; private set; }
-    /// <summary>The most recent ended episodes.</summary>
+    /// <summary>The most recent finished episodes.</summary>
     public EpisodeWindow Episodes { get; } = new(100);
 
-    /// <summary>False once the session ended.</summary>
+    /// <summary>Plays one step in every copy; false once the run has ended.</summary>
     public bool Step()
     {
         if (!_started) Start();
@@ -116,7 +118,10 @@ public sealed class TrainingLoop
         return _session.IsActive;
     }
 
-    /// <summary><paramref name="totalSteps"/>: null = until a callback finishes the run.</summary>
+    /// <summary>
+    /// Trains until the run ends and returns the result. <paramref name="totalSteps"/> null: until a callback ends it.
+    /// <para>It replaces <see cref="SessionOptions.TotalSteps"/> of the options you pass. A callback that throws fails the run; a run that cannot start throws.</para>
+    /// </summary>
     public static TrainResult Run(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
         IEnumerable<TrainingCallback>? callbacks = null, SessionOptions? options = null, long seed = 0)
     {
@@ -140,7 +145,7 @@ public sealed class TrainingLoop
         return new TrainResult(session.Policy, session.Finished, steps, finalMetrics);
     }
 
-    /// <summary>Plays until <paramref name="episodes"/> episodes ended; their mean reward and length.</summary>
+    /// <summary>Plays until <paramref name="episodes"/> episodes ended; returns their mean reward and length.</summary>
     public static EvaluationResult Evaluate(IVectorEnv env, IDecider decider, int episodes, SeedSequence seeds)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(episodes, 1);

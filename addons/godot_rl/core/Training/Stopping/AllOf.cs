@@ -2,7 +2,10 @@ using System;
 
 namespace GodotRL.Training.Stopping;
 
-/// <summary>Met once every member is met at the same check; the reason joins theirs with "and".</summary>
+/// <summary>
+/// Met once every member is met at the same check.
+/// <para>The reason joins theirs with "and".</para>
+/// </summary>
 public sealed class AllOf(params StopCondition[] members) : StopConditionGroup(members)
 {
     protected override string? Answer(ReadOnlySpan<string?> answers)

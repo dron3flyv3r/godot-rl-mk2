@@ -9,9 +9,10 @@ using GodotRL.Keys;
 
 namespace GodotRL.Training.Callbacks;
 
-/// <summary>Requests a checkpoint every n updates.</summary>
+/// <summary>Writes a checkpoint every <c>updates</c> updates.</summary>
 public sealed class CheckpointEvery(int updates) : TrainingCallback
 {
+    /// <summary>Updates between checkpoints.</summary>
     public int Updates { get; } = updates > 0 ? updates : throw new ArgumentOutOfRangeException(nameof(updates));
 
     public override void AfterUpdate(in UpdateInfo update, TrainingContext ctx)
@@ -20,10 +21,15 @@ public sealed class CheckpointEvery(int updates) : TrainingCallback
     }
 }
 
-/// <summary>Sets a knob from a schedule at the session's clock (an int knob takes the rounded value).</summary>
+/// <summary>
+/// Changes a training setting over the run, along a schedule.
+/// <para>An int knob takes the rounded value.</para>
+/// </summary>
 public sealed class AnnealKnob<T>(Knob<T> knob, Schedule schedule) : TrainingCallback where T : unmanaged, IComparable<T>
 {
+    /// <summary>The setting that changes.</summary>
     public Knob<T> Knob { get; } = knob;
+    /// <summary>The value over the run.</summary>
     public Schedule Schedule { get; } = schedule;
     public override void OnTrainingStarted(TrainingContext ctx) => Apply(ctx);
     public override void BeforeUpdate(TrainingContext ctx) => Apply(ctx);
@@ -44,13 +50,13 @@ public sealed class AnnealKnob<T>(Knob<T> knob, Schedule schedule) : TrainingCal
 }
 
 /// <summary>
-/// The one-line update log on <see cref="Diagnostics.RLLog"/>:
-/// <c>"reacher" update 12: 24,576 of 500,000 steps (4.9%), reward 0.82 over 40 episodes, eval 0.91, 3,412 steps/s, update 0.41 s, stage 2 of 4</c>.
-/// The reward is the mean of the current stage's recent episodes (<c>ctx.Episodes</c>); <c>eval</c> is the last evaluation's
-/// mean reward, once one ended (the reading a goal checks when the run evaluates).
+/// Prints one line per update: steps, reward, speed and lesson.
+/// <para>On <see cref="Diagnostics.RLLog"/>: <c>"reacher" update 12: 24,576 of 500,000 steps (4.9%), reward 0.82 over 40 episodes, eval 0.91, 3,412 steps/s, update 0.41 s, stage 2 of 4</c>.
+/// The reward is the mean of the current stage's recent episodes; <c>eval</c> is the last evaluation's mean reward.</para>
 /// </summary>
 public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
 {
+    /// <summary>Updates between lines.</summary>
     public int EveryUpdates { get; } = everyUpdates > 0 ? everyUpdates : throw new ArgumentOutOfRangeException(nameof(everyUpdates));
 
     public override void OnMetrics(MetricFrame frame, TrainingContext ctx)
@@ -80,16 +86,18 @@ public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
 }
 
 /// <summary>
-/// Writes each update's metric frame as long-format CSV rows <c>step,metric,value</c>, so metrics that start
-/// later (evaluation, curriculum, <c>param/…</c>) are never dropped or misaligned. A resumed run appends to the
-/// file (a line cut short by a crash is removed first); values use the invariant culture and round-trip exactly.
+/// Writes every metric to a CSV file with the columns <c>step,metric,value</c>.
+/// <para>Long format, so metrics that start later are never dropped or misaligned. A resumed run appends to the
+/// file (a line cut short by a crash is removed first); values use the invariant culture and round-trip exactly.</para>
 /// </summary>
 public sealed class CsvMetrics(string path) : TrainingCallback, IDisposable
 {
+    /// <summary>The first line of the file.</summary>
     public const string Header = "step,metric,value";
 
     StreamWriter? _out;
 
+    /// <summary>The file written.</summary>
     public string Path { get; } = path;
 
     public override void OnMetrics(MetricFrame frame, TrainingContext ctx)
@@ -112,6 +120,7 @@ public sealed class CsvMetrics(string path) : TrainingCallback, IDisposable
 
     public override void OnFinished(FinishReason why, TrainingContext ctx) => Dispose();
 
+    /// <summary>Closes the file; the run's end does it too.</summary>
     public void Dispose()
     {
         _out?.Dispose();

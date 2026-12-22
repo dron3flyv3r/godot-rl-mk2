@@ -9,30 +9,34 @@ using GodotRL.Diagnostics;
 namespace GodotRL.Training;
 
 /// <summary>
-/// Callbacks in order, one array per overridden hook; checks exclusive contracts once.
-/// <para>A callback that throws: with <see cref="ErrorPolicy.Throw"/> the run ends <see cref="FinishKind.Failed"/>
+/// The callbacks of one session, in the order they are called.
+/// <para>One array per overridden hook. A callback that throws: with <see cref="ErrorPolicy.Throw"/> the run ends <see cref="FinishKind.Failed"/>
 /// with <see cref="FinishReason.CallbackFailed"/> naming the callback's label; with <see cref="ErrorPolicy.Collect"/>
 /// (and in preflight) the problem goes to <see cref="Collected"/> and the dispatch goes on. Problems in
 /// <c>OnFinished</c> are logged (or collected), never rethrown.</para>
 /// </summary>
 public sealed class CallbackList : IEnumerable<TrainingCallback>
 {
+    /// <summary>Two parts both want to do a job only one may do.</summary>
     public static readonly DiagnosticCode ExclusiveConflict = new("training.exclusive_conflict", Severity.Error,
         "Two Academy modules both want to do a job only one may do (for example two curricula for one behavior).",
         "Keep one of the two modules for that behavior.");
 
+    /// <summary>An empty list; <paramref name="policy"/> says whether a throwing callback fails the run.</summary>
     public CallbackList(ErrorPolicy policy, DiagnosticList? collected = null)
     {
         Policy = policy;
         Collected = collected ?? new DiagnosticList();
     }
 
+    /// <summary>What happens when a callback throws.</summary>
     public ErrorPolicy Policy { get; }
+    /// <summary>The problems gathered instead of failing the run.</summary>
     public DiagnosticList Collected { get; }
     readonly List<(TrainingCallback Callback, string Label)> _items = new();
     Entry[][]? _byHook;
 
-    /// <summary>Label: the module node's name ("StopAtGoal"); defaults to the callback's <see cref="TrainingCallback.Label"/>.</summary>
+    /// <summary>Adds a callback; <paramref name="label"/> is its name in the run's record.</summary>
     public void Add(TrainingCallback callback, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -41,8 +45,8 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
     }
 
     /// <summary>
-    /// Two callbacks answering one <see cref="ExclusiveAttribute"/> interface is <see cref="ExclusiveConflict"/>. Also
-    /// builds the per-hook arrays (the one reflection pass per callback type).
+    /// Reports two callbacks that want the same exclusive job.
+    /// <para><see cref="ExclusiveConflict"/>. Also builds the per-hook arrays (the one reflection pass per callback type).</para>
     /// </summary>
     public void Check(DiagnosticList diagnostics)
     {
@@ -69,6 +73,7 @@ public sealed class CallbackList : IEnumerable<TrainingCallback>
 
     internal IReadOnlyList<(TrainingCallback Callback, string Label)> Items => _items;
 
+    /// <summary>Enumerates the callbacks in order.</summary>
     public IEnumerator<TrainingCallback> GetEnumerator()
     {
         foreach (var item in _items) yield return item.Callback;

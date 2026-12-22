@@ -3,7 +3,10 @@ using System.Globalization;
 
 namespace GodotRL.Training.Stopping;
 
-/// <summary>Met once the session has run for <see cref="Minutes"/> of wall time.</summary>
+/// <summary>
+/// Met after a number of minutes of real time.
+/// <para>Met once the session has run for <see cref="Minutes"/> of wall time.</para>
+/// </summary>
 public sealed class TimeElapsed : StopCondition
 {
     public TimeElapsed(double minutes)
@@ -13,6 +16,7 @@ public sealed class TimeElapsed : StopCondition
         Minutes = minutes;
     }
 
+    /// <summary>The minutes.</summary>
     public double Minutes { get; }
 
     public override string? Check(TrainingContext ctx) =>

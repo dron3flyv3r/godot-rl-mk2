@@ -18,7 +18,10 @@ public static class LayerConformance
     const int Rows = 2;
     const float Step = 1e-2f;
 
-    /// <summary>Inputs are drawn from <paramref name="domain"/>: <see cref="InputDomain.Positive"/> for log or sqrt, <see cref="InputDomain.Grid"/> near kinks.</summary>
+    /// <summary>
+    /// Checks a layer's shapes, parameter count and gradients; throws <c>ConformanceFailure</c> when one is wrong.
+    /// <para>Inputs are drawn from <paramref name="domain"/>: <see cref="InputDomain.Positive"/> for log or sqrt, <see cref="InputDomain.Grid"/> near kinks.</para>
+    /// </summary>
     public static void Check(LayerType layer, LayerSettings settings, ShapeList inputs, Tolerance tolerance,
                              InputDomain domain = InputDomain.Smooth)
     {

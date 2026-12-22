@@ -1,25 +1,32 @@
 class_name RLLauncher
 extends Node
-## Runs a scene as a launch request asks (RLLaunchRequest). As the main scene of a process
-## (rl_launcher.tscn, the request on the command line) it quits when the run ends: with the code the run decides when it
+## Runs a scene as an RLLaunchRequest asks: from your own code with start(), or from the command line with
+## rl_launcher.tscn as the scene to run.
+##
+## As the main scene of a process (rl_launcher.tscn, the request on the command line) it quits when the run ends: with the code the run decides when it
 ## does (a worker of a multi-process run: 0 stopped, 1 error, 3 refused), else 0 when it went well, 1 when a preflight found
 ## errors or the scene could not run. start() runs a request under any parent, in this process.
 
 const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
 
-## The run ended; `check` is a preflight's scene check, else null.
+## The run ended. `check` is the report of a scene check, else null.
 signal ended(check: RLSceneCheckReport)
 
+## What this launcher was asked to do.
 var request: RLLaunchRequest
+# docs: internal
+## The game's side of the channel to the editor.
 var link: RLGameLink
-## The running scene, once started.
+## The running scene, once started: its RLAcademy is it or lies below it.
 var scene_root: Node
 ## Problems that kept the scene from running.
 var problems: Array[RLDiagnostic] = []
 var _quits := false
 
 
-## Runs `request_` under `parent` with a link to the editor over `channel` (null: the debugger's, when connected).
+## Runs `request_` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
+##
+## The channel is what links it to the editor (null: the debugger's, when connected).
 static func start(request_: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher:
 	var launcher := RLLauncher.new()
 	launcher.name = &"RLLauncher"

@@ -181,9 +181,7 @@ observations starts with the sensors' values and ends with the agent's.
 
 ## Let a setting decide the number of values
 
-A `static var` key has one size. When the size follows a setting, override `_declare()` and add the key there:
-
-Make the key from the setting, in one function:
+A `static var` key has one size. When the size follows a setting, make the key from the setting, in one function:
 
 <!-- snippet: sensors.sized_key -->
 ```gdscript
@@ -201,7 +199,7 @@ func distances_key() -> RLObservationKey:
 ```
 <!-- /snippet -->
 
-Then declare and write with it:
+Then override `_declare()` to declare it, and write with it:
 
 <!-- snippet: sensors.declare -->
 ```gdscript

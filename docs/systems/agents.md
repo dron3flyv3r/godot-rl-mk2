@@ -93,13 +93,14 @@ var act := Actions.new()
 ```
 <!-- /snippet -->
 
-Point it at the nodes it needs:
+Point it at the nodes it needs, and get its random generator:
 
 <!-- snippet: agents.nodes -->
 ```gdscript
 @export var lamp: Node2D
 
 @onready var moth := get_parent() as CharacterBody2D
+@onready var rng := RL.rng_for(self)
 ```
 <!-- /snippet -->
 
@@ -133,7 +134,6 @@ An **episode** is one attempt, from start to end. Set the agent up for a new one
 ```gdscript
 func _on_episode_begin() -> void:
 	moth.position = Vector2(rng.randf_range(0.0, FIELD_SIZE), rng.randf_range(0.0, FIELD_SIZE))
-	distance = moth.position.distance_to(lamp.position)
 ```
 <!-- /snippet -->
 

@@ -37,7 +37,7 @@ Put your game under an `RLEnvironment`, and the agent directly under the body it
 ```text
 Collect (Node2D)                  ← extends RLEnvironment
 ├── Field (ColorRect)             ← Position -130, -130, Size 260 × 260
-├── Coin (Node2D)               ← Position 0, -100
+├── Coin (Node2D)                 ← Position 0, -100
 │   └── Look (Sprite2D)
 ├── Player (CharacterBody2D)      ← Motion Mode: Floating
 │   ├── Shape (CollisionShape2D)

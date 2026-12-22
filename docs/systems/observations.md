@@ -368,87 +368,6 @@ public readonly record struct Angle(float Radians)
 The kind derives from `ValueKind<Angle>` and gives an id with your own owner in front. `ValueKind<T>` is in
 `GodotRL.Fields`:
 
-<!-- snippet: research_values.kind_id -->
-```csharp
-public sealed class AngleKind : ValueKind<Angle>
-{
-    const float FullTurn = 2f * MathF.PI;
-
-    public override string Id => "guide.angle";
-    public override string Label => "Angle";
-```
-<!-- /snippet -->
-
-It also says the range of one value:
-
-<!-- snippet: research_values.kind_space -->
-```csharp
-protected override Space SpaceOf(FieldDeclaration declaration, DiagnosticList diagnostics)
-{
-    RefuseLimits(declaration, diagnostics);
-    return Space.Box(-MathF.PI, MathF.PI, 1);
-}
-```
-<!-- /snippet -->
-
-`Encode` and `Decode` convert to the **flat form**, the numbers that are stored:
-
-<!-- snippet: research_values.kind_stored -->
-```csharp
-public override void Encode(in Angle value, FieldSlot slot, Span<float> flat) =>
-    flat[0] = MathF.IEEERemainder(value.Radians, FullTurn);
-
-public override Angle Decode(ReadOnlySpan<float> flat, FieldSlot slot) => new(flat[0]);
-```
-<!-- /snippet -->
-
-`Observe` gives what the network sees, which may be another count:
-
-<!-- snippet: research_values.kind_observed -->
-```csharp
-public override int ObservedSize(FieldSlot slot) => 2;
-
-public override void Observe(in Angle value, FieldSlot slot, Span<float> into)
-{
-    into[0] = MathF.Cos(value.Radians);
-    into[1] = MathF.Sin(value.Radians);
-}
-```
-<!-- /snippet -->
-
-Without this override, a value with a range is scaled to -1..1.
-
-Check the kind with the **conformance kit**, the tests every kind must pass, on samples you choose. An empty list is a pass:
-
-<!-- snippet: research_values.conformance -->
-```csharp
-var declaration = new FieldDeclaration("heading", typeof(Angle), null, null, null, "Patrol.Heading");
-var failures = ValueKindConformance.Run(Catalog<ValueKind>.Of<AngleKind>(), declaration,
-    [new Angle(0f), Angle.FromDegrees(90f), Angle.FromDegrees(-135f), new Angle(MathF.PI)]);
-```
-<!-- /snippet -->
-
-Then a sensor writes values of your type like any other:
-
-<!-- snippet: research_values.sensor_key -->
-```csharp
-static readonly ObservationKey<Angle> Heading = new("heading");
-```
-<!-- /snippet -->
-
-<!-- snippet: research_values.sensor_write -->
-```csharp
-protected override void Write(RLObservationWriter obs)
-{
-    float toTarget = Target is null ? 0f : GetAngleTo(Target.GlobalPosition);
-    obs.Add(Heading, new Angle(toTarget));
-}
-```
-<!-- /snippet -->
-
-<details>
-<summary>The whole kind</summary>
-
 <!-- snippet: research_values.kind -->
 ```csharp
 public sealed class AngleKind : ValueKind<Angle>
@@ -483,7 +402,39 @@ public sealed class AngleKind : ValueKind<Angle>
 ```
 <!-- /snippet -->
 
-</details>
+- `SpaceOf` says the range of one value.
+- `Encode` and `Decode` convert to the **flat form**, the numbers that are stored.
+- `Observe` gives what the network sees, which may be another count: `ObservedSize` says how many. Without the two, a
+  value with a range is scaled to -1..1.
+- `Format` is the text shown for the value.
+
+Check the kind with the **conformance kit**, the tests every kind must pass, on samples you choose. An empty list is a pass:
+
+<!-- snippet: research_values.conformance -->
+```csharp
+var declaration = new FieldDeclaration("heading", typeof(Angle), null, null, null, "Patrol.Heading");
+var failures = ValueKindConformance.Run(Catalog<ValueKind>.Of<AngleKind>(), declaration,
+    [new Angle(0f), Angle.FromDegrees(90f), Angle.FromDegrees(-135f), new Angle(MathF.PI)]);
+```
+<!-- /snippet -->
+
+Then a sensor writes values of your type like any other:
+
+<!-- snippet: research_values.sensor_key -->
+```csharp
+static readonly ObservationKey<Angle> Heading = new("heading");
+```
+<!-- /snippet -->
+
+<!-- snippet: research_values.sensor_write -->
+```csharp
+protected override void Write(RLObservationWriter obs)
+{
+    float toTarget = Target is null ? 0f : GetAngleTo(Target.GlobalPosition);
+    obs.Add(Heading, new Angle(toTarget));
+}
+```
+<!-- /snippet -->
 
 > [!WARNING]
 > GDScript knows only the built-in kinds. A GDScript script cannot declare a key of your kind; a C# sensor can, and the

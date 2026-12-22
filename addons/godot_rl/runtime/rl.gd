@@ -18,7 +18,8 @@ enum EpisodeResult { NONE, SUCCESS, FAILURE }
 const AUTO_NAMED_NODE := &"rl.auto_named_node"
 
 
-## Adds reward to the agent of `node` (unlabeled without a source).
+## Pays a reward to the node's agent: the node itself, the agent above it, or the agent directly under the body. A
+## negative amount is a penalty. Without a source it is unlabeled.
 static func add_reward(node: Node, amount: float, source: RLRewardSource = null) -> void:
 	var core := _core_of(node)
 	if core != null:
@@ -39,7 +40,10 @@ static func interrupt(node: Node) -> void:
 		core.interrupt()
 
 
-## A game metric (game/<name>), tagged with the agent's draw version for the curriculum.
+## Writes down a number from your game for the node's agent. Training charts it under the metric's name; outside
+## training nothing is kept.
+##
+## Tagged with the agent's draw version for the curriculum.
 static func record(node: Node, metric: RLMetric, value: float) -> void:
 	var core := _core_of(node)
 	if core != null:

@@ -2,38 +2,43 @@
 class_name RLRewardArea3D
 extends Area3D
 ## Pays a reward to the agent whose body touches this area, without code: goals, checkpoints, kill zones. Give it a
-## collision shape, a reward and a source. It reacts to physics bodies, not areas. A body's agent is RL.agent_of(body): the
-## agent the body is or is under, or the agent directly under the body; bodies without one are ignored.
+## collision shape, a reward and a source.
+##
+## It reacts to physics bodies, not areas. A body's agent is RL.agent_of(body): the agent the body is or is under, or
+## the agent directly under the body; bodies without one are ignored.
 ## RLRewardArea2D and RLRewardArea3D differ only in their base; both are generated from
 ## runtime/env/reward_area_leaf.gd.template.
 
+## When a reward area pays.
 enum Trigger {
 	## Once, when the body enters.
 	ON_ENTER,
 	## Once, when the body leaves.
 	ON_EXIT,
-	## reward per second, every physics tick while the body is inside.
+	## The whole time the body is inside; reward is then the amount for one second.
 	PER_SECOND,
 }
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
-## The reward to pay (per second with PER_SECOND).
+## The amount paid; negative for a penalty. With PER_SECOND it is the amount for one second.
 @export var reward := 1.0
-## Where the reward comes from: its total per episode and the reward/<name> metric. Empty pays it unlabeled.
+## The name the reward is counted under, in the Agent dock and the reward/<name> chart. Empty pays it unlabeled.
 @export var source: RLRewardSource
 ## When the reward is paid.
 @export var trigger := Trigger.ON_ENTER:
 	set(value):
 		trigger = value
 		set_physics_process(trigger == Trigger.PER_SECOND)
-## Each agent is paid at most once per episode (checkpoints). Not used with PER_SECOND.
+## This area pays each agent at most once in an episode, for checkpoints. Not used with PER_SECOND.
 @export var once_per_episode := false
-## Ends the paid agent's episode at the end of this step (terminated: no value bootstrap).
+## Ends the paid agent's episode when the area pays.
+##
+## At the end of the physics tick, as terminated (no value bootstrap).
 @export var end_episode := false
-## With end_episode: how the episode ended (a goal: SUCCESS, a kill zone: FAILURE).
+## How that episode ended when end_episode is on: SUCCESS for a goal, FAILURE for a kill zone.
 @export var episode_result := RL.EpisodeResult.NONE
-## Only agents whose body or agent node is in one of these groups. Empty: every agent.
+## Pays only when the body or its agent is in one of these groups. Empty: every agent.
 @export var target_groups: Array[StringName] = []
 
 ## Agent instance id -> the episode it was paid in (once_per_episode).

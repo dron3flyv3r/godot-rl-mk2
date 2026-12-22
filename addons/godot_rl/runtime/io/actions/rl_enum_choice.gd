@@ -1,8 +1,8 @@
 @abstract
 class_name RLEnumChoice
 extends RLChoiceHandle
-## A discrete action field with a mask, read as the game's own enum. Extend it and declare `value` with the enum's type;
-## the choices are the enum's members:
+## One option out of an enum, read as that enum, with a mask. Extend it and declare `value` with the enum's type; the
+## options are the enum's members:
 ##     class MoveChoice:
 ##         extends RLEnumChoice
 ##         var value: Move

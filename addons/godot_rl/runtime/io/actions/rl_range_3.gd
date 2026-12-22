@@ -1,7 +1,8 @@
 class_name RLRange3
 extends RLRangeHandle
-## A continuous action field read as a Vector3: `var thrust := RLRange3.new(-2.0, 2.0)`.
+## Three numbers between two ends, read as a Vector3: `var thrust := RLRange3.new(-2.0, 2.0)`.
 
+## The vector the agent chose; each axis is between `low` and `high`.
 var value := Vector3.ZERO
 
 

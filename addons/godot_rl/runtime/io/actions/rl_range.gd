@@ -1,7 +1,8 @@
 class_name RLRange
 extends RLRangeHandle
-## A continuous action field read as a float: `var aim := RLRange.new(-45.0, 45.0)`.
+## A number between two ends, read as a float: `var aim := RLRange.new(-45.0, 45.0)`.
 
+## The number the agent chose, between `low` and `high`.
 var value := 0.0
 
 

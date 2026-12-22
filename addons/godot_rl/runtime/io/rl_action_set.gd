@@ -1,29 +1,36 @@
 class_name RLActionSet
 extends RefCounted
-## An agent's actions as typed script fields. Subclass it and declare fields. Plain variables: an enum is a discrete
-## branch, a bool a two-way branch, a float with @export_range a continuous value, a Vector2 or Vector3 one value per
-## axis, each -1 to 1 (or the range of @export_custom(PROPERTY_HINT_RANGE, "low,high")). Handles (RLActionHandle):
-## RLChoice, RLEnumChoice and RLToggle add a mask, RLRange, RLRange2 and RLRange3 a range written as numbers.
-## The runtime writes the decided values into the fields before _on_actions().
+## The things an agent can do, one variable for each. Extend it, declare the variables, and keep one instance on the
+## agent: before every _on_actions() the variables hold what the agent chose.
+##
+## Plain variables: an enum is a discrete branch, a bool a two-way branch, a float with @export_range a continuous value,
+## a Vector2 or Vector3 one value per axis, each -1 to 1 (or the range of @export_custom(PROPERTY_HINT_RANGE,
+## "low,high")). Handles (RLActionHandle): RLChoice, RLEnumChoice and RLToggle add a mask, RLRange, RLRange2 and
+## RLRange3 a range written as numbers. Names starting with "_" are skipped.
 
 var _values := PackedFloat32Array()
 
 
+# docs: internal
 ## The action spec: one branch per field (discrete or continuous), read through RLSchema.
 func schema() -> RLSchema:
 	return RLSchema.of(get_script())
 
 
 # docs: hook
-## Override to pick a non-default head for a field: return the RLHeadKernel script whose id() names
-## the head (e.g. an outside Beta head for a bounded continuous field). null = the default head.
-## Read once, when the schema is built.
+## Override to choose the head of a field: the part that turns the network's output into that action. Return the
+## head's script, or null for the default.
+##
+## The script extends RLHeadKernel and its id() names the head. Read once, when the schema of the action set script is
+## built, so the answer cannot change while the game runs.
 func _rl_head_for(_field: StringName) -> Script:
 	return null
 
 
-## Writes the decided values (agent units) into the fields, reading from `offset`. Discrete values are
-## choice indices, clamped into range.
+## Fills the fields from a list of numbers, in the order the fields are declared, starting at `offset`. A choice or a
+## toggle takes the number of its option, counted from 0.
+##
+## Continuous values are in agent units. Discrete values are clamped into the choice indices.
 func set_values(values: PackedFloat32Array, offset := 0) -> void:
 	for field in schema().fields:
 		var value: Variant = field.kind.decode(values, offset + field.offset, field)
@@ -33,7 +40,9 @@ func set_values(values: PackedFloat32Array, offset := 0) -> void:
 			set(field.name, value)
 
 
-## The fields as flat values (heuristic and external actions). The array is reused by the next call.
+## The fields as one list of numbers, in the order the fields are declared. The next call reuses the same array.
+##
+## The heuristic and external action sources read the set through it.
 func get_values() -> PackedFloat32Array:
 	var fields := schema().fields
 	_values.resize(schema().size())
@@ -43,6 +52,7 @@ func get_values() -> PackedFloat32Array:
 	return _values
 
 
+# docs: internal
 ## The mask bytes of every discrete field (1 = allowed); a field without a mask allows every choice.
 func write_mask(into: PackedByteArray) -> void:
 	var rl_schema := schema()
@@ -59,6 +69,7 @@ func write_mask(into: PackedByteArray) -> void:
 				into[field.mask_offset + c] = 1
 
 
+# docs: internal
 ## Allows every choice again; the runtime calls it before each _write_action_mask().
 func allow_all() -> void:
 	for field in schema().fields:

@@ -1,11 +1,13 @@
 class_name RLToggle
 extends RLActionHandle
-## A two-way action field (off, on) with a mask: forbid_if() turns "on" off for this step.
+## Off or on, read as a bool, with a mask that can forbid "on".
 
+## True when the agent chose "on".
 var value := false
 var _allowed := PackedByteArray([1, 1])
 
 
+## The agent cannot choose "on" at its next decision, when `condition` is true. Call it in _write_action_mask().
 func forbid_if(condition: bool) -> void:
 	if condition:
 		_allowed[1] = 0

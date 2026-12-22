@@ -1,39 +1,48 @@
 @abstract
 class_name RLChoiceHandle
 extends RLActionHandle
-## A discrete action field with a mask. Over a script enum, the choices are named by the enum's values: those are what
-## `value` holds and what forbid() takes. The `value` itself is declared by the subclass, with its type.
+## What RLChoice and RLEnumChoice share: the options and the mask. For an enum, an option is the member itself: that is
+## what `value` holds and what forbid() takes.
+##
+## The `value` itself is declared by the subclass, with its type.
 
 ## Error: forbid(), forbid_if() or is_allowed() got a choice the action does not have; the call does nothing.
 ## Fix: Pass a member of the action's own enum, or a number from 0 to one less than its number of choices.
 const UNKNOWN_CHOICE := &"agent.unknown_choice"
 
+## How many options there are.
 var count := 0
+## The name of each option; empty for numbered options.
 var labels := PackedStringArray()
-## The enum value of each choice; empty: choice i has value i.
+## The enum value of each option; empty when option 0 is the value 0, option 1 the value 1 and so on.
 var values := PackedInt64Array()
 var _allowed := PackedByteArray()
 
 
+## The agent cannot pick this option at its next decision. Call it in _write_action_mask().
 func forbid(choice: int) -> void:
 	if _knows(choice):
 		_allowed[index_of(choice)] = 0
 
 
+## forbid(), when `condition` is true.
 func forbid_if(condition: bool, choice: int) -> void:
 	if condition:
 		forbid(choice)
 
 
+## Whether the mask still allows the option.
 func is_allowed(choice: int) -> bool:
 	return _knows(choice) and _allowed[index_of(choice)] != 0
 
 
-## The choice index of an enum value, -1 when it is no member (of a plain index: itself).
+## The position of an option, counted from 0; -1 for a value the enum does not have. Numbered options give back the
+## number.
 func index_of(choice: int) -> int:
 	return values.find(choice) if not values.is_empty() else choice
 
 
+## The value of the option at a position, counted from 0.
 func value_at(index: int) -> int:
 	return values[index] if not values.is_empty() else index
 

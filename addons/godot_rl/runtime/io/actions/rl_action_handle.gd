@@ -1,8 +1,10 @@
 @abstract
 class_name RLActionHandle
 extends RefCounted
-## An action field that is an object: it holds its decided value in a typed `value` of its own class and describes
-## itself to the schema. RLSchema and RLActionSet know only this class, so a new handle is a new script that extends it.
+## The base of the action objects: a field of an action set that keeps what the agent chose in its `value`.
+##
+## It describes itself to the schema. RLSchema and RLActionSet know only this class, so a new handle is a new script
+## that extends it.
 
 
 ## Fills in the kind, size, range or choices of `field`, once per action set script. Returns what is wrong with the

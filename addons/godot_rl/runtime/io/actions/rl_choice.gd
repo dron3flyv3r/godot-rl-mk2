@@ -1,17 +1,21 @@
 class_name RLChoice
 extends RLChoiceHandle
-## A discrete action field with a mask, read as an int: RLChoice.new(4) or RLChoice.from_enum(Move). For a `value` typed
-## as the enum, extend RLEnumChoice.
+## One option out of several, read as an int, with a mask: RLChoice.new(4) or RLChoice.from_enum(Move).
+##
+## For a `value` typed as the enum, extend RLEnumChoice.
 
+## The option the agent chose: its number from 0, or for from_enum() the enum member's value.
 var value := 0
 
 
+## A choice between `count_` numbered options. `labels_` can name them for the model and the debugging tools.
 func _init(count_ := 2, labels_ := PackedStringArray()) -> void:
 	_set_choices(count_, labels_, PackedInt64Array())
 
 
-## A choice over a script enum (`RLChoice.from_enum(Move)`): one choice per member, labels from the
-## member names in snake_case, values the members' values.
+## A choice with one option for each member of an enum: RLChoice.from_enum(Move). `value` then holds a member.
+##
+## Labels are the member names in snake_case, values the members' values.
 static func from_enum(members: Dictionary) -> RLChoice:
 	var member_labels := PackedStringArray()
 	for member: String in members.keys():

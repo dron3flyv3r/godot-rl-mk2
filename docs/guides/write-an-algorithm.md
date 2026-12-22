@@ -158,8 +158,9 @@ declares its own `StepsPerUpdate` and has no floor.
 
 For the `using` lines, the types of this guide are in `GodotRL.` followed by `Actions`, `Algorithms`, `Algorithms.A2c`,
 `Algorithms.Ppo`, `Config`, `Data`, `Diagnostics`, `Discovery`, `Inference`, `Keys`, `NN.Networks`, `Observations`,
-`Optim`, `Seeding`, `Tensors` and `Training`. `Span` and `Math` are in `System`, and `IReadOnlyList` is in
-`System.Collections.Generic`. `[GlobalClass]` in step 9 is in `Godot`.
+`Optim`, `Seeding`, `Tensors` and `Training`. The generated `RLPenaltyPpoConfig` of step 9 is in `GodotRL` itself. `Span`
+and `Math` are in `System`, `IReadOnlyList` is in `System.Collections.Generic`, and `Where` and `Select` are in
+`System.Linq`. `[GlobalClass]` is in `Godot`.
 
 Each `[Hyper]` property is one setting:
 

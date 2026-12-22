@@ -58,7 +58,7 @@ Press **Train**, then open the **GodotRL** tab at the top of the editor:
 ![The Runs page of sample games: the list of runs, the run's Use Model, Export and Resume buttons, and the episode reward, failure rate, length and success rate charts](images/editor-and-debugging-runs-page.png)
 
 - **Runs** lists every run. Click a run to read it. Click its colour square to show or hide its line in the charts.
-- **Episode reward** should rise. An [episode](environments-and-episodes.md) is one attempt, from start to end. So should **Success rate**.
+- **Episode reward** and **Success rate** should rise. An [episode](environments-and-episodes.md) is one attempt, from start to end.
 - **Pause** freezes the game. **Stop** ends the run and keeps it, so you can **Resume** it later.
 - **Overview** shows the run's settings, network, warnings and files.
 - **Models** lists the models of your project and your runs. A **model** is a trained agent saved as a file. See

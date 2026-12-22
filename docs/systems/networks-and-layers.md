@@ -343,6 +343,9 @@ Use a module by making it in `Build` and calling its `Forward`:
 
 <!-- snippet: networks_layers.use_gated -->
 ```csharp
+Linear _torso = null!;
+GatedBlock _gate = null!;
+
 public override void Build()
 {
     _torso = new(32, Ops.Tanh);

@@ -30,7 +30,7 @@ public interface IVectorEnv
     /// </summary>
     void UseParams(EpisodeParams parameters) { }
     /// <summary>
-    /// Adds how an episode went (success or failure) and its reward sources.
+    /// Adds how an episode went (success or failure) and its reward sources. Nothing is added unless implemented.
     /// <para>The loop adds the draw's stage and table version.</para>
     /// </summary>
     EpisodeSummary Annotate(int env, in EpisodeSummary episode) => episode;

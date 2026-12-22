@@ -38,7 +38,6 @@ public sealed class RewardPrinter : TrainingCallback
 <!-- /snippet -->
 
 `OnProgress` runs each time there is a new **progress reward**, the mean reward of the recent episodes.
-`ProgressReading` is in `GodotRL.Training.Stopping`.
 
 > [!NOTE]
 > The first progress reward comes only after enough episodes have ended (**Progress Episodes** on the `RLAcademy`, 100 by
@@ -912,7 +911,7 @@ You must write `Count`, `Observation`, `Actions`, `Reset` and `Step`. The others
 - `Step(ReadOnlySpan<float> actions, Span<float> observations, Span<float> rewards, Span<StepOutcome> outcomes, Span<float> finalObservations)`: Takes one action per copy and writes observation, reward and outcome. A copy whose episode ended starts the next by itself.
 - `WriteMasks(Span<byte> masks)`: Marks which choices each copy may pick now (0 is off). All are allowed unless implemented.
 - `UseParams(EpisodeParams parameters)`: Receives a curriculum's parameters; call `Draw` at each reset. Ignored unless implemented.
-- `Annotate(int env, EpisodeSummary episode) -> EpisodeSummary`: Adds how an episode went (success or failure) and its reward sources.
+- `Annotate(int env, EpisodeSummary episode) -> EpisodeSummary`: Adds how an episode went (success or failure) and its reward sources. Nothing is added unless implemented.
 - `TakeMetrics(EnvMetrics into)`: Hands over the game's own numbers after each step. None unless implemented.
 <!-- /api -->
 

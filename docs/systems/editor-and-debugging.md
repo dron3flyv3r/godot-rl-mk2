@@ -1,3 +1,465 @@
 # Editor and debugging
 
-This page is being written.
+Watch your agents learn, and find out what is wrong before you train. Your game can report its own problems to
+**Check scene**:
+
+<!-- snippet: editor_and_debugging.warn -->
+```gdscript
+const NO_BEACON := &"beacon.missing"
+
+func _on_episode_begin() -> void:
+	if beacon == null:
+		RLLog.warn_once(NO_BEACON, "No beacon: set Beacon on this agent.", str(get_path()))
+```
+<!-- /snippet -->
+
+**On this page you will learn how to:**
+
+- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
+- **Advanced:** [report a problem](#report-a-problem-from-your-game) · [add a check](#add-a-check-of-your-own) · [say how to fix it](#say-how-to-fix-it) · [collect problems](#collect-problems-in-code) · [add a card](#add-a-card-to-a-run)
+- **Fix a problem:** [my check never runs](#my-check-never-runs) · [my warning is not in the dialog](#my-warning-is-not-in-the-dialog) · [the Agent dock is empty](#the-agent-dock-is-empty) · [no run shows](#the-runs-page-shows-no-run)
+- **Look up:** [reference](#reference) · [every code](../gamedev/12-troubleshooting.md#every-diagnostic-code) · [the complete example](#the-complete-example)
+
+---
+
+# Basic
+
+## Check your scene before you train
+
+Open your training scene and choose **Train > Check scene**:
+
+![The Train menu: Train, Train headless, Resume, Preview model, Check scene and Training scene](images/editor-and-debugging-train-menu.png)
+
+It plays the scene for 200 physics ticks with random actions and trains nothing. A dialog lists what passed and what is
+wrong.
+
+![The top of the Check scene dialog of a sample game: ticks beside the number of agents and behaviors, and the behavior's algorithm, observations and actions](images/editor-and-debugging-check-scene.png)
+
+A warning lets you train. An error fails the check, and you should fix it first.
+
+## Read a problem
+
+Each problem says what is wrong, where it came from, and how to fix it:
+
+> The observation 'to_flag' went outside its range -400.0..400.0 in 196 of 200 steps (last -491.5499); the policy sees it
+> clamped.\
+> From: Training/Lane/Runner/Agent · to_flag [observation.out_of_range]\
+> Fix: Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the
+> value into the range before adding it.
+
+Click **Show agent** or **Show node** to select the node it names. The word in brackets is the problem's **code**. The
+same code appears in the Output panel, and [every code is listed here](../gamedev/12-troubleshooting.md#every-diagnostic-code).
+
+## Watch a run
+
+Press **Train**, then open the **GodotRL** tab at the top of the editor:
+
+![The Runs page of sample games: the list of runs, the run's Use Model, Export and Resume buttons, and the episode reward, failure rate, length and success rate charts](images/editor-and-debugging-runs-page.png)
+
+- **Runs** lists every run. Click a run to read it. Click its colour square to show or hide its line in the charts.
+- **Episode reward** should rise. So should **Success rate**.
+- **Pause** freezes the game. **Stop** ends the run and keeps it, so you can **Resume** it later.
+- **Overview** shows the run's settings, network, warnings and files.
+- **Models** lists the models of your project and your runs. See [Behaviors and models](behaviors-and-models.md).
+
+A chip next to the **Train** menu shows the speed and progress from anywhere in the editor. Click it to open the run.
+
+## Watch an agent play
+
+To see a trained model play, set the behavior's **Mode** to **Inference**, give it a **Model**, and play the scene.
+**Train > Preview model** plays the scene too, with the models its behaviors name.
+
+While the game runs, open the **Agent** dock next to the Inspector and pick an agent:
+
+![The Agent dock of a sample game: the agent picker, Episode, Reward by source with a graph, Observations with range bars, Actions, and the Continue, Step once and End episode buttons](images/editor-and-debugging-agent-dock.png)
+
+It shows what the agent sees, what it is paid for and what it does.
+
+- The pause button on a reward row stops the game after a step that paid it.
+- **Step once** runs one physics tick. **Continue** runs on.
+- **End episode** ends this agent's episode.
+
+To check what the agent sees, play it yourself. Set **Mode** to **Heuristic** and give it `_heuristic()`:
+
+<!-- snippet: getting_started.heuristic -->
+```gdscript
+func _heuristic() -> void:
+	var input := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	if input == Vector2.ZERO:
+		act.move.value = Move.STAY
+	elif absf(input.x) > absf(input.y):
+		act.move.value = Move.RIGHT if input.x > 0.0 else Move.LEFT
+	else:
+		act.move.value = Move.DOWN if input.y > 0.0 else Move.UP
+```
+<!-- /snippet -->
+
+Move around and watch **Observations**. A value outside its range changes colour.
+
+## Add a chart of your own
+
+Name a number that only your game knows:
+
+<!-- snippet: watching_training.metric -->
+```gdscript
+static var MISSED_BY := RLMetric.game(&"missed_by")
+```
+<!-- /snippet -->
+
+Record it when it happens, here when an episode ends:
+
+<!-- snippet: watching_training.record -->
+```gdscript
+func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
+	record(MISSED_BY, player.position.distance_to(coin.position) / FIELD_SIZE)
+```
+<!-- /snippet -->
+
+The **Runs** page draws a **Missed by** chart in the **Game** group. It shows the mean of the numbers recorded.
+
+<details>
+<summary><b>Read more:</b> charting numbers you already have</summary>
+
+On the **Charts** tab, **Chart > Chart of metrics…** puts any recorded metrics in one chart, as lines or stacked. The
+charts you add are saved in `res://godot_rl/chart_layout.tres`, so your team sees them too. **Chart > Reset layout…**
+returns to the default charts.
+
+</details>
+
+---
+
+# Advanced
+
+## Report a problem from your game
+
+Use `RLLog.warn_once()` with a code of your own and the node's path:
+
+<!-- snippet: editor_and_debugging.warn -->
+```gdscript
+const NO_BEACON := &"beacon.missing"
+
+func _on_episode_begin() -> void:
+	if beacon == null:
+		RLLog.warn_once(NO_BEACON, "No beacon: set Beacon on this agent.", str(get_path()))
+```
+<!-- /snippet -->
+
+It warns once for each code and path, in the Output panel and in the **Check scene** dialog. Start the code with a word of
+your own, so it never meets one of GodotRL's.
+
+## Add a check of your own
+
+Extend `RLSceneCheckRule` in a new script. The next **Check scene** runs it:
+
+<!-- snippet: editor_and_debugging.rule -->
+```gdscript
+class_name BeaconTimeLimitRule
+extends RLSceneCheckRule
+
+const NO_TIME_LIMIT := &"beacon.no_time_limit"
+
+func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, check: SceneCheck) -> void:
+	if agent is BeaconAgent and agent.max_steps == 0:
+		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_TIME_LIMIT,
+				str(agent.get_path()), "Max Steps is 0: an episode may never end."))
+```
+<!-- /snippet -->
+
+You register nothing: the `class_name` is enough.
+
+> [!NOTE]
+> A rule runs in every scene check of your project. Test for your own agent class first.
+
+<details>
+<summary><b>Read more:</b> when a rule is called</summary>
+
+A check makes a new rule object each time. `observe_agent()` runs after every physics tick, once for each agent.
+`finish()` runs once at the end: report there what you counted over the whole check. `check.add()` keeps one diagnostic
+for each code and path, so reporting every tick is fine. An `INFO` diagnostic shows as a passed line.
+
+</details>
+
+## Say how to fix it
+
+Add an `RLCheckAdvice` script for your code. Its sentence shows as **Fix:** in the dialog:
+
+<!-- snippet: editor_and_debugging.advice -->
+```gdscript
+@tool
+class_name BeaconTimeLimitAdvice
+extends RLCheckAdvice
+
+func codes() -> Array[StringName]:
+	return [BeaconTimeLimitRule.NO_TIME_LIMIT]
+
+func how_to_fix(_diagnostic: RLDiagnostic) -> String:
+	return "Set Max Steps on the agent."
+```
+<!-- /snippet -->
+
+## Collect problems in code
+
+Add a listener to get every diagnostic as an object, from GDScript and C# alike:
+
+<!-- snippet: editor_and_debugging.listen -->
+```gdscript
+var problems: Array[RLDiagnostic] = []
+
+func _enter_tree() -> void:
+	RLLog.add_listener(remember)
+
+func _exit_tree() -> void:
+	RLLog.remove_listener(remember)
+
+func remember(diagnostic: RLDiagnostic) -> void:
+	problems.append(diagnostic)
+```
+<!-- /snippet -->
+
+`diagnostic.format()` gives the one-line form, `<path>: <message> [<code>]`. Compare `code` in your logic, never the
+message.
+
+## Add a card to a run
+
+Extend `RLRunCard` to show something of your own on a run's **Overview** tab:
+
+<!-- snippet: editor_and_debugging.card -->
+```gdscript
+@tool
+class_name BeaconRunCard
+extends RLRunCard
+
+func title() -> String:
+	return "Beacon"
+```
+<!-- /snippet -->
+
+Make its nodes in `build_body()`, and only change their values in `show()`:
+
+<!-- snippet: editor_and_debugging.card_body -->
+```gdscript
+var label: Label
+
+func build_body(_context: RLEditorContext) -> Control:
+	label = Label.new()
+	return label
+
+func show(entry: RunEntry) -> void:
+	label.text = "%d walks to the beacon" % entry.progress().episodes
+```
+<!-- /snippet -->
+
+Hide it where it has nothing to say:
+
+<!-- snippet: editor_and_debugging.card_relevant -->
+```gdscript
+func is_relevant(entry: RunEntry) -> bool:
+	return entry.run.behavior == "beacon_walker"
+```
+<!-- /snippet -->
+
+`entry` is the run you are looking at. A card is editor code, so it needs `@tool`, and so does the advice above.
+
+<details>
+<summary><b>Read more:</b> the other places you can add to</summary>
+
+The editor is built from views, and it finds yours the same way. Extend the base of the place you want:
+
+- `RLScreenPage`: a page beside **Runs** and **Models**.
+- `RLRunTab`, `RLRunStat`, `RLRunAction`: a tab, a tile or a button of a run.
+- `RLModelTab`, `RLModelCard`, `RLModelAction`: the same for the **Models** page.
+- `RLAgentDockSection`: a section of the **Agent** dock.
+- `RLLauncherEntry`: an entry of the **Train** menu.
+- `RLInspectorSection`: rows in the Inspector.
+- `RLEditorAction`: a command under **Project > Tools**.
+- `RLChartEntry`: a new kind of chart in the **Chart** menu. `RLMetricChart` is the built-in one to read.
+
+</details>
+
+---
+
+# Fix a problem
+
+## My check never runs
+
+The script needs a `class_name` and must extend `RLSceneCheckRule`. The editor learns a new `class_name` when it scans the
+project. Outside the editor, run this once:
+
+```sh
+godot --headless --path . --import
+```
+
+## My warning is not in the dialog
+
+`RLLog.warn()` only writes to the Output panel. The dialog shows diagnostics, which have a code.
+
+❌ **Wrong**
+
+<!-- snippet: editor_and_debugging.warn_wrong -->
+```gdscript
+RLLog.warn("No beacon: set Beacon on this agent.")
+```
+<!-- /snippet -->
+
+✅ **Right**
+
+<!-- snippet: editor_and_debugging.warn -->
+```gdscript
+const NO_BEACON := &"beacon.missing"
+
+func _on_episode_begin() -> void:
+	if beacon == null:
+		RLLog.warn_once(NO_BEACON, "No beacon: set Beacon on this agent.", str(get_path()))
+```
+<!-- /snippet -->
+
+## The Agent dock is empty
+
+The dock follows a game that the editor runs. Play the scene, then pick an agent or press the refresh button.
+
+## The Runs page shows no run
+
+The page says why:
+
+- **No runs yet.** Nothing has trained. **Check scene** never makes a run.
+- **Starting the run…** The game has not reported yet. If it stays, read the Output panel.
+- **Training from the editor needs the .NET editor.** Open the project in the .NET build of Godot.
+
+A run that shows but does not learn is covered in [Troubleshooting](../gamedev/12-troubleshooting.md).
+
+---
+
+# Reference
+
+## RLSceneCheckRule
+
+<!-- api: RLSceneCheckRule -->
+**Functions you call**
+
+- `order() -> int`: Override it to set where the rule runs among the others, and so where its lines go: lower first.
+- `observe_agent(agent: Node, core: RefCounted, writer: RLObservationWriter, check: SceneCheck)`: Override it to look at an agent: it runs after every physics tick of the check, once for each agent.
+- `finish(status: RefCounted, check: SceneCheck)`: Override it to report what you collected: it runs once, when the check ends.
+<!-- /api -->
+
+## RLDiagnostic
+
+<!-- api: RLDiagnostic -->
+**Properties**
+
+- `severity`: How bad the problem is.
+- `code`: What kind of problem it is, such as `observation.out_of_range`. Code compares this, never the message.
+- `path`: Where the problem is: a node path, a file or a setting's name. Empty when it has no place.
+- `message`: What is wrong, in words.
+
+**Functions you call**
+
+- `make(severity_: Severity, code_: StringName, path_: String, message_: String) -> RLDiagnostic`: A new diagnostic with the four values.
+- `format() -> String`: The one-line form: `<path>: <message> [<code>]`, or `<message> [<code>]` without a path.
+
+**Enums**
+
+- `Severity`: How bad a problem is.
+  - `INFO`: A line that says something passed or what will run.
+  - `WARNING`: Worth a look; the run goes on.
+  - `ERROR`: Something is broken; it fails the scene check.
+<!-- /api -->
+
+## RLLog
+
+For GDScript:
+
+<!-- api: RLLog -->
+**Functions you call**
+
+- `info(message: String)`: Prints a line. It is no diagnostic: the scene check does not see it.
+- `warn(message: String)`: Shows a warning. It is no diagnostic: the scene check does not see it.
+- `error(message: String)`: Shows an error. It is no diagnostic: the scene check does not see it.
+- `report(diagnostic: RLDiagnostic)`: Shows a diagnostic as its severity says and hands it to the listeners, every time it is called.
+- `warn_once(code: StringName, message: String, path := "")`: Reports a warning the first time this code is seen at this path, and stays quiet after that.
+- `error_once(code: StringName, message: String, path := "")`: Like `warn_once()`, for an error.
+- `is_new(code: StringName, path := "") -> bool`: True the first time this code and path are asked about, and records them: `warn_once()` and `error_once()` then stay quiet for the pair.
+- `add_listener(listener: Callable)`: Calls `listener(diagnostic: RLDiagnostic)` with every diagnostic reported from now on, the C# ones included.
+- `remove_listener(listener: Callable)`: Stops calling a listener; remove yours before its node goes away.
+<!-- /api -->
+
+For C#, in the namespace `GodotRL.Diagnostics`. Subscribe to its `Reported` event to get every diagnostic.
+
+<!-- api: RLLog (C#) -->
+**Properties**
+
+- `Writer`: Where messages go. Console by default; the Godot runtime installs a GD.* writer.
+
+**Functions you call**
+
+- `Info(string message)`: Writes a line. It is no diagnostic: the scene check does not see it.
+- `Warn(string message)`: Writes a warning. It is no diagnostic: the scene check does not see it.
+- `Error(string message)`: Writes an error. It is no diagnostic: the scene check does not see it.
+- `Report(Diagnostic diagnostic)`: Writes a diagnostic and raises `Reported`, every time it is called.
+- `WarnOnce(DiagnosticCode code, string message, string path = "")`: Reports a warning the first time this code is seen at this path, and stays quiet after that.
+- `ErrorOnce(DiagnosticCode code, string message, string path = "")`: Like `WarnOnce`, for an error.
+- `IsNew(DiagnosticCode code, string path = "") -> bool`: True when `code` has not been reported for `path` yet.
+<!-- /api -->
+
+## The complete example
+
+<details>
+<summary>The agent that warns about a missing beacon</summary>
+
+<!-- snippet: editor_and_debugging.whole_agent -->
+```gdscript
+class_name BeaconAgent
+extends RLAgent2D
+## Walks left or right to a beacon.
+
+const SPEED := 200.0
+const SIGHT := 400.0
+const REACH := 16.0
+
+static var TO_BEACON := RLObservationKey.scalar(&"to_beacon", -SIGHT, SIGHT)
+static var ARRIVED := RLRewardSource.named(&"arrived")
+
+class Actions:
+	extends RLActionSet
+	@export_range(-1.0, 1.0) var move := 0.0
+
+
+var act := Actions.new()
+
+@export var beacon: Node2D
+
+@onready var walker := get_parent() as Node2D
+
+
+const NO_BEACON := &"beacon.missing"
+
+func _on_episode_begin() -> void:
+	if beacon == null:
+		RLLog.warn_once(NO_BEACON, "No beacon: set Beacon on this agent.", str(get_path()))
+
+
+func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
+	walker.position.x = 0.0
+
+
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add(TO_BEACON, to_beacon())
+
+
+func _on_actions() -> void:
+	walker.position.x += act.move * SPEED * get_physics_process_delta_time()
+	if beacon != null and absf(to_beacon()) < REACH:
+		add_reward(1.0, ARRIVED)
+		end_episode(RL.EpisodeResult.SUCCESS)
+
+
+func to_beacon() -> float:
+	return 0.0 if beacon == null else beacon.position.x - walker.position.x
+```
+<!-- /snippet -->
+
+</details>
+
+---
+
+**Next:** [Academy and training](academy-and-training.md) · [Behaviors and models](behaviors-and-models.md) ·
+[Rewards](rewards.md)

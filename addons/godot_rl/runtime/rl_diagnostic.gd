@@ -1,15 +1,30 @@
 class_name RLDiagnostic
 extends RefCounted
-## One problem: severity, code, path, message. Formats exactly like the C# Diagnostic.
+## One problem GodotRL found, or one you report: how bad it is, a code that names it, where it is, and a message.
+##
+## Formats exactly like the C# Diagnostic.
 
-enum Severity { INFO, WARNING, ERROR }
+## How bad a problem is.
+enum Severity {
+	## A line that says something passed or what will run.
+	INFO,
+	## Worth a look; the run goes on.
+	WARNING,
+	## Something is broken; it fails the scene check.
+	ERROR,
+}
 
+## How bad the problem is.
 var severity: Severity = Severity.ERROR
+## What kind of problem it is, such as `observation.out_of_range`. Code compares this, never the message.
 var code: StringName
+## Where the problem is: a node path, a file or a setting's name. Empty when it has no place.
 var path: String
+## What is wrong, in words.
 var message: String
 
 
+## A new diagnostic with the four values.
 static func make(severity_: Severity, code_: StringName, path_: String, message_: String) -> RLDiagnostic:
 	var d := RLDiagnostic.new()
 	d.severity = severity_
@@ -19,6 +34,7 @@ static func make(severity_: Severity, code_: StringName, path_: String, message_
 	return d
 
 
+# docs: internal
 ## From the JSON form C# writes: {"severity": "error", "code", "path", "message"}.
 static func from_dict(data: Dictionary) -> RLDiagnostic:
 	var names := {"info": Severity.INFO, "warning": Severity.WARNING, "error": Severity.ERROR}
@@ -26,7 +42,7 @@ static func from_dict(data: Dictionary) -> RLDiagnostic:
 			StringName(data.get("code", "")), String(data.get("path", "")), String(data.get("message", "")))
 
 
-## "<path>: <message> [<code>]", or "<message> [<code>]" without a path.
+## The one-line form: `<path>: <message> [<code>]`, or `<message> [<code>]` without a path.
 func format() -> String:
 	if path.is_empty():
 		return "%s [%s]" % [message, code]

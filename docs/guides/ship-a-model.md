@@ -1,3 +1,138 @@
 # Ship a model
 
-This page is being written.
+Put your trained coin chaser into a finished game, with an easy and a hard opponent.
+
+<!-- snippet: shipping.switch -->
+```gdscript
+func play_as_rookie() -> void:
+	behavior.model = rookie
+
+
+func play_as_expert() -> void:
+	behavior.model = expert
+```
+<!-- /snippet -->
+
+**Steps:** [make the play scene](#make-the-play-scene) · [get the model](#get-the-model-into-your-project) · [add easy and hard](#add-easy-and-hard) · [load a download](#load-a-downloaded-model) · [check the rate](#check-the-decision-rate) · [ship](#ship-it)
+
+## What you'll build
+
+```text
+CoinPlay (Node2D)
+├── Field (ColorRect)
+├── Coin (Node2D)
+├── Player (CharacterBody2D)
+│   └── Agent (RLAgent2D)        CoinAgent, Behavior: coin_player.tres, Max Steps: 100
+└── Difficulty (Node)            coin_difficulty.gd
+```
+
+The scene has no `RLAcademy`: it only plays. You need a trained run of [Your first agent](first-agent.md).
+
+## Make the play scene
+
+Copy your game scene, without the training nodes. Save a new `RLBehavior` as `coin_player.tres`, set its **Decision
+Period** to 4, as in training, and give it to the agent.
+
+## Get the model into your project
+
+On the **Runs** page, click your run, then **Use Model…**. Choose **Best model** and the behavior `coin_player.tres`,
+and confirm. The behavior now reads:
+
+```text
+coin_player.tres (RLBehavior)
+├── Mode: Inference
+├── Model: coin_chaser.rlmodel
+└── Decision Period: 4
+```
+
+The file name of your model may differ. Run the scene with **F6**: the agent walks to the coin at normal speed. In the
+tested example it finds it in at least 80% of the episodes. See
+[use a trained model](../systems/behaviors-and-models.md#use-a-trained-model).
+
+## Add easy and hard
+
+Add a node that holds two models:
+
+<!-- snippet: shipping.models -->
+```gdscript
+@export var behavior: RLBehavior
+@export var rookie: RLModel
+@export var expert: RLModel
+```
+<!-- /snippet -->
+
+In the Inspector, set **Behavior** to `coin_player.tres` and **Expert** to your best model. For **Rookie**, use a model
+of a run you stopped after a few updates. Then switch with two functions:
+
+<!-- snippet: shipping.switch -->
+```gdscript
+func play_as_rookie() -> void:
+	behavior.model = rookie
+
+
+func play_as_expert() -> void:
+	behavior.model = expert
+```
+<!-- /snippet -->
+
+The change reaches every agent that uses the behavior, while the game plays. In the example the rookie finds the coin in
+fewer than 60% of the episodes, and the expert in at least 80%.
+
+## Load a downloaded model
+
+A player can bring a model file of their own. Read it, log what is wrong with it, and keep the old one if it fails:
+
+<!-- snippet: shipping.load_file -->
+```gdscript
+func play_downloaded(path: String) -> bool:
+	var problems: Array[RLDiagnostic] = []
+	var model := RLModel.load_file(path, problems)
+	for problem in problems:
+		RLLog.report(problem)
+	if model == null:
+		return false
+	behavior.model = model
+	return true
+```
+<!-- /snippet -->
+
+See [load a player's model file](../systems/behaviors-and-models.md#load-a-players-model-file).
+
+## Check the decision rate
+
+The model learned to decide every 4 physics ticks. Ask whether the behavior still does:
+
+<!-- snippet: shipping.mismatch -->
+```gdscript
+func warning_for(model: RLModel) -> RLDiagnostic:
+	if model.header.training == null:
+		return null
+	return model.header.training.mismatch_with(behavior.decision_period, model.resource_path)
+```
+<!-- /snippet -->
+
+`null` means it matches. At another rate the agent also warns by itself, once per model:
+
+```text
+WARNING: GodotRL: res://models/coin_chaser.rlmodel: The model was trained deciding every 4 physics tick(s); this agent decides every 1, so it may act poorly. [model.decision_period_differs]
+```
+
+See [keep the decision rate](../systems/behaviors-and-models.md#keep-the-decision-rate).
+
+## Ship it
+
+A desktop game needs nothing extra: export it as usual. Agents play with GDScript, so players need no .NET.
+
+A web game must be a GDScript-only project. This play scene qualifies: it uses no `.cs` file and its behavior has no
+**Algorithm**, and GodotRL's tests export it for the web and play it. Follow [ship your game, also to the web](../systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
+
+## What you see
+
+- The behavior shows **Mode: Inference** and your model.
+- The play scene runs at normal speed. Switching the model changes how well the agent plays.
+- The [Models page](../systems/behaviors-and-models.md#look-inside-a-model) lists your models and marks a behavior that
+  decides at another rate.
+
+---
+
+**Next:** [Behaviors and models](../systems/behaviors-and-models.md) · [Teach in lessons](teach-in-lessons.md)

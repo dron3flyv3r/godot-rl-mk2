@@ -16,8 +16,8 @@ func play_trained() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [add a behavior](#add-a-behavior) · [choose who plays](#choose-who-plays) · [play with your keyboard](#play-with-your-keyboard) · [use a trained model](#use-a-trained-model) · [switch models](#switch-models-while-the-game-plays) · [give one agent its own model](#give-one-agent-its-own-model) · [load a player's model](#load-a-players-model-file) · [keep the decision rate](#keep-the-decision-rate) · [share a model](#share-a-model) · [ship your game](#ship-your-game-also-to-the-web)
-- **Advanced:** [read a model](#read-what-a-model-expects) · [run a model yourself](#run-a-model-yourself) · [use C#](#use-a-model-from-c) · [write a layer kernel](#write-a-layer-kernel) · [write a memory kernel](#write-a-memory-kernel) · [write a head kernel](#write-a-head-kernel) · [check a kernel](#check-a-kernel-against-c)
+- **Basic:** [add a behavior](#add-a-behavior) · [choose who plays](#choose-who-plays) · [play with your keyboard](#play-with-your-keyboard) · [use a trained model](#use-a-trained-model) · [switch models](#switch-models-while-the-game-plays) · [give one agent its own model](#give-one-agent-its-own-model) · [load a player's model](#load-a-players-model-file) · [keep the decision rate](#keep-the-decision-rate) · [share a model](#share-a-model) · [look inside a model](#look-inside-a-model) · [ship your game](#ship-your-game-also-to-the-web)
+- **Advanced:** [read a model](#read-what-a-model-expects) · [run a model yourself](#run-a-model-yourself) · [use C#](#use-a-model-from-c) · [the model file](#the-model-file) · [check an export](#check-a-model-against-its-training) · [write a layer kernel](#write-a-layer-kernel) · [write a memory kernel](#write-a-memory-kernel) · [write a head kernel](#write-a-head-kernel) · [check a kernel](#check-a-kernel-against-c)
 - **Fix a problem:** [the agent moves at random](#the-agent-moves-at-random) · [the agent does not move](#the-agent-does-not-move) · [it plays worse than in training](#it-plays-worse-than-in-training) · [the model file does not load](#the-model-file-does-not-load)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -84,8 +84,10 @@ A trained model is in the folder of its training **run**. To put one into your g
 2. Click **Use Model…**.
 3. Pick the **Model** and the **Behavior**, then confirm.
 
-The model is copied into your project. The behavior gets **Mode** Inference and that file as its **Model**. **Edit > Undo**
-takes the change back. You can also set both fields by hand in the Inspector.
+The model is copied into your project, to the place **Copied to** shows, next to the behavior's other models. The
+behavior gets **Mode** Inference and that file as its **Model**. **Edit > Undo** takes the change back. You can also set
+both fields by hand in the Inspector, or copy a `.rlmodel` file from the run folder yourself. The editor imports it as an
+`RLModel` resource.
 
 **Best model** is chosen first: it was saved when the reward was highest. **Latest model** is the end of training. With a
 [curriculum](curriculum.md) you can also pick a model of one lesson, for example as an easy opponent.
@@ -96,8 +98,10 @@ takes the change back. You can also set both fields by hand in the Inspector.
 <details>
 <summary><b>Read more:</b> the files in a run folder, and Deterministic</summary>
 
-`best.rlmodel` is the best model and `model.rlmodel` the latest one. A curriculum adds `best_stage_0.rlmodel` (the best
-of lesson 1) and `stage_0_complete.rlmodel` (lesson 1 completed), counting from 0.
+`best.rlmodel` is the best model, saved when the mean reward over the last **Progress Episodes** episodes was at its
+highest, and `model.rlmodel` the latest one, rewritten after every update. A curriculum adds `best_stage_0.rlmodel` (the best
+of lesson 1) and `stage_0_complete.rlmodel` (lesson 1 completed), counting from 0. The dialog names the step each model
+was saved at, and stays open with the reason when a file or the behavior cannot be written.
 
 With **Deterministic** on, the agent always takes its most likely action. Turn it off to make it less predictable. Set it
 before the game starts: an agent reads it when it starts to play a model.
@@ -164,7 +168,8 @@ func use_player_model(path: String) -> void:
 ```
 <!-- /snippet -->
 
-A file that cannot be read returns `null`, and `problems` says why. The model in use stays.
+A file that cannot be read returns `null`, and `problems` says why, for example `model.bad_magic` for a file that is no
+model or `model.unreadable` for a missing one. The model in use stays.
 
 > [!WARNING]
 > Use `load_file()` only for files from outside your project. An exported game does not hold your project's `.rlmodel`
@@ -185,7 +190,8 @@ func warning_for(model: RLModel) -> RLDiagnostic:
 ```
 <!-- /snippet -->
 
-The answer is `null` when **Decision Period** matches, and also when the model file records no decision rate. An agent that plays a model at another period also warns by itself.
+The answer is `null` when **Decision Period** matches, and also when the model file records no decision rate. An agent
+that plays a model at another period also warns by itself, once per model (`model.decision_period_differs`).
 
 <details>
 <summary><b>Read more:</b> why the rate matters</summary>
@@ -194,7 +200,8 @@ The answer is `null` when **Decision Period** matches, and also when the model f
 expects to decide 15 times a second. If it decides every tick, its actions last a quarter as long as it learned, so it
 overshoots or reacts to changes that look too small.
 
-The **Models** page of the **GodotRL** tab shows the rate of each model, and marks behaviors that use another one.
+The file records the period, whether the action repeated between decisions, and the physics rate. The **Models** page of
+the **GodotRL** tab shows them, and marks behaviors that use another period.
 
 </details>
 
@@ -205,9 +212,25 @@ A model is one file, so you can send it to someone. On the **Runs** page, click 
 - **Save**: **Model file** for one model, or **Whole run** for a `.zip` of the run folder.
 - **Model**: which one, for a model file.
 - **Save to**: a place outside the project.
+- **Contents**: for a whole run, tick **Include the checkpoints** to add them. Use it to open the run in another project.
 
-The other person copies the `.rlmodel` file into their project and sets it as **Model**. Their agent needs the same
+**Export…** never changes your project. The other person copies the `.rlmodel` file into their project and sets it as **Model**. Their agent needs the same
 observations and actions.
+
+## Look inside a model
+
+Open the **GodotRL** tab, choose **Models** and click a model:
+
+![The Models page, with the cards Origin, Runs on, Used by, Observations it expects, Actions it chooses and Decision rate (a model of a sample game)](images/behaviors-and-models-page.png)
+
+- **Origin**: the behavior, the run, when it was saved, the mean reward and the lesson.
+- **Runs on**: whether it plays without .NET (**GDScript / Web**), the file format and size, and the **Decision cost**.
+- **Used by**: the behavior files and scenes that hold it. One that decides at another rate is marked.
+- **Observations it expects** and **Actions it chooses**: these must match your agent.
+- **Decision rate**: **Trained at**, **Decision period** and **Repeat actions**.
+
+The **Network** tab draws the model's layers. **Use for behavior…** opens the same dialog as **Use Model…**.
+**Play in current scene** runs the open scene, if it already plays this model.
 
 ## Ship your game, also to the web
 
@@ -220,9 +243,28 @@ Godot 4 cannot export a C# project to the web. For a web game, make a GDScript-o
 2. Turn the plugin on in **Project > Project Settings > Plugins**. It imports `.rlmodel` files.
 3. Copy your play scenes, their scripts, the behavior files and the models.
 4. Check that nothing you copied uses C#: no `.cs` script, and no behavior with an **Algorithm** or a C# **Network**.
-5. Open the project in the standard Godot editor, add a **Web** preset and export.
+   Keep the algorithm in your training scene, as the Academy's **Default Algorithm**.
+5. Open the project in the standard Godot editor, not the .NET one, of the version you train with.
+6. Install the standard export templates of that version. Only they hold the **Web** templates.
+7. Add a **Web** preset in **Project > Export** and click **Export Project…**. Export to a folder outside the project, or
+   put an empty `.gdignore` file in the export folder, so the next export does not pack the last one.
+8. Open the game from a web server: click **Run in Browser** (the preset must be **Runnable**), or serve the folder and
+   open `http://localhost:8000/<name>.html`:
+
+```sh
+python3 -m http.server 8000 --directory <export folder>
+```
 
 Leave your training scenes out of this project.
+
+<details>
+<summary><b>Read more:</b> why the standard editor and a web server</summary>
+
+The .NET editor cannot export to the web, even a project without C#. It says "Exporting to Web is currently not
+supported in Godot 4 when using C#/.NET". A browser does not load the `.wasm` and `.pck` files of a page opened from
+disk, so the game does not start. A web host such as itch.io serves them the right way.
+
+</details>
 
 ---
 
@@ -270,6 +312,35 @@ static func act(model: RLModel, observation: PackedFloat32Array, problems: Array
 		return NAN
 	var agent := policy.new_agent(1)
 	return agent.act(observation, PackedByteArray())[0]
+```
+<!-- /snippet -->
+
+Load the file first, and show what was wrong with it:
+
+<!-- snippet: models.load -->
+```gdscript
+static func load_model(path: String) -> RLModel:
+	var problems: Array[RLDiagnostic] = []
+	var model := RLModel.load_file(path, problems)
+	for problem in problems:
+		push_warning(problem.format())
+	return model
+```
+<!-- /snippet -->
+
+An `RLPolicy` is shared by every agent that plays the model. The runtime is plain GDScript with no native code, so it
+runs wherever Godot runs. A model with a layer that has no GDScript kernel loads, but its policy is `null` and reports
+`inference.no_kernel` with the node.
+
+To let an agent in a scene play it, give it a copy of its behavior:
+
+<!-- snippet: models.behavior -->
+```gdscript
+static func inference_behavior(file: RLBehavior, model: RLModel) -> RLBehavior:
+	var behavior: RLBehavior = file.duplicate()
+	behavior.mode = RLBehavior.BehaviorMode.INFERENCE
+	behavior.model = model
+	return behavior
 ```
 <!-- /snippet -->
 
@@ -339,7 +410,60 @@ float action = agent.Act(observation, mask: default)[0];
 ```
 <!-- /snippet -->
 
-A policy is not thread-safe.
+A `Policy` is one per behavior and not thread-safe. It also writes what is wrong into the list you pass. A `PolicyAgent`
+is one agent's use of it, with its own random numbers and memory. The actions come back in the order of the header's
+actions.
+
+A file that is no model is a diagnostic, never an exception:
+
+<!-- snippet: models.broken -->
+```csharp
+var diagnostics = new DiagnosticList();
+var model = ModelFile.FromBytes("not a model"u8, diagnostics);
+```
+<!-- /snippet -->
+
+To play a model in an environment with no training, give `TrainingLoop.Evaluate` a `PolicyDecider`. It returns the mean
+reward and length of the episodes:
+
+<!-- snippet: models.evaluate -->
+```csharp
+var result = TrainingLoop.Evaluate(new CueEnv(count: 8), new PolicyDecider(policy), episodes: 50, SeedSequence.Root(9));
+```
+<!-- /snippet -->
+
+## The model file
+
+An `.rlmodel` file is, in this order: the four bytes `GDRL`, a 16-bit format version (now 5), a 32-bit header length,
+a JSON header of that length, and the weights as 32-bit floats. Numbers are little endian.
+
+The header holds:
+
+- `observation`: the size, the name of each value and the inputs.
+- `actions`: one entry for each action, with its `kind` (`discrete` or `continuous`), `head`, `size` and labels.
+- `graph`: every node of the computation, with its inputs and where its weights are. It is all a model needs, the
+  observation scaling included.
+- `settings`: values that may change when it plays, such as the sampling `temperature`.
+- `weight_count`, `signature`, `level` (`final` or `intermediate`) and `training` (the decision rate).
+- `metadata`: text by text. The plugin writes `origin_run`, `origin_behavior`, `origin_scene`, `origin_steps`,
+  `origin_reward` and `verified_by`. A [curriculum](curriculum.md) adds its lesson, and a callback adds its own keys in
+  `OnExport`.
+
+## Check a model against its training
+
+Every model a run writes is checked against the network that trained it. You can run the check yourself:
+
+<!-- snippet: models.verify -->
+```csharp
+var report = ModelExport.Verify(model, _trained, new VerifyCases(Rows: 32));
+var gaps = ModelExport.GdScriptGaps(model.Header.Graph);
+```
+<!-- /snippet -->
+
+`Verify` plays the same random observations and masks through the file and through the training network. Every output
+must be within `ModelExport.Tolerance` (`1e-4`, relative). `VerifyCases` sets the rows (64 by default), the seed and the
+masks. Its `RequireGdScript` is on by default, so an op without a GDScript kernel fails; turn it off for a model that
+only plays in C#. `GdScriptGaps` lists those ops.
 
 ## Write a layer kernel
 
@@ -511,8 +635,10 @@ static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
 ```
 <!-- /snippet -->
 
-`golden` is the golden file read with `JSON.parse_string()`, and `folder` the folder it is in. The file carries how close the
-two must be, `ModelExport.GoldenTolerance`.
+`golden` is the golden file read with `JSON.parse_string()`, and `folder` the folder it is in. It holds the observation
+rows, the masks, C#'s raw network outputs and its deterministic actions, and how close the two must be,
+`ModelExport.GoldenTolerance` (`1e-5`). GodotRL's own tests in its repository keep goldens this way: one fails when a
+committed file is stale, another replays them all in GDScript. To check a new op or layer, write a golden that uses it.
 
 ---
 
@@ -537,6 +663,8 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - `model.unreadable`: the file is not there. In an exported game, use `load()` for your project's models.
 - `model.bad_magic`: it is not a model file.
 - `model.too_new`: a newer GodotRL wrote it. Update the plugin.
+- `model.too_old`: its format is no longer read. Export it again from its run.
+- `model.truncated` or `model.bad_header`: the file is cut short or damaged. Export or copy it again.
 - `inference.no_kernel`: a layer has no GDScript kernel. [Write one](#write-a-layer-kernel).
 
 ---

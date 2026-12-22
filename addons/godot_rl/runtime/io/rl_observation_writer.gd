@@ -1,7 +1,9 @@
 class_name RLObservationWriter
 extends RefCounted
-## Collects one agent's observation row. The first episode fixes the layout (names, sizes); later
-## rows must match it. No string-named overloads.
+## What an agent writes its observations into, at every decision.
+##
+## The first decision fixes how many numbers a row has; a later row of another size is reported
+## (agent.observation_changed). No string-named overloads.
 ##
 ## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped); a flag is 0 or 1.
 ## The row is the packed vector, then each tensor in name order (whatever order they are written in), as the C#
@@ -31,25 +33,36 @@ const BAD_SCALED := &"observation.bad_scaled"
 ## Fix: Rename the tensor, for example 'rays/hit_distance'.
 const BAD_TENSOR_NAME := &"observation.bad_tensor_name"
 
+## The numbers written so far, scaled, in the order of the writes. Tensors are not in it.
 var values := PackedFloat32Array()
+## One name for each of `values`, such as `to_coin/0`. Filled until the first decision has fixed the layout.
 var names := PackedStringArray()
-## What a person reads for each name ("to_target.x" for the vector's "to_target/0"), recorded with the names.
+## One readable name for each of `values`, such as `to_coin.x`. Filled with `names`.
 var labels := PackedStringArray()
-## Tensor keys in write order, their full names and values; the row holds them in tensor_order().
+## The keys of the tensors written, in the order of the writes.
+##
+## The row holds them in tensor_order().
 var tensor_keys: Array[RLObservationKey] = []
+## The full names of those tensors, with a sensor's name in front. Filled with `names`.
 var tensor_names := PackedStringArray()
+## The numbers of all tensors, scaled, in the order of the writes.
 var tensor_values := PackedFloat32Array()
+# docs: internal
 ## Names are recorded only until the layout is fixed.
 var record_names := true
-## The agent being observed for; sensors get it with their call.
+## The agent being observed for.
 var agent: Node
-## While true, every value of the row is also kept as given (before scaling) with the range it is read against, for
-## tools that show or check what an agent observes. raw_* line up with `values`; raw_tensor_values with
-## `tensor_values` (each tensor's range is its key's). A value added as-is has an unbounded range.
+## Turn it on to also keep every value as given, with its range, in the `raw_` arrays.
+##
+## For tools that show or check what an agent observes.
 var inspect := false
+## With `inspect` on: each of `values` before scaling.
 var raw_values := PackedFloat32Array()
+## With `inspect` on: the low end of the range for each of `raw_values`; -INF for a value added without a range.
 var raw_low := PackedFloat32Array()
+## With `inspect` on: the high end of the range for each of `raw_values`; INF for a value added without a range.
 var raw_high := PackedFloat32Array()
+## With `inspect` on: each of `tensor_values` before scaling; the range is its key's.
 var raw_tensor_values := PackedFloat32Array()
 
 var _prefix := ""
@@ -65,6 +78,8 @@ var _tensor_starts := PackedInt32Array()
 var _refused_tensor_writes := PackedInt32Array()
 
 
+# docs: internal
+## Empties the row; the agent runtime does this before every decision.
 func clear() -> void:
 	values.resize(0)
 	tensor_values.resize(0)
@@ -87,8 +102,9 @@ func clear() -> void:
 		raw_tensor_values.resize(0)
 
 
-## Writes a sensor (any node with the sensor protocol, either language) under its own name. A sensor already written
-## in this row is skipped, so an agent's own call and the agent's automatic one do not repeat it.
+## Writes what a sensor sees, with the sensor's node name in front of its names. A sensor already written in this row is skipped.
+##
+## Any node with the sensor protocol, either language. The name becomes a key segment (RLKeyName.segment_of).
 func add_sensor(sensor: Node) -> void:
 	if not sensor.has_method(SensorContract.WRITE):
 		RLLog.error_once(NOT_A_SENSOR, "Not a sensor: it has no %s." % SensorContract.WRITE, str(sensor.get_path()))
@@ -105,8 +121,7 @@ func add_sensor(sensor: Node) -> void:
 	_prefixes.resize(_prefixes.size() - 1)
 
 
-## Adds a value (float, int, bool, Vector2, Vector3, or a packed array for a values key) under a key,
-## scaled to -1..1 from its range.
+## Writes a value under a key, scaled to -1..1 from the key's range and clamped to it. Pass a float or int, a bool, a Vector2, a Vector3, or a packed array with the key's count of numbers.
 func add(key: RLObservationKey, value: Variant) -> void:
 	if key.is_tensor():
 		add_tensor(key, value)
@@ -133,7 +148,7 @@ func add(key: RLObservationKey, value: Variant) -> void:
 			_refuse(key, "Cannot observe a %s." % type_string(typeof(value)))
 
 
-## Adds an unnamed value as-is (prototypes).
+## Adds one number as it is, with no name, key or range. An agent cannot declare it, so training refuses it (observation.undeclared): use add().
 func add_value(value: float) -> void:
 	values.append(value)
 	if inspect:
@@ -143,7 +158,7 @@ func add_value(value: float) -> void:
 		labels.append("")
 
 
-## A tensor input of its own (row-major, channels last), scaled like every value.
+## Writes a tensor key's numbers, row by row, channels last, each scaled like any value. add() does the same for a tensor key.
 func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 	if not _tensor_name_ok(String(key.name)):
 		return
@@ -159,6 +174,7 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 		raw_tensor_values.append_array(data)
 
 
+# docs: internal
 ## Values a C# sensor already scaled to -1..1. `value_names` has one name per value while record_names is true,
 ## else it is empty. While inspect is true, `raw`, `low` and `high` give each value as the sensor was given it and
 ## its range (without them the scaled values stand in, read against -1..1).
@@ -178,6 +194,7 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), 
 		labels.append(_prefix + value_name)
 
 
+# docs: internal
 ## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares; while inspect is true, `raw` is
 ## the values as the sensor was given them.
 func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array,
@@ -197,11 +214,12 @@ func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: P
 		raw_tensor_values.append_array(raw if raw.size() == scaled.size() else scaled)
 
 
-## Floats in the row: the vector and every tensor.
+## How many numbers the row has so far, tensors included.
 func size() -> int:
 	return values.size() + tensor_values.size()
 
 
+# docs: internal
 ## Writes the row (vector, then tensors in name order) into `into` from `offset`.
 func write_row(into: PackedFloat32Array, offset: int) -> void:
 	for i in values.size():
@@ -218,6 +236,7 @@ func write_row(into: PackedFloat32Array, offset: int) -> void:
 		offset += tensor_keys[tensor].size
 
 
+# docs: internal
 ## The tensors as the row holds them: indices into tensor_keys (and tensor_names), in name order.
 func tensor_order() -> PackedInt32Array:
 	return _tensor_order

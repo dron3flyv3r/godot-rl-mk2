@@ -9,9 +9,10 @@ using GodotRL.Observations;
 namespace GodotRL;
 
 /// <summary>
-/// What a C# sensor declares its keys into (<c>Declare(RLObservationDeclaration declaration)</c>): the keys its
-/// <c>Write</c> writes, known without running the game. Each key crosses to the agent's GDScript declaration as the
-/// writer names it, so a declared key and a written one compare by name. Used once, when a declaration is made.
+/// What a C# sensor declares its keys into, in <c>Declare(RLObservationDeclaration declaration)</c>: the keys its
+/// <c>Write</c> writes, known without running the game.
+/// <para>Each key crosses to the agent's GDScript declaration as the writer names it, so a declared key and a written one
+/// compare by name. Used once, when a declaration is made.</para>
 /// </summary>
 /// <example>
 /// <code>
@@ -30,7 +31,7 @@ public sealed class RLObservationDeclaration
 
     internal RLObservationDeclaration(GodotObject target) => _target = target;
 
-    /// <summary>A value key, packed into the vector.</summary>
+    /// <summary>Declares a value key; its numbers join the packed vector.</summary>
     public void Add<T>(ObservationKey<T> key) where T : unmanaged
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -39,7 +40,7 @@ public sealed class RLObservationDeclaration
         _target.Call(RLContract.Sensor.Declaration.AddValues, _names.ToArray());
     }
 
-    /// <summary>A tensor key, its own network input with the key's fixed shape.</summary>
+    /// <summary>Declares a tensor key: a network input of its own with the key's shape.</summary>
     public void AddTensor(ObservationKey key)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -47,9 +48,9 @@ public sealed class RLObservationDeclaration
     }
 
     /// <summary>
-    /// Every static <see cref="ObservationKey{T}"/> and tensor <see cref="ObservationKey"/> field of <paramref name="type"/>
-    /// and its bases, and each key of a static array or list of them, a base class's first, each class's in the order
-    /// written.
+    /// Declares every static key field of <paramref name="type"/> and its base classes, and each key of a static array or list of
+    /// keys. A sensor does this by itself unless it overrides <c>Declare</c>.
+    /// <para>Value keys and tensor keys; a base class's first, each class's in the order written.</para>
     /// </summary>
     public void AddStaticKeys(Type type)
     {

@@ -8,12 +8,12 @@ using GodotRL.Observations;
 namespace GodotRL;
 
 /// <summary>
-/// What a C# sensor writes its observations into (<c>Write(RLObservationWriter obs)</c>). Each value is scaled to
-/// -1..1 by its <see cref="ObservationKey{T}"/> as it is added; when the sensor returns, its values cross to the
-/// agent's writer in one call, with their names on the first row only. After that row a write builds no key names
-/// and reuses its buffers; what it allocates is the engine's own wrapper for the values it hands over (one
+/// What a C# sensor writes its observations into, in <c>Write(RLObservationWriter obs)</c>.
+/// <para>Each value is scaled by its <see cref="ObservationKey{T}"/> as it is added; when the sensor returns, its values
+/// cross to the agent's writer in one call, with their names on the first row only. After that row a write builds no key
+/// names and reuses its buffers; what it allocates is the engine's own wrapper for the values it hands over (one
 /// <see cref="Variant"/> per crossing: one for the values, one more for each tensor). While the agent's writer is
-/// inspected (the Agent dock, the scene check), each value also crosses as given with the range it is read against.
+/// inspected (the Agent dock, the scene check), each value also crosses as given with the range it is read against.</para>
 /// </summary>
 public sealed class RLObservationWriter
 {
@@ -37,7 +37,7 @@ public sealed class RLObservationWriter
     bool _inspecting;
     GodotObject? _target;
 
-    /// <summary>Adds one value of the key's type, scaled to -1..1 by the key's range.</summary>
+    /// <summary>Writes one value of the key's type, in the form the key's value kind gives it: a number with a range is scaled to -1..1.</summary>
     public void Add<T>(ObservationKey<T> key, in T value) where T : unmanaged
     {
         int size = key.ObservedSize;
@@ -53,8 +53,9 @@ public sealed class RLObservationWriter
     }
 
     /// <summary>
-    /// Adds a tensor input of its own (row-major, channels last), clamped to -1..1. It must hold as many values as the key's shape.
-    /// It crosses at once; the row holds the tensors in name order.
+    /// Writes a tensor input of its own, row by row, channels last. The values are clamped to -1..1, not scaled, and there
+    /// must be as many as the key's shape holds.
+    /// <para>It crosses at once; the row holds the tensors in name order.</para>
     /// </summary>
     public void AddTensor(ObservationKey key, ReadOnlySpan<float> values)
     {

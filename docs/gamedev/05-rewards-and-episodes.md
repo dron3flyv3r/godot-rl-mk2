@@ -225,6 +225,7 @@ and `summary.total_of(source)` what one source paid. The lava field counts its w
 <!-- snippet: rewards.episode_ended -->
 ```gdscript
 func _on_episode_ended(summary: RLEpisodeSummary) -> void:
+	best_reward = maxf(best_reward, summary.reward)
 	if summary.result == RL.EpisodeResult.SUCCESS:
 		wins += 1
 ```
@@ -281,6 +282,7 @@ var act := Actions.new()
 @onready var rng := RL.rng_for(self)
 var distance := 0.0
 var wins := 0
+var best_reward := -INF
 
 
 func _collect_observations(obs: RLObservationWriter) -> void:
@@ -319,6 +321,7 @@ func _free_spot(taken: Array[Vector2]) -> Vector2:
 
 
 func _on_episode_ended(summary: RLEpisodeSummary) -> void:
+	best_reward = maxf(best_reward, summary.reward)
 	if summary.result == RL.EpisodeResult.SUCCESS:
 		wins += 1
 

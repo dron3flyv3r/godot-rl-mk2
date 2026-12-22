@@ -354,6 +354,13 @@ public partial class NearestCoinSensorCs : RLSensor2D
 
     protected override void Write(RLObservationWriter obs)
     {
+        var (offset, distance) = Nearest();
+        obs.Add(Direction, offset.Normalized());
+        obs.Add(Distance, distance);
+    }
+
+    (Vector2 Offset, float Distance) Nearest()
+    {
         var offset = Vector2.Zero;
         float nearest = MaxDistance;
         foreach (var target in Targets)
@@ -365,8 +372,7 @@ public partial class NearestCoinSensorCs : RLSensor2D
                 offset = toTarget;
             }
         }
-        obs.Add(Direction, offset.Normalized());
-        obs.Add(Distance, nearest);
+        return (offset, nearest);
     }
 }
 ```

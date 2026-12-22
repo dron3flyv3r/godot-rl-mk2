@@ -1,7 +1,7 @@
 # Sensors
 
-A **sensor** is a node under your agent that adds to what the agent sees each time it decides. GodotRL has ray casts ready
-to use, and you can write your own:
+What an agent sees when it decides is its **observation**, a list of numbers. A **sensor** is a node under your agent
+that adds to it. GodotRL has ray casts ready to use, and you can write your own:
 
 <!-- snippet: sensors.cheese_sensor -->
 ```gdscript
@@ -43,14 +43,13 @@ sensor below it by itself.
 Set the fan in the Inspector: **Ray Count**, **Spread Degrees** (360 is all around) and **Ray Length**. The rays pass
 through the body the sensor sits under.
 
+Each ray gives one number: -1 for a hit right at the sensor, 0 for a hit halfway along the ray, and 1 for a hit at the far
+end or no hit at all.
+
 <details>
 <summary><b>Read more:</b> what the agent gets from the rays</summary>
 
-An **observation** is what the agent sees when it decides, as a list of numbers. The ray sensor adds one number per ray,
-named after the node: `rays/distance/0`, `rays/distance/1` and so on.
-
-The number is -1 for a hit right at the sensor, 0 for a hit halfway along the ray, and 1 for a hit at the far end or no
-hit at all.
+The ray sensor adds one number per ray, named after the node: `rays/distance/0`, `rays/distance/1` and so on.
 
 The rays are cast when the agent decides, not on every frame.
 
@@ -82,12 +81,13 @@ You can also add a node to a group in the editor, under **Node > Groups**.
 
 ## See the rays
 
-Turn **Debug Draw** on. The rays show in the editor and in the running game: red up to what they hit, green when they hit
-nothing.
+Turn **Debug Draw** on. The editor shows the fan in green. In the running game a ray is red up to what it hit, and green
+when it hit nothing.
 
 ## Turn the rays with the player
 
-The fan is centred on the sensor's forward direction, so rotate the sensor to where the player heads:
+The fan is centred on the sensor's forward direction, so rotate the sensor to where the player heads. Call
+this from `_on_actions()`, after the player has moved:
 
 <!-- snippet: sensors.turn_rays -->
 ```gdscript
@@ -143,7 +143,7 @@ public partial class CheeseSensorCs : RLSensor2D
 <!-- /snippet -->
 
 Attach it to a node under the agent and build the project. A GDScript agent reads it like any other sensor. The file also
-needs `using Godot;` and `using GodotRL.Observations;`.
+needs `using Godot;`, `using GodotRL;` and `using GodotRL.Observations;`.
 
 ---
 
@@ -183,6 +183,26 @@ observations starts with the sensors' values and ends with the agent's.
 
 A `static var` key has one size. When the size follows a setting, override `_declare()` and add the key there:
 
+Make the key from the setting, in one function:
+
+<!-- snippet: sensors.sized_key -->
+```gdscript
+const MAX_DISTANCE := 400.0
+
+@export_range(1, 8) var slots := 3
+
+var distances: RLObservationKey
+
+
+func distances_key() -> RLObservationKey:
+	if distances == null or distances.size != slots:
+		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
+	return distances
+```
+<!-- /snippet -->
+
+Then declare and write with it:
+
 <!-- snippet: sensors.declare -->
 ```gdscript
 func _declare(declaration: RLObservationDeclaration) -> void:
@@ -194,16 +214,7 @@ func _write(obs: RLObservationWriter) -> void:
 ```
 <!-- /snippet -->
 
-Both functions ask the same function for the key, so they always agree:
-
-<!-- snippet: sensors.sized_key -->
-```gdscript
-func distances_key() -> RLObservationKey:
-	if distances == null or distances.size != slots:
-		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
-	return distances
-```
-<!-- /snippet -->
+Both functions ask the same function for the key, so they always agree.
 
 `_declare()` tells GodotRL what the sensor will write before the game runs. It also runs in the editor, so use only the
 sensor's own settings in it. In C#, override `Declare`.
@@ -232,8 +243,9 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 Its values then take that place among the agent's own, not among the other sensors'.
 
 > [!WARNING]
-> Add it at every decision, with no `if` around it, and keep the node below the agent. Otherwise training stops with
-> `observation.undeclared`.
+> Add it at every decision, with no `if` around it, and keep the node below the agent. Never adding it, or adding one that
+> is not below the agent, stops training with `observation.undeclared`. Adding it only sometimes reports
+> `agent.observation_changed`.
 
 ## Look up and down in 3D
 
@@ -440,12 +452,19 @@ class_name CrumbSensor
 extends RLSensor2D
 ## The distances to the nearest crumbs. Slots says how many, so the number of values follows a setting.
 
+@export var crumbs: Array[Node2D]
+
 const MAX_DISTANCE := 400.0
 
-@export var crumbs: Array[Node2D]
 @export_range(1, 8) var slots := 3
 
 var distances: RLObservationKey
+
+
+func distances_key() -> RLObservationKey:
+	if distances == null or distances.size != slots:
+		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
+	return distances
 
 
 func _declare(declaration: RLObservationDeclaration) -> void:
@@ -454,12 +473,6 @@ func _declare(declaration: RLObservationDeclaration) -> void:
 
 func _write(obs: RLObservationWriter) -> void:
 	obs.add(distances_key(), nearest_distances())
-
-
-func distances_key() -> RLObservationKey:
-	if distances == null or distances.size != slots:
-		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
-	return distances
 
 
 ## Nearest first; a slot without a crumb reads as far away.

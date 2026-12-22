@@ -61,7 +61,26 @@ This works when the agent is a direct child of a physics body or an area.
 
 ## Write what it sees and does
 
-First list what the agent can do, in a class that extends `RLActionSet`:
+Name what it sees and give the choices names:
+
+<!-- snippet: agents.names -->
+```gdscript
+enum Move { STAY, LEFT, RIGHT, UP, DOWN }
+
+const DIRECTIONS: Dictionary[Move, Vector2] = {
+	Move.STAY: Vector2.ZERO, Move.LEFT: Vector2.LEFT, Move.RIGHT: Vector2.RIGHT, Move.UP: Vector2.UP, Move.DOWN: Vector2.DOWN,
+}
+
+const FIELD_SIZE := 400.0
+const SPEED := 120.0
+
+static var TO_LAMP := RLObservationKey.vector2(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
+```
+<!-- /snippet -->
+
+The `static var` is required: it is the **key** that names a value the agent sees and gives its range.
+
+List what the agent can do, in a class that extends `RLActionSet`:
 
 <!-- snippet: agents.actions -->
 ```gdscript
@@ -118,11 +137,20 @@ func _on_episode_begin() -> void:
 ```
 <!-- /snippet -->
 
-In `_on_actions()`, give a **reward** (a number that says how well it went) and end the episode when the attempt is over:
+Name the **reward** (a number that says how well it went) and how near the lamp counts as home:
+
+<!-- snippet: agents.home -->
+```gdscript
+const HOME_DISTANCE := 20.0
+static var HOME := RLRewardSource.named(&"home")
+```
+<!-- /snippet -->
+
+In `_on_actions()`, pay it and end the episode when the attempt is over:
 
 <!-- snippet: agents.arrive -->
 ```gdscript
-if distance < HOME_DISTANCE:
+if moth.position.distance_to(lamp.position) < HOME_DISTANCE:
 	add_reward(1.0, HOME)
 	end_episode(RL.EpisodeResult.SUCCESS)
 ```
@@ -138,16 +166,18 @@ Choose the actions in `_heuristic()`, to test the game before you train it:
 <!-- snippet: agents.steer -->
 ```gdscript
 func _heuristic() -> void:
-	var to_lamp := lamp.position - moth.position
-	if absf(to_lamp.x) > absf(to_lamp.y):
-		act.move.value = Move.RIGHT if to_lamp.x > 0.0 else Move.LEFT
+	var input := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	if input == Vector2.ZERO:
+		act.move.value = Move.STAY
+	elif absf(input.x) > absf(input.y):
+		act.move.value = Move.RIGHT if input.x > 0.0 else Move.LEFT
 	else:
-		act.move.value = Move.DOWN if to_lamp.y > 0.0 else Move.UP
+		act.move.value = Move.DOWN if input.y > 0.0 else Move.UP
 ```
 <!-- /snippet -->
 
-Set the agent's **Behavior** to a new `RLBehavior` and set its **Mode** to **Heuristic**. This moth then flies to the lamp
-by itself. Read the keyboard here to steer it with your own hands.
+Set the agent's **Behavior** to a new `RLBehavior` and set its **Mode** to **Heuristic**. The arrow keys then fly the
+moth.
 
 > [!WARNING]
 > A new behavior is in **Train** mode. When you play the scene without training, such an agent acts at random.
@@ -158,9 +188,8 @@ Set **Max Steps** and **Step Penalty** in the Inspector, or from code:
 
 <!-- snippet: agents.limit -->
 ```gdscript
-static func limit_attempts(agent: RLAgent2D) -> void:
-	agent.max_steps = 100
-	agent.step_penalty = 0.01
+agent.max_steps = 100
+agent.step_penalty = 0.01
 ```
 <!-- /snippet -->
 
@@ -197,9 +226,8 @@ agents. One agent can override it:
 
 <!-- snippet: agents.own_period -->
 ```gdscript
-static func decide_faster(agent: RLAgent2D) -> void:
-	agent.override_decision_period = true
-	agent.decision_period = 2
+agent.override_decision_period = true
+agent.decision_period = 2
 ```
 <!-- /snippet -->
 
@@ -242,7 +270,7 @@ extends RLAgentComponent
 
 
 func on_step(agent: Node) -> void:
-	if not field.has_point((agent as Node2D).global_position):
+	if not field.has_point((agent.get_parent() as Node2D).position):
 		agent.end_episode(RL.EpisodeResult.FAILURE)
 ```
 <!-- /snippet -->
@@ -251,8 +279,7 @@ To use it, open **Components** on an agent, click **Add Element** and choose **N
 
 <!-- snippet: agents.add_component -->
 ```gdscript
-static func fence_in(agent: RLAgent2D) -> void:
-	agent.components.append(LeaveFieldEnd.new())
+agent.components.append(LeaveFieldEnd.new())
 ```
 <!-- /snippet -->
 
@@ -384,8 +411,6 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 
 ## RLAgentComponent
 
-Extend it and override these two functions. GodotRL calls them.
-
 <!-- api: RLAgentComponent -->
 **Functions you override**
 
@@ -397,6 +422,8 @@ Extend it and override these two functions. GodotRL calls them.
 
 <details>
 <summary>The moth's agent, under its body</summary>
+
+Its `_heuristic()` flies to the lamp by itself, so you can watch a moth without touching a key.
 
 <!-- snippet: agents.whole_moth -->
 ```gdscript
@@ -411,11 +438,12 @@ const DIRECTIONS: Dictionary[Move, Vector2] = {
 
 const FIELD_SIZE := 400.0
 const SPEED := 120.0
-const HOME_DISTANCE := 20.0
 
 static var TO_LAMP := RLObservationKey.vector2(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
-static var CLOSER := RLRewardSource.named(&"closer")
+
+const HOME_DISTANCE := 20.0
 static var HOME := RLRewardSource.named(&"home")
+static var CLOSER := RLRewardSource.named(&"closer")
 
 class Actions:
 	extends RLActionSet
@@ -446,7 +474,7 @@ func _on_actions() -> void:
 	var new_distance := moth.position.distance_to(lamp.position)
 	add_reward((distance - new_distance) / FIELD_SIZE, CLOSER)
 	distance = new_distance
-	if distance < HOME_DISTANCE:
+	if moth.position.distance_to(lamp.position) < HOME_DISTANCE:
 		add_reward(1.0, HOME)
 		end_episode(RL.EpisodeResult.SUCCESS)
 

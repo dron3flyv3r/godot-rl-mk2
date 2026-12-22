@@ -83,11 +83,12 @@ const DIRECTIONS: Dictionary[Move, Vector2] = {
 
 const FIELD_SIZE := 400.0
 const SPEED := 120.0
-const HOME_DISTANCE := 20.0
 
 static var TO_LAMP := RLObservationKey.vector2(&"to_lamp", -FIELD_SIZE, FIELD_SIZE)
-static var CLOSER := RLRewardSource.named(&"closer")
+
+const HOME_DISTANCE := 20.0
 static var HOME := RLRewardSource.named(&"home")
+static var CLOSER := RLRewardSource.named(&"closer")
 ```
 <!-- /snippet -->
 
@@ -136,7 +137,7 @@ func _on_actions() -> void:
 	var new_distance := moth.position.distance_to(lamp.position)
 	add_reward((distance - new_distance) / FIELD_SIZE, CLOSER)
 	distance = new_distance
-	if distance < HOME_DISTANCE:
+	if moth.position.distance_to(lamp.position) < HOME_DISTANCE:
 		add_reward(1.0, HOME)
 		end_episode(RL.EpisodeResult.SUCCESS)
 
@@ -302,7 +303,7 @@ extends RLAgentComponent
 
 
 func on_step(agent: Node) -> void:
-	if not field.has_point((agent as Node2D).global_position):
+	if not field.has_point((agent.get_parent() as Node2D).position):
 		agent.end_episode(RL.EpisodeResult.FAILURE)
 ```
 <!-- /snippet -->

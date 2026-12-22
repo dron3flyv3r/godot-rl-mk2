@@ -39,8 +39,8 @@ A key has a name, a kind (a number, a yes or no, a `Vector2`) and a range. The n
 trained model, so give every key its own.
 
 > [!WARNING]
-> The `static var` is the **declaration**. GodotRL reads it without running your game, to build the agent's network before
-> the first decision. A key made anywhere else stops training.
+> The `static var` is the **declaration**. GodotRL reads it before your game runs, to know what
+> the agent will see. A key made anywhere else stops training.
 
 ## Write the values
 
@@ -58,7 +58,7 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 The agent calls it every time it decides.
 
 > [!WARNING]
-> Write the same keys, in the same order, every time. The network knows a number only by its place in the list. GodotRL
+> Write the same keys, in the same order, every time. The agent knows a number only by its place in the list. GodotRL
 > notices when the count changes, but not when two values swap places.
 
 <details>
@@ -92,7 +92,7 @@ direction.
 <details>
 <summary><b>Read more:</b> what a good range is</summary>
 
-Networks learn best from numbers of about the same size. A position of 800 next to a flag of 1 would drown the flag.
+An agent learns best from numbers of about the same size. A position of 800 next to a flag of 1 would drown the flag.
 
 A range that is too small hides the difference between big values. A range that is far too big squeezes everything the
 agent sees close together. The first guess does not need to be exact: [the scene check](#check-what-it-sees) tells you when
@@ -160,8 +160,8 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 ```
 <!-- /snippet -->
 
-The values go row by row. `[3, 3]` is the shape: 3 rows of 3 cells. A tensor is a network input of its own, so a network
-can read it as a picture and not as 9 unrelated numbers.
+The values go row by row. `[3, 3]` is the shape: 3 rows of 3 cells. A tensor is an input of its own, so the agent can read
+it as a picture, not as 9 unrelated numbers.
 
 <details>
 <summary><b>Read more:</b> shapes, names and order</summary>
@@ -244,31 +244,8 @@ the writes. Any difference stops the run with `observation.undeclared`, naming t
 
 ## Declare keys that follow a setting
 
-A `static var` has one size. When the size follows a property, build the key from it and declare it in `_declare()` of a
-[sensor](sensors.md):
-
-<!-- snippet: observations.declare_setting -->
-```gdscript
-func _declare(declaration: RLObservationDeclaration) -> void:
-	declaration.add(_distances_key())
-```
-<!-- /snippet -->
-
-<!-- snippet: observations.setting_key -->
-```gdscript
-func _distances_key() -> RLObservationKey:
-	if distances == null or distances.size != slots:
-		distances = RLObservationKey.values(&"distances", slots, 0.0, MAX_DISTANCE)
-	return distances
-```
-<!-- /snippet -->
-
-`_declare()` and `_write()` use the same key, so they always agree. A sensor without its own `_declare()` declares its
-`static var` keys.
-
-> [!NOTE]
-> Only sensors have `_declare()`. An agent declares with `static var` keys, so put a value whose size is a setting in a
-> sensor.
+A `static var` has one size. When the size follows a property, a [sensor](sensors.md) declares the key instead: see
+[let a setting decide the number of values](sensors.md#let-a-setting-decide-the-number-of-values).
 
 ## Test what an agent writes
 
@@ -283,7 +260,8 @@ print(writer.values)   # already scaled to -1..1
 ```
 <!-- /snippet -->
 
-This calls only the agent's `_collect_observations()`. For a sensor, call `writer.add_sensor(sensor)`. A new writer records
+This calls only the agent's `_collect_observations()`. For a sensor, set `writer.agent = agent` and then call `writer.add_sensor(sensor)`, so the
+sensor can read its agent. A new writer records
 `names` and `values`; turn `inspect` on to also keep the values as you gave them, in `raw_values`.
 
 ## Write from C#
@@ -299,13 +277,60 @@ static readonly ObservationKey<float> Distance = new("distance", 0f, MaxDistance
 
 <!-- snippet: observations.cs_write -->
 ```csharp
-obs.Add(Direction, offset.Normalized());
-obs.Add(Distance, nearest);
+protected override void Write(RLObservationWriter obs)
+{
+    var (offset, distance) = Nearest();
+    obs.Add(Direction, offset.Normalized());
+    obs.Add(Distance, distance);
+}
 ```
 <!-- /snippet -->
 
 They are written under the sensor's node name, like a GDScript sensor's, and the fields are the declaration. For keys that follow a setting, override
-`Declare(RLObservationDeclaration declaration)`. The whole sensor class is shown on [Sensors](sensors.md).
+`Declare(RLObservationDeclaration declaration)`. The file needs `using Godot;`, `using GodotRL;` and
+`using GodotRL.Observations;`.
+
+<details>
+<summary>The whole C# sensor: the direction and distance of the nearest coin</summary>
+
+<!-- snippet: observations.nearest_coin_sensor_cs -->
+```csharp
+public partial class NearestCoinSensorCs : RLSensor2D
+{
+    const float MaxDistance = 600f;
+
+    static readonly ObservationKey<Vector2> Direction = new("direction");
+    static readonly ObservationKey<float> Distance = new("distance", 0f, MaxDistance);
+
+    [Export] public Godot.Collections.Array<Node2D> Targets { get; set; } = [];
+
+    protected override void Write(RLObservationWriter obs)
+    {
+        var (offset, distance) = Nearest();
+        obs.Add(Direction, offset.Normalized());
+        obs.Add(Distance, distance);
+    }
+
+    (Vector2 Offset, float Distance) Nearest()
+    {
+        var offset = Vector2.Zero;
+        float nearest = MaxDistance;
+        foreach (var target in Targets)
+        {
+            var toTarget = target.GlobalPosition - GlobalPosition;
+            if (toTarget.Length() < nearest)
+            {
+                nearest = toTarget.Length();
+                offset = toTarget;
+            }
+        }
+        return (offset, nearest);
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
 
 <details>
 <summary><b>Read more:</b> where C# keys differ</summary>
@@ -340,7 +365,21 @@ public readonly record struct Angle(float Radians)
 ```
 <!-- /snippet -->
 
-The kind gives it an id with your own owner in front, and the range of one value:
+The kind derives from `ValueKind<Angle>` and gives an id with your own owner in front. `ValueKind<T>` is in
+`GodotRL.Fields`:
+
+<!-- snippet: research_values.kind_id -->
+```csharp
+public sealed class AngleKind : ValueKind<Angle>
+{
+    const float FullTurn = 2f * MathF.PI;
+
+    public override string Id => "guide.angle";
+    public override string Label => "Angle";
+```
+<!-- /snippet -->
+
+It also says the range of one value:
 
 <!-- snippet: research_values.kind_space -->
 ```csharp
@@ -406,6 +445,45 @@ protected override void Write(RLObservationWriter obs)
 }
 ```
 <!-- /snippet -->
+
+<details>
+<summary>The whole kind</summary>
+
+<!-- snippet: research_values.kind -->
+```csharp
+public sealed class AngleKind : ValueKind<Angle>
+{
+    const float FullTurn = 2f * MathF.PI;
+
+    public override string Id => "guide.angle";
+    public override string Label => "Angle";
+
+    protected override Space SpaceOf(FieldDeclaration declaration, DiagnosticList diagnostics)
+    {
+        RefuseLimits(declaration, diagnostics);
+        return Space.Box(-MathF.PI, MathF.PI, 1);
+    }
+
+    public override void Encode(in Angle value, FieldSlot slot, Span<float> flat) =>
+        flat[0] = MathF.IEEERemainder(value.Radians, FullTurn);
+
+    public override Angle Decode(ReadOnlySpan<float> flat, FieldSlot slot) => new(flat[0]);
+
+    public override int ObservedSize(FieldSlot slot) => 2;
+
+    public override void Observe(in Angle value, FieldSlot slot, Span<float> into)
+    {
+        into[0] = MathF.Cos(value.Radians);
+        into[1] = MathF.Sin(value.Radians);
+    }
+
+    public override string Format(in Angle value, FieldSlot slot) =>
+        value.Degrees.ToString("0.#", CultureInfo.InvariantCulture) + "°";
+}
+```
+<!-- /snippet -->
+
+</details>
 
 > [!WARNING]
 > GDScript knows only the built-in kinds. A GDScript script cannot declare a key of your kind; a C# sensor can, and the
@@ -474,6 +552,10 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 
 <!-- snippet: observations.hidden_right -->
 ```gdscript
+static var COIN_IS_THERE := RLObservationKey.flag(&"coin_is_there")
+static var TO_COIN := RLObservationKey.vector2(&"to_coin", -500.0, 500.0)
+
+
 func _collect_observations(obs: RLObservationWriter) -> void:
 	var to_coin := coin.position - player.position if coin.visible else Vector2.ZERO
 	obs.add(COIN_IS_THERE, coin.visible)
@@ -688,6 +770,37 @@ func _heuristic() -> void:
 
 func _place(coin: Node2D) -> void:
 	coin.position = Vector2(rng.randf_range(250.0, FIELD_SIZE - 20.0), rng.randf_range(20.0, FIELD_SIZE - 20.0))
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
+<summary>The <code>Nearest</code> sensor, under the agent</summary>
+
+<!-- snippet: observations.nearest_coin_sensor -->
+```gdscript
+class_name NearestCoinSensor
+extends RLSensor2D
+
+const MAX_DISTANCE := 600.0
+
+static var DIRECTION := RLObservationKey.vector2(&"direction")
+static var DISTANCE := RLObservationKey.scalar(&"distance", 0.0, MAX_DISTANCE)
+
+@export var targets: Array[Node2D]
+
+
+func _write(obs: RLObservationWriter) -> void:
+	var offset := Vector2.ZERO
+	var nearest := MAX_DISTANCE
+	for target in targets:
+		var to_target := target.global_position - global_position
+		if to_target.length() < nearest:
+			nearest = to_target.length()
+			offset = to_target
+	obs.add(DIRECTION, offset.normalized())
+	obs.add(DISTANCE, nearest)
 ```
 <!-- /snippet -->
 

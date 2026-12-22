@@ -68,13 +68,13 @@ A `bool` or an enum is a choice between options. A `float` or a vector is a numb
 A float needs `@export_range`. A `Vector2` or `Vector3` goes from -1 to 1 on each axis, unless `@export_custom` gives it
 another range.
 
+Each axis of a vector has the range on its own, so the range of `move` is a square: a diagonal is longer than 1. Use
+`limit_length(1.0)` when a diagonal must not be faster.
+
 <details>
 <summary><b>Read more:</b> what a range promises</summary>
 
 A value stays inside its range, whether training, a model or your keyboard picks it.
-
-Each axis of a vector has the range on its own, so the range of `move` is a square: a diagonal is longer than 1. Use
-`limit_length(1.0)` when a diagonal must not be faster.
 
 </details>
 
@@ -186,20 +186,22 @@ It runs when the behavior's **Mode** is **Heuristic**. The **behavior** is the r
 
 ## Choose the head of a field
 
-A **head** is the part of the network that turns its output into one action. Override `_rl_head_for()` to pick one by
-field name:
+A **head** is the part of the network that turns its output into one action. Override `_rl_head_for()` in your action set class,
+not on the agent, to pick one by field name:
 
 <!-- snippet: actions.head -->
 ```gdscript
-const TanhGaussian := preload("res://addons/godot_rl/runtime/inference/heads/tanh_gaussian_head.gd")
+class Actions:
+	extends RLActionSet
+	const TanhGaussian := preload("res://addons/godot_rl/runtime/inference/heads/tanh_gaussian_head.gd")
+	var move := Vector2.ZERO
 
-
-func _rl_head_for(field: StringName) -> Script:
-	return TanhGaussian if field == &"move" else null
+	func _rl_head_for(field: StringName) -> Script:
+		return TanhGaussian if field == &"move" else null
 ```
 <!-- /snippet -->
 
-`null` keeps the default. Here `move` uses `tanh_gaussian`, which squashes its output smoothly into the range. The default for
+`null` keeps the default. A misspelled field name matches nothing, and that field keeps its default without a warning. Here `move` uses `tanh_gaussian`, which squashes its output smoothly into the range. The default for
 a range, `gaussian`, cuts off whatever falls outside it.
 
 A choice or a toggle uses `categorical`. SAC needs `tanh_gaussian` and picks it itself, so with SAC leave the head alone:
@@ -210,7 +212,7 @@ asking for `gaussian` is an error (`actions.head_lacks_caps`).
 
 The built-in scripts are `categorical_head.gd`, `gaussian_head.gd` and `tanh_gaussian_head.gd` in
 `res://addons/godot_rl/runtime/inference/heads/`. The action set is read once per script, so the choice cannot change while
-the game runs. A misspelled field name matches nothing, and that field keeps its default without a warning.
+the game runs.
 
 A head of your own has two halves with the same id: a C# `ActionHeadKind`, which training uses, and a GDScript
 `RLHeadKernel`, which plays the model. See [Networks and layers](networks-and-layers.md).

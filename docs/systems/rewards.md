@@ -2,12 +2,16 @@
 
 A **reward** is a number that says how well things went: your agent learns to collect as much of it as it can.
 
-<!-- snippet: rewards.shaping -->
+<!-- snippet: rewards.first -->
 ```gdscript
-func _reward_progress() -> void:
-	var new_distance := player.position.distance_to(goal.position)
-	add_reward((distance - new_distance) / FIELD_SIZE, CLOSER)
-	distance = new_distance
+static var GOAL := RLRewardSource.named(&"goal")
+
+func _on_actions() -> void:
+	player.velocity = act.move * SPEED
+	player.move_and_slide()
+	if touches_goal():
+		add_reward(1.0, GOAL)
+		end_episode(RL.EpisodeResult.SUCCESS)
 ```
 <!-- /snippet -->
 
@@ -26,13 +30,16 @@ func _reward_progress() -> void:
 
 Name where the reward comes from once, then call `add_reward()` when it is earned:
 
-<!-- snippet: rewards.pay -->
+<!-- snippet: rewards.first -->
 ```gdscript
-static var STILL := RLRewardSource.named(&"still")
+static var GOAL := RLRewardSource.named(&"goal")
 
-func _penalize_standing() -> void:
-	if act.move.value == Move.STAY:
-		add_reward(-0.001, STILL)
+func _on_actions() -> void:
+	player.velocity = act.move * SPEED
+	player.move_and_slide()
+	if touches_goal():
+		add_reward(1.0, GOAL)
+		end_episode(RL.EpisodeResult.SUCCESS)
 ```
 <!-- /snippet -->
 
@@ -116,7 +123,14 @@ func _reward_progress() -> void:
 ```
 <!-- /snippet -->
 
-It pays the distance gained since the last move, so walking back takes the reward away again.
+It pays the distance gained since the last move, so walking back takes the reward away again. Set `distance` in
+`_on_episode_begin()`, after you have moved the player and the goal, or the first move pays for the whole way:
+
+<!-- snippet: rewards.first_distance -->
+```gdscript
+distance = player.position.distance_to(goal.position)
+```
+<!-- /snippet -->
 
 > [!WARNING]
 > Don't pay for *being close*. An agent paid every step for standing near the goal learns to stand there and never touch it.
@@ -161,6 +175,7 @@ During training, the **Runs** page has a chart for each source, named `reward/<n
 <!-- snippet: rewards.episode_ended -->
 ```gdscript
 func _on_episode_ended(summary: RLEpisodeSummary) -> void:
+	best_reward = maxf(best_reward, summary.reward)
 	if summary.result == RL.EpisodeResult.SUCCESS:
 		wins += 1
 ```
@@ -170,14 +185,15 @@ func _on_episode_ended(summary: RLEpisodeSummary) -> void:
 
 <!-- snippet: rewards.total_right -->
 ```gdscript
-const REACHED := preload("res://tests/godot/guide/rewards/reached.tres")
+@export var reached: RLRewardSource
 
 func goal_reward(summary: RLEpisodeSummary) -> float:
-	return summary.total_of(REACHED)
+	return summary.total_of(reached)
 ```
 <!-- /snippet -->
 
-Pass the same source object that paid: for an area, the file in its **Source** slot. While the episode runs,
+Pass the same source object that paid. For an area, that is the file in its **Source** slot: put the same file in
+`reached`. While the episode runs,
 `get_episode_reward()` is the total so far.
 
 ## Chart a number from your game
@@ -270,19 +286,16 @@ A reward paid while an episode begins does not count, and GodotRL warns about it
 ```gdscript
 func _on_episode_begin() -> void:
 	add_reward(5.0)
-	super()
 ```
 <!-- /snippet -->
 
 ✅ **Right:** pay while the episode runs.
 
-<!-- snippet: rewards.pay -->
+<!-- snippet: rewards.paid_while_running -->
 ```gdscript
-static var STILL := RLRewardSource.named(&"still")
-
-func _penalize_standing() -> void:
-	if act.move.value == Move.STAY:
-		add_reward(-0.001, STILL)
+func _on_actions() -> void:
+	if touches_goal():
+		add_reward(5.0)
 ```
 <!-- /snippet -->
 
@@ -321,10 +334,10 @@ func goal_reward_by_a_new_source(summary: RLEpisodeSummary) -> float:
 
 <!-- snippet: rewards.total_right -->
 ```gdscript
-const REACHED := preload("res://tests/godot/guide/rewards/reached.tres")
+@export var reached: RLRewardSource
 
 func goal_reward(summary: RLEpisodeSummary) -> float:
-	return summary.total_of(REACHED)
+	return summary.total_of(reached)
 ```
 <!-- /snippet -->
 
@@ -419,7 +432,8 @@ training update that has a value.
 
 The names GodotRL uses itself, for code that reads them:
 
-- `RLStd.Rewards.STEP_PENALTY` and `RLStd.Rewards.UNLABELED`: the two sources GodotRL makes.
+- `RLStd.Rewards.STEP_PENALTY` and `RLStd.Rewards.UNLABELED`: the names of the two sources GodotRL makes. They are
+  `StringName` values: `total_of()` takes a source object, not a name.
 - `RLStd.Metrics`: the training metrics, such as `EPISODE_REWARD` and `SUCCESS_RATE`.
 - `RLStd.Settings` and `RLStd.Heads`: the standard settings and network outputs, used on other pages.
 
@@ -479,6 +493,7 @@ var act := Actions.new()
 @onready var rng := RL.rng_for(self)
 var distance := 0.0
 var wins := 0
+var best_reward := -INF
 
 
 func _collect_observations(obs: RLObservationWriter) -> void:
@@ -517,6 +532,7 @@ func _free_spot(taken: Array[Vector2]) -> Vector2:
 
 
 func _on_episode_ended(summary: RLEpisodeSummary) -> void:
+	best_reward = maxf(best_reward, summary.reward)
 	if summary.result == RL.EpisodeResult.SUCCESS:
 		wins += 1
 

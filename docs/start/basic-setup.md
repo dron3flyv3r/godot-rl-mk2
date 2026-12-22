@@ -37,7 +37,7 @@ Put your game under an `RLEnvironment`, and the agent directly under the body it
 ```text
 Collect (Node2D)                  ← extends RLEnvironment
 ├── Field (ColorRect)             ← Position -130, -130, Size 260 × 260
-├── Coin (Node2D)
+├── Coin (Node2D)               ← Position 0, -100
 │   └── Look (Sprite2D)
 ├── Player (CharacterBody2D)      ← Motion Mode: Floating
 │   ├── Shape (CollisionShape2D)
@@ -49,7 +49,9 @@ Collect (Node2D)                  ← extends RLEnvironment
 The **agent** is the node that learns. The **environment** is the root of your game: it puts the game back to its start.
 
 Attach a script to each: `collect_arena.gd` on the root, which extends `RLEnvironment`, and `collect_agent.gd` on
-**Agent**, which extends `RLAgent2D`. The next steps fill them in.
+**Agent**, which extends `RLAgent2D`. The next steps fill them in. They leave out small helpers such as `touches_coin()`
+and `random_spot()`: if a step does not run yet, paste the whole scripts from
+[the complete example](#the-complete-example).
 
 On **Agent**, set these in the Inspector:
 
@@ -68,6 +70,8 @@ In the agent's script, name each thing it should see, with the smallest and larg
 
 <!-- snippet: basic_setup.keys -->
 ```gdscript
+const VIEW := 300.0
+
 static var TO_COIN := RLObservationKey.vector2(&"to_coin", -VIEW, VIEW)
 static var FROM_CENTER := RLObservationKey.vector2(&"from_center", -VIEW, VIEW)
 ```
@@ -107,6 +111,8 @@ Declare the **actions** as fields of a class that extends `RLActionSet`, and kee
 
 <!-- snippet: basic_setup.actions -->
 ```gdscript
+const SPEED := 200.0
+
 class Actions:
 	extends RLActionSet
 	var move := Vector2.ZERO    # two numbers, each -1 to 1
@@ -133,7 +139,23 @@ More: [actions](../systems/actions.md), for buttons and lists of choices.
 
 ## 4. Reward the agent and end the episode
 
-In the environment's script, say when the attempt is over and what it was worth:
+In the environment's script, name the field's sizes, the reward and the nodes:
+
+<!-- snippet: basic_setup.arena_values -->
+```gdscript
+const FIELD_HALF := 130.0
+const COIN_DISTANCE := 100.0
+const TOUCH_DISTANCE := 24.0
+
+static var COIN := RLRewardSource.named(&"coin")
+
+@onready var player := $Player as CharacterBody2D
+@onready var coin := $Coin as Node2D
+@onready var rng := RL.rng_for(self)
+```
+<!-- /snippet -->
+
+Then say when the attempt is over and what it was worth:
 
 <!-- snippet: basic_setup.end -->
 ```gdscript
@@ -263,11 +285,12 @@ class_name CollectAgent
 extends RLAgent2D
 ## Under the player's body: what it sees, what it does, and how you play it yourself.
 
-const SPEED := 200.0
 const VIEW := 300.0
 
 static var TO_COIN := RLObservationKey.vector2(&"to_coin", -VIEW, VIEW)
 static var FROM_CENTER := RLObservationKey.vector2(&"from_center", -VIEW, VIEW)
+
+const SPEED := 200.0
 
 class Actions:
 	extends RLActionSet

@@ -96,7 +96,7 @@ public static TrainResult Train(RLAlgorithmConfig inspectorConfig, int updates)
 ```
 <!-- /snippet -->
 
-`CoinLine` is a coin chase on a line, written as an [`IVectorEnv`](../systems/training-loop-and-modules.md#train-without-godot).
+`Envs` is 16 (copies stepped at once) and `Seed` is 1. `CoinLine` is a coin chase on a line, written as an [`IVectorEnv`](../systems/training-loop-and-modules.md#train-without-godot).
 The run stops after 2 updates of 2048 steps each (the resource's **Steps Per Update**), with
 `stopped by UpdateBudget: used its 2 updates`.
 

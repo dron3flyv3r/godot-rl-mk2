@@ -247,6 +247,8 @@ public static TrainResult Train(string folder)
 ```
 <!-- /snippet -->
 
+`Envs` is 16 (copies stepped at once), `TrainingSteps` is 8192 and `Seed` is 1.
+
 <!-- snippet: research_testing.play -->
 ```csharp
 public float SuccessRate(string modelPath, int steps)

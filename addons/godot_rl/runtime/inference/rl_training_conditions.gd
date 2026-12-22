@@ -1,16 +1,19 @@
 @tool
 class_name RLTrainingConditions
 extends Resource
-## What a model was trained under that changes how it must be played (header key "training"). A model trained at
-## decision period 4 and 60 physics ticks per second expects a decision 15 times a second.
+## How often the model decided while it was trained, which is how often it should decide when it plays.
+##
+## Header key "training".
 
 ## Physics ticks between two decisions.
 @export var decision_period := 1
 ## Whether the agents repeated their last action on the ticks between decisions.
 @export var repeat_actions := false
+## Physics ticks in a second of game time.
 @export var physics_ticks_per_second := 60
 
 
+# docs: internal
 ## From the header's "training" object; a problem fails the reader (BAD_HEADER).
 static func read(data: Dictionary, reader: RLModelHeader.JsonReader) -> RLTrainingConditions:
 	var conditions := RLTrainingConditions.new()
@@ -28,11 +31,13 @@ static func read(data: Dictionary, reader: RLModelHeader.JsonReader) -> RLTraini
 	return conditions
 
 
+## How many decisions a second the model was trained at: 4 ticks at 60 per second give 15.
 func decisions_per_second() -> float:
 	return float(physics_ticks_per_second) / decision_period
 
 
-## The warning for playing a model at `period`, or null when it matches what the model was trained at.
+## The warning for playing the model at the decision period `period`; null when it matches. `model_path` names the
+## model in the warning.
 func mismatch_with(period: int, model_path: String) -> RLDiagnostic:
 	if period == decision_period:
 		return null

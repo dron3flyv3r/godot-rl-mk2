@@ -1,16 +1,23 @@
 class_name RLPolicy
 extends RefCounted
-## A loaded model on the GDScript runtime (web and non-.NET builds): kernel graph and action layout.
-## Shared by every agent that acts with the model; each agent keeps its own RLPolicyAgent.
+## A model that is ready to run. It works in every build of Godot, the web included.
+##
+## Kernel graph and action layout. Shared by every agent that acts with the model; each agent keeps its own
+## RLPolicyAgent.
 
+## The model this policy runs.
 var model: RLModel
+# docs: internal
 var graph: RLKernelGraph
+# docs: internal
 var layout: RLActionLayout
 
 var _actions := PackedFloat32Array()
 var _fresh_state := PackedFloat64Array()
 
 
+## Makes a policy of its own for `model_`. Null when the model cannot run; `diagnostics` then says why. Usually
+## `RLModel.shared_policy()` is what you want.
 static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
 	var layout_ := RLActionLayout.build(model_.header.branches(), diagnostics)
 	if layout_ == null:
@@ -30,16 +37,19 @@ static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -
 	return policy
 
 
-## A new agent of this policy with its own rng (seeded) and memory.
+## One player of the model, with its own random numbers (started from `seed_`) and its own memory. Call its
+## `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
 func new_agent(seed_: int) -> RLPolicyAgent:
 	var agent := RLPolicyAgent.new(self)
 	agent.rng.seed = seed_
 	return agent
 
 
-## observations [rows * obs], masks [rows * mask] (empty: every choice allowed) -> actions
-## [rows * values] in agent units. With memory, reads `state` [rows * graph.state_size]; the next
-## state is graph.next_state(). The returned array is the policy's own and is overwritten by the next act.
+## The actions for `rows` observation rows laid end to end, in the order of the header's actions. An empty `masks`
+## allows every choice. The array is reused by the next call: copy it to keep it.
+##
+## observations [rows * obs], masks [rows * mask] -> actions [rows * values] in agent units. With memory, reads `state`
+## [rows * graph.state_size]; the next state is graph.next_state().
 func act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, deterministic: bool,
 		temperature: float, rng: RandomNumberGenerator, state := PackedFloat64Array()) -> PackedFloat32Array:
 	if not masks.is_empty() and masks.size() != rows * layout.mask_size:
@@ -58,7 +68,8 @@ func act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, de
 	return _actions
 
 
-## The policy head's parameter rows (logits, means and log stds), for goldens and previews; memory starts fresh.
+## The network's raw output for `rows` rows, before actions are picked (such as one score per choice). Use it to check
+## a kernel against the numbers you expect. Memory starts empty.
 func parameters(observations: PackedFloat32Array, rows: int) -> PackedFloat64Array:
 	if graph.state_size > 0 and _fresh_state.size() != rows * graph.state_size:
 		_fresh_state = graph.reset_state(rows)

@@ -1,29 +1,42 @@
 @tool
 class_name RLModelHeader
 extends Resource
-## The parsed .rlmodel header: observations, action branches, graph, settings, metadata.
+## What a model expects and how it was made: observations, actions, network, training.
 
+## The version of the file format.
 @export var version := 0
-## "final" or "intermediate".
+## `final`, or `intermediate` for a model saved on the way, such as at the end of a lesson.
 @export var level := &"final"
+## How many observation values the model reads at each decision.
 @export var observation_size := 0
+## One name per observation value, when the file has them.
 @export var observation_names := PackedStringArray()
-## [{"name": StringName, "shape": PackedInt32Array}] in row order (the vector, then the tensors by name, whatever the
-## file lists first); a plain vector is {"name": &"vector", "shape": [size]}.
+## The parts of an observation row, each with a `name` and a `shape`, in row order.
+##
+## The vector first, then the tensors by name, whatever the file lists first; a plain vector is
+## {"name": &"vector", "shape": [size]}.
 @export var observation_inputs: Array[Dictionary] = []
-## [{"name", "kind", "head", "size", "low", "high", "labels"}]
+## One dictionary per action, with its `name`, `kind` (discrete or continuous), `head` and `size`, and where the file
+## has them `low`, `high` and `labels`.
 @export var actions: Array[Dictionary] = []
-## {"graph_version", "inputs", "nodes": [{"id", "op", "inputs", ...settings, "weights": {param: {"offset", "count"}}}], "outputs"}
+## The network as a list of nodes, each with its `op`, its inputs and where its weights are.
+##
+## {"graph_version", "inputs", "nodes": [{"id", "op", "inputs", ...settings, "weights": {param: {"offset", "count"}}}],
+## "outputs"}
 @export var graph := {}
-## [{"name", "default", "min", "max"}]
+## Settings the model lists for playing it, each with `name`, `default`, `min` and `max`. Agents do not read them.
 @export var settings: Array[Dictionary] = []
+## What the model was made for, to tell whether two models fit the same agent.
 @export var signature := {}
+## How many weights the model holds.
 @export var weight_count := 0
-## What the model was trained under; null when the file does not say.
+## The decision rate the model was trained at; null when the file does not say.
 @export var training: RLTrainingConditions
+## Text about where the model came from, such as its run and reward.
 @export var metadata := {}
 
 
+# docs: internal
 ## From the header JSON (Godot reads JSON numbers as floats; ints are converted here, once).
 static func from_json(data: Dictionary, diagnostics: Array[RLDiagnostic] = []) -> RLModelHeader:
 	var reader := JsonReader.new(diagnostics)
@@ -44,11 +57,13 @@ static func from_json(data: Dictionary, diagnostics: Array[RLDiagnostic] = []) -
 	return header
 
 
+# docs: internal
 ## Godot's JSON parser returns every number as float.
 static func int_of(value: Variant) -> int:
 	return int(round(float(value)))
 
 
+# docs: internal
 ## The action branches in header order.
 func branches() -> Array[RLActionBranch]:
 	var result: Array[RLActionBranch] = []
@@ -57,7 +72,7 @@ func branches() -> Array[RLActionBranch]:
 	return result
 
 
-## Where each observation input starts in an observation row, by input name.
+## Where each observation part starts in a row, by the part's name.
 func observation_offsets() -> Dictionary:
 	var offsets := {}
 	var offset := 0

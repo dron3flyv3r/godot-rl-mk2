@@ -3,8 +3,16 @@
 A **network** turns what the agent sees into what it does. GodotRL gives you one that fits most games; write your own
 when you need another shape.
 
-<!-- snippet: networks_layers.smallest -->
+<!-- snippet: networks.coin_network -->
 ```gdscript
+class_name CoinNetwork
+extends RLNetwork
+
+@export var width := 32
+
+var torso: RLMlp
+
+
 func _build() -> void:
 	torso = RLMlp.new([width, width], RLOp.TANH)
 
@@ -39,7 +47,7 @@ coin_chaser.tres (RLBehavior)
     └── Activation: relu
 ```
 
-An empty **Network** field means the algorithm's default. `RLMlpNetwork` with its own defaults is the same network
+An empty **Network** field means the default of your [algorithm](algorithms.md), the method that trains the agent. `RLMlpNetwork` with its own defaults is the same network
 as the one of PPO and A2C.
 
 - **Hidden Layers** is the size of each layer, in order. The default is `[64, 64]`.
@@ -49,8 +57,12 @@ as the one of PPO and A2C.
 
 The card under the field says how many weights the network has, and **Show network** draws it.
 
+SAC's default is already bigger: `[256, 256]`, `relu` and **Sharing** `PER_HEAD`. With SAC, set **Hidden Layers** to
+`[256, 256]` or more, **Activation** to `relu` and **Sharing** to `PER_HEAD`.
+
 > [!NOTE]
-> Start small. A bigger network makes every update slower.
+> Start small. A bigger network makes every update slower. An **update** is one round of learning: the weights change
+> from the steps collected since the last one.
 
 ## Write your own network
 
@@ -89,8 +101,10 @@ its weights in the model.
 <details>
 <summary><b>Read more:</b> what <code>forward()</code> really does</summary>
 
-`forward()` does not run at every decision. It runs once, before training, on stand-in values that record which layer
-reads which. What it records is the network. So it can branch on the network's settings (`if memory_units > 0:`), which
+`_build()` and `forward()` do not run at every decision. They run when the network is read, before training and when
+the editor draws its card, on stand-in values that record which layer reads which. What they record is the network.
+Each time it is read, they run once for each part with layers of its own: by default once for the actor and once for the
+critic. So it can branch on the network's settings (`if memory_units > 0:`), which
 are known, but never on a value, because there is none yet.
 
 </details>
@@ -104,10 +118,8 @@ To give them one set, change **Sharing** in the Inspector, or in code:
 
 <!-- snippet: networks_layers.share -->
 ```gdscript
-static func shared_coin_network() -> CoinNetwork:
-	var network := CoinNetwork.new()
-	network.sharing = RLNetwork.Sharing.SHARED
-	return network
+var network := CoinNetwork.new()
+network.sharing = RLNetwork.Sharing.SHARED
 ```
 <!-- /snippet -->
 
@@ -152,7 +164,7 @@ a run is.
 
 ## Read images
 
-A **tensor observation** is a grid, such as a small map or a camera. It has its own key:
+A [tensor observation](observations.md#give-it-a-map) is a grid, such as a small map or a camera. It has its own key:
 
 <!-- snippet: networks.radar_key -->
 ```gdscript
@@ -195,8 +207,8 @@ func forward(obs: RLInputs) -> RLTensor:
 
 # Advanced
 
-A network script makes a graph of nodes. The script is read once, so the graph is what trains, what the model file
-holds and what plays. Each node is named by its path in your code, such as `torso.layers.0`.
+A network script makes a graph of nodes. The script only runs to build that graph, so the graph is what trains, what
+the model file holds and what plays. Each node is named by its path in your code, such as `torso.layers.0`.
 
 ## Make the heads yourself
 
@@ -228,7 +240,9 @@ Here `torso` is shared, `choose` belongs to the policy and `judge` to the value.
 `_heads()` calls, and **Sharing** no longer applies.
 
 - PPO and A2C need `POLICY` and `VALUE`. SAC needs `POLICY`, `Q` and `Q2`, and its Q heads read `obs.action()`.
-- The policy head gives exactly the numbers the actions need: one per option of a choice.
+- The policy head gives exactly the numbers the actions need: one for each option of a choice, two for a toggle
+  (off and on) and two for each range value (its middle and its spread). A choice of 5 and one range need 7.
+- The value and Q heads give one number each.
 
 ## Group layers into a module
 
@@ -273,14 +287,15 @@ under the module: `block.line`, `block.add_0`. Arguments of a module go to its `
 
 ## Do math on values
 
-A value in `forward()` has methods named as in PyTorch, and no numbers in it:
+A value in `forward()` has methods named as in PyTorch, and no numbers in it. Here two ways through the network are
+added and the sum is kept between -1 and 1:
 
-<!-- snippet: networks.tensor_methods -->
+<!-- snippet: networks_layers.math -->
 ```gdscript
 func forward(obs: RLInputs) -> RLTensor:
-	var x := torso.forward(obs.vector())
-	var bounded := careful.forward(x).clamp(-1.0, 1.0)
-	return bounded.abs().maximum(x)
+	var short_way := quick.forward(obs.vector())
+	var long_way := deep.forward(obs.vector())
+	return short_way.add(long_way).clamp(-1.0, 1.0)
 ```
 <!-- /snippet -->
 
@@ -313,7 +328,6 @@ A module in C# extends `SymbolModule` and overrides `Compute`:
 
 <!-- snippet: research_networks.gated_block -->
 ```csharp
-/// <summary>Scales each feature by a gate the block learns from the features themselves: x * sigmoid(linear(x)).</summary>
 public sealed class GatedBlock(int width) : SymbolModule
 {
     Linear _score = null!;
@@ -325,10 +339,37 @@ public sealed class GatedBlock(int width) : SymbolModule
 ```
 <!-- /snippet -->
 
-Heads of your own go in `Heads`:
+Use a module by making it in `Build` and calling its `Forward`:
+
+<!-- snippet: networks_layers.use_gated -->
+```csharp
+public override void Build()
+{
+    _torso = new(32, Ops.Tanh);
+    _gate = new GatedBlock(32);
+}
+
+public override Symbol Forward(NetworkInputs obs) => _gate.Forward(_torso.Forward(obs.Vector));
+```
+<!-- /snippet -->
+
+Heads of your own go in `Heads`, and their layers are made in `Build`:
 
 <!-- snippet: research_networks.heads -->
 ```csharp
+Mlp _torso = null!;
+Linear _policy = null!;
+Sequential _value = null!;
+
+protected override void Build()
+{
+    _torso = new([64], Ops.Tanh);
+    _policy = new(moves);
+    _value = new(new Linear(32, Ops.Tanh), new Linear(1));
+}
+
+public override Symbol Forward(NetworkInputs inputs) => _torso.Forward(inputs.Vector);
+
 public override HeadMap Heads(NetworkInputs inputs)
 {
     var body = Forward(inputs);
@@ -367,6 +408,10 @@ The constructor gets the settings and the input shapes, and makes the weights:
 
 <!-- snippet: networks_layers.layer_weights -->
 ```csharp
+public static readonly ParamSpec Slope = ParamSpec.Other("slope");
+
+readonly Tensor _slope;
+
 public PreluLayer(PreluSettings settings, ShapeList inputs) : base(settings)
 {
     Expect(inputs, 1);
@@ -388,7 +433,29 @@ protected override Tensor Compute(LayerInputs x, in ForwardContext ctx)
 ```
 <!-- /snippet -->
 
-**3. The C# kernel**, plain loops that play a trained model:
+**3. The C# kernel**, plain loops that play a trained model. The layer hands it out from a static `Kernel` method,
+which is found by its name:
+
+<!-- snippet: networks_layers.kernel_factory -->
+```csharp
+public static IInferenceKernel Kernel(PreluSettings settings, KernelContext context) => PreluKernel.Create(settings, context);
+```
+<!-- /snippet -->
+
+The kernel is an `IInferenceKernel`. It says how many numbers it gives and reads the weights once:
+
+<!-- snippet: networks_layers.kernel_create -->
+```csharp
+public static IInferenceKernel Create(PreluSettings settings, KernelContext context) =>
+    new Kernel(context.InputSize, settings.Gain, context.Weights(PreluLayer.Slope, context.InputSize));
+
+sealed class Kernel(int width, float gain, ReadOnlyMemory<float> slope) : IInferenceKernel
+{
+    public int OutputSize => width;
+```
+<!-- /snippet -->
+
+Its `Run` computes the same as `Compute`, for `rows` agents at once:
 
 <!-- snippet: networks_layers.kernel_run -->
 ```csharp
@@ -531,14 +598,15 @@ func forward(obs: RLInputs) -> RLTensor:
 ```
 <!-- /snippet -->
 
-✅ **Right:** do the choice as math
+✅ **Right:** send each part of the values its own way, and add the two
 
-<!-- snippet: networks.tensor_methods -->
+<!-- snippet: networks_layers.choice -->
 ```gdscript
 func forward(obs: RLInputs) -> RLTensor:
 	var x := torso.forward(obs.vector())
-	var bounded := careful.forward(x).clamp(-1.0, 1.0)
-	return bounded.abs().maximum(x)
+	var positive := x.clamp(0.0)
+	var negative := x.clamp(-INF, 0.0)
+	return careful.forward(positive).add(negative)
 ```
 <!-- /snippet -->
 
@@ -687,7 +755,7 @@ func _build() -> void:
 <!-- api: RLMlp -->
 **Create**
 
-- `new(sizes: Array = [], activation: RLOpKind = RELU)`: One linear layer for each size, each followed by `activation_`.
+- `new(sizes: Array = [], activation: RLOpKind = RELU)`: One linear layer for each size, each followed by `activation`.
 
 **Properties**
 

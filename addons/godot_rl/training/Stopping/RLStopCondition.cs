@@ -30,7 +30,7 @@ public abstract partial class RLStopCondition : RLAcademyModule
 
     /// <summary>
     /// Return a new condition that says when to stop. Null when the settings are unusable.
-    /// <para>Called once per session of the node's behaviors and once more for preflight, only when
+    /// <para>Called once per session of the node's behaviors in each run (a preflight is a run of its own), only when
     /// <see cref="Enabled"/>.</para>
     /// </summary>
     protected internal abstract StopCondition? CreateCondition();

@@ -9,13 +9,17 @@ extends RLCard
 
 const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
+## The two columns of the Overview tab.
 enum Column { LEFT, RIGHT }
 
 
+# docs: hook
+## The column the card sits in; the left one unless overridden.
 func column() -> Column:
 	return Column.LEFT
 
 
+# docs: hook
 ## False while the card has nothing to say about `entry` (Curriculum on a run without lessons): it is hidden.
 func is_relevant(_entry: RunEntry) -> bool:
 	return true

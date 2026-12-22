@@ -25,7 +25,7 @@ public sealed class RewardPrinter : TrainingCallback
 
 ## Run code during training
 
-Write a C# class that extends `TrainingCallback` and override the moments you care about:
+Write a C# class that extends `TrainingCallback` (in `GodotRL.Training`) and override the moments you care about:
 
 <!-- snippet: training_loop_and_modules.callback -->
 ```csharp
@@ -38,6 +38,7 @@ public sealed class RewardPrinter : TrainingCallback
 <!-- /snippet -->
 
 `OnProgress` runs each time there is a new **progress reward**, the mean reward of the recent episodes.
+`ProgressReading` is in `GodotRL.Training.Stopping`.
 
 > [!NOTE]
 > The first progress reward comes only after enough episodes have ended (**Progress Episodes** on the `RLAcademy`, 100 by
@@ -47,15 +48,16 @@ public sealed class RewardPrinter : TrainingCallback
 <summary><b>Read more:</b> the other moments</summary>
 
 A callback can also run when training starts and ends, before and after each update, when an episode ends, when a curriculum
-changes lesson and after a checkpoint. All of them are listed under [TrainingCallback](#trainingcallback).
+changes lesson and after a [checkpoint](academy-and-training.md#resume-a-run), a saved point a run can go on from. All of them are listed under [TrainingCallback](#trainingcallback).
 
-An **update** is one round of learning: the policy changes from the steps collected since the last one.
+An **update** is one round of learning: the **policy**, the part of the agent that picks its actions, changes from the steps collected since the last one.
 
 </details>
 
 ## Add it to your scene
 
-A **module** is a node that hands your callback to training. Extend `RLAcademyModule` and return the callback:
+A **module** is a node that hands your callback to training. Extend `RLAcademyModule` (in `GodotRL`) and return the
+callback:
 
 <!-- snippet: training_loop_and_modules.module -->
 ```csharp
@@ -92,7 +94,8 @@ public partial class UpdateBudgetModule : RLAcademyModule
 <!-- /snippet -->
 
 > [!NOTE]
-> A module's **Behaviors** list limits it to those behaviors. Leave it empty for all of them.
+> A module's **Behaviors** list limits it to those [behaviors](behaviors-and-models.md), the settings that agents of one
+> kind share. Leave it empty for all of them.
 
 ## Start training from a script
 
@@ -116,6 +119,8 @@ func launch(request: RLLaunchRequest) -> RLLauncher:
 	var launcher := RLLauncher.start(request, self)
 	launcher.ended.connect(
 			func(_check: RLSceneCheckReport) -> void: launcher.queue_free())
+	if not launcher.problems.is_empty():
+		launcher.queue_free()
 	return launcher
 ```
 <!-- /snippet -->
@@ -133,13 +138,19 @@ A **scene check** is a short run with random actions that reports problems befor
 ```gdscript
 func check(scene: String) -> void:
 	var launcher := launch(RLLaunchRequest.preflight(scene))
+	for problem in launcher.problems:
+		print(problem.message)
 	launcher.ended.connect(func(report: RLSceneCheckReport) -> void:
 		for problem in report.diagnostics:
 			print(problem.message))
 ```
 <!-- /snippet -->
 
-To run the scene without training, so agents play their model or heuristic:
+A scene that cannot run, for example one without an `RLAcademy`, ends inside `start()`, before you can connect
+`ended`. Read `launcher.problems` right after the call.
+
+To run the scene without training, so agents play their model or their
+[heuristic](behaviors-and-models.md#play-with-your-keyboard), your own code:
 
 <!-- snippet: training_loop_and_modules.play -->
 ```gdscript
@@ -200,7 +211,8 @@ public sealed class UpdateBudget(int updates) : TrainingCallback
 ```
 <!-- /snippet -->
 
-When all you need is a yes or no question, extend `StopCondition` instead and wrap it in `StopWhen`:
+When all you need is a yes or no question, extend `StopCondition` (in `GodotRL.Training.Stopping`) instead and wrap
+it in `StopWhen`:
 
 <!-- snippet: training_loop.minimum_steps -->
 ```csharp
@@ -213,7 +225,8 @@ public sealed class MinimumSteps(long steps) : StopCondition
 ```
 <!-- /snippet -->
 
-`RewardReached` and `TimeElapsed` are built in. `AllOf` and `AnyOf` combine conditions:
+`RewardReached` and `TimeElapsed` are built in. `AllOf` and `AnyOf` combine conditions. In plain C#, pass them to the
+loop. `CueEnv` is the game from [Train without Godot](#train-without-godot) and `Config` is a `PpoConfig`:
 
 <!-- snippet: training_loop.stop_all -->
 ```csharp
@@ -222,6 +235,9 @@ var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 100_000,
 ```
 <!-- /snippet -->
 
+Under an `RLAcademy` a node creates the condition: see
+[Write a stop condition in C#](academy-and-training.md#write-a-stop-condition-in-c).
+
 <details>
 <summary><b>Read more:</b> goals, scene checks and errors</summary>
 
@@ -229,13 +245,14 @@ A scene check builds your callbacks too, with `ctx.IsPreflight` set. `ctx.Finish
 
 In plain C#, `SessionOptions.KeepTrainingAfterGoal` only logs a finish for a reached goal, and training goes on.
 
-A callback that throws ends the run as failed, with the code `training.callback_failed` and the callback's name.
+A callback that throws is reported as `training.callback_failed`, with the callback's name. In the game the run goes
+on. In `TrainingLoop.Run` the run ends as failed.
 
 </details>
 
 ## Record a number
 
-`ctx.Record()` adds your own metric to the next update, and so to the run's charts:
+`ctx.Record()` adds your own metric to the next update, and so to the run's charts. `Metric` is in `GodotRL.Keys`:
 
 <!-- snippet: training_loop_and_modules.record -->
 ```csharp
@@ -253,13 +270,14 @@ The second argument of `Metric.Game` says how several values of one update becom
 
 ## Change a setting while training
 
-A **knob** is a training setting that may change during a run. `AnnealKnob` moves one along a schedule:
+A **knob** is a training setting that may change during a run. `AnnealKnob` (in `GodotRL.Training.Callbacks`) moves one
+along a `Schedule` (in `GodotRL.Config`):
 
 <!-- snippet: training_loop_and_modules.anneal -->
 ```csharp
-var schedule = Schedule.Linear(StartRate, 0.0);
+var schedule = Schedule.Linear(3e-4, 0.0);
 var anneal = new AnnealKnob<float>(Std.Knobs.LearningRate, schedule);
-var result = TrainingLoop.Run(new CoinLine(Envs), Config, Steps, callbacks: [anneal]);
+var result = TrainingLoop.Run(new CueEnv(count: 8), Config, totalSteps: 4_096, callbacks: [anneal]);
 ```
 <!-- /snippet -->
 
@@ -275,7 +293,8 @@ it starts fresh.
 
 ## Train without Godot
 
-Implement `IVectorEnv`: many copies of your game, stepped together. First say what the policy sees and picks:
+Implement `IVectorEnv` (in `GodotRL.Training`): many copies of your game, stepped together. The example, `CueEnv`,
+lights one of three cues and pays 1 for pressing the matching button. First say what the policy sees and picks:
 
 <!-- snippet: training_loop_and_modules.env_shape -->
 ```csharp
@@ -285,18 +304,28 @@ public ActionSpec Actions { get; } = new(ActionBranch.Discrete("button", Cues));
 ```
 <!-- /snippet -->
 
-In `Step`, write one reward and one outcome for each copy:
+In `Step`, write one reward, one outcome and the next observation for each copy:
 
-<!-- snippet: training_loop_and_modules.env_outcome -->
+<!-- snippet: training_loop_and_modules.env_step -->
 ```csharp
-bool right = (int)actions[i] == _cue[i];
-rewards[i] = right ? 1f : 0f;
-_hits[i] = rewards[i];
-outcomes[i] = ++_presses[i] >= Length ? StepOutcome.Truncated : StepOutcome.Continued;
+for (int i = 0; i < count; i++)
+{
+    bool right = (int)actions[i] == _cue[i];
+    rewards[i] = right ? 1f : 0f;
+    _hits[i] = rewards[i];
+    outcomes[i] = ++_presses[i] >= Length ? StepOutcome.Truncated : StepOutcome.Continued;
+    Light(i, observations);
+    if (outcomes[i] == StepOutcome.Continued) continue;
+    observations.Slice(i * Cues, Cues).CopyTo(finalObservations.Slice(i * Cues, Cues));
+    _presses[i] = 0;
+    Light(i, observations);
+}
 ```
 <!-- /snippet -->
 
-A copy whose episode ended starts the next one in the same call. Then train:
+`Light()` picks a copy's next cue and writes its observation, and an episode is `Length` presses long. A copy whose
+episode ended starts the next one in the same call. Write the last observation to `finalObservations` before you start
+the next episode. Then train:
 
 <!-- snippet: training_loop.run -->
 ```csharp
@@ -343,14 +372,14 @@ TrainingLoop.Run(env, Config, totalSteps: 2_048, callbacks, options, seed: 3);
 
 An algorithm resource from the Inspector converts into the plain C# config:
 
-<!-- snippet: research_overview.headless -->
+<!-- snippet: training_loop_and_modules.inspector -->
 ```csharp
-public static TrainResult Train(RLAlgorithmConfig inspectorConfig, int updates)
+public static TrainResult TrainFromInspector(RLAlgorithmConfig inspectorConfig)
 {
     var diagnostics = new DiagnosticList();
     var config = inspectorConfig.ToCore(diagnostics);
     if (diagnostics.HasErrors) throw new DiagnosticException(diagnostics);
-    return TrainingLoop.Run(new CoinLine(Envs), config, totalSteps: null, callbacks: [new UpdateBudget(updates)], seed: Seed);
+    return TrainingLoop.Run(new CueEnv(count: 8), config, totalSteps: 4_096);
 }
 ```
 <!-- /snippet -->
@@ -371,11 +400,11 @@ these things, in this order:
 <details>
 <summary><b>Read more:</b> states, and where a module's parts run</summary>
 
-A session is `Created`, then `Running`, then `Finished` or `Failed`. A scene check puts it through `Preflight` first, with a
-throwaway trainer and no folder.
+A session is `Created`, then `Running`, then `Finished` or `Failed`. A scene check is a run of its own: its sessions are
+in `Preflight` instead of `Running`, with a throwaway trainer and no folder.
 
-The Academy asks each module for a callback once per behavior, and once more for a scene check. `ConfigureRun` also runs again
-after a check, so make your random streams there from `setup.Seeds`.
+The Academy asks each module for a callback once per behavior in each run. Make your random streams in `ConfigureRun`,
+from `setup.Seeds`.
 
 With several processes, `Placement` says where a module runs: where training happens (the default), where the game runs, or
 both. See [Multi-process](multi-process.md).
@@ -419,51 +448,55 @@ func dry_run(scene: String) -> RLLauncher:
 
 ## Add an extension
 
-To add an op, a layer or a similar part, declare it in your game's C#. There is no list to add it to:
+To add an op, a layer or a similar part, declare it in your game's C#. There is no list to add it to. This is a whole
+op, an activation function:
 
-<!-- snippet: training_loop_and_modules.op_field -->
+<!-- snippet: research_testing.op -->
 ```csharp
-public static readonly OpKind Op = OpKind.Map("guide.softsign", "Softsign", Forward, Backward, OpTraits.Activation);
+public static class Softsign
+{
+    public static readonly OpKind Op = OpKind.Map("guide.softsign", "Softsign", Forward, Backward, OpTraits.Activation);
+
+    static void Forward(ReadOnlySpan<float> x, Span<float> output, in OpArgs args)
+    {
+        for (int i = 0; i < x.Length; i++) output[i] = x[i] / (1f + MathF.Abs(x[i]));
+    }
+
+    static void Backward(in BackwardContext c, Span<Tensor?> inputGrads)
+    {
+        var slope = 1f - c.Output.Abs();
+        inputGrads[0] = c.Grad * slope * slope;
+    }
+}
 ```
 <!-- /snippet -->
 
-<!-- snippet: training_loop_and_modules.layer_attribute -->
-```csharp
-[Layer("guide.learned_scale", Name = "LearnedScale", Category = LayerCategory.Dense)]
-public sealed class LearnedScaleLayer : LayerModule<LearnedScaleSettings>
-```
-<!-- /snippet -->
-
-A **catalog** is the list of one kind of part, which GodotRL builds by scanning your assembly:
-
-<!-- snippet: research_overview.catalog -->
-```csharp
-public string[] AlgorithmIds() => Catalog<AlgorithmKind>.All.Select(kind => kind.Id).ToArray();
-```
-<!-- /snippet -->
+`Forward` computes the values and `Backward` the gradient, and `Softsign.Op` is what you give a network. A layer is
+declared the same way: see [Add a layer of your own](networks-and-layers.md#add-a-layer-of-your-own). For an algorithm,
+see [Write your own algorithm](algorithms.md#write-your-own-algorithm).
 
 Ids from outside the plugin start with an owner and a dot, such as `guide.softsign`.
 
 <details>
 <summary><b>Read more:</b> what is found, and how</summary>
 
-A catalog scans every assembly marked `[assembly: GodotRLExtension]`. Your game's assembly counts as marked, because the
-plugin's C# compiles into it. It picks up public static readonly fields, classes with a parameterless constructor, and
-descriptor sources. Problems, such as two parts with one id, are in the catalog's `Problems`.
+A **catalog** is the list of one kind of part, which GodotRL builds by scanning every assembly marked
+`[assembly: GodotRLExtension]`. Your game's assembly counts as marked, because the plugin's C# compiles into it. It picks
+up public static readonly fields, classes with a parameterless constructor, and descriptor sources. Problems, such as two
+parts with one id, are in the catalog's `Problems`.
 
 GDScript parts, launch modes among them, are found by their `class_name`.
-
-See [Networks and layers](networks-and-layers.md) and [Algorithms](algorithms.md) for what each kind of part needs.
 
 </details>
 
 ## Test an extension
 
-A **conformance kit** checks your part against what GodotRL expects. For an op, give it a reference to compare with:
+A **conformance kit** (in `GodotRL.Testing`) checks your part against what GodotRL expects. For an op, give it a
+reference to compare with:
 
 <!-- snippet: research_testing.op_conformance -->
 ```csharp
-public string OpConformanceFailure() => FailureOf(() => OpConformance.Check(SoftsignCase(SoftsignOf), Tolerance.Gradient));
+public static void CheckSoftsign() => OpConformance.Check(SoftsignCase(SoftsignOf), Tolerance.Gradient);
 
 static OpCase SoftsignCase(Func<double, double> reference) =>
     new(Softsign.Op, InputShapes: [[3, 4]], Domains: [InputDomain.Smooth],
@@ -473,29 +506,29 @@ static double SoftsignOf(double x) => x / (1.0 + Math.Abs(x));
 ```
 <!-- /snippet -->
 
-For a layer, give it settings and an input shape:
+For a layer, give it settings and an input shape. `LearnedScale` is the name of the example's layer:
 
 <!-- snippet: research_testing.layer_conformance -->
 ```csharp
-public string LayerConformanceFailure()
+public static void CheckLearnedScale()
 {
     var settings = new LearnedScaleSettings();
-    return FailureOf(() => LayerConformance.Check(LayerType.Of(settings), settings, new ShapeList(Shape.Of(4)), Tolerance.Gradient));
+    LayerConformance.Check(LayerType.Of(settings), settings, new ShapeList(Shape.Of(4)), Tolerance.Gradient);
 }
 ```
 <!-- /snippet -->
 
 A failed check throws `ConformanceFailure`, which names what differed. `HeadConformance` does the same for action heads.
 
-Then run the part for real: train with it, and play the model it wrote:
+Then run the part for real: train with it. The run folder gets a model you can play:
 
 <!-- snippet: training_loop_and_modules.real_path -->
 ```csharp
-public static TrainResult Train(string folder)
+public static TrainResult TrainWithSoftsign(string folder)
 {
     var config = new PpoConfig { Policy = new MlpNetwork([16], Softsign.Op), StepsPerUpdate = 1024, Epochs = 4 };
-    return TrainingLoop.Run(new CoinLine(Envs), config, TrainingSteps,
-        options: new SessionOptions { Folder = RunFolder.Create(folder) }, seed: Seed);
+    var options = new SessionOptions { Folder = RunFolder.Create(folder) };
+    return TrainingLoop.Run(new CueEnv(count: 8), config, totalSteps: 8_192, options: options);
 }
 ```
 <!-- /snippet -->
@@ -529,6 +562,8 @@ func launch(request: RLLaunchRequest) -> RLLauncher:
 	var launcher := RLLauncher.start(request, self)
 	launcher.ended.connect(
 			func(_check: RLSceneCheckReport) -> void: launcher.queue_free())
+	if not launcher.problems.is_empty():
+		launcher.queue_free()
 	return launcher
 ```
 <!-- /snippet -->
@@ -552,7 +587,7 @@ Runs a scene as a request asks.
 
 **Functions you call**
 
-- `start(request: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher`: Runs `request_` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
+- `start(request: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher`: Runs `request` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself. A scene that cannot run ends inside this call, before you can connect `ended`: read `problems` after it.
 
 **Signals**
 
@@ -864,6 +899,8 @@ Trains or plays an `IVectorEnv`.
 ### IVectorEnv
 
 Your game in plain C#.
+
+You must write `Count`, `Observation`, `Actions`, `Reset` and `Step`. The others have a default.
 
 <!-- api: IVectorEnv -->
 **Functions you override**

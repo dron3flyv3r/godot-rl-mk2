@@ -15,7 +15,7 @@ var activation: RLOpKind
 var layers: Array[RLLinear] = []
 
 
-## One linear layer for each size, each followed by `activation_`.
+## One linear layer for each size, each followed by `activation`.
 func _init(sizes_: Array = [], activation_: RLOpKind = RLOp.RELU) -> void:
 	sizes.assign(sizes_)
 	activation = activation_

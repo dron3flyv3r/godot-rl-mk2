@@ -74,7 +74,7 @@ input against finite differences within the tolerance you pass:
 
 <!-- snippet: research_testing.op_conformance -->
 ```csharp
-public string OpConformanceFailure() => FailureOf(() => OpConformance.Check(SoftsignCase(SoftsignOf), Tolerance.Gradient));
+public static void CheckSoftsign() => OpConformance.Check(SoftsignCase(SoftsignOf), Tolerance.Gradient);
 
 static OpCase SoftsignCase(Func<double, double> reference) =>
     new(Softsign.Op, InputShapes: [[3, 4]], Domains: [InputDomain.Smooth],
@@ -144,10 +144,10 @@ gradients of the inputs and the parameters (and, for a memory layer, of the stat
 
 <!-- snippet: research_testing.layer_conformance -->
 ```csharp
-public string LayerConformanceFailure()
+public static void CheckLearnedScale()
 {
     var settings = new LearnedScaleSettings();
-    return FailureOf(() => LayerConformance.Check(LayerType.Of(settings), settings, new ShapeList(Shape.Of(4)), Tolerance.Gradient));
+    LayerConformance.Check(LayerType.Of(settings), settings, new ShapeList(Shape.Of(4)), Tolerance.Gradient);
 }
 ```
 <!-- /snippet -->

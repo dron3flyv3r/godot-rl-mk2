@@ -172,7 +172,6 @@ A module of your own is a `SymbolModule`: one input, one output, its parts in fi
 
 <!-- snippet: research_networks.gated_block -->
 ```csharp
-/// <summary>Scales each feature by a gate the block learns from the features themselves: x * sigmoid(linear(x)).</summary>
 public sealed class GatedBlock(int width) : SymbolModule
 {
     Linear _score = null!;
@@ -302,6 +301,19 @@ to make them yourself:
 
 <!-- snippet: research_networks.heads -->
 ```csharp
+Mlp _torso = null!;
+Linear _policy = null!;
+Sequential _value = null!;
+
+protected override void Build()
+{
+    _torso = new([64], Ops.Tanh);
+    _policy = new(moves);
+    _value = new(new Linear(32, Ops.Tanh), new Linear(1));
+}
+
+public override Symbol Forward(NetworkInputs inputs) => _torso.Forward(inputs.Vector);
+
 public override HeadMap Heads(NetworkInputs inputs)
 {
     var body = Forward(inputs);

@@ -18,7 +18,7 @@ func _on_episode_begin() -> void:
 - **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
 - **Advanced:** [report a problem](#report-a-problem-from-your-game) · [add a check](#add-a-check-of-your-own) · [say how to fix it](#say-how-to-fix-it) · [collect problems](#collect-problems-in-code) · [add a card](#add-a-card-to-a-run)
 - **Fix a problem:** [my check never runs](#my-check-never-runs) · [my warning is not in the dialog](#my-warning-is-not-in-the-dialog) · [the Agent dock is empty](#the-agent-dock-is-empty) · [no run shows](#the-runs-page-shows-no-run)
-- **Look up:** [reference](#reference) · [every code](../gamedev/12-troubleshooting.md#every-diagnostic-code) · [the complete example](#the-complete-example)
+- **Look up:** [reference](#reference) · [every code](../reference/diagnostic-codes.md) · [the complete example](#the-complete-example)
 
 ---
 
@@ -30,10 +30,10 @@ Open your training scene and choose **Train > Check scene**:
 
 ![The Train menu: Train, Train headless, Resume, Preview model, Check scene and Training scene](images/editor-and-debugging-train-menu.png)
 
-It plays the scene for 200 physics ticks with random actions and trains nothing. A dialog lists what passed and what is
+It plays the scene for about 200 physics ticks with random actions and trains nothing. A dialog lists what passed and what is
 wrong.
 
-![The top of the Check scene dialog of a sample game: ticks beside the number of agents and behaviors, and the behavior's algorithm, observations and actions](images/editor-and-debugging-check-scene.png)
+![The Check scene dialog of a sample game: ticks beside the number of agents and behaviors, a tip on training speed, the behavior's algorithm, observations and actions, the arenas, and how long the check ran](images/editor-and-debugging-check-scene.png)
 
 A warning lets you train. An error fails the check, and you should fix it first.
 
@@ -47,8 +47,9 @@ Each problem says what is wrong, where it came from, and how to fix it:
 > Fix: Widen the observation's range where its key is declared, so it holds every value the game makes, or scale the
 > value into the range before adding it.
 
-Click **Show agent** or **Show node** to select the node it names. The word in brackets is the problem's **code**. The
-same code appears in the Output panel, and [every code is listed here](../gamedev/12-troubleshooting.md#every-diagnostic-code).
+Click **Show agent** or **Show node** to select the node it names. The word in brackets is the problem's **code**, and
+[every code is listed here](../reference/diagnostic-codes.md). A problem reported through `RLLog` also appears in the
+Output panel with the same code. A problem that a check rule finds, such as this one, shows only in the dialog.
 
 ## Watch a run
 
@@ -57,16 +58,17 @@ Press **Train**, then open the **GodotRL** tab at the top of the editor:
 ![The Runs page of sample games: the list of runs, the run's Use Model, Export and Resume buttons, and the episode reward, failure rate, length and success rate charts](images/editor-and-debugging-runs-page.png)
 
 - **Runs** lists every run. Click a run to read it. Click its colour square to show or hide its line in the charts.
-- **Episode reward** should rise. So should **Success rate**.
+- **Episode reward** should rise. An [episode](environments-and-episodes.md) is one attempt, from start to end. So should **Success rate**.
 - **Pause** freezes the game. **Stop** ends the run and keeps it, so you can **Resume** it later.
 - **Overview** shows the run's settings, network, warnings and files.
-- **Models** lists the models of your project and your runs. See [Behaviors and models](behaviors-and-models.md).
+- **Models** lists the models of your project and your runs. A **model** is a trained agent saved as a file. See
+  [Behaviors and models](behaviors-and-models.md).
 
 A chip next to the **Train** menu shows the speed and progress from anywhere in the editor. Click it to open the run.
 
 ## Watch an agent play
 
-To see a trained model play, set the behavior's **Mode** to **Inference**, give it a **Model**, and play the scene.
+To see a trained model play, set the [behavior](behaviors-and-models.md#add-a-behavior)'s **Mode** to **Inference**, give it a **Model**, and play the scene.
 **Train > Preview model** plays the scene too, with the models its behaviors name.
 
 While the game runs, open the **Agent** dock next to the Inspector and pick an agent:
@@ -79,43 +81,15 @@ It shows what the agent sees, what it is paid for and what it does.
 - **Step once** runs one physics tick. **Continue** runs on.
 - **End episode** ends this agent's episode.
 
-To check what the agent sees, play it yourself. Set **Mode** to **Heuristic** and give it `_heuristic()`:
-
-<!-- snippet: getting_started.heuristic -->
-```gdscript
-func _heuristic() -> void:
-	var input := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
-	if input == Vector2.ZERO:
-		act.move.value = Move.STAY
-	elif absf(input.x) > absf(input.y):
-		act.move.value = Move.RIGHT if input.x > 0.0 else Move.LEFT
-	else:
-		act.move.value = Move.DOWN if input.y > 0.0 else Move.UP
-```
-<!-- /snippet -->
-
-Move around and watch **Observations**. A value outside its range changes colour.
+To check what the agent sees, play it yourself. Give it [`_heuristic()`](agents.md#play-it-yourself), your own code that
+picks its actions, and set **Mode** to **Heuristic**. Move around and watch **Observations**. A value outside its range
+changes colour.
 
 ## Add a chart of your own
 
-Name a number that only your game knows:
-
-<!-- snippet: watching_training.metric -->
-```gdscript
-static var MISSED_BY := RLMetric.game(&"missed_by")
-```
-<!-- /snippet -->
-
-Record it when it happens, here when an episode ends:
-
-<!-- snippet: watching_training.record -->
-```gdscript
-func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
-	record(MISSED_BY, player.position.distance_to(coin.position) / FIELD_SIZE)
-```
-<!-- /snippet -->
-
-The **Runs** page draws a **Missed by** chart in the **Game** group. It shows the mean of the numbers recorded.
+Name a number that only your game knows and record it: see
+[Chart a number from your game](rewards.md#chart-a-number-from-your-game). The **Runs** page draws its chart in the
+**Game** group.
 
 <details>
 <summary><b>Read more:</b> charting numbers you already have</summary>
@@ -197,9 +171,11 @@ func how_to_fix(_diagnostic: RLDiagnostic) -> String:
 ```
 <!-- /snippet -->
 
+The editor looks for advice once. After you add an advice, restart the editor, or turn the plugin off and on.
+
 ## Collect problems in code
 
-Add a listener to get every diagnostic as an object, from GDScript and C# alike:
+Add a listener to get every reported diagnostic as an object, from GDScript and C# alike:
 
 <!-- snippet: editor_and_debugging.listen -->
 ```gdscript
@@ -258,7 +234,8 @@ func is_relevant(entry: RunEntry) -> bool:
 ```
 <!-- /snippet -->
 
-`entry` is the run you are looking at. A card is editor code, so it needs `@tool`, and so does the advice above.
+`entry` is the run you are looking at. A card is editor code, so it needs `@tool`, and so does the advice above. The
+editor finds cards when the plugin starts: after you add one, restart the editor, or turn the plugin off and on.
 
 <details>
 <summary><b>Read more:</b> the other places you can add to</summary>
@@ -382,7 +359,8 @@ For GDScript:
 - `remove_listener(listener: Callable)`: Stops calling a listener; remove yours before its node goes away.
 <!-- /api -->
 
-For C#, in the namespace `GodotRL.Diagnostics`. Subscribe to its `Reported` event to get every diagnostic.
+For C#, in the namespace `GodotRL.Diagnostics`. Subscribe to its `Reported` event to get every diagnostic reported from
+C#. A GDScript listener (`add_listener()`) gets those and the GDScript ones.
 
 <!-- api: RLLog (C#) -->
 **Properties**
@@ -398,6 +376,57 @@ For C#, in the namespace `GodotRL.Diagnostics`. Subscribe to its `Reported` even
 - `WarnOnce(DiagnosticCode code, string message, string path = "")`: Reports a warning the first time this code is seen at this path, and stays quiet after that.
 - `ErrorOnce(DiagnosticCode code, string message, string path = "")`: Like `WarnOnce`, for an error.
 - `IsNew(DiagnosticCode code, string path = "") -> bool`: True when `code` has not been reported for `path` yet.
+<!-- /api -->
+
+## RLRunCard
+
+A card of a run's **Overview** tab. It is built on `RLCard`, which is built on `RLEditorView`: override the required
+functions of all three.
+
+<!-- api: RLRunCard -->
+**Functions you override**
+
+- `column() -> Column`: The column the card sits in; the left one unless overridden.
+- `is_relevant(entry: RunEntry) -> bool`: False while the card has nothing to say about `entry` (Curriculum on a run without lessons): it is hidden.
+- `show(entry: RunEntry)` (required): Shows `entry` in the body.
+
+**Enums**
+
+- `Column`: The two columns of the Overview tab.
+  - `LEFT`
+  - `RIGHT`
+<!-- /api -->
+
+## RLCard
+
+<!-- api: RLCard -->
+**Functions you override**
+
+- `heading() -> String`: The text of the card's header; the title by default.
+- `hint() -> String`: Dim text at the right end of the header ("must match the agent"); empty for none.
+- `build_body(context: RLEditorContext) -> Control` (required): The card's body, under its header; made once.
+- `is_relevant(subject) -> bool`: False while the card has nothing to say about `subject`: the host hides it.
+- `show(subject)` (required): Shows `subject` in the body.
+<!-- /api -->
+
+## RLEditorView
+
+<!-- api: RLEditorView -->
+**Functions you override**
+
+- `title() -> String` (required): The view's name where the host shows one (a tab, a section header, a menu entry).
+- `order() -> int`: Where the view goes among its host's views (lower first).
+- `icon_name() -> StringName`: An editor icon's name (EditorIcons) shown beside the title; empty for none.
+- `is_available(context: RLEditorContext) -> bool`: False to leave the view out (for example a view that needs something this editor lacks).
+<!-- /api -->
+
+## RLCheckAdvice
+
+<!-- api: RLCheckAdvice -->
+**Functions you override**
+
+- `codes() -> Array[StringName]` (required): The diagnostic codes this advice answers for (`RLDiagnostic.code`).
+- `how_to_fix(diagnostic: RLDiagnostic) -> String` (required): What to change to fix `diagnostic`, one sentence; empty when it has nothing to add.
 <!-- /api -->
 
 ## The complete example

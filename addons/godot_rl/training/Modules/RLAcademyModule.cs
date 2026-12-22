@@ -44,12 +44,12 @@ public abstract partial class RLAcademyModule : Node
     protected internal virtual bool SpreadsOverProcesses => false;
     /// <summary>
     /// Sets up the run once, before any agent is ready: supply a curriculum, a ranking or a parameter provider.
-    /// <para>Called in the Academy's enter-tree notification, and once more with a fresh setup after a preflight: reseed from <see cref="RunSetup.Seeds"/> there.</para>
+    /// <para>Called once per run, in the Academy's enter-tree notification; a preflight is a run of its own. Make random streams here from <see cref="RunSetup.Seeds"/>.</para>
     /// </summary>
     protected internal virtual void ConfigureRun(RunSetup setup) { }
     /// <summary>
     /// Returns a callback for one training session, or null. Called for each behavior's session.
-    /// <para>And once more for a preflight, in a process its session parts join (<see cref="Placement"/>).</para>
+    /// <para>Once per behavior's session in each run (a preflight is a run of its own), in a process its session parts join (<see cref="Placement"/>).</para>
     /// </summary>
     protected internal virtual TrainingCallback? CreateCallback() => null;
     /// <summary>

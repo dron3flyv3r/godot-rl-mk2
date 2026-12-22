@@ -13,16 +13,19 @@ extends RefCounted
 @abstract func title() -> String
 
 
+# docs: hook
 ## Where the view goes among its host's views (lower first).
 func order() -> int:
 	return 0
 
 
+# docs: hook
 ## An editor icon's name (EditorIcons) shown beside the title; empty for none.
 func icon_name() -> StringName:
 	return &""
 
 
+# docs: hook
 ## False to leave the view out (for example a view that needs something this editor lacks).
 func is_available(_context: RLEditorContext) -> bool:
 	return true

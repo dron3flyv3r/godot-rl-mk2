@@ -8,11 +8,13 @@ extends RLEditorView
 ## made once; show() changes only its values. Each kind names its subject's type in its own overrides.
 
 
+# docs: hook
 ## The text of the card's header; the title by default.
 func heading() -> String:
 	return title()
 
 
+# docs: hook
 ## Dim text at the right end of the header ("must match the agent"); empty for none.
 func hint() -> String:
 	return ""
@@ -22,6 +24,7 @@ func hint() -> String:
 @abstract func build_body(context: RLEditorContext) -> Control
 
 
+# docs: hook
 ## False while the card has nothing to say about `subject`: the host hides it.
 func is_relevant(_subject) -> bool:
 	return true

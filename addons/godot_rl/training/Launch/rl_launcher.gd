@@ -24,7 +24,8 @@ var problems: Array[RLDiagnostic] = []
 var _quits := false
 
 
-## Runs `request_` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
+## Runs `request` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
+## A scene that cannot run ends inside this call, before you can connect `ended`: read `problems` after it.
 ##
 ## The channel is what links it to the editor (null: the debugger's, when connected).
 static func start(request_: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher:

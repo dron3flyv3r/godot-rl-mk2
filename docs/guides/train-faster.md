@@ -30,8 +30,8 @@ HeavyCoinChase (the coin chase)   Training (RLAcademy)               Seed: 1234,
 ## Make the game heavy
 
 Make an inherited scene, `heavy_coin_chase.tscn`, from `coin_chase.tscn` (**Scene > New Inherited Scene**). Add a `Node`
-named `GameLoad` with this script, and set the **Scene** of `Arenas` to the new scene. `GameLoad` stands in for the
-physics and scripts of a bigger game:
+named `GameLoad` with a script that extends `Node` and holds the lines below, and set the **Scene** of `Arenas` to the new
+scene. `GameLoad` stands in for the physics and scripts of a bigger game:
 
 <!-- snippet: more_cores.game_load -->
 ```gdscript
@@ -67,8 +67,8 @@ The first run [measures a layout](../systems/multi-process.md#let-auto-pick-the-
 copies each) before it trains. Later runs start at once. Follow it on the run's
 [Workers tab](../systems/multi-process.md#watch-the-workers).
 
-To print when a worker joins or is lost, add a `Node` named `WorkerLog` with this script, and set its **Multi Process**
-to the `MultiProcess` node:
+To print when a worker joins or is lost, add a `Node` named `WorkerLog` with a script that extends `Node` and holds the
+lines below. Set its **Multi Process** to the `MultiProcess` node:
 
 <!-- snippet: more_cores.worker_log -->
 ```gdscript

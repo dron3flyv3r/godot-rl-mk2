@@ -36,7 +36,7 @@ New to agents and training scenes? Start with [Your first agent](first-agent.md)
 
 ## Build the flag run
 
-Make the game scene, `flag_run.tscn`. The field starts at (0, 0), and each `Look` is a sprite, so you can see the parts:
+Make the game scene, `flag_run.tscn`. The field starts at (0, 0):
 
 ```text
 FlagRun (Node2D)
@@ -53,14 +53,17 @@ FlagRun (Node2D)
     └── Agent (RLAgent2D)
 ```
 
+So you can see the parts, give each `Look` the texture `icon.svg`. Scale it to about 0.25 (flag), 0.56 (lava) and 0.2
+(player), and tint the flag green and the lava red with **Modulate**.
+
 Give `Agent` a script, `flag_agent.gd`, that extends `RLAgent2D`. The steps below show its important parts; paste
 [the whole agent](#the-whole-agent) to run it. It reads its settings from `flag_params.gd`, so
 [make that script](#say-what-changes) too. Then set the areas and the agent in the Inspector.
 [Rewards](../systems/rewards.md) explains reward areas.
 
 ```text
-Flag    Reward:  1, Source: New RLRewardSource, End Episode: on, Episode Result: Success
-Lava    Reward: -1, Source: New RLRewardSource, End Episode: on, Episode Result: Failure
+Flag    Reward:  1, Source: New RLRewardSource (Name: reached), End Episode: on, Episode Result: Success
+Lava    Reward: -1, Source: New RLRewardSource (Name: lava), End Episode: on, Episode Result: Failure
 Agent   Flag: Flag, Lava: Lava, Step Penalty: 0.001, Max Steps: 150
         Behavior: New RLBehavior (Mode: Heuristic, Decision Period: 4), saved as flag_runner.tres
 ```

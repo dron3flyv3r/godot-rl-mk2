@@ -14,6 +14,7 @@ func schema() -> RLSchema:
 	return RLSchema.of(get_script())
 
 
+# docs: hook
 ## Override to pick a non-default head for a field: return the RLHeadKernel script whose id() names
 ## the head (e.g. an outside Beta head for a bounded continuous field). null = the default head.
 ## Read once, when the schema is built.

@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLPreflightMode
 extends RLLaunchMode
 ## Checks the scene: a few physics ticks of random actions, a scene check report at the end, nothing written.

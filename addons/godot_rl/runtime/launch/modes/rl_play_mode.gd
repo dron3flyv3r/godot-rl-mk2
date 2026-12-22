@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLPlayMode
 extends RLLaunchMode
 ## Plays the scene without training: the agents play their behaviors' own sources (a model or a heuristic).

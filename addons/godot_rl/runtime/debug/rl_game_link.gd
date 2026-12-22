@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLGameLink
 extends Node
 ## The game's side of the status channel to the editor. It says hello, sends every periodic report when it is due

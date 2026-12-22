@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLRewardFiniteRule
 extends RLSceneCheckRule
 ## Every closed step's reward is a finite number.

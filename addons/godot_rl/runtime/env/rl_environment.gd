@@ -3,6 +3,7 @@ extends Node
 ## An arena: resets itself and its agents between episodes. Agents under it reach it through
 ## RL; the environment resets before its agents' curriculum draws and _on_episode_begin().
 
+## An agent's episode ended, before the reset. Emitted once for each agent.
 signal agent_episode_ended(agent: Node, summary: RLEpisodeSummary)
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
@@ -13,28 +14,31 @@ var _reset_tick := -1
 var _resets := 0
 
 
-## Puts the arena back in a start state. Called once per arena episode: when every agent under it has
-## ended its episode (or end_episode_all() was called), in the begin phase, before any of its agents
-## draws parameters and runs _on_episode_begin(). An agent that ends alone in a multi-agent arena waits
+## Put the game back to its start here. Runs before every episode, the first one too, once every agent under the
+## environment has ended. Its agents run _on_episode_begin() after it.
+##
+## Called in the begin phase, before any of its agents draws parameters. An agent that ends alone in a multi-agent arena waits
 ## for the others (it begins with them); a single-agent arena resets with each episode of its agent.
 func _on_reset() -> void:
 	pass
 
 
-## How many times the arena has reset. Every agent that begins after one reset reads the same index,
+## How many times the environment has reset: 1 during the first episode.
+##
+## Every agent that begins after one reset reads the same index,
 ## so a curriculum that draws once per arena reset (a whole-arena scope) tells a sibling of the same
 ## reset from a new reset. The param provider gets the environment with each agent's draw.
 func reset_index() -> int:
 	return _resets
 
 
-## Ends the episode of every agent under the arena at the end of this step; the arena then resets once.
+## Ends the episode of every agent under the environment at the end of this physics tick; one reset follows.
 func end_episode_all(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 	for agent in _agents:
 		agent.call(Contract.Agent.CORE).end_episode(result)
 
 
-## The agents under this arena, in the order they entered the tree.
+## The agents under this environment, in the order they entered the tree.
 func agents() -> Array[Node]:
 	return _agents
 

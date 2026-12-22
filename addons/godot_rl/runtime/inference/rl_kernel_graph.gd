@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLKernelGraph
 extends RefCounted
 ## The model's graph as GDScript kernels in node order. Twin of GodotRL.Inference.KernelGraph.

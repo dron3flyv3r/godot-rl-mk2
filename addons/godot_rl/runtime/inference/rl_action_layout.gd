@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLActionLayout
 extends RefCounted
 ## Twin of GodotRL.Actions.ActionLayout: per branch, its head kernel and the offsets of its values,

@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLCurriculumInspector
 extends RLInspectorSection
 ## An RLCurriculum in the Inspector (as its own file, or opened from an RLCurriculumLearning's Curriculum slot): the lesson

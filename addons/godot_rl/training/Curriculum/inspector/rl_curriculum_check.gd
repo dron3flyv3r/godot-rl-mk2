@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLCurriculumCheck
 extends RLInspectionCheck
 ## A curriculum as a run would read it: the parameter script, each lesson's values against their parameters' ranges, the

@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLBehaviorSummaryRule
 extends RLSceneCheckRule
 ## One passed line per behavior the Academy built a session for: what it trains with and the shape it trains

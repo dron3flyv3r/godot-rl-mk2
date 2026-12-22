@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLCurriculumRule
 extends RLSceneCheckRule
 ## One passed line per behavior that trains under a curriculum: how many lessons it has, and that its lessons fit the

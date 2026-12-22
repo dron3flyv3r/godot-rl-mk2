@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLArenaRule
 extends RLSceneCheckRule
 ## One passed line for a scene that fills arenas with copies (RLArenaCopies): how many agents train in how many arenas.

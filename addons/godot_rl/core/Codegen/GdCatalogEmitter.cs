@@ -33,7 +33,7 @@ public sealed class GdCatalogEmitter : CodegenEmitter
     {
         var b = new StringBuilder();
         b.Append(GeneratedFile.GdHeader).Append('\n');
-        b.Append("class_name RLCatalog\n");
+        b.Append("# docs: internal\nclass_name RLCatalog\n");
         b.Append("extends RefCounted\n");
         b.Append("## What the C# catalog holds that GDScript must know without .NET: the built-in ids of every [GdCatalog]\n");
         b.Append("## family, the [GdCatalogList] views and the [GdCatalogConstant] values. A staleness test regenerates it\n");

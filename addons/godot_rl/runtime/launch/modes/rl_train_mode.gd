@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLTrainMode
 extends RLLaunchMode
 ## Trains the scene's behaviors and writes a run folder (a resume continues one).

@@ -1,25 +1,36 @@
 class_name RLEpisodeSummary
 extends RefCounted
-## Twin of GodotRL.Training.EpisodeSummary: how an episode ended.
+## How an episode went.
+##
+## Twin of GodotRL.Training.EpisodeSummary.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
+# docs: internal
+## The agent's stepper index.
 var agent := 0
+## All rewards of the episode added up.
 var reward := 0.0
+## How many decisions the agent made.
 var length := 0
+## How the episode ended; NONE when nobody said.
 var result: RL.EpisodeResult = RL.EpisodeResult.NONE
+# docs: internal
 ## Curriculum stage of the episode's draw; Contract.StageRef.NONE without one.
 var stage: int = Contract.StageRef.NONE
+# docs: internal
 ## Table version of the draw (wire form, carried as is); Contract.TableVersion.NONE without one.
 var table_version: int = Contract.TableVersion.NONE
-## RLRewardSource (null = unlabeled) -> total
+## What each reward source paid, by RLRewardSource; rewards without a source are under null.
 var sources := {}
 
 
+## What one reward source paid in the episode; null asks for the rewards without a source.
 func total_of(source: RLRewardSource) -> float:
 	return sources.get(source, 0.0)
 
 
+# docs: internal
 ## The wire form (Contract.EpisodeSlot), sources by name (unlabeled as RLStd.Rewards.UNLABELED).
 func to_slots() -> Array:
 	var totals := {}

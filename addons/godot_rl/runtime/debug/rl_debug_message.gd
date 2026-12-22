@@ -1,5 +1,6 @@
 @tool
 @abstract
+# docs: internal
 class_name RLDebugMessage
 extends RefCounted
 ## One message of the status channel between a running game and the editor. Its fields are its script variables

@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLCurriculumModuleSummary
 extends RLModuleSummary
 ## The curriculum module: its lessons by name, its parameter script, and what a run would find wrong in it.

@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLActionBranch
 extends RefCounted
 ## One action branch of a model or an agent. Mirrors GodotRL.Actions.ActionBranch.

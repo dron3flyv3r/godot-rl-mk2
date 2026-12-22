@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLPolicyAgent
 extends RefCounted
 ## One agent's use of an RLPolicy: its rng, mode and its own memory state. Twin of

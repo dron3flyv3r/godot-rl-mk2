@@ -9,7 +9,9 @@ const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
 
 ## A process's role. Mirrors GodotRL.Distributed.ProcessRole.
 enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
-## How the game says an episode ended. Mirrors GodotRL.Training.EpisodeResult.
+## How an episode ended. NONE is neither won nor lost.
+##
+## Mirrors GodotRL.Training.EpisodeResult.
 enum EpisodeResult { NONE, SUCCESS, FAILURE }
 
 ## rng_for met a node or ancestor with an engine-made name ("@Node2D@12"); its stream key uses the sibling index instead.
@@ -23,14 +25,14 @@ static func add_reward(node: Node, amount: float, source: RLRewardSource = null)
 		core.add_reward(amount, source)
 
 
-## Ends the episode of the agent of `node` at the end of this step.
+## Ends the episode of the node's agent at the end of this physics tick.
 static func end_episode(node: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
 	var core := _core_of(node)
 	if core != null:
 		core.end_episode(result)
 
 
-## Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.
+## Cuts the episode of the node's agent short, for a time limit or a restart: training knows it could have gone on.
 static func interrupt(node: Node) -> void:
 	var core := _core_of(node)
 	if core != null:
@@ -44,8 +46,10 @@ static func record(node: Node, metric: RLMetric, value: float) -> void:
 		core.record(metric, value)
 
 
-## The agent node of `node` (itself, its nearest agent ancestor, or the agent a body names through
-## Contract.Meta.AGENT_OF_BODY: an agent directly under a physics body or area names itself there); null when none.
+## The node's agent: the node itself, the nearest agent above it, or the agent directly under it when the node is a
+## physics body or area. Null when there is none.
+##
+## An agent directly under a body names itself in the body's Contract.Meta.AGENT_OF_BODY.
 static func agent_of(node: Node) -> Node:
 	var cursor := node
 	while cursor != null:
@@ -57,7 +61,7 @@ static func agent_of(node: Node) -> Node:
 	return null
 
 
-## The RLEnvironment above `node`; null when none.
+## The nearest RLEnvironment above the node. Null when there is none.
 static func environment_of(node: Node) -> RLEnvironment:
 	var cursor := node.get_parent() if node != null else null
 	while cursor != null:

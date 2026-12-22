@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLMultiProcessInspector
 extends RLInspectorSection
 ## Under an RLMultiProcess node's own settings: the Layout block, which says what the layout will be and what an empty Sync

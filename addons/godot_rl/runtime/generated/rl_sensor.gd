@@ -33,6 +33,7 @@ func _write(_obs: RLObservationWriter) -> void:
 	pass
 
 
+# docs: hook
 ## Declares the keys _write() writes, without running the game: the editor shows the network from them, and a session
 ## checks them against what is written (observation.undeclared). By default the sensor's static RLObservationKey
 ## variables; override it when the keys follow the sensor's settings.

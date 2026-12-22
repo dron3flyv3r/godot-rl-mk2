@@ -111,6 +111,7 @@ func _on_episode_begin() -> void:
 	pass
 
 
+## Runs when this agent's episode ends, before the environment resets.
 func _on_episode_ended(_summary: RLEpisodeSummary) -> void:
 	pass
 

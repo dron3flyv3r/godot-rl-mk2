@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLWorkerMode
 extends RLLaunchMode
 ## A worker of a multi-process run: the learner starts it headless. It builds sessions and runs the scene like a training

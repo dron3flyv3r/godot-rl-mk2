@@ -1,5 +1,6 @@
 @tool
 @abstract
+# docs: internal
 class_name RLRunSection
 extends RefCounted
 ## Reads one section of what a session reports about its run: the same object in run.json (run_folder.gd) and in the

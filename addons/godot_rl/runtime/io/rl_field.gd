@@ -1,3 +1,4 @@
+# docs: internal
 class_name RLField
 extends RefCounted
 ## Twin of GodotRL.Fields.FieldSlot: one typed script field of an action set or parameter set. A

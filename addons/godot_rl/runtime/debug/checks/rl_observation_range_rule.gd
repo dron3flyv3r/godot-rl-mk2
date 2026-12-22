@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLObservationRangeRule
 extends RLSceneCheckRule
 ## Every value of each agent's row, its sensors' and its tensors' included, against the range its key declares: a value

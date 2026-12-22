@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLInherit
 extends RefCounted
 ## The one rule for every setting that takes its value from the owner above it unless it overrides it: a behavior's

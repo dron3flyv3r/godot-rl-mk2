@@ -373,7 +373,7 @@ training update that has a value.
 
 **Functions you call**
 
-- `named(name_: StringName, label_ := "") -> RLRewardSource`: A new source with this name. Keep it in a static variable: each call makes another source, and an episode's totals are kept by source, not by name.
+- `named(name: StringName, label := "") -> RLRewardSource`: A new source with this name. Keep it in a static variable: each call makes another source, and an episode's totals are kept by source, not by name.
 - `metric_name() -> StringName`: The name of this source's chart: `reward/<name>`.
 <!-- /api -->
 
@@ -390,7 +390,7 @@ training update that has a value.
 
 **Functions you call**
 
-- `game(name_: StringName, format_ := NUMBER, reduce_ := MEAN, label_ := "") -> RLMetric`: A metric of your game, named `game/<name>`. An empty label_ becomes the name in words.
+- `game(name: StringName, format := NUMBER, reduce := MEAN, label := "") -> RLMetric`: A metric of your game, named `game/<name>`. An empty label_ becomes the name in words.
 
 **Enums**
 
@@ -424,7 +424,7 @@ The names GodotRL uses itself, for code that reads them:
 - `RLStd.Settings` and `RLStd.Heads`: the standard settings and network outputs, used on other pages.
 
 <!-- api: RLStd -->
-
+Everything it has comes from `RefCounted`.
 <!-- /api -->
 
 ## RL

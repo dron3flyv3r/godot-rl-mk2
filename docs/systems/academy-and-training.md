@@ -532,7 +532,7 @@ The base of all stop conditions, so every one has these:
 **Functions you override**
 
 - `ConfigureCondition(RunSetup setup)`: Check your settings here before a run, and report what cannot work in `setup.Diagnostics`.
-- `CreateCondition() -> StopCondition?`: Return a new condition that says when to stop. Null when the settings are unusable.
+- `CreateCondition() -> StopCondition?` (required): Return a new condition that says when to stop. Null when the settings are unusable.
 <!-- /api -->
 
 ### RLStopAtReward
@@ -567,7 +567,7 @@ The base of the two groups. Override this to combine conditions in your own way:
 <!-- api: RLStopConditionGroup -->
 **Functions you override**
 
-- `Combine(StopCondition[] members) -> StopCondition`: Return one condition that combines the children's conditions, given in child order.
+- `Combine(StopCondition[] members) -> StopCondition` (required): Return one condition that combines the children's conditions, given in child order.
 <!-- /api -->
 
 ### RLStopWhenAll and RLStopWhenAny
@@ -575,7 +575,7 @@ The base of the two groups. Override this to combine conditions in your own way:
 They have no settings of their own.
 
 <!-- api: RLStopWhenAll RLStopWhenAny -->
-
+Everything it has comes from `RLStopConditionGroup`.
 <!-- /api -->
 
 ## RLStopRule
@@ -583,7 +583,7 @@ They have no settings of their own.
 <!-- api: RLStopRule -->
 **Functions you override**
 
-- `_stop_reason(progress: RLTrainingProgress) -> String`: Return why training should end now ("collected every coin"), or "" to go on.
+- `_stop_reason(progress: RLTrainingProgress) -> String` (required): Return why training should end now ("collected every coin"), or "" to go on.
 <!-- /api -->
 
 ## RLTrainingProgress

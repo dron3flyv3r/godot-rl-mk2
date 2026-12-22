@@ -513,12 +513,12 @@ A model that does not fit is refused with `binding.observation_size`.
 
 **Functions you call**
 
-- `scalar(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey`: A key for one number (a float or an int).
-- `flag(name_: StringName) -> RLObservationKey`: A key for a yes or no, written as 1 or 0.
-- `vector2(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey`: A key for a Vector2: two numbers, each scaled from the same range.
-- `vector3(name_: StringName, low_ := -1.0, high_ := 1.0) -> RLObservationKey`: A key for a Vector3: three numbers, each scaled from the same range.
-- `values(name_: StringName, size_: int, low_ := -1.0, high_ := 1.0) -> RLObservationKey`: A key for a fixed count of numbers, written from a packed array.
-- `tensor(name_: StringName, shape_: PackedInt32Array, low_ := -1.0, high_ := 1.0) -> RLObservationKey`: A key for a grid or image: a network input of its own, with `shape_` numbers, row by row, channels last.
+- `scalar(name: StringName, low := -1.0, high := 1.0) -> RLObservationKey`: A key for one number (a float or an int).
+- `flag(name: StringName) -> RLObservationKey`: A key for a yes or no, written as 1 or 0.
+- `vector2(name: StringName, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a Vector2: two numbers, each scaled from the same range.
+- `vector3(name: StringName, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a Vector3: three numbers, each scaled from the same range.
+- `values(name: StringName, size: int, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a fixed count of numbers, written from a packed array.
+- `tensor(name: StringName, shape: PackedInt32Array, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a grid or image: a network input of its own, with `shape_` numbers, row by row, channels last.
 - `is_tensor() -> bool`: True for a key made with `tensor()`.
 - `component_label(component: int) -> String`: What a person reads for the key's number at `component`: the name alone for one number, `to_goal.x` for a vector, `ammo/2` for several values.
 <!-- /api -->

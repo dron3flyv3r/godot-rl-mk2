@@ -552,7 +552,7 @@ Runs a scene as a request asks.
 
 **Functions you call**
 
-- `start(request_: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher`: Runs `request_` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
+- `start(request: RLLaunchRequest, parent: Node, channel: RefCounted = null) -> RLLauncher`: Runs `request_` under `parent`, in this process. The launcher stays in the tree after `ended`: free it yourself.
 
 **Signals**
 
@@ -579,10 +579,10 @@ What to do with a scene, and with which settings.
 
 **Functions you call**
 
-- `train(scene_: String) -> RLLaunchRequest`: A request that trains `scene_`.
-- `preflight(scene_: String, ticks := 200) -> RLLaunchRequest`: A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
-- `play(scene_: String) -> RLLaunchRequest`: A request that runs `scene_` without training: the agents play their model or heuristic.
-- `resume(scene_: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior.
+- `train(scene: String) -> RLLaunchRequest`: A request that trains `scene_`.
+- `preflight(scene: String, ticks := 200) -> RLLaunchRequest`: A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
+- `play(scene: String) -> RLLaunchRequest`: A request that runs `scene_` without training: the agents play their model or heuristic.
+- `resume(scene: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior.
 - `to_args() -> PackedStringArray`: The request as command-line arguments, for after the "--" of a Godot command line.
 - `from_args(args: PackedStringArray) -> RLLaunchRequest`: The request in `args`; null when they name no scene.
 - `from_command_line() -> RLLaunchRequest`: The request this process was started with, or null.
@@ -593,10 +593,10 @@ What to do with a scene, and with which settings.
 The base class of launch modes. `RLTrainMode`, checking and playing are built on it.
 
 <!-- api: RLLaunchMode -->
-**Functions you call**
+**Functions you override**
 
-- `id() -> StringName`: Override to name the mode: `snake_case` and unique; outside the plugin it starts with its owner ("lab.benchmark").
-- `label() -> String`: Override with the mode's name in menus and status lines ("Training").
+- `id() -> StringName` (required): Override to name the mode: `snake_case` and unique; outside the plugin it starts with its owner ("lab.benchmark").
+- `label() -> String` (required): Override with the mode's name in menus and status lines ("Training").
 - `builds_sessions() -> bool`: Override to say whether the Academy builds a training session for each behavior. True unless overridden.
 - `writes_run() -> bool`: Override to say whether the sessions write a run folder (models, checkpoints, metrics). False unless overridden.
 - `is_check() -> bool`: Override to make the run a scene check: the agents act randomly for the request's ticks, then a report is made.
@@ -794,7 +794,7 @@ The base class of stop conditions.
 **Functions you override**
 
 - `Name`: The name the run's record uses: the type's name unless overridden.
-- `Check(TrainingContext ctx) -> string?`: The reason to end training now, or null to go on.
+- `Check(TrainingContext ctx) -> string?` (required): The reason to end training now, or null to go on.
 <!-- /api -->
 
 ### StopWhen
@@ -818,7 +818,7 @@ The base class of `AllOf` (every condition is met) and `AnyOf` (one is).
 
 **Functions you override**
 
-- `Answer(ReadOnlySpan<string?> answers) -> string?`: The group's answer from its members' answers (null: that member is not met), in member order.
+- `Answer(ReadOnlySpan<string?> answers) -> string?` (required): The group's answer from its members' answers (null: that member is not met), in member order.
 <!-- /api -->
 
 ### RewardReached

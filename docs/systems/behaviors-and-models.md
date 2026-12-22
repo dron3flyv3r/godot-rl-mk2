@@ -586,8 +586,8 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 
 **Functions you call**
 
-- `from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model_`. Null when the model cannot run; `diagnostics` then says why. Usually `RLModel.shared_policy()` is what you want.
-- `new_agent(seed_: int) -> RLPolicyAgent`: One player of the model, with its own random numbers (started from `seed_`) and its own memory. Call its `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
+- `from_model(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model_`. Null when the model cannot run; `diagnostics` then says why. Usually `RLModel.shared_policy()` is what you want.
+- `new_agent(seed: int) -> RLPolicyAgent`: One player of the model, with its own random numbers (started from `seed_`) and its own memory. Call its `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
 - `act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, deterministic: bool, temperature: float, rng: RandomNumberGenerator, state := PackedFloat64Array()) -> PackedFloat32Array`: The actions for `rows` observation rows laid end to end, in the order of the header's actions. An empty `masks` allows every choice. The array is reused by the next call: copy it to keep it.
 - `parameters(observations: PackedFloat32Array, rows: int) -> PackedFloat64Array`: The network's raw output for `rows` rows, before actions are picked (such as one score per choice). Use it to check a kernel against the numbers you expect. Memory starts empty.
 <!-- /api -->
@@ -600,11 +600,14 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - `output_size`: Values the layer gives for one row. Set it in `setup()`.
 - `output_shape`: The shape of one output row when it is not a flat list, such as [height, width, filters] after a convolution.
 
+**Functions you override**
+
+- `id() -> StringName` (required): The name of the layer in the model file, the same as the C# layer's.
+- `setup(context: RLKernelSetup)` (required): Read the layer's settings and weights and set `output_size`. Called once.
+- `run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array` (required): Compute the output of `rows` rows. `inputs` holds one array per input of the layer, rows end to end.
+
 **Functions you call**
 
-- `id() -> StringName`: You write it: the name of the layer in the model file, the same as the C# layer's.
-- `setup(context: RLKernelSetup)`: You write it: read the layer's settings and weights and set `output_size`. Called once.
-- `run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array`: You write it: compute the output of `rows` rows. `inputs` holds one array per input of the layer, rows end to end.
 - `state_size() -> int`: Numbers the layer remembers for one row: 0 for a layer without memory.
 - `output_rows(rows: int) -> PackedFloat64Array`: The array to write the output into and return. It is reused, so playing allocates nothing.
 <!-- /api -->
@@ -612,12 +615,12 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 ## RLRecurrentKernel
 
 <!-- api: RLRecurrentKernel -->
-**Functions you call**
+**Functions you override**
 
-- `state_size() -> int`: You write it: how many numbers the layer remembers for one row.
-- `reset_state() -> PackedFloat64Array`: You write it: the state at the start of an episode, `state_size()` numbers.
-- `run_step(inputs: Array[PackedFloat64Array], state: PackedFloat64Array, rows: int) -> PackedFloat64Array`: You write it: compute the output of `rows` rows from `inputs` and `state` (the rows' states end to end), and keep the new state for `next_state()`.
-- `next_state() -> PackedFloat64Array`: You write it: the state the last `run_step()` produced.
+- `state_size() -> int` (required): How many numbers the layer remembers for one row.
+- `reset_state() -> PackedFloat64Array` (required): The state at the start of an episode, `state_size()` numbers.
+- `run_step(inputs: Array[PackedFloat64Array], state: PackedFloat64Array, rows: int) -> PackedFloat64Array` (required): Compute the output of `rows` rows from `inputs` and `state` (the rows' states end to end), and keep the new state for `next_state()`.
+- `next_state() -> PackedFloat64Array` (required): The state the last `run_step()` produced.
 <!-- /api -->
 
 ## RLKernelSetup
@@ -652,14 +655,14 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 
 - `branch`: The action this kernel decides: its `name`, `kind`, `size` (choices or values) and range `low` to `high`.
 
-**Functions you call**
+**Functions you override**
 
-- `id() -> StringName`: You write it: the name of the head in the model file, the same as the C# head's.
-- `parameter_size() -> int`: You write it: how many numbers the network gives this action.
-- `value_size() -> int`: You write it: how many numbers the action is made of (1 for a choice).
+- `id() -> StringName` (required): The name of the head in the model file, the same as the C# head's.
+- `parameter_size() -> int` (required): How many numbers the network gives this action.
+- `value_size() -> int` (required): How many numbers the action is made of (1 for a choice).
 - `mask_size() -> int`: Entries the action has in the mask: one per choice for a choice, none for a range. Override it when yours differs.
 - `preview_size() -> int`: Numbers a preview of the action has: one per choice, or two per value of a range. Override it when yours differs.
-- `act(parameters: PackedFloat64Array, p_offset: int, mask: PackedByteArray, m_offset: int, deterministic: bool, temperature: float, rng: RandomNumberGenerator, action: PackedFloat32Array, a_offset: int)`: You write it: read `parameters` from `p_offset` and `mask` from `m_offset`, and write the action into `action` from `a_offset`, in the action's own range.
+- `act(parameters: PackedFloat64Array, p_offset: int, mask: PackedByteArray, m_offset: int, deterministic: bool, temperature: float, rng: RandomNumberGenerator, action: PackedFloat32Array, a_offset: int)` (required): Read `parameters` from `p_offset` and `mask` from `m_offset`, and write the action into `action` from `a_offset`, in the action's own range.
 <!-- /api -->
 
 ## The complete example

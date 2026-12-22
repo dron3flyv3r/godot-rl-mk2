@@ -610,12 +610,12 @@ func _build() -> void:
 **Functions you override**
 
 - `_build()`: Make the layers here and keep each one in a variable. Its name becomes the name of its weights in the model.
+- `forward(inputs: RLInputs) -> RLTensor` (required): Connect the layers here and return what the last one gives. GodotRL adds the actor's and the critic's last layers. Look at no values here: it runs once, before training.
 - `_heads(inputs: RLInputs) -> RLHeadMap`: Override to make the last layers yourself: return every head the algorithm needs, and `forward()` is then only what you call from here. Return null (the default) to let GodotRL add them.
 - `_renames() -> Array[RLRename]`: Return one `RLRename` for each layer variable you renamed, so a stopped run still resumes.
 
 **Functions you call**
 
-- `forward(inputs: RLInputs) -> RLTensor`: Connect the layers here and return what the last one gives. GodotRL adds the actor's and the critic's last layers. Look at no values here: it runs once, before training.
 - `traced_inputs() -> RLInputs`: What the network reads, for a `_build()` that needs it, such as one encoder for each image.
 
 **Enums**
@@ -635,8 +635,8 @@ func _build() -> void:
 
 **Functions you override**
 
-- `Build()`: Make the layers here and keep each one in a field.
-- `Forward(NetworkInputs inputs) -> Symbol`: Connect the layers here and return what the last one gives.
+- `Build()` (required): Make the layers here and keep each one in a field.
+- `Forward(NetworkInputs inputs) -> Symbol` (required): Connect the layers here and return what the last one gives.
 - `Heads(NetworkInputs inputs) -> HeadMap?`: Override to make the last layers yourself; null (the default) lets GodotRL add them.
 - `Renames() -> IEnumerable<Rename>`: One `Rename` for each field you renamed, so a stopped run still resumes.
 <!-- /api -->
@@ -651,10 +651,7 @@ func _build() -> void:
 **Functions you override**
 
 - `_build()`: Make the module's layers here. Arguments of your `_init()` are already set.
-
-**Functions you call**
-
-- `forward(x: RLTensor) -> RLTensor`: Connect the module's layers: take `x`, return the result.
+- `forward(x: RLTensor) -> RLTensor` (required): Connect the module's layers: take `x`, return the result.
 <!-- /api -->
 
 ### RLLayer
@@ -690,7 +687,7 @@ func _build() -> void:
 <!-- api: RLMlp -->
 **Create**
 
-- `new(sizes_: Array = [], activation_: RLOpKind = RELU)`: One linear layer for each size, each followed by `activation_`.
+- `new(sizes: Array = [], activation: RLOpKind = RELU)`: One linear layer for each size, each followed by `activation_`.
 
 **Properties**
 
@@ -710,7 +707,7 @@ func _build() -> void:
 <!-- api: RLLinear -->
 **Create**
 
-- `new(units_: int, activation_: RLOpKind = null, bias_: bool = true)`: Makes the layer; call it in `_build()`.
+- `new(units: int, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -724,7 +721,7 @@ func _build() -> void:
 <!-- api: RLConv1D -->
 **Create**
 
-- `new(filters_: int, kernel_: int, stride_: int = 1, padding_: ConvPadding = VALID, activation_: RLOpKind = null, bias_: bool = true)`: Makes the layer; call it in `_build()`.
+- `new(filters: int, kernel: int, stride: int = 1, padding: ConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -747,7 +744,7 @@ func _build() -> void:
 <!-- api: RLConv2D -->
 **Create**
 
-- `new(filters_: int, kernel_height_: int, kernel_width_: int, stride_height_: int = 1, stride_width_: int = 1, padding_: ConvPadding = VALID, activation_: RLOpKind = null, bias_: bool = true)`: Makes the layer; call it in `_build()`.
+- `new(filters: int, kernel_height: int, kernel_width: int, stride_height: int = 1, stride_width: int = 1, padding: ConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -772,7 +769,7 @@ func _build() -> void:
 <!-- api: RLMaxPool2D -->
 **Create**
 
-- `new(pool_height_: int, pool_width_: int, stride_height_: int = 0, stride_width_: int = 0)`: Makes the layer; call it in `_build()`.
+- `new(pool_height: int, pool_width: int, stride_height: int = 0, stride_width: int = 0)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -795,7 +792,7 @@ func _build() -> void:
 <!-- api: RLLayerNorm -->
 **Create**
 
-- `new(epsilon_: float = 1e-05)`: Makes the layer; call it in `_build()`.
+- `new(epsilon: float = 1e-05)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -807,7 +804,7 @@ func _build() -> void:
 <!-- api: RLGru -->
 **Create**
 
-- `new(units_: int)`: Makes the layer; call it in `_build()`.
+- `new(units: int)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -819,7 +816,7 @@ func _build() -> void:
 <!-- api: RLLstm -->
 **Create**
 
-- `new(units_: int)`: Makes the layer; call it in `_build()`.
+- `new(units: int)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -831,7 +828,7 @@ func _build() -> void:
 <!-- api: RLMap -->
 **Create**
 
-- `new(op_: RLOpKind, low_: float = -INF, high_: float = INF, scale_: float = 1.0, shift_: float = 0.0, exponent_: float = 1.0)`: Makes the layer; call it in `_build()`.
+- `new(op: RLOpKind, low: float = -INF, high: float = INF, scale: float = 1.0, shift: float = 0.0, exponent: float = 1.0)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -945,7 +942,7 @@ func _build() -> void:
 
 **Functions you call**
 
-- `named(id_: StringName) -> RLOpKind`: An op from outside the plugin, by its id.
+- `named(id: StringName) -> RLOpKind`: An op from outside the plugin, by its id.
 - `id_of(op: RLOpKind) -> StringName`: The id of `op`; empty when `op` is null.
 <!-- /api -->
 
@@ -960,7 +957,7 @@ func _build() -> void:
 
 **Functions you call**
 
-- `named(name_: StringName) -> RLHead`: The head of an algorithm from outside the plugin, by its name.
+- `named(name: StringName) -> RLHead`: The head of an algorithm from outside the plugin, by its name.
 <!-- /api -->
 
 ### RLHeadMap
@@ -992,7 +989,7 @@ func _build() -> void:
 <!-- api: RLSetting -->
 **Create**
 
-- `new(name_: StringName, default_value_: float, min_value_ := -INF, max_value_ := INF, kind_: ScalarKind = FLOAT)`: Makes a setting. The plugin declares them; see `RLStd.Settings`.
+- `new(name: StringName, default_value: float, min_value := -INF, max_value := INF, kind: ScalarKind = FLOAT)`: Makes a setting. The plugin declares them; see `RLStd.Settings`.
 
 **Properties**
 

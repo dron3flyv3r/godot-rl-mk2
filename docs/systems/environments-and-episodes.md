@@ -85,7 +85,7 @@ func _physics_process(_delta: float) -> void:
 
 > [!NOTE]
 > The result is not a reward. The agent learns from rewards only, so pay it too: see
-> [Rewards and episodes](../gamedev/05-rewards-and-episodes.md).
+> [Rewards](rewards.md).
 
 ## End from another script
 
@@ -382,5 +382,5 @@ func _heuristic() -> void:
 
 ---
 
-**Next:** [Rewards and episodes](../gamedev/05-rewards-and-episodes.md) · [Training](../gamedev/06-training.md) ·
-[Curriculum](../gamedev/07-curriculum.md)
+**Next:** [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
+[Curriculum](curriculum.md)

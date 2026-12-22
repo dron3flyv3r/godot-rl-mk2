@@ -334,11 +334,11 @@ A run that shows but does not learn is covered in [Troubleshooting](../gamedev/1
 ## RLSceneCheckRule
 
 <!-- api: RLSceneCheckRule -->
-**Functions you call**
+**Functions you override**
 
-- `order() -> int`: Override it to set where the rule runs among the others, and so where its lines go: lower first.
-- `observe_agent(agent: Node, core: RefCounted, writer: RLObservationWriter, check: SceneCheck)`: Override it to look at an agent: it runs after every physics tick of the check, once for each agent.
-- `finish(status: RefCounted, check: SceneCheck)`: Override it to report what you collected: it runs once, when the check ends.
+- `order() -> int`: Where the rule runs among the others, and so where its lines go: lower first.
+- `observe_agent(agent: Node, core: RefCounted, writer: RLObservationWriter, check: SceneCheck)`: Look at an agent here. Runs after every physics tick of the check, once for each agent.
+- `finish(status: RefCounted, check: SceneCheck)`: Report what you collected here. Runs once, when the check ends.
 <!-- /api -->
 
 ## RLDiagnostic
@@ -353,7 +353,7 @@ A run that shows but does not learn is covered in [Troubleshooting](../gamedev/1
 
 **Functions you call**
 
-- `make(severity_: Severity, code_: StringName, path_: String, message_: String) -> RLDiagnostic`: A new diagnostic with the four values.
+- `make(severity: Severity, code: StringName, path: String, message: String) -> RLDiagnostic`: A new diagnostic with the four values.
 - `format() -> String`: The one-line form: `<path>: <message> [<code>]`, or `<message> [<code>]` without a path.
 
 **Enums**

@@ -17,16 +17,19 @@ extends RefCounted
 @abstract func label() -> String
 
 
+# docs: hook
 ## Override to say whether the Academy builds a training session for each behavior. True unless overridden.
 func builds_sessions() -> bool:
 	return true
 
 
+# docs: hook
 ## Override to say whether the sessions write a run folder (models, checkpoints, metrics). False unless overridden.
 func writes_run() -> bool:
 	return false
 
 
+# docs: hook
 ## Override to make the run a scene check: the agents act randomly for the request's ticks, then a report is made.
 ##
 ## Nothing is written by a check.
@@ -34,6 +37,7 @@ func is_check() -> bool:
 	return false
 
 
+# docs: hook
 ## Override to leave out of a scene check the diagnostic codes this mode causes on purpose.
 ##
 ## A check acts randomly by design, so "acting randomly" is no finding there.
@@ -41,6 +45,7 @@ func expected_codes() -> Array[StringName]:
 	return []
 
 
+# docs: hook
 ## Override to run scenes without an RLAcademy. True unless overridden.
 func needs_academy() -> bool:
 	return true

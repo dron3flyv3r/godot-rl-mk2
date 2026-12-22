@@ -6,20 +6,20 @@ extends RLLayerKernel
 ## Twin of GodotRL.Inference.IRecurrentKernel. The built-in ones: lstm and gru (memory_kernels.gd).
 
 
-## You write it: how many numbers the layer remembers for one row.
+## How many numbers the layer remembers for one row.
 @abstract func state_size() -> int
 
 
-## You write it: the state at the start of an episode, `state_size()` numbers.
+## The state at the start of an episode, `state_size()` numbers.
 @abstract func reset_state() -> PackedFloat64Array
 
 
-## You write it: compute the output of `rows` rows from `inputs` and `state` (the rows' states end to end), and keep
+## Compute the output of `rows` rows from `inputs` and `state` (the rows' states end to end), and keep
 ## the new state for `next_state()`.
 @abstract func run_step(inputs: Array[PackedFloat64Array], state: PackedFloat64Array, rows: int) -> PackedFloat64Array
 
 
-## You write it: the state the last `run_step()` produced.
+## The state the last `run_step()` produced.
 @abstract func next_state() -> PackedFloat64Array
 
 

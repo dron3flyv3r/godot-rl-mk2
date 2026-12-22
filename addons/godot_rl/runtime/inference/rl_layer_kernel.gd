@@ -14,15 +14,15 @@ var output_shape := PackedInt32Array()
 var _output := PackedFloat64Array()
 
 
-## You write it: the name of the layer in the model file, the same as the C# layer's.
+## The name of the layer in the model file, the same as the C# layer's.
 @abstract func id() -> StringName
 
 
-## You write it: read the layer's settings and weights and set `output_size`. Called once.
+## Read the layer's settings and weights and set `output_size`. Called once.
 @abstract func setup(context: RLKernelSetup) -> void
 
 
-## You write it: compute the output of `rows` rows. `inputs` holds one array per input of the layer, rows end to end.
+## Compute the output of `rows` rows. `inputs` holds one array per input of the layer, rows end to end.
 @abstract func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array
 
 

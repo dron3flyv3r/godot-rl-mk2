@@ -387,7 +387,7 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 Extend it and override these two functions. GodotRL calls them.
 
 <!-- api: RLAgentComponent -->
-**Functions you call**
+**Functions you override**
 
 - `on_episode_begin(agent: Node)`: A new episode starts, just before the agent's `_on_episode_begin()`. `agent` is the agent node. Rewards given here are ignored.
 - `on_step(agent: Node)`: A step closed: the time of one decision has passed, or the episode is ending. Add a reward or end the episode here.

@@ -481,7 +481,7 @@ static func learn_faster(ppo: Resource) -> void:
 <!-- api: RLAlgorithmConfig -->
 **Functions you override**
 
-- `CreateCore(DiagnosticList diagnostics) -> AlgorithmConfig`: Builds the C# config from the settings. Override it in a subclass of a kind to add what the Inspector cannot say, such as a network made in code.
+- `CreateCore(DiagnosticList diagnostics) -> AlgorithmConfig` (required): Builds the C# config from the settings. Override it in a subclass of a kind to add what the Inspector cannot say, such as a network made in code.
 
 **Functions you call**
 
@@ -563,7 +563,7 @@ static func learn_faster(ppo: Resource) -> void:
 <!-- api: RLOptimizerConfig -->
 **Functions you override**
 
-- `CreateCore(DiagnosticList diagnostics) -> OptimizerConfig`: Builds the C# config from the settings. Each kind has one, made by the code generator.
+- `CreateCore(DiagnosticList diagnostics) -> OptimizerConfig` (required): Builds the C# config from the settings. Each kind has one, made by the code generator.
 
 **Functions you call**
 
@@ -594,7 +594,7 @@ PPO adds a schedule to zero, A2C uses a learning rate of 0.0007, and SAC does no
 <!-- api: RLSchedule -->
 **Functions you override**
 
-- `ToCore(double start) -> Schedule`: The C# schedule for a setting that begins at `start`. Override it to make a schedule of your own.
+- `ToCore(double start) -> Schedule` (required): The C# schedule for a setting that begins at `start`. Override it to make a schedule of your own.
 <!-- /api -->
 
 ### RLLinearSchedule

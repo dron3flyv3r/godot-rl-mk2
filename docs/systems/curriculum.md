@@ -468,7 +468,7 @@ to change that. See [academy and training](academy-and-training.md).
 
 **Functions you call**
 
-- `named(name_: String, goal_: RLLessonGoal = null) -> RLLesson`: A new lesson with a name and, unless it is the last one, a goal.
+- `named(name: String, goal: RLLessonGoal = null) -> RLLesson`: A new lesson with a name and, unless it is the last one, a goal.
 - `with_value(param: StringName, value: RLParamValue) -> RLLesson`: Sets how `param` (a var of the parameter script) is drawn in this lesson, and returns the lesson.
 <!-- /api -->
 
@@ -486,8 +486,8 @@ to change that. See [academy and training](academy-and-training.md).
 
 **Functions you call**
 
-- `for_metric(metric_: RLMetric, threshold_: float, compare_ := AT_LEAST, window_ := 10) -> RLLessonGoal`: A goal on a number your game records: the mean of `metric_` over the last `window_` updates.
-- `of(measure_: Measure, threshold_: float, compare_ := AT_LEAST, window_ := 100) -> RLLessonGoal`: A goal on episodes: `measure_` over the last `window_` episodes.
+- `for_metric(metric: RLMetric, threshold: float, compare := AT_LEAST, window := 10) -> RLLessonGoal`: A goal on a number your game records: the mean of `metric_` over the last `window_` updates.
+- `of(measure: Measure, threshold: float, compare := AT_LEAST, window := 100) -> RLLessonGoal`: A goal on episodes: `measure_` over the last `window_` episodes.
 
 **Enums**
 
@@ -545,12 +545,15 @@ The base of the four kinds. To [draw values your own way](#draw-values-your-own-
 `describe()` and `field_properties()`.
 
 <!-- api: RLParamValue -->
+**Functions you override**
+
+- `kind() -> StringName` (required): The id of the C# distribution kind that draws this value.
+- `args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary` (required): The numbers the C# kind reads, by key. Turn a value into the parameter's form with `flat_of()`; add what is wrong to `problems`.
+- `describe() -> String` (required): What this draws, in a few words.
+- `field_properties() -> Array[StringName]` (required): The names of the settings that hold a value of the parameter (not a number of steps or a weight): the Inspector limits these to the parameter's range.
+
 **Functions you call**
 
-- `kind() -> StringName`: The id of the C# distribution kind that draws this value.
-- `args(field: RLField, problems: Array[RLDiagnostic]) -> Dictionary`: The numbers the C# kind reads, by key. Turn a value into the parameter's form with `flat_of()`; add what is wrong to `problems`.
-- `describe() -> String`: What this draws, in a few words.
-- `field_properties() -> Array[StringName]`: The names of the settings that hold a value of the parameter (not a number of steps or a weight): the Inspector limits these to the parameter's range.
 - `flat_of(number: float, vector: Vector3, field: RLField, problems: Array[RLDiagnostic]) -> PackedFloat32Array`: `number` (or `vector`, for a vector parameter) in the form `args()` returns; a value the parameter cannot take is added to `problems`.
 <!-- /api -->
 
@@ -564,7 +567,7 @@ The base of the four kinds. To [draw values your own way](#draw-values-your-own-
 
 **Functions you call**
 
-- `of(value_: float) -> RLParamConstant`: A constant for a number parameter.
+- `of(value: float) -> RLParamConstant`: A constant for a number parameter.
 <!-- /api -->
 
 ### RLParamRange
@@ -579,7 +582,7 @@ The base of the four kinds. To [draw values your own way](#draw-values-your-own-
 
 **Functions you call**
 
-- `between(min_: float, max_: float) -> RLParamRange`: A range for a number parameter.
+- `between(min: float, max: float) -> RLParamRange`: A range for a number parameter.
 <!-- /api -->
 
 ### RLParamChoice
@@ -593,7 +596,7 @@ The base of the four kinds. To [draw values your own way](#draw-values-your-own-
 
 **Functions you call**
 
-- `among(options_: PackedFloat64Array, weights_ := PackedFloat64Array()) -> RLParamChoice`: A choice between numbers, with optional weights.
+- `among(options: PackedFloat64Array, weights := PackedFloat64Array()) -> RLParamChoice`: A choice between numbers, with optional weights.
 <!-- /api -->
 
 ### RLParamRamp
@@ -609,7 +612,7 @@ The base of the four kinds. To [draw values your own way](#draw-values-your-own-
 
 **Functions you call**
 
-- `over(from_: float, to_: float, steps_: int) -> RLParamRamp`: A ramp for a number parameter.
+- `over(from: float, to: float, steps: int) -> RLParamRamp`: A ramp for a number parameter.
 <!-- /api -->
 
 ## The complete example

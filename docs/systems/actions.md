@@ -301,7 +301,7 @@ Another range for the same field only warns (`binding.range_rescaled`), and the 
 <!-- api: RLChoice -->
 **Create**
 
-- `new(count_ := 2, labels_ := PackedStringArray())`: A choice between `count_` numbered options. `labels_` can name them for the model and the debugging tools.
+- `new(count := 2, labels := PackedStringArray())`: A choice between `count_` numbered options. `labels_` can name them for the model and the debugging tools.
 
 **Properties**
 
@@ -327,7 +327,7 @@ Another range for the same field only warns (`binding.range_rescaled`), and the 
 `RLEnumChoice` adds nothing to call: you extend it and declare `value`.
 
 <!-- api: RLEnumChoice -->
-
+Everything it has comes from `RLChoiceHandle`.
 <!-- /api -->
 
 `RLChoiceHandle` is what `RLChoice` and `RLEnumChoice` share:
@@ -379,7 +379,7 @@ Another range for the same field only warns (`binding.range_rescaled`), and the 
 <!-- api: RLRangeHandle -->
 **Create**
 
-- `new(low_ := -1.0, high_ := 1.0)`: The two ends of the range. You call it on `RLRange`, `RLRange2` or `RLRange3`, as in `RLRange2.new(-2.0, 2.0)`.
+- `new(low := -1.0, high := 1.0)`: The two ends of the range. You call it on `RLRange`, `RLRange2` or `RLRange3`, as in `RLRange2.new(-2.0, 2.0)`.
 
 **Properties**
 
@@ -392,7 +392,7 @@ Another range for the same field only warns (`binding.range_rescaled`), and the 
 `RLActionHandle` is the class that all choice, toggle and range objects extend. It has nothing you call.
 
 <!-- api: RLActionHandle -->
-
+Everything it has comes from `RefCounted`.
 <!-- /api -->
 
 ## The complete example

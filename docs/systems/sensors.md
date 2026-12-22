@@ -320,7 +320,7 @@ largest distance. Adding or removing a sensor while the game runs changes the nu
 
 **Functions you override**
 
-- `Write(RLObservationWriter obs)`: Write what the sensor sees, with `obs.Add(key, value)`. Runs when the agent observes; write as many values every time.
+- `Write(RLObservationWriter obs)` (required): Write what the sensor sees, with `obs.Add(key, value)`. Runs when the agent observes; write as many values every time.
 - `Declare(RLObservationDeclaration declaration)`: Override this when the number of values follows a setting: call `declaration.Add()` with each key `Write` writes. Without it, the static `ObservationKey` fields of the class and its bases are declared. It also runs in the editor, without the game, so use only the sensor's own settings here.
 <!-- /api -->
 

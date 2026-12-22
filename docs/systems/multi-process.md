@@ -415,7 +415,7 @@ If you set **Sync** or another setting from code, do it in the training scene, s
 <!-- api: RLSyncStrategy -->
 **Functions you override**
 
-- `CreateStrategy() -> SyncStrategy`: Return a new strategy with this resource's settings. It is asked once for each behavior.
+- `CreateStrategy() -> SyncStrategy` (required): Return a new strategy with this resource's settings. It is asked once for each behavior.
 - `Serves(LearningMode mode) -> bool`: Whether on-policy or off-policy behaviors use this strategy. Both do unless you override it; the others keep their algorithm's own.
 <!-- /api -->
 
@@ -443,8 +443,8 @@ If you set **Sync** or another setting from code, do it in the training scene, s
 <!-- api: RLTransport -->
 **Functions you override**
 
-- `CreateTransport() -> ITransport`: Return the `ITransport` the learner listens with and workers connect with.
-- `ListenEndpoint`: The address the learner listens on, in the form your transport reads.
+- `CreateTransport() -> ITransport` (required): Return the `ITransport` the learner listens with and workers connect with.
+- `ListenEndpoint` (required): The address the learner listens on, in the form your transport reads.
 - `TrialEndpoint`: The address Auto's trial runs listen on while the learner holds its own. The same as `ListenEndpoint` unless you override it.
 <!-- /api -->
 
@@ -464,7 +464,7 @@ If you set **Sync** or another setting from code, do it in the training scene, s
 <!-- api: RLWorkerLauncher -->
 **Functions you override**
 
-- `CreateLauncher(WorkerLaunchContext context) -> IWorkerLauncher`: Return the `IWorkerLauncher` that starts this run's workers. The context says which scene, project and physics rate to run.
+- `CreateLauncher(WorkerLaunchContext context) -> IWorkerLauncher` (required): Return the `IWorkerLauncher` that starts this run's workers. The context says which scene, project and physics rate to run.
 <!-- /api -->
 
 ### RLLocalWorkerLauncher

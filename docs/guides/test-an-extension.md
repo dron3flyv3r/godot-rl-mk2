@@ -104,7 +104,7 @@ func test_the_op_passes_the_op_conformance_kit() -> void:
 <!-- snippet: research_testing.gd_test -->
 ```gdscript
 extends "res://tests/godot/gd_test.gd"
-## The testing chapter's example, used the way the chapter uses it: an outside op and an outside layer in the game
+## The testing page's example, used the way the page uses it: an outside op and an outside layer in the game
 ## assembly, found by the catalog with no list, pass the conformance kits (and the op kit fails a wrong reference); a
 ## policy using the op trains on the real path, writes a verified model that loads and finds the coin, and plays
 ## without allocating; and the project's generated files are current.

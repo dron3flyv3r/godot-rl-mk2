@@ -24,8 +24,8 @@ the web.
 
 ## Learn
 
-- [Game developer guide](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/gamedev/README.md): start here.
-- [Research guide](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/research/README.md): extend GodotRL.
+- [Your first agent](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/guides/first-agent.md): start here.
+- [All pages](https://github.com/dron3flyv3r/godot-rl-mk2/blob/main/docs/README.md): every system, with examples and the full reference.
 
 ## Made with Claude
 

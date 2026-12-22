@@ -43,7 +43,7 @@ outside tools are needed.
 5. Build the C# project with the **Build** button (the hammer at the top right of the editor).
 
 A game that only plays a trained model needs no .NET, also on the web.
-[Shipping a model](docs/gamedev/11-shipping-a-model.md#7-ship-to-any-platform-including-the-web) shows which parts to copy.
+[Ship a model](docs/guides/ship-a-model.md#ship-it) shows which parts to copy.
 
 ### Install as a git submodule
 
@@ -73,9 +73,10 @@ To update, run `git submodule update --remote plugin/godot-rl-mk2`, build the C#
 
 ## Learn
 
-- [Game developer guide](docs/gamedev/README.md): start here. From an empty scene to a trained agent in your game.
-- [Research guide](docs/research/README.md): extend GodotRL (algorithms, layers, value kinds, callbacks, modules, editor
-  views) or drive training from C#.
+- [Your first agent](docs/guides/first-agent.md): start here. From an empty scene to a trained agent.
+- [Basic setup](docs/start/basic-setup.md): the steps every project takes, whatever the game.
+- [All pages](docs/README.md): one page per system, with the basics, the advanced parts and the full reference, and guides
+  for whole examples and for extending GodotRL.
 
 ## Made with Claude
 

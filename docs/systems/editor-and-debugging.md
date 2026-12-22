@@ -15,7 +15,7 @@ func _on_episode_begin() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
+- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [read the charts](#read-the-charts) · [compare runs](#compare-and-manage-runs) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
 - **Advanced:** [report a problem](#report-a-problem-from-your-game) · [add a check](#add-a-check-of-your-own) · [say how to fix it](#say-how-to-fix-it) · [collect problems](#collect-problems-in-code) · [add a card](#add-a-card-to-a-run)
 - **Fix a problem:** [my check never runs](#my-check-never-runs) · [my warning is not in the dialog](#my-warning-is-not-in-the-dialog) · [the Agent dock is empty](#the-agent-dock-is-empty) · [no run shows](#the-runs-page-shows-no-run)
 - **Look up:** [reference](#reference) · [every code](../reference/diagnostic-codes.md) · [the complete example](#the-complete-example)
@@ -36,6 +36,9 @@ wrong.
 ![The Check scene dialog of a sample game: ticks beside the number of agents and behaviors, a tip on training speed, the behavior's algorithm, observations and actions, the arenas, and how long the check ran](images/editor-and-debugging-check-scene.png)
 
 A warning lets you train. An error fails the check, and you should fix it first.
+**Close** leaves the dialog. **Train**, or **Train anyway** when there are problems, starts the run.
+
+Run it after every change to the agent or the scene.
 
 ## Read a problem
 
@@ -51,13 +54,25 @@ Click **Show agent** or **Show node** to select the node it names. The word in b
 [every code is listed here](../reference/diagnostic-codes.md). A problem reported through `RLLog` also appears in the
 Output panel with the same code. A problem that a check rule finds, such as this one, shows only in the dialog.
 
+Problems show up where you are working:
+
+- In the Inspector of an academy, an agent or a behavior: a **Check** box, before anything runs.
+- In the **Check scene** dialog.
+- In a **Launch failed** dialog when **Train** cannot start the scene.
+- On a run's **Overview** tab, in the **Diagnostics** card.
+- In the **Output** panel, after `GodotRL:`.
+
+An **Error** means something cannot work. A **Warning** means it runs, but probably not as you meant. An **Info** line is a
+summary, with nothing to fix.
+
 ## Watch a run
 
 Press **Train**, then open the **GodotRL** tab at the top of the editor:
 
 ![The Runs page of sample games: the list of runs, the run's Use Model, Export and Resume buttons, and the episode reward, failure rate, length and success rate charts](images/editor-and-debugging-runs-page.png)
 
-- **Runs** lists every run. Click a run to read it. Click its colour square to show or hide its line in the charts.
+- **Runs** lists every run by scene and behavior. A run that trains is on top, under **Training now**, also when you started
+  it with **F5** or **F6**. Click a run to read it. Click its colour square to show or hide its line in the charts.
 - **Episode reward** and **Success rate** should rise. An [episode](environments-and-episodes.md) is one attempt, from start to end.
 - **Pause** freezes the game. **Stop** ends the run and keeps it, so you can **Resume** it later.
 - **Overview** shows the run's settings, network, warnings and files.
@@ -66,16 +81,64 @@ Press **Train**, then open the **GodotRL** tab at the top of the editor:
 
 A chip next to the **Train** menu shows the speed and progress from anywhere in the editor. Click it to open the run.
 
+<details>
+<summary><b>Read more:</b> what the chip says</summary>
+
+While training it shows the behavior, the speed and how far the run is, such as `4.2k sps · 41 %`, plus `lesson 2/4` with a
+curriculum. Then it says **Paused**, or how the run ended, such as **Goal reached** or **Finished · best 1.31**. After a
+check it says **Scene check passed** or how many problems it found.
+
+</details>
+
+## Read the charts
+
+A run's **Charts** tab plots what training records. **Episode reward** is the big one, and should rise. The tiles above it
+show **Steps**, **Speed**, **Elapsed**, **Time left** and **Updates**.
+
+- **Success rate**, **Failure rate**: the share of episodes that ended that way.
+- **Length**: steps per episode. In a game won by being quick, it falls.
+- **Entropy**: how random the agent still is. It falls as the agent becomes sure.
+- **Explained variance**: how well the agent predicts the reward still to come. 1 is perfect, 0 or less is a guess.
+- **Policy loss**, **Value loss**, **Gradient norm**: the size of what an update improves. Big jumps mean unstable training.
+- **Buffer size**: the steps held for the next update.
+
+Drag across a chart to zoom, and double-click to reset. **Smoothing** calms the lines, and **Raw values** shows the unsmoothed
+ones behind them. **Steps** or **Time** picks the horizontal axis, and **Columns** how many charts share a row. Hover to read
+the values, and click a group's header to fold it. A number that never changes is shown as text, not as a chart.
+
+If the lines misbehave, see [when it does not learn](../guides/when-it-does-not-learn.md#the-charts-jump-fall-or-stop-rising).
+
+## Compare and manage runs
+
+Click the colour squares of two runs to lay their lines over each other. **Filter runs** narrows the list.
+
+The buttons above a run do the rest: **Use Model…** puts a model in your project, **Export…** saves it elsewhere, **Resume**
+continues a stopped run, and **⋯** shows its folder or deletes it.
+
+<details>
+<summary><b>Read more:</b> the Overview tab</summary>
+
+**Results** (steps, duration, episodes, final and best reward), **Setup** (the algorithm and settings in force, and the
+seed), **Network** (with **Show network**), **Curriculum** and **Diagnostics** when there are any, **Models**, **Scene** and
+**Files**. The **Network** tab draws the network layer by layer.
+
+</details>
+
 ## Watch an agent play
 
 To see a trained model play, set the [behavior](behaviors-and-models.md#add-a-behavior)'s **Mode** to **Inference**, give it a **Model**, and play the scene.
 **Train > Preview model** plays the scene too, with the models its behaviors name.
 
-While the game runs, open the **Agent** dock next to the Inspector and pick an agent:
+While the game runs, open the **Agent** dock next to the Inspector and pick an agent, in its list or in the scene tree:
 
 ![The Agent dock of a sample game: the agent picker, Episode, Reward by source with a graph, Observations with range bars, Actions, and the Continue, Step once and End episode buttons](images/editor-and-debugging-agent-dock.png)
 
 It shows what the agent sees, what it is paid for and what it does.
+
+- **Episode**: its number, the step out of **Max Steps**, and the time.
+- **Reward**: each source, for the last step and the episode. A source appears after it first pays.
+- **Observations**: each value on a bar over its range.
+- **Actions**: what it chose, and which choices were forbidden.
 
 - The pause button on a reward row stops the game after a step that paid it.
 - **Step once** runs one physics tick. **Continue** runs on.
@@ -96,7 +159,7 @@ Name a number that only your game knows and record it: see
 
 On the **Charts** tab, **Chart > Chart of metrics…** puts any recorded metrics in one chart, as lines or stacked. The
 charts you add are saved in `res://godot_rl/chart_layout.tres`, so your team sees them too. **Chart > Reset layout…**
-returns to the default charts.
+returns to the default charts. A built-in chart can be hidden in its own menu, and **Chart > Hidden charts** brings it back.
 
 </details>
 
@@ -299,10 +362,13 @@ The dock follows a game that the editor runs. Play the scene, then pick an agent
 The page says why:
 
 - **No runs yet.** Nothing has trained. **Check scene** never makes a run.
-- **Starting the run…** The game has not reported yet. If it stays, read the Output panel.
+- **Starting the run…** The game has not reported yet. If it stays, read the Output panel. The process may have stopped
+  (`launch.ended_early`).
 - **Training from the editor needs the .NET editor.** Open the project in the .NET build of Godot.
 
-A run that shows but does not learn is covered in [Troubleshooting](../gamedev/12-troubleshooting.md).
+A scene you play with **F6** shows here only when it trains: it has an `RLAcademy` and a behavior in **Train** mode.
+
+A run that shows but does not learn is covered in [When it does not learn](../guides/when-it-does-not-learn.md).
 
 ---
 

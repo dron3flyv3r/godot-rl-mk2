@@ -10,7 +10,7 @@ Training (RLAcademy)
 
 **On this page you will learn how to:**
 
-- **Basic:** [add the node](#add-the-node) · [let Auto pick the layout](#let-auto-pick-the-layout) · [choose the numbers yourself](#choose-the-numbers-yourself) · [skip sounds in workers](#skip-sounds-in-workers) · [watch the workers](#watch-the-workers)
+- **Basic:** [add the node](#add-the-node) · [let Auto pick the layout](#let-auto-pick-the-layout) · [choose the numbers yourself](#choose-the-numbers-yourself) · [repeat a run](#repeat-a-run-with-workers) · [skip sounds in workers](#skip-sounds-in-workers) · [watch the workers](#watch-the-workers)
 - **Advanced:** [tell the processes apart](#tell-the-processes-apart) · [change how steps are collected](#change-how-steps-are-collected) · [change the transport](#change-the-transport) · [change how workers start](#change-how-workers-start) · [write a sync strategy](#write-a-sync-strategy) · [write a launcher](#write-a-launcher)
 - **Fix a problem:** [training is not faster](#training-is-not-faster) · [the run stays in one process](#the-run-stays-in-one-process) · [two behaviors stop the run](#two-behaviors-stop-the-run) · [a worker keeps stopping](#a-worker-keeps-stopping) · [a worker is refused](#a-worker-is-refused)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
@@ -28,7 +28,7 @@ Training (RLAcademy)
 └── MultiProcess (RLMultiProcess)
 ```
 
-The run now has one **learner**, which trains, and several **workers**: copies of Godot without a window that only play your
+The same happens when you [train from a terminal](academy-and-training.md#start-a-run). The run now has one **learner**, which trains, and several **workers**: copies of Godot without a window that only play your
 game and send what happened to the learner. The learner improves the agent and sends the new version back to them.
 
 > [!NOTE]
@@ -59,6 +59,9 @@ MultiProcess (RLMultiProcess)
 The **layout** is how many workers run and how many copies of the game each one holds. The first run measures a few layouts,
 which takes about half a minute on a machine with many cores, and trains with the fastest. Later runs start at once.
 
+This measuring is called **calibration**. It tries one worker, then more workers and more copies, about a second each, and
+never more workers than your cores minus one. The run's **Workers** tab shows the trials.
+
 > [!NOTE]
 > Copies per worker come from `RLArenaCopies`. A scene without it runs one copy in each worker.
 
@@ -68,10 +71,17 @@ which takes about half a minute on a machine with many cores, and trains with th
 The layout is remembered for this scene on this machine. It is measured again when the observations, the actions or the
 network change, when the machine has another number of cores or GodotRL another version, when the algorithm's update size
 or step floor changes, or when **Allow Larger Updates** changes. A change to your game's code alone does not: press
-**Recalibrate** under the node's **Layout** block, or pick **Train > Workers > Recalibrate before the next run**.
+**Recalibrate** under the node's **Layout** block, or pick **Train > Workers > Recalibrate before the next run**. The switch
+turns off again after that run.
 
 Auto also checks that copies of your game do not affect each other. If they do, it does not pick a layout with several
 copies.
+The **Workers** tab then says `Copies checked: they do not affect each other.`
+
+The result is kept in `user://godot_rl/layouts.json`. The node's **Layout** block shows it, for example
+`16 workers × 2 copies. Measured today 17:36 · 13.5× one process.` The block does not notice every change: after you change
+your agents, it shows the old layout until the next run has measured again. When two layouts are close in speed, two
+measurements can pick differently.
 
 </details>
 
@@ -80,6 +90,13 @@ copies.
 
 With many agents, the [step floor](algorithms.md#know-how-many-steps-an-update-uses) of PPO and A2C makes each update bigger
 than **Steps Per Update**. Auto stays below that. Turn on **Allow Larger Updates** to let it go further.
+
+The **Workers** tab then says so: `Auto stopped at 16 × 2. More agents would make each update bigger than Steps per update:
+…`. You have three ways on:
+
+- Raise **Steps Per Update** of the algorithm.
+- Turn on **Allow Larger Updates**. Each update then grows with the layout.
+- Use fewer copies.
 
 </details>
 
@@ -96,11 +113,32 @@ MultiProcess (RLMultiProcess)
 ```
 
 This runs two workers with two copies of the game each. After a measured run, **Fix this layout** fills these in for you.
+**Undo** puts the earlier settings back. A number you fix is held, and calibration measures only the other one.
 
 > [!NOTE]
 > To repeat a PPO or A2C run exactly, fix both numbers and set the Academy's **Seed**.
 
 For one launch only, the **Train > Workers** menu picks **One process** or a number of workers and leaves the node alone.
+The menu also has **Auto**, **Recalibrate before the next run** and a count of your cores minus one. Counts that do not fit
+your machine are left out.
+
+## Repeat a run with workers
+
+Fix both numbers, and set the academy's **Seed**:
+
+```text
+Training (RLAcademy)              Seed: 1234
+└── MultiProcess (RLMultiProcess)
+        Workers             Fixed
+        Copies Per Worker   Fixed
+```
+
+With PPO or A2C, two such runs write the same `model.rlmodel`, byte for byte. A run does not repeat when:
+
+- **Workers** or **Copies Per Worker** is **Auto**,
+- an `RLEvaluation` has a **Time Limit**,
+- **Sync** streams the steps,
+- a worker was lost. The **Workers** tab then marks the run as not reproducible.
 
 ## Skip sounds in workers
 
@@ -135,6 +173,31 @@ func _ready() -> void:
 <!-- /snippet -->
 
 The **Runs** page shows the same while a run trains: its **Workers** tab has the layout and a row for each worker.
+
+![The Workers tab of a run with 27 workers: the Layout card with Recalibrate and Fix this layout, the stacked Steps per second by worker chart, and the Workers table](images/multi-process-workers-tab.png)
+
+- **Layout**: how many workers and copies, whether **Auto** or **Fixed** chose them, and when.
+- **Steps per second by worker**: a stacked chart.
+- **Workers**: a row per worker with its copies, state, speed, **Policy** (`v26`: it plays the agent after 26 updates) and
+  **Restarts**.
+
+The chip next to the **Train** menu says how many workers run, such as `5/6 workers` while one of six is out.
+
+A round ends when every worker has sent its share, so a run is as fast as its slowest worker and its learner.
+
+<details>
+<summary><b>Read more:</b> the states of a worker</summary>
+
+- **Starting**, **Collecting**, **Streaming**: it is playing or about to.
+- **Sent · waiting**: it sent its share and waits for the learner. While the learner updates it says which version it waits
+  for, such as **Waiting for v26**.
+- **Evaluating**: it plays [evaluation](academy-and-training.md#test-the-agent-while-it-trains) episodes.
+- **Restarting**, **Gave up**, **Stopped**.
+
+</details>
+
+With **Train**, the learner's window shows a preview. **Preview During Update** says what it does while the learner learns:
+**Keep Running** (the default) or **Pause**.
 
 > [!NOTE]
 > A worker that stops is started again, **Restarts** times at most, and training goes on. Its unsent steps are lost, so the
@@ -281,7 +344,7 @@ public sealed class FixedHorizonRollouts : SyncStrategy
 
 The learner and every worker build their own strategy from the node's resource. If a strategy of yours has settings that
 workers plan by, carry them in its `Terms`, so a worker that disagrees is refused. The
-[reference for multiple processes](../research/multiple-processes-reference.md) shows a learner and workers in plain C# and
+[reference for multiple processes](../reference/multiple-processes.md) shows a learner and workers in plain C# and
 lists the messages they send.
 
 ## Write a launcher
@@ -402,14 +465,17 @@ Or keep the node and train one behavior at a time.
 
 ## A worker keeps stopping
 
-Read the lines that start with its name, such as `worker 2:`, in the **Output** panel: a worker runs the same game, so its
-errors are yours. When it has used up its **Restarts**, the run goes on without it. When every worker has, the run fails,
+The **Workers** tab says `Worker 4 stopped answering and is restarting (1 of 3). Its steps from that round were
+dropped.` Read the lines that start with its name, such as `worker 4:`, in the **Output** panel (**Show Output** opens it): a
+worker runs the same game, so its errors are yours. When it has used up its **Restarts**, the run goes on without it. When every worker has, the run fails,
 and still saves what it learned.
 
 ## A worker is refused
 
 `multiprocess.worker_refused` means a worker runs other code or another scene than the learner. Build the project again.
 If you set **Sync** or another setting from code, do it in the training scene, so workers do it too.
+
+A worker that prints `multiprocess.learner_lost` lost the learner. A worker never trains alone.
 
 ---
 

@@ -73,6 +73,8 @@ func _on_episode_begin() -> void:
 <!-- /snippet -->
 
 It hands you a `FlagParams` filled with this episode's values. The same code runs when you play the game yourself.
+The values are drawn once for each episode. `RLParams.of()` works from the agent, any node under it, or an
+`RLEnvironment`.
 
 If an `RLEnvironment` sets up your game, read the values in `_on_reset()` instead:
 
@@ -85,7 +87,8 @@ func _on_reset() -> void:
 ```
 <!-- /snippet -->
 
-All agents under one environment get the same values. To show which lesson is on, ask `RLParams.lesson_of()`:
+All agents under one environment get the same values, drawn once per reset. To show which lesson is on, ask
+`RLParams.lesson_of()`. It counts from 0, and is -1 without a curriculum:
 
 <!-- snippet: curriculum.lesson_of -->
 ```gdscript
@@ -107,6 +110,8 @@ Training (RLAcademy)
 
 In its **Curriculum** setting choose **New RLCurriculum** and save it, for example as `flag_lessons.tres`. Then set its
 **Param Set** to your parameter script.
+
+The node's **Behaviors** list picks who the lessons apply to. Leave every one unticked for all of them.
 
 ## Write the lessons
 
@@ -183,12 +188,16 @@ A goal can measure:
 - **Steps**: the training steps the lesson has run.
 - **Metric**: [a number your game records](#move-on-by-a-number-from-your-game).
 
+**Compare** says whether the value must be **At Least** or **At Most** the **Threshold**. A success rate is from 0 to 1.
+
 <details>
 <summary><b>Read more:</b> when the goal is checked</summary>
 
 The goal is checked after each update of the training. For episode goals the **Window** starts empty in every lesson and
 must be full, so the lesson lasts at least that many episodes. A metric goal's window counts updates, and a **Steps** goal
 has none. **Min Steps** makes a lesson last longer.
+
+**Window** is 100 unless you change it, and 10 for a goal made with `RLLessonGoal.for_metric()`. **Min Steps** is 0.
 
 While a ramp is still moving nothing counts: the goal measures the lesson's final values only.
 
@@ -202,6 +211,12 @@ Run **Train > Check scene** first: it reports lessons that do not fit your param
 **Overview** tab has a **Curriculum** card:
 
 ![The Curriculum card of a run: Lesson 2 of 3, the steps in this lesson and the goal, success rate at least 80%](images/curriculum-card.png)
+
+- **Lesson** and **In this lesson**: which lesson plays, and for how many steps.
+- **Goal**, **Now** and **Window**: the target, the value so far (`(met)` once reached) and how full the window is.
+
+The charts get a dashed line at each new lesson, the chip says `lesson 2/3`, and the **Agent** dock names the lesson of the
+agent you pick. A resumed run goes on in the lesson it stopped in.
 
 To react to a new lesson in code, connect to the Academy's `lesson_changed` signal:
 
@@ -218,7 +233,8 @@ func _on_lesson_changed(behavior: RLBehavior, lesson: int) -> void:
 
 > [!NOTE]
 > The run keeps a model for every finished lesson, unless you turn **Save at Completion** off. Files count from 0, so `stage_0_complete.rlmodel` is **Lesson 1 complete**
-> in **Use Model…**. See [behaviors and models](behaviors-and-models.md).
+> in **Use Model…**, beside **Best of lesson 1**. The final model records the lesson it was trained in.
+> See [behaviors and models](behaviors-and-models.md).
 
 ---
 

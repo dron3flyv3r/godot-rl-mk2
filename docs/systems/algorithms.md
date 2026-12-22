@@ -29,6 +29,7 @@ func _enter_tree() -> void:
 ## Pick the algorithm
 
 In the Inspector of the `RLAcademy`, set **Default Algorithm** to **New RLPpoConfig**. Every behavior that trains uses it.
+Click the new resource to open its settings. **Save As** in the same menu makes it a file that several scenes can share.
 
 To do the same from code, extend `RLAcademy` and set it before `super()`:
 
@@ -54,7 +55,7 @@ Start with PPO. Change only when you have a reason:
 - **PPO** (`RLPpoConfig`) works for choices, on/off actions and ranges. It learns from each batch several times and limits
   how far one update may move the policy, so odd settings do less harm.
 - **A2C** (`RLA2cConfig`) takes the same actions. It learns from each small batch once, so updates are cheap and frequent.
-  It is less steady than PPO.
+  It is less steady than PPO, and its learning rate matters more. It suits small tasks with many agents.
 - **SAC** (`RLSacConfig`) takes ranges only. It keeps old experience and learns from it many times, so it usually needs
   fewer game steps and more computing. Try it when your game is slow to run.
 
@@ -72,6 +73,8 @@ static func use_a2c(behavior: RLBehavior) -> void:
 
 In the Inspector, tick **Override Algorithm** on the behavior and set **Algorithm**. The other behaviors keep the
 Academy's.
+While **Override Algorithm** is off, the **Algorithm** row is greyed and reads `<Academy default: PPO>`. **Check scene**
+names the algorithm that won: `coin_chaser: A2C, 2 observations, 1 action branch (5)`.
 
 > [!NOTE]
 > `RLArenaCopies` has the same two settings. They win over the behavior's, and the behavior's win over the Academy's.
@@ -100,6 +103,12 @@ static func use_sac(behavior: RLBehavior) -> void:
 ```
 <!-- /snippet -->
 
+Give SAC a choice and the scene check fails:
+
+```text
+coin_chaser.actions.move: SAC cannot train discrete actions. [algorithm.unsupported_actions]
+```
+
 SAC's default network is two layers of 256, larger than PPO's two of 64. It first collects **Warmup Steps** (1000 unless you change it) with the untrained policy, then starts learning.
 
 ## Change the learning rate
@@ -116,6 +125,9 @@ static func learn_faster(ppo: Resource) -> void:
 PPO starts at 0.0003, A2C at 0.0007. SAC has three optimizers, each at 0.0003.
 
 Too high and the reward swings or collapses. Too low and it barely moves. Change this first when training misbehaves.
+
+The optimizer is an `RLAdamConfig`, the only kind built in. **Max Grad Norm** (on, 0.5) caps one learning step, so a single
+odd batch cannot wreck the agent.
 
 > [!NOTE]
 > Type the variable as `Resource` here, not `RLPpoConfig`: see
@@ -176,6 +188,10 @@ one learning pass reads. More steps give a steadier update, and fewer updates.
 
 **Epochs** (10) is how many times PPO reads the same steps. Lower it if training is unsteady.
 
+Fewer steps can be faster too. On the coin chase of [Your first agent](../guides/first-agent.md), 1024 steps per update
+reached the reward goal in about 9,000 steps, and 2048 in about 12,000. Change one setting at a time, and compare the
+charts.
+
 ---
 
 # Advanced
@@ -204,6 +220,7 @@ static func explore_less_over_time(ppo: RLPpoConfig) -> void:
 <!-- /snippet -->
 
 The value starts at `EntropyCoef` and ends at that value times **End Factor**.
+PPO's own learning rate shows on the run's **Setup** card as `0.0003 → 0`. A2C's learning rate has no schedule.
 
 A schedule fits the learning rate of every optimizer, PPO's **Clip Range** and **Entropy Coef**, and A2C's
 **Entropy Coef**. In the Inspector they are the settings that end in **Schedule**.
@@ -227,8 +244,15 @@ each agent gives to one update. So with many agents, PPO and A2C make the update
 
 **Auto** is `ceil(3 / (1 − Gamma × Lambda))` for PPO, kept between 8 and 256: 51 at the defaults. For A2C it is 5.
 
+**Lambda** says how far back a reward is credited to the actions that led to it. PPO's is 0.95. A2C's is 1, so a reward is
+credited to every action before it.
+
 At PPO's defaults, 96 agents give 4,896 steps, not 2,048. GodotRL reports `training.floor_raises_update` when this
 happens. SAC has no floor.
+
+The run's **Setup** card shows **Steps per update** (your number) and **Steps per agent** (`85 · floor 51 (auto)`). While
+the floor makes the update bigger, it adds **Used per update** with a note. To keep your number, raise **Steps Per
+Update**, use fewer copies, or set **Step Floor** to **Off** or **Fixed**.
 
 A short piece of one agent's play ends in a guess of the reward still to come. The floor keeps most of each advantage
 made of real rewards.

@@ -38,6 +38,9 @@ The **Default Algorithm** is the method that turns rewards into a better agent. 
 > [!NOTE]
 > A training scene is only for training. Don't ship it, and don't put an academy in the scene you play.
 
+Select the academy to see what it found: the Inspector has an **In this scene** box (agents, behaviors, whether **Check
+scene** passed) and a **Modules** box (stop conditions and other nodes under it).
+
 <details>
 <summary><b>Read more:</b> what the academy does when the scene runs</summary>
 
@@ -87,6 +90,12 @@ Open the training scene and choose **Train** in the menu at the top right of the
 **Train** opens a game window so you can watch. **Train headless** has no window and is faster. Run **Check scene** first:
 it plays your scene for a moment with random actions and reports problems before you wait for a run.
 
+- **Resume last run** and **Resume from checkpoint…** [go on with an earlier run](#resume-a-run).
+- **Preview model** plays a model in this scene and writes nothing.
+- **Training scene** picks which scene to train.
+
+While a game runs, the entries are greyed out, and **Stop** next to the menu ends it.
+
 Training also runs from a terminal:
 
 ```sh
@@ -118,15 +127,22 @@ Every run gets a folder of its own, under `user://runs` (**Runs Folder**):
 
 ```text
 user://runs/20261222_134539/
+├── checkpoints/          run_state.rlckpt, the state of the run as a whole
 └── coin_chaser/          one folder per behavior
+    ├── run.json          what was trained, with which settings, and how it ended
     ├── model.rlmodel     the latest model
     ├── best.rlmodel      the model with the highest mean reward so far
-    └── checkpoints/      snapshots that training can go on from
+    ├── metrics.bin       the numbers of the charts
+    └── checkpoints/      snapshots that training can go on from, the last 5
 ```
 
 The **Runs** page of the **GodotRL** tab lists the runs and draws their charts. See
 [Editor and debugging](editor-and-debugging.md), and [Behaviors and models](behaviors-and-models.md) to use a model in
 your game.
+
+**Project > Open User Data Folder** opens `user://`. A run ends as **Finished**, **Stopped** or **Failed**, or **Goal
+reached** when a stop condition ended it. One that died without saying so shows as **Interrupted** after two minutes of
+silence.
 
 ## Stop training
 
@@ -153,6 +169,7 @@ func reward_goal() -> RLStopAtReward:
 
 `RLStopAtReward` ends the run when the average reward of the last **Progress Episodes** episodes (one episode is one
 attempt) reaches **Reward**. `RLStopAfterTime` ends it after a number of **Minutes**. With several, the first one met wins.
+The **Runs** page says which node ended a run and why: `stopped by StopAtReward: reached reward 1.31 (target 1.3)`.
 
 To stop by hand, press **Stop** next to the **Train** menu (not Godot's own stop button), or call:
 
@@ -240,6 +257,8 @@ func evaluation() -> RLEvaluation:
 
 After every 2nd time the agent is improved (an update), it plays 20 episodes without any random trying. Their mean reward is then what
 `RLStopAtReward` and `best.rlmodel` go by.
+With [workers](multi-process.md), the episodes are split among them. The run shows the result as **Evaluation reward**, the chip
+and the printed update line as `eval 1.26`.
 
 > [!WARNING]
 > An evaluation waits for its episodes to end. If your agent can play forever, set **Max Steps** on the agent or **Max
@@ -251,6 +270,12 @@ After every 2nd time the agent is improved (an update), it plays 20 episodes wit
 While training, the agent tries random actions to find better ones, so the reward of training episodes is lower and noisier
 than what the finished model does. An evaluation measures the model as it will play. It costs time, so don't run it after
 every update.
+
+An evaluation first waits for the training episodes that are running to end, so each one costs about two episodes of time.
+A larger **Every** keeps that small. A **Time Limit** also ends the wait, but then the result depends on the machine's
+speed.
+
+The two rewards are measured differently, so check your reward goal again after adding an evaluation.
 
 </details>
 
@@ -266,7 +291,15 @@ func _ready() -> void:
 ```
 <!-- /snippet -->
 
-Ask for a checkpoint now and then, so a crash does not cost the whole run:
+Ask for a checkpoint now and then, so a crash does not cost the whole run. First say how often:
+
+<!-- snippet: training.checkpoint_setting -->
+```gdscript
+@export var checkpoint_every_updates := 20
+```
+<!-- /snippet -->
+
+Then ask after that many updates:
 
 <!-- snippet: training.checkpoint_after_update -->
 ```gdscript
@@ -276,6 +309,9 @@ func _checkpoint_after_update(_behavior: RLBehavior, update: int, _reward: float
 ```
 <!-- /snippet -->
 
+> [!NOTE]
+> A short run never reaches update 20. Set **Checkpoint Every Updates** to 2 in the Inspector to try it.
+
 Say where the model went when a behavior is done:
 
 <!-- snippet: training.say_where_the_model_is -->
@@ -284,6 +320,12 @@ func _say_where_the_model_is(behavior: RLBehavior, run_folder: String) -> void:
 	print("%s trained. Its model is %s" % [behavior.get_display_name(), run_folder.path_join("model.rlmodel")])
 ```
 <!-- /snippet -->
+
+With **Print Progress** on, the academy also prints one line per update:
+
+```text
+"coin_chaser" update 49: 100,459 of 100,000 steps (100.0%), reward 1.436 over 100 episodes, 34,434 steps/s
+```
 
 You can change the speed while training, to watch for a while:
 
@@ -347,7 +389,8 @@ func good_and_practised() -> RLStopWhenAll:
 <!-- /snippet -->
 
 This run ends once the reward goal is met and 5 minutes have passed. `RLStopWhenAny` needs only one of its children, which
-is useful as one part of an `RLStopWhenAll`. Only the group's own **Behaviors** count.
+is useful as one part of an `RLStopWhenAll`. Only the group's own **Behaviors** count, and a condition that is switched off
+is left out of its group.
 
 ## Write a stop condition in C#
 

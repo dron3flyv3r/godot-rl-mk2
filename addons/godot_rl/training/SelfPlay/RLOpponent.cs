@@ -17,6 +17,9 @@ public abstract partial class RLOpponent : Resource
     /// <summary>How strong it is, on the scale the run starts at 1200. It stays at this.</summary>
     [Export] public float Rating { get; set; } = 1200f;
 
+    /// <summary>What it is called when its resource has no name.</summary>
+    internal virtual string KindName => GetType().Name;
+
     /// <summary>What plays; null, with the reason in <c>setup.Diagnostics</c>, when it cannot.</summary>
     protected internal abstract ListedOpponent? Read(RunSetup setup, string name);
 

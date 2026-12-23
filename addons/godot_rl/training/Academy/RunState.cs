@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using GodotRL.Diagnostics;
+using GodotRL.Matches;
 using GodotRL.State;
 
 namespace GodotRL.Academy;
@@ -18,9 +19,16 @@ internal sealed class RunState
 
     readonly SeedState _seed;
 
-    public RunState() => _seed = Tree.Add(SeedState.Name, new SeedState(), optional: true);
+    public RunState()
+    {
+        _seed = Tree.Add(SeedState.Name, new SeedState(), optional: true);
+        Matches = Tree.Add("matches", new MatchTally(), optional: true);
+    }
 
     public StateTree Tree { get; } = new();
+
+    /// <summary>How the run's matches ended.</summary>
+    public MatchTally Matches { get; }
 
     /// <summary>The seed the run uses; null until the run is configured.</summary>
     public long? Seed { get => _seed.Value; set => _seed.Value = value; }

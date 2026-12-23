@@ -40,6 +40,8 @@ const MARKER_HOVER_REACH := 6.0
 const MARKER_LABEL_GAP := 4.0
 ## A DOTTED series' dots and the gaps between them, in pixels.
 const DOT := 2.0
+## The radius of a dot of a POINTS series, in pixels.
+const POINT_RADIUS := 4.0
 const DOT_GAP := 3.0
 ## A tooltip row's colour square and the gaps between its columns, in text lines.
 const SWATCH_LINES := 0.6
@@ -283,6 +285,9 @@ func _draw() -> void:
 		if _series[i].line == ChartSeries.Line.DOTTED:
 			if _dots[i].size() > 1:
 				draw_multiline(_dots[i], color, 2.0, true)
+		elif _series[i].line == ChartSeries.Line.POINTS:
+			for point in _smooth_points[i]:
+				draw_circle(point, POINT_RADIUS, color)
 		elif _smooth_points[i].size() > 1:
 			draw_polyline(_smooth_points[i], color, 2.0, true)
 	if _dragging and absf(_drag_to - _drag_from) >= MIN_DRAG:
@@ -406,7 +411,7 @@ func _layout() -> void:
 	_x_range = _view if _zoomed else _full_x_range()
 	var tau := ChartMath.time_constant(smoothing, _x_range.y - _x_range.x)
 	for i in _series.size():
-		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau)
+		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau if _series[i].line != ChartSeries.Line.POINTS else 0.0)
 	if is_stacked():
 		_stack()
 	_y_range = _visible_y_range()
@@ -426,7 +431,8 @@ func _layout() -> void:
 			_raw_bands[i] = _stack_fill(i)
 		else:
 			var smooth := _points(_xs[i], _smoothed[i])
-			_smooth_points[i] = ChartMath.column_means(smooth)
+			_smooth_points[i] = ChartMath.column_means(smooth) if _series[i].line != ChartSeries.Line.POINTS \
+					else _in_plot(ChartMath.points_between(_xs[i], _smoothed[i], _x_range.x, _x_range.y))
 			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i])), smooth, _plot.position.x, _plot.end.x) \
 					if show_raw else PackedVector2Array()
 		_fill_mesh(_raw_meshes[i], _raw_bands[i])
@@ -617,7 +623,10 @@ func _visible_y_range() -> Vector2:
 
 ## The points of a series in view (and its values at the view's edges where it goes on past them), in control coordinates.
 func _points(xs: PackedFloat64Array, values: PackedFloat32Array) -> PackedVector2Array:
-	var points := ChartMath.in_view(xs, values, _x_range.x, _x_range.y)
+	return _in_plot(ChartMath.in_view(xs, values, _x_range.x, _x_range.y))
+
+
+func _in_plot(points: PackedVector2Array) -> PackedVector2Array:
 	for i in points.size():
 		points[i] = Vector2(_to_x(points[i].x), _to_y(points[i].y))
 	return points

@@ -13,6 +13,8 @@ public partial class RLModelOpponent : RLOpponent
     /// <summary>One model for each behavior of the side it plays. Each plays the behavior it was trained as.</summary>
     [Export(PropertyHint.TypeString, "24/17:RLModel")] public Godot.Collections.Array<Resource> Models { get; set; } = new();
 
+    internal override string KindName => "Trained model";
+
     protected internal override ListedOpponent? Read(RunSetup setup, string name)
     {
         var models = new List<(string, ModelFile)>();

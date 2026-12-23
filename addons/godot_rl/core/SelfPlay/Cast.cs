@@ -16,6 +16,9 @@ public enum CastKind : byte
 /// <summary>Who plays one side for a whole match.</summary>
 public readonly record struct Cast(CastKind Kind, int Id)
 {
+    /// <summary>The <see cref="Id"/> of an opponent that no list names: a side of the scene that does not train.</summary>
+    public const int Unlisted = -1;
+
     public static Cast Live => default;
     public static Cast Saved(int id) => new(CastKind.Saved, id);
     public static Cast Fixed(int index) => new(CastKind.Fixed, index);

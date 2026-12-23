@@ -12,6 +12,8 @@ const REQUEST_CHECKPOINT := &"RequestCheckpoint"
 const SET_TIME_SCALE := &"SetTimeScale"
 ## True once every session of the run has ended.
 const IS_FINISHED := &"IsFinished"
+## Who plays a side now, by its instance id (side_player_state.gd Keys).
+const PLAYER_OF := &"PlayerOf"
 
 ## Engine signals, each carrying the behavior resource first.
 const UPDATE_FINISHED := &"UpdateFinished"

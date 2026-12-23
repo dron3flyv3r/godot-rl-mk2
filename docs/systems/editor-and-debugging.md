@@ -15,7 +15,7 @@ func _on_episode_begin() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [read the charts](#read-the-charts) · [compare runs](#compare-and-manage-runs) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
+- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [read the charts](#read-the-charts) · [read the matches](#read-the-matches) · [compare runs](#compare-and-manage-runs) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
 - **Advanced:** [report a problem](#report-a-problem-from-your-game) · [add a check](#add-a-check-of-your-own) · [say how to fix it](#say-how-to-fix-it) · [collect problems](#collect-problems-in-code) · [add a card](#add-a-card-to-a-run)
 - **Fix a problem:** [my check never runs](#my-check-never-runs) · [my warning is not in the dialog](#my-warning-is-not-in-the-dialog) · [the Agent dock is empty](#the-agent-dock-is-empty) · [no run shows](#the-runs-page-shows-no-run)
 - **Look up:** [reference](#reference) · [every code](../reference/diagnostic-codes.md) · [the complete example](#the-complete-example)
@@ -108,6 +108,12 @@ the values, and click a group's header to fold it. A number that never changes i
 
 If the lines misbehave, see [when it does not learn](../guides/when-it-does-not-learn.md#the-charts-jump-fall-or-stop-rising).
 
+## Read the matches
+
+A run whose agents play [matches](matches-and-teams.md#end-a-match) fills its **Matches** tab: how often each side wins, how many
+matches ended in a draw, and how long a match takes in game time. With [self-play](self-play.md#see-who-is-stronger) you also see
+the ratings and the saved versions, and can play against them.
+
 ## Compare and manage runs
 
 Click the colour squares of two runs to lay their lines over each other. **Filter runs** narrows the list.
@@ -137,6 +143,8 @@ It shows what the agent sees, what it is paid for and what it does.
 
 - **Episode**: its number, the step out of **Max Steps**, and the time.
 - **Reward**: each source, for the last step and the episode. A source appears after it first pays.
+- **Match**: the agent's side, its opponents and who plays each of them. It also says why an agent waits: it sits out, is paused,
+  or it is not its turn. It shows when the environment has two sides.
 - **Observations**: each value on a bar over its range.
 - **Actions**: what it chose, and which choices were forbidden.
 

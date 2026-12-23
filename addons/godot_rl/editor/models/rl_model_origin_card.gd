@@ -1,8 +1,8 @@
 @tool
 class_name RLModelOriginCard
 extends RLModelCard
-## Where the model came from: the behavior, the run, when in the run it was saved, its mean reward and the curriculum
-## lesson.
+## Where the model came from: the behavior, the run, when in the run it was saved, its mean reward, its self-play rating
+## and the curriculum lesson.
 
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
 
@@ -19,6 +19,7 @@ func show(details: ModelDetails) -> void:
 	grid.set_value("Run", info.origin_run if not info.origin_run.is_empty() else NOT_RECORDED)
 	grid.set_value("Saved at", _saved_at(details))
 	grid.set_value("Mean reward", NumberText.reward(info.origin_reward))
+	grid.set_value("Rating", NumberText.grouped(roundi(info.origin_rating)) if info.origin_rating != null else "no self-play")
 	grid.set_value("Lesson", details.lesson.label() if details.lesson != null else "no curriculum")
 
 

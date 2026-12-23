@@ -27,6 +27,7 @@ var note_label := Label.new()
 var _column := VBoxContainer.new()
 var _wrapping: Array[Label] = [problem_label, note_label]
 var _captions: Array[Label] = []
+var _dim: Array[Label] = [note_label]
 
 
 ## The plan the dialog's choices make.
@@ -68,13 +69,22 @@ func add_content(control: Control) -> void:
 func finish_rows() -> void:
 	_column.add_child(note_label)
 	_column.add_child(problem_label)
-	note_label.add_theme_color_override(&"font_color", RLTheme.dim_text(note_label))
-	problem_label.add_theme_color_override(&"font_color", RLTheme.error(problem_label))
+
+
+## A small dim label over a column of the dialog's content.
+func make_heading(text: String) -> Label:
+	var heading := Label.new()
+	heading.text = text
+	_dim.append(heading)
+	return heading
 
 
 ## Shows the dialog in the editor.
 func open() -> void:
 	context.host_dialog(self)
+	for label in _dim:
+		label.add_theme_color_override(&"font_color", RLTheme.dim_text(label))
+	problem_label.add_theme_color_override(&"font_color", RLTheme.error(problem_label))
 	var width := RLTheme.line_height(_column, width_in_lines)
 	for label in _wrapping:
 		label.custom_minimum_size.x = width

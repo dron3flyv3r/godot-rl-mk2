@@ -7,6 +7,7 @@ extends RLPlan
 
 const BehaviorSave := preload("res://addons/godot_rl/editor/models/behavior_save.gd")
 const ModelCopy := preload("res://addons/godot_rl/editor/models/model_copy.gd")
+const ProjectModel := preload("res://addons/godot_rl/editor/models/project_model.gd")
 const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
@@ -20,7 +21,6 @@ const BEHAVIOR_UNREADABLE := &"use_model.behavior_unreadable"
 ## Fix: Check that the behavior file can be written (not read-only), then use the model again.
 const BEHAVIOR_NOT_SAVED := &"use_model.behavior_not_saved"
 const MODELS_FOLDER := "models"
-const IMPORT_EXTENSION := ".import"
 
 ## The model file to use: a run's model, or a model already in the project.
 var model_path := ""
@@ -65,22 +65,10 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, COPY_FAILED, target_path, "Could not copy the model: %s." % error_string(error)))
 			return problems
 		context.import_files(PackedStringArray([target_path]))
-	var model := _model_resource(problems)
+	var model := ProjectModel.at(target_path, problems)
 	if model != null:
 		_use_for_behavior(context, model, problems)
 	return problems
-
-
-## The model in the project as a resource: the imported one when the file has been imported, else read from the file.
-func _model_resource(problems: Array[RLDiagnostic]) -> RLModel:
-	if FileAccess.file_exists(target_path + IMPORT_EXTENSION):
-		var imported := ResourceLoader.load(target_path, "", ResourceLoader.CACHE_MODE_REPLACE) as RLModel
-		if imported != null:
-			return imported
-	var model := RLModel.load_file(target_path, problems)
-	if model != null:
-		model.take_over_path(target_path)
-	return model
 
 
 func _use_for_behavior(context: RLEditorContext, model: RLModel, problems: Array[RLDiagnostic]) -> void:

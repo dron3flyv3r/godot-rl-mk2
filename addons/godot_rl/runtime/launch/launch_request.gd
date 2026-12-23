@@ -31,6 +31,7 @@ class Keys:
 	const WORKER := &"worker"
 	const WORKERS := &"workers"
 	const RECALIBRATE := &"recalibrate"
+	const SIDE_PLAYERS := &"side_players"
 
 
 class Args:
@@ -64,6 +65,9 @@ var worker := ""
 var workers: Variant = null
 ## Measure the worker layout again before the run.
 var recalibrate := false
+## Who plays which side of a match (RLSidePlayer.side), when the launch does not train. Other sides play as their
+## behaviors say.
+var side_players: Array[RLSidePlayer] = []
 
 
 ## A request that trains `scene_`.
@@ -96,6 +100,14 @@ static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
 	return request
 
 
+## A request that plays the matches of `scene_` at normal speed with `players` on the sides they name.
+static func play_sides(scene_: String, players: Array[RLSidePlayer]) -> RLLaunchRequest:
+	var request := play(scene_)
+	request.side_players = players
+	request.time_scale = 1.0
+	return request
+
+
 # docs: internal
 ## The request as the Academy reads it (Keys): the mode's id and what it does; the check's length only for a check;
 ## overrides only when set.
@@ -122,6 +134,8 @@ func to_dict() -> Dictionary:
 		data[Keys.WORKERS] = int(workers)
 	if recalibrate:
 		data[Keys.RECALIBRATE] = true
+	if not side_players.is_empty():
+		data[Keys.SIDE_PLAYERS] = side_players.map(func(player: RLSidePlayer) -> Dictionary: return player.to_dict())
 	return data
 
 
@@ -148,6 +162,8 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	if data.has(Keys.WORKERS):
 		request.workers = int(data[Keys.WORKERS])
 	request.recalibrate = bool(data.get(Keys.RECALIBRATE, false))
+	for player: Dictionary in data.get(Keys.SIDE_PLAYERS, []):
+		request.side_players.append(RLSidePlayer.from_dict(player))
 	return request
 
 

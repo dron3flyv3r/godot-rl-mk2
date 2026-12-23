@@ -8,8 +8,8 @@ extends RefCounted
 
 const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 
-## How the series' smoothed line is drawn.
-enum Line { SOLID, DOTTED }
+## How the series is drawn: its smoothed line, or only its own points, as dots.
+enum Line { SOLID, DOTTED, POINTS }
 
 var label := ""
 var color := Color()

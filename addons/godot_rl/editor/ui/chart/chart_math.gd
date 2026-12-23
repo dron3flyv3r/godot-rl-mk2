@@ -150,6 +150,14 @@ static func in_view(xs: PackedFloat64Array, values: PackedFloat32Array, low: flo
 	return seen
 
 
+## Only the points between low and high, for a series drawn as dots.
+static func points_between(xs: PackedFloat64Array, values: PackedFloat32Array, low: float, high: float) -> PackedVector2Array:
+	var seen := PackedVector2Array()
+	for i in range(xs.bsearch(low), mini(xs.bsearch(high, false), values.size())):
+		seen.append(Vector2(xs[i], values[i]))
+	return seen
+
+
 static func _value_between(xs: PackedFloat64Array, values: PackedFloat32Array, at: int, x: float) -> float:
 	var span := xs[at + 1] - xs[at]
 	return values[at] if span <= 0.0 else lerpf(values[at], values[at + 1], (x - xs[at]) / span)

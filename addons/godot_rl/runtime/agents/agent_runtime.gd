@@ -95,7 +95,7 @@ var _heuristic := HeuristicSource.new()
 var _random: RandomSource
 var _inference: InferenceSource
 var _external_source := ExternalSource.new()
-## Training has the game's heuristic play this agent (a self-play opponent), in place of the actions it hands over.
+## The game's heuristic plays this agent whatever its behavior says: a self-play opponent, or a side you play yourself.
 var _plays_heuristic := false
 ## A model that failed to bind; retried only when the model changes.
 var _failed_model: RLModel
@@ -431,6 +431,10 @@ func set_heuristic_override(value: bool) -> void:
 	_plays_heuristic = value
 
 
+func plays_heuristic() -> bool:
+	return _plays_heuristic
+
+
 func is_external() -> bool:
 	return _external
 
@@ -740,9 +744,11 @@ func _collect_mask() -> bool:
 	return true
 
 
-## The source that acts for this agent now: a model override, else the behavior's mode (no
+## The source that acts for this agent now: the heuristic when that was put in its place, a model override, else the behavior's mode (no
 ## behavior: heuristic). TRAIN without a session plays randomly.
 func _source() -> RefCounted:
+	if _plays_heuristic:
+		return _heuristic
 	if _model_override != null:
 		return _bound_inference(_model_override)
 	if _behavior == null:

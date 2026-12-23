@@ -11,7 +11,7 @@ namespace GodotRL.Training.Session;
 public static class ModelOrigin
 {
     public const string Run = "origin_run", Behavior = "origin_behavior", Scene = "origin_scene", Steps = "origin_steps",
-        Reward = "origin_reward", VerifiedBy = "verified_by";
+        Reward = "origin_reward", Rating = "origin_rating", VerifiedBy = "verified_by";
 
     /// <summary>The <see cref="VerifiedBy"/> value of a file checked by the C# runtime.</summary>
     public const string CSharpRuntime = "csharp";

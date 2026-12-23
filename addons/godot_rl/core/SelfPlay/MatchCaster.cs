@@ -78,6 +78,14 @@ public sealed class MatchCaster
     /// <summary>Who plays <paramref name="side"/> now; the newest policy for a side that was not there when the match began.</summary>
     public SideCast CastOf(long side) => _casts.GetValueOrDefault(side);
 
+    /// <summary>The line-up of <paramref name="side"/>; <see cref="MatchSide.NotInSelfPlay"/> for one that is in no match.</summary>
+    public int LineUpOf(long side)
+    {
+        foreach (var arena in _arenas.Values)
+            if (arena.LineUpOf(side) is var lineUp and not MatchSide.NotInSelfPlay) return lineUp;
+        return MatchSide.NotInSelfPlay;
+    }
+
     /// <summary>
     /// A match ended and the next begins: the result is noted and every side is cast anew.
     /// </summary>

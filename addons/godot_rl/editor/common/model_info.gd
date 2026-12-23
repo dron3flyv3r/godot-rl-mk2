@@ -16,6 +16,7 @@ class OriginKeys:
 	const SCENE := "origin_scene"
 	const STEPS := "origin_steps"
 	const REWARD := "origin_reward"
+	const RATING := "origin_rating"
 	const VERIFIED_BY := "verified_by"
 	const C_SHARP_RUNTIME := "csharp"
 
@@ -28,6 +29,8 @@ var origin_behavior := ""
 var origin_scene := ""
 var origin_steps: Variant = null
 var origin_reward: Variant = null
+## How strong it was in self-play when it was saved; null without self-play.
+var origin_rating: Variant = null
 var csharp_verified := false
 var gdscript_verified := false
 ## Why the GDScript runtime cannot run it; empty when it can.
@@ -69,6 +72,8 @@ func _describe(model_: RLModel) -> void:
 		origin_steps = int(metadata[OriginKeys.STEPS])
 	if metadata.has(OriginKeys.REWARD):
 		origin_reward = float(metadata[OriginKeys.REWARD])
+	if metadata.has(OriginKeys.RATING):
+		origin_rating = float(metadata[OriginKeys.RATING])
 	csharp_verified = metadata.get(OriginKeys.VERIFIED_BY, "") == OriginKeys.C_SHARP_RUNTIME
 	if header.training != null:
 		decision_period = header.training.decision_period

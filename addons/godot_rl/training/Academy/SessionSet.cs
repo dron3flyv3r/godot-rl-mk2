@@ -9,8 +9,10 @@ using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Evaluation;
+using GodotRL.Matches;
 using GodotRL.Models.Starting;
 using GodotRL.MultiProcess.Calibration;
+using GodotRL.SelfPlay;
 using GodotRL.Training;
 using GodotRL.Training.Callbacks;
 using GodotRL.Training.Session;
@@ -37,10 +39,16 @@ internal sealed class SessionSet : IDisposable
     readonly Dictionary<ulong, TrainingSession> _partnerIn = new();
     readonly List<IAgent> _ending = new();
     readonly List<IAgent> _claimed = new();
+    public static readonly DiagnosticCode BadName = new("behavior.bad_name", Severity.Error,
+        "A behavior's name has a character that a folder or file name cannot have, so its run could not be saved and found again.",
+        "Give the behavior a Behavior Name without / \\ : * ? \" < > |");
+    static readonly char[] BadInNames = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
     readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
     SelfPlayRun? _selfPlay;
+    MatchRecorder? _matches;
     TeamPlan? _teams;
     AgentStepper? _stepper;
     DiagnosticList? _diagnostics;
@@ -104,12 +112,13 @@ internal sealed class SessionSet : IDisposable
 
     /// <summary>
     /// The training agents grouped by behavior resource, in first-seen order. A second resource with a name already
-    /// taken is <c>behavior.duplicate_name</c> and gets no session.
+    /// taken is <c>behavior.duplicate_name</c> and one whose name cannot be a folder's is <c>behavior.bad_name</c>; neither gets a session.
     /// </summary>
     public static List<BehaviorPlan> Plan(IEnumerable<IAgent> agents, DiagnosticList diagnostics)
     {
         var plans = new List<BehaviorPlan>();
         var byName = new Dictionary<string, BehaviorPlan>();
+        var reported = new HashSet<string>();
         foreach (var agent in agents)
         {
             if (agent.Behavior is not { Mode: BehaviorMode.Train } behavior) continue;
@@ -120,6 +129,11 @@ internal sealed class SessionSet : IDisposable
                 else if (!plan.Agents.Contains(agent))
                     diagnostics.Error(RLContract.DiagnosticCodes.BehaviorDuplicateName, behavior.Resource.ResourcePath,
                         $"Behavior name '{name}' is also used by {plan.Behavior.Resource.ResourcePath}; give one of them its own name.");
+                continue;
+            }
+            if (name.IndexOfAny(BadInNames) >= 0)
+            {
+                if (reported.Add(name)) diagnostics.Error(BadName, behavior.Resource.ResourcePath, $"Behavior name '{name}' cannot be the name of a folder.");
                 continue;
             }
             byName[name] = plan = new BehaviorPlan(behavior, name, new List<IAgent> { agent });
@@ -168,9 +182,11 @@ internal sealed class SessionSet : IDisposable
         _diagnostics = diagnostics;
         _teams ??= TeamPlan.Of(plans);
         stepper.Teams = _teams.Board;
-        _selfPlay ??= SelfPlayRun.Of(_modules, Route, _settings.Seeds, diagnostics);
+        _selfPlay ??= SelfPlayRun.Of(_modules, Route, _settings, diagnostics);
         _selfPlay?.Add(plans);
-        stepper.Matches = _selfPlay is { Caster: not null } ? _selfPlay : null;
+        _matches ??= new MatchRecorder(stepper, Route, _settings.State.Matches, _selfPlay, () => _evaluations);
+        _matches.Know(plans);
+        stepper.Matches = _matches;
         foreach (var plan in plans)
             if (!_byBehavior.ContainsKey(plan.Behavior.Resource) && BuildSession(plan, diagnostics) is { } session)
                 _byBehavior[plan.Behavior.Resource] = session;
@@ -243,6 +259,8 @@ internal sealed class SessionSet : IDisposable
         }
         _sessions.Clear();
         if (_stepper is not null && GodotObject.IsInstanceValid(_stepper)) (_stepper.Teams, _stepper.Matches) = (null, null);
+        _matches?.Dispose();
+        _matches = null;
         _selfPlay?.Dispose();
         _selfPlay = null;
         _evaluations?.Dispose();
@@ -310,6 +328,8 @@ internal sealed class SessionSet : IDisposable
         callbacks.Add(description, nameof(RunDescription));
         callbacks.Add(progress, nameof(RunProgress));
         foreach (var (callback, label) in components.Callbacks) callbacks.Add(callback, label);
+        if (Route.Role.Trains()) callbacks.Add(new RunMatches(_settings.State.Matches), nameof(RunMatches));
+        if (_selfPlay?.Section() is { } opponents) callbacks.Add(opponents, nameof(RunSelfPlay));
         if (_selfPlay?.CallbackFor(plan.Name) is { } selfPlay) callbacks.Add(selfPlay, nameof(RLSelfPlay));
         if (_settings.PrintProgress) callbacks.Add(new ConsoleProgress(), nameof(ConsoleProgress));
         if (_academyCallback is not null)
@@ -404,6 +424,8 @@ internal sealed class SessionSet : IDisposable
     void PlayEndedModel(Built built, IReadOnlyList<IAgent> agents)
     {
         _selfPlay?.Ended(built.Session.Behavior);
+        _matches?.Ended(built.Session.Behavior);
+        if (Route.HandleOf(built.Session) is { } handle) _evaluations?.Ended(handle);
         if (built.EndedModel is not { } model) return;
         foreach (var agent in agents) agent.PlayModel(model);
     }

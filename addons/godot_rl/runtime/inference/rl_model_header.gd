@@ -3,6 +3,10 @@ class_name RLModelHeader
 extends Resource
 ## What a model expects and how it was made: observations, actions, network, training.
 
+# docs: internal
+## The metadata key of the behavior a run trained (GodotRL.Training.Session.ModelOrigin.Behavior; a test compares them).
+const ORIGIN_BEHAVIOR := "origin_behavior"
+
 ## The version of the file format.
 @export var version := 0
 ## `final`, or `intermediate` for a model saved on the way, such as at the end of a lesson.
@@ -61,6 +65,11 @@ static func from_json(data: Dictionary, diagnostics: Array[RLDiagnostic] = []) -
 ## Godot's JSON parser returns every number as float.
 static func int_of(value: Variant) -> int:
 	return int(round(float(value)))
+
+
+## The name of the behavior the model was trained as; empty when the file does not say.
+func trained_as() -> String:
+	return String(metadata.get(ORIGIN_BEHAVIOR, ""))
 
 
 # docs: internal

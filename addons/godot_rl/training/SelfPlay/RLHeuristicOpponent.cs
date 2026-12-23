@@ -6,5 +6,7 @@ namespace GodotRL;
 [GlobalClass]
 public partial class RLHeuristicOpponent : RLOpponent
 {
+    internal override string KindName => "Your bot";
+
     protected internal override ListedOpponent Read(RunSetup setup, string name) => new(name, Weight, Rating, null);
 }

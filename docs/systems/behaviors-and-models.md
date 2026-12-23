@@ -16,7 +16,7 @@ func play_trained() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [add a behavior](#add-a-behavior) · [choose who plays](#choose-who-plays) · [play with your keyboard](#play-with-your-keyboard) · [use a trained model](#use-a-trained-model) · [switch models](#switch-models-while-the-game-plays) · [give one agent its own model](#give-one-agent-its-own-model) · [load a player's model](#load-a-players-model-file) · [keep the decision rate](#keep-the-decision-rate) · [share a model](#share-a-model) · [look inside a model](#look-inside-a-model) · [ship your game](#ship-your-game-also-to-the-web)
+- **Basic:** [add a behavior](#add-a-behavior) · [choose who plays](#choose-who-plays) · [play with your keyboard](#play-with-your-keyboard) · [use a trained model](#use-a-trained-model) · [switch models](#switch-models-while-the-game-plays) · [play difficulty levels](#play-difficulty-levels) · [give one agent its own model](#give-one-agent-its-own-model) · [load a player's model](#load-a-players-model-file) · [keep the decision rate](#keep-the-decision-rate) · [share a model](#share-a-model) · [look inside a model](#look-inside-a-model) · [ship your game](#ship-your-game-also-to-the-web)
 - **Advanced:** [read a model](#read-what-a-model-expects) · [run a model yourself](#run-a-model-yourself) · [use C#](#use-a-model-from-c) · [the model file](#the-model-file) · [check an export](#check-a-model-against-its-training) · [write a layer kernel](#write-a-layer-kernel) · [write a memory kernel](#write-a-memory-kernel) · [write a head kernel](#write-a-head-kernel) · [check a kernel](#check-a-kernel-against-c)
 - **Fix a problem:** [the agent moves at random](#the-agent-moves-at-random) · [the agent does not move](#the-agent-does-not-move) · [it plays worse than in training](#it-plays-worse-than-in-training) · [the model file does not load](#the-model-file-does-not-load)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
@@ -136,6 +136,29 @@ func play_as_expert() -> void:
 <!-- /snippet -->
 
 Every agent that uses the behavior changes at its next decision.
+
+## Play difficulty levels
+
+An `RLModelSet` holds the same agent at several strengths. You make one from a self-play run, with
+[**Export opponents…**](self-play.md#make-difficulty-levels). Drag the file onto an `@export`, and choose a level:
+
+<!-- snippet: shipping.play_level -->
+```gdscript
+func play_level(index: int) -> void:
+	behavior.model = levels.entry(index).model_for(behavior)
+```
+<!-- /snippet -->
+
+Each level knows its rating, so you can also find a fair opponent for your player:
+
+<!-- snippet: shipping.play_near -->
+```gdscript
+func play_near(player_rating: float) -> void:
+	behavior.model = levels.closest_to_rating(player_rating).model_for(behavior)
+```
+<!-- /snippet -->
+
+`strongest()` and `weakest()` give the ends of the list. It all works in a web game too.
 
 ## Give one agent its own model
 
@@ -718,6 +741,36 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - `shared_policy(diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: The `RLPolicy` that runs this model, shared by everyone who asks while one of them holds it. Null when the model cannot run in GDScript; `diagnostics` then says why.
 <!-- /api -->
 
+## RLModelSet
+
+<!-- api: RLModelSet -->
+**Settings in the Inspector**
+
+- **Entries** (`entries`): The opponents, in any order.
+
+**Functions you call**
+
+- `size() -> int`: How many levels there are.
+- `entry(index: int) -> RLModelSetEntry`: The opponent at `index`; null when there is none.
+- `closest_to_rating(rating: float) -> RLModelSetEntry`: The opponent whose rating is nearest to `rating`; null when the set is empty. Of two as near, the weaker one.
+- `weakest() -> RLModelSetEntry`: The opponent with the lowest rating; null when the set is empty.
+- `strongest() -> RLModelSetEntry`: The opponent with the highest rating; null when the set is empty.
+<!-- /api -->
+
+## RLModelSetEntry
+
+<!-- api: RLModelSetEntry -->
+**Settings in the Inspector**
+
+- **Label** (`label`, default `""`): The name your game shows, such as "Hard".
+- **Rating** (`rating`, default `0.0`): How strong it is. Ratings compare only within one training run.
+- **Models** (`models`): One model; for a team of several behaviors, one for each.
+
+**Functions you call**
+
+- `model_for(behavior: RLBehavior) -> RLModel`: The model that plays `behavior`; null when the entry has none. A single model plays any behavior.
+<!-- /api -->
+
 ## RLModelHeader
 
 <!-- api: RLModelHeader -->
@@ -738,6 +791,7 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 
 **Functions you call**
 
+- `trained_as() -> String`: The name of the behavior the model was trained as; empty when the file does not say.
 - `observation_offsets() -> Dictionary`: Where each observation part starts in a row, by the part's name.
 <!-- /api -->
 

@@ -188,6 +188,9 @@ public partial class AcademyRunner : Node
     public Godot.Collections.Dictionary Status() =>
         StatusWriter.Academy(_launch, _ticks, IsFinished(), _settings.TimeScale, _runFolder, _sessions?.Reported ?? [], _diagnostics, ExitCode);
 
+    /// <summary>Who plays the side with this instance id now (<see cref="SidePlayerInfo.Keys"/>).</summary>
+    public Godot.Collections.Dictionary PlayerOf(long side) => (_sessions?.SelfPlay?.PlayerOf(side) ?? default).ToGodot();
+
     /// <summary>The code the process exits with, when its route decides it (<see cref="IProcessExit"/>); null otherwise.</summary>
     internal int? ExitCode => (_route as IProcessExit)?.ExitCode;
 

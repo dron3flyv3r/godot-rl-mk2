@@ -23,6 +23,11 @@ public sealed class LeagueDriver : IDisposable
     readonly Action<IReadOnlyList<PlayedSide>> _apply;
     bool _changed;
 
+    public League League => _league;
+
+    /// <summary>A version was saved, so the oldest may be gone.</summary>
+    public event Action? VersionSaved;
+
     /// <param name="league">Opened (<see cref="League.Open"/>).</param>
     public LeagueDriver(League league, SelfPlayRules rules, ModuleRouter messages, SyncedValues synced)
     {
@@ -84,10 +89,14 @@ public sealed class LeagueDriver : IDisposable
             if (snapshot.Take() is not { } models) continue;
             _league.Add(i, models, snapshot.Steps, _synced);
             _changed = true;
+            VersionSaved?.Invoke();
         }
         if (_changed) _league.PublishOdds(_synced);
         _changed = false;
     }
+
+    /// <summary>The steps until the line-up is due to be saved; 0 for one that keeps no versions.</summary>
+    public long StepsToNext(int lineUp) => _league.KeepsVersions(lineUp) ? _snapshots[lineUp].StepsToNext(_snapshotEvery) : 0;
 
     /// <summary>The rating of the newest policy of <paramref name="behavior"/>: the mean over the line-ups it plays in; null when it plays in none.</summary>
     public float? RatingOf(string behavior)
@@ -114,6 +123,8 @@ public sealed class LeagueDriver : IDisposable
     {
         readonly ModelFile?[] _models = new ModelFile?[lineUp.Behaviors.Count];
         readonly long[] _steps = new long[lineUp.Behaviors.Count];
+        /// <summary>The most steps a behavior has taken since its last version.</summary>
+        long _progress;
         bool _isDue;
 
         /// <summary>The steps of the behaviors that gave their model.</summary>
@@ -123,9 +134,12 @@ public sealed class LeagueDriver : IDisposable
         {
             int at = IndexOf(behavior);
             if (at < 0) return false;
+            _progress = Math.Max(_progress, steps - savedAt[at]);
             _isDue |= steps - savedAt[at] >= every;
             return _isDue && _models[at] is null;
         }
+
+        public long StepsToNext(long every) => Math.Max(0, every - _progress);
 
         public void Give(string behavior, ModelFile model, long steps)
         {
@@ -142,7 +156,7 @@ public sealed class LeagueDriver : IDisposable
                 models[i] = model;
             }
             Array.Clear(_models);
-            _isDue = false;
+            (_isDue, _progress) = (false, 0);
             return models;
         }
 

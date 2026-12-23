@@ -8,6 +8,7 @@ extends Node
 ## errors or the scene could not run. start() runs a request under any parent, in this process.
 
 const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
+const SideCasting := preload("res://addons/godot_rl/runtime/launch/side_casting.gd")
 
 ## The run ended. `check` is the report of a scene check, else null.
 signal ended(check: RLSceneCheckReport)
@@ -65,6 +66,8 @@ func _ready() -> void:
 	for academy in academies:
 		request.apply_to(academy)
 		academy.quit_when_done = RLAcademy.QuitWhen.NEVER
+	if not request.side_players.is_empty() and not request.mode.builds_sessions():
+		add_child(SideCasting.new(request.side_players))
 	add_child(scene_root)
 
 

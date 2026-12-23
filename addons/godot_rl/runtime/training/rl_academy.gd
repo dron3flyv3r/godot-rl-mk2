@@ -70,6 +70,12 @@ func status() -> RefCounted:
 	return AcademyStatus.read(self)
 
 
+# docs: internal
+## Who plays `side` (RL.side_of) in the match that is on, as side_player_state.gd reads it; empty without .NET.
+func player_of(side: Node) -> Dictionary:
+	return _engine.call(AcademyContract.PLAYER_OF, side.get_instance_id()) if _engine != null else {}
+
+
 ## Ends training now. Each behavior writes its model and a checkpoint, so the run can be resumed.
 func stop_training() -> void:
 	if _engine != null:

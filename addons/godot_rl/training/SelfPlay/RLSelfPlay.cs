@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using GodotRL.Distributed;
 using GodotRL.SelfPlay;
@@ -38,7 +39,7 @@ public partial class RLSelfPlay : RLAcademyModule
                 string.Create(CultureInfo.InvariantCulture, $"{Name} needs Snapshot Every Steps and Pool Size of 1 or more, and a Play Latest Ratio from 0 to 1."));
         var opponents = new List<ListedOpponent>();
         for (int i = 0; i < Opponents.Count; i++)
-            if (Opponents[i]?.ReadChecked(setup, NameOf(Opponents[i], i)) is { } opponent) opponents.Add(opponent);
+            if (Opponents[i]?.ReadChecked(setup, NameOf(i)) is { } opponent) opponents.Add(opponent);
         var sampler = Sampler is null ? Defaults.Sampler : Sampler.Create(setup);
         var plan = new SelfPlayPlan(Defaults with
         {
@@ -48,5 +49,11 @@ public partial class RLSelfPlay : RLAcademyModule
         setup.SelfPlay = plan;
     }
 
-    static string NameOf(RLOpponent opponent, int index) => opponent.ResourceName is { Length: > 0 } name ? name : $"{opponent.GetType().Name} {index + 1}";
+    /// <summary>The resource's own name, else what it is, numbered when there are more of the same.</summary>
+    string NameOf(int index)
+    {
+        if (Opponents[index].ResourceName is { Length: > 0 } name) return name;
+        string kind = Opponents[index].KindName;
+        return Opponents.Count(other => other?.KindName == kind) == 1 ? kind : $"{kind} {index + 1}";
+    }
 }

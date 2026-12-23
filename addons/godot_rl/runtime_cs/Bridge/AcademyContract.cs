@@ -17,7 +17,7 @@ internal static class AcademyContract
 
     /// <summary>Engine methods.</summary>
     public static readonly StringName StopTraining = "StopTraining", RequestCheckpoint = "RequestCheckpoint",
-        SetTimeScale = "SetTimeScale", IsFinished = "IsFinished";
+        SetTimeScale = "SetTimeScale", IsFinished = "IsFinished", PlayerOf = "PlayerOf";
 
     /// <summary>Engine signals, each carrying the behavior resource first.</summary>
     public static readonly StringName UpdateFinished = "UpdateFinished", TrainingFinished = "TrainingFinished",

@@ -6,6 +6,7 @@ extends RefCounted
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+const MatchWatch := preload("res://addons/godot_rl/runtime/debug/match_watch.gd")
 const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 
 ## The most closed steps kept between two reports; past it the oldest are dropped.
@@ -102,6 +103,7 @@ func fill(state: AgentState, link: Node) -> bool:
 	_fill_sources(state)
 	_fill_observation(state)
 	_fill_action(state)
+	MatchWatch.fill(state.match_, agent, link.academy())
 	state.paused = link.get_tree().paused
 	state.pause_sources = link.pause_sources
 	return true

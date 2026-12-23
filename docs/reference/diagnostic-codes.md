@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -72,6 +72,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `behavior.algorithm_ignored` | Warning | The behavior has an Algorithm set, but Override Algorithm is off, so the Academy's Default Algorithm is used instead. | Turn on the behavior's Override Algorithm to use its own algorithm, or clear its Algorithm. |
+| `behavior.bad_name` | Error | A behavior's name has a character that a folder or file name cannot have, so its run could not be saved and found again. | Give the behavior a Behavior Name without / \ : * ? " < > \| |
 | `behavior.duplicate_name` | Error | Two different behavior files in the scene have the same name. | Give each behavior its own Behavior Name (or file name), or let the agents that should share a policy share one behavior file. |
 | `behavior.no_algorithm` | Error | A behavior trains, but it has no algorithm: the Academy has no Default Algorithm and the behavior overrides none. | Give the behavior an algorithm (turn on its Override Algorithm and set its Algorithm), or set Default Algorithm on the RLAcademy (New RLPpoConfig). |
 
@@ -223,6 +224,13 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `export.no_gdscript_kernel` | Warning | The model uses an operation the GDScript runtime cannot run, so it plays only in .NET builds, not on the web. | To ship to the web or a build without .NET, train with layers and activations the GDScript runtime supports. |
 | `export.not_lowerable` | Error | The policy cannot be exported to a model file. | Use a network built from a network template or graph; other policies do not export yet. |
 
+### export_opponents
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `export_opponents.copy_failed` | Error | An opponent's model could not be copied into the project. | Check that the target folder can be written. A run that is still training may have replaced the version: export again. |
+| `export_opponents.not_saved` | Error | The model set could not be saved. | Check that the target folder can be written, then export again. |
+
 ### field
 
 | Code | Severity | What it means | How to fix |
@@ -282,6 +290,8 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `launch.ended_early` | Error | The training process ended before the run reported its end, usually because the game crashed or was closed. | Read the process output (the Output panel) for the error that stopped it, fix it, and train again. |
 | `launch.no_academy` | Error | The scene to train or check has no RLAcademy. | Add an RLAcademy node to the scene. |
 | `launch.no_scene` | Error | No scene was named to train or check, or the scene cannot be loaded. | Open the scene to train, or pick one with Training scene in the Train menu. |
+| `launch.side_model_unreadable` | Error | A model that should play a side of this launch cannot be read, so its agents act as their behavior says. | Choose the version again on the run's Matches tab: a run that still trains replaces its oldest versions. |
+| `launch.side_not_playing` | Warning | A side this launch gave a player has no agent for it, so that player does not play. | Choose another side in the Play against dialog. A side is a team, or an agent without one; a trained model only plays agents with its behavior. |
 | `launch.unknown_mode` | Warning | A launch request names a mode no launch mode answers to. | Start from the Train menu; if an extension adds the mode, check that it is installed. |
 
 ### layer
@@ -317,6 +327,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `model.too_old` | Error | The model file was made by an older GodotRL whose format this one no longer reads. | Export the model again from its run (Use Model… on the Runs page), or train again. |
 | `model.truncated` | Error | The model file is cut short. | Export or copy the model again; the file was not written completely. |
 | `model.unreadable` | Error | The model file cannot be read. | Check that the file exists and is a model file, then pick it again. |
+
+### model_set
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `model_set.no_model` | Warning | An opponent of a model set has no model for this behavior. | Export the opponents again from a run that trained the behavior, or add its model to the entry's Models. |
 
 ### multiprocess
 
@@ -395,6 +411,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `params.bad_draw` | Error | A curriculum drew a value with the wrong number of values for a parameter; the parameter keeps its declared value. | Check the lesson's value for that parameter: it must match the parameter's type. |
 
+### play_against
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `play_against.not_started` | Error | The match could not be started from the editor. | Stop the game that is running, then play again. |
+
 ### reward
 
 | Code | Severity | What it means | How to fix |
@@ -444,6 +466,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `self_play.bad_value` | Error | A self-play setting cannot be used. | Fix the value the message names, in the Inspector. |
 | `self_play.evaluation_ignored` | Warning | A behavior that plays against itself is not evaluated: its rating already says how strong it is. | Remove the behavior from RLEvaluation, or remove RLEvaluation. |
+| `self_play.files_not_written` | Warning | A saved version could not be written to the run's versions folder, or an old one could not be deleted. Training goes on, but the version cannot be played or exported until it is written. | Check that the disk has room and that no other program holds the runs folder open. The next saved version tries again. |
 | `self_play.no_opponent_model` | Error | An RLModelOpponent has no model, or one that is not a file of its own. | Set its Models to .rlmodel files, or remove the opponent. |
 | `self_play.no_rule` | Error | An RLSamplerByRule has no rule, or its rule is not a script that extends RLOpponentRule. | Set its Rule to a resource whose script extends RLOpponentRule. |
 | `self_play.one_side` | Error | A behavior plays against itself in an environment that has fewer than two sides that train. | Give the match a second side: two RLTeams, or two agents without a team, under one RLEnvironment. Or list only the behaviors that have opponents under Behaviors of RLSelfPlay. |

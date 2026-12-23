@@ -18,8 +18,8 @@ namespace GodotRL.Bridge;
 /// every sink's <see cref="IAgentSink.ClosePhaseDone"/>; every group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
 /// <see cref="IAgentSink.Decide"/> (what a sink asks of an agent in its rows is passed on), each group's action rows
 /// back through <c>ApplyActions</c>; every group's
-/// <c>EndAll</c>, then its <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>. With somebody listening
-/// to <see cref="Matches"/>, records are also taken before the begin phase, so what an agent recorded as its episode ended goes to
+/// <c>EndAll</c>, then its <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>. When a new match may bring
+/// other players (<see cref="IMatchListener.ChangesPlayers"/>), records are also taken before the begin phase, so what an agent recorded as its episode ended goes to
 /// whoever played that match.
 /// Each group's entries are read from the span it appended (counts before and after its call). A row of an agent
 /// nobody claimed is skipped by that agent's own widths (and its action row is zeros), so the rows after it stay
@@ -57,7 +57,7 @@ internal sealed partial class AgentStepper : Node
     /// <summary>Who plays with whom, for algorithms that learn from teammates; null when nobody asked.</summary>
     public TeamBoard? Teams { get; set; }
 
-    /// <summary>Told of every match that begins; null in a run without self-play.</summary>
+    /// <summary>Told of every match that begins; null when nobody asked.</summary>
     public IMatchListener? Matches { get; set; }
 
     /// <summary>The claimed agents, in claim order.</summary>
@@ -141,7 +141,7 @@ internal sealed partial class AgentStepper : Node
     public void Tick()
     {
         CloseAll();
-        if (Matches is not null) TakeRecords();
+        if (Matches is { ChangesPlayers: true }) TakeRecords();
         BeginAll();
         Decide();
         ApplyActions();

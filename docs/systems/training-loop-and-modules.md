@@ -842,6 +842,7 @@ What to do with a scene, and with which settings.
 - `runs_folder`: Replaces the Academy's Runs Folder when not empty.
 - `workers`: How many worker processes this launch uses, over the `RLMultiProcess` node's own layout: 0 for one process. null keeps the node's.
 - `recalibrate`: Measure the worker layout again before the run.
+- `side_players`: Who plays which side of a match (`RLSidePlayer.side`), when the launch does not train. Other sides play as their behaviors say.
 
 **Functions you call**
 
@@ -849,6 +850,7 @@ What to do with a scene, and with which settings.
 - `preflight(scene: String, ticks := 200) -> RLLaunchRequest`: A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
 - `play(scene: String) -> RLLaunchRequest`: A request that runs `scene_` without training: the agents play their model or heuristic.
 - `resume(scene: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior.
+- `play_sides(scene: String, players: Array[RLSidePlayer]) -> RLLaunchRequest`: A request that plays the matches of `scene_` at normal speed with `players` on the sides they name.
 - `to_args() -> PackedStringArray`: The request as command-line arguments, for after the "--" of a Godot command line.
 - `from_args(args: PackedStringArray) -> RLLaunchRequest`: The request in `args`; null when they name no scene.
 - `from_command_line() -> RLLaunchRequest`: The request this process was started with, or null.

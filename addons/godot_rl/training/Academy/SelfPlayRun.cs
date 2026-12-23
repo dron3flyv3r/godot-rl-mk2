@@ -1,14 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using GodotRL.Actions;
 using GodotRL.Bridge;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
+using GodotRL.Matches;
 using GodotRL.Models;
 using GodotRL.Seeding;
 using GodotRL.SelfPlay;
 using GodotRL.Training;
+using GodotRL.Training.Session;
 
 namespace GodotRL.Academy;
 
@@ -33,6 +38,10 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
         "A model listed as an opponent cannot play: no behavior in self-play has its name, observations and actions, or no side has all of its behaviors.",
         "Use models trained as the behaviors of this scene, one for each behavior of the side they play.");
 
+    public static readonly DiagnosticCode FilesNotWritten = new("self_play.files_not_written", Severity.Warning,
+        "A saved version could not be written to the run's versions folder, or an old one could not be deleted. Training goes on, but the version cannot be played or exported until it is written.",
+        "Check that the disk has room and that no other program holds the runs folder open. The next saved version tries again.");
+
     readonly SelfPlayPlan _plan;
     readonly Func<string, bool> _covers;
     readonly bool _coversAll;
@@ -41,12 +50,15 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
     readonly SeedSequence _seeds;
     readonly DiagnosticList _diagnostics;
     readonly SideFinder _sides;
+    readonly RunSettings _settings;
     /// <summary>Those that play older versions of themselves.</summary>
     readonly HashSet<string> _behaviors = new();
     bool _hasBegun;
     LeagueDriver? _driver;
+    SelfPlayRules? _rules;
+    VersionFiles? _files;
 
-    SelfPlayRun(ModuleRun run, RatingSystem rating, IUpdateRoute route, SeedSequence seeds, DiagnosticList diagnostics)
+    SelfPlayRun(ModuleRun run, RatingSystem rating, IUpdateRoute route, RunSettings settings, DiagnosticList diagnostics)
     {
         _plan = run.Setup.SelfPlay!;
         _covers = run.Setup.Covers;
@@ -54,7 +66,8 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
         _coversAll = run.Setup.Behaviors.Count == 0;
         _rating = rating;
         _route = route;
-        _seeds = seeds.Spawn("self_play");
+        _settings = settings;
+        _seeds = settings.Seeds.Spawn("self_play");
         _diagnostics = diagnostics.Under(run.Module.Name);
         Failed = run.Failed;
     }
@@ -65,12 +78,12 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
     /// <summary>Null where no match is played, or only shown (a learner's preview plays the newest policy on every side).</summary>
     public MatchCaster? Caster { get; private set; }
 
-    public static SelfPlayRun? Of(IReadOnlyList<ModuleRun> modules, IUpdateRoute route, SeedSequence seeds, DiagnosticList diagnostics)
+    public static SelfPlayRun? Of(IReadOnlyList<ModuleRun> modules, IUpdateRoute route, RunSettings settings, DiagnosticList diagnostics)
     {
         var run = OnlyOne(modules, module => module.Setup.SelfPlay is not null, "set up self-play", diagnostics);
         if (run is null) return null;
         var rating = OnlyOne(modules, module => module.Setup.Rating is not null, "rate the matches", diagnostics)?.Setup.Rating;
-        return new SelfPlayRun(run, rating ?? new EloRating(), route, seeds, diagnostics);
+        return new SelfPlayRun(run, rating ?? new EloRating(), route, settings, diagnostics);
     }
 
     static ModuleRun? OnlyOne(IReadOnlyList<ModuleRun> modules, Func<ModuleRun, bool> answers, string what, DiagnosticList diagnostics)
@@ -97,6 +110,27 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
 
     /// <summary>The behavior ended while the scene plays on: its matches are not cast and not rated any more.</summary>
     public void Ended(string behavior) => _sides.Forget(behavior);
+
+    public bool PlaysOlderVersions(string behavior) => _covers(behavior);
+
+    public bool ChangesPlayers => Caster is not null;
+
+    /// <summary>Who plays <paramref name="side"/> in the match that is on.</summary>
+    public Cast CastOf(long side) => Caster?.CastOf(side).Cast ?? Cast.Live;
+
+    /// <summary>Who plays <paramref name="side"/> now, with what the league knows of it. Without matches here: the newest policy.</summary>
+    public SidePlayerInfo PlayerOf(long side)
+    {
+        var cast = CastOf(side);
+        int lineUp = Caster?.LineUpOf(side) ?? MatchSide.NotInSelfPlay;
+        if (_driver is null || lineUp == MatchSide.NotInSelfPlay) return new SidePlayerInfo((SidePlayerKind)cast.Kind, Version: cast.Id);
+        if (cast.Kind == CastKind.Fixed) return new SidePlayerInfo(SidePlayerKind.Listed, _rules!.Opponents[cast.Id].Name, Rating: _rules.Opponents[cast.Id].Rating);
+        if (cast.IsLive) return new SidePlayerInfo(SidePlayerKind.Newest, Rating: League.LiveRating(lineUp));
+        var pool = League.PoolOf(lineUp);
+        for (int i = 0; i < pool.Count; i++)
+            if (pool[i].Id == cast.Id) return new SidePlayerInfo(SidePlayerKind.Saved, Version: cast.Id, Step: pool[i].Step, Rating: pool[i].Rating);
+        return new SidePlayerInfo(SidePlayerKind.Saved, Version: cast.Id);
+    }
 
     public void MatchBegins(in MatchStart match, DecisionRequests requests)
     {
@@ -145,7 +179,7 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
         {
             Rating = _rating,
             KeepsVersions = _sides.KeepsVersions,
-            Opponents = [.. opponents.Select(o => new FixedOpponent(o.Name, o.Weight, o.Rating, o.CanPlay))],
+            Opponents = [.. opponents.Select(o => new FixedOpponent(o.Name, o.Weight, o.Rating, o.CanPlay, o.Models))],
         };
         if (_route.Role.Trains() && !Open(_sides.LineUps, rules)) return false;
         if (_route.Scene == SceneDrive.Collect)
@@ -169,8 +203,46 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
             return false;
         }
         _driver = new LeagueDriver(_plan.League, rules, _route.Messages, _route.Synced);
+        _rules = rules;
+        _files = _settings.RunFolder is { } folder ? new VersionFiles(folder, OriginOf(_settings), why => RLLog.WarnOnce(FilesNotWritten, why, folder)) : null;
+        _files?.Write(rules.Opponents);
+        _settings.State.Matches.List([.. rules.Opponents.Select(IdentityOf)]);
+        _driver.VersionSaved += KeepVersions;
+        KeepVersions();
         _route.Synced.ApplyPending(); // The first match is cast in this tick, before the first boundary.
         return true;
+    }
+
+    /// <summary>What is known of versions that left the pool goes with them.</summary>
+    void KeepVersions()
+    {
+        _settings.State.Matches.Keep(IsStillMet);
+        _files?.Sync(League);
+    }
+
+    /// <summary>Another model under the same name is another opponent.</summary>
+    static string IdentityOf(FixedOpponent opponent)
+    {
+        if (opponent.Models is not { } models) return opponent.Name;
+        var hashes = models.OrderBy(model => model.Key, StringComparer.Ordinal)
+            .Select(model => Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(model.Value.Weights.AsSpan()))));
+        return $"{opponent.Name}: {string.Join(" ", hashes)}";
+    }
+
+    bool IsStillMet(Opponent opponent)
+    {
+        if (opponent.Cast.Kind != CastKind.Saved) return true;
+        for (int i = 0; i < League.Count; i++)
+            if (League.LineUpAt(i).ToString() == opponent.Side) return League.PoolOf(i).RatingOf(opponent.Cast.Id) is not null;
+        return false;
+    }
+
+    static Dictionary<string, string> OriginOf(RunSettings settings)
+    {
+        var origin = new Dictionary<string, string>();
+        if (settings.RunName.Length > 0) origin[ModelOrigin.Run] = settings.RunName;
+        if (settings.Scene.Length > 0) origin[ModelOrigin.Scene] = settings.Scene;
+        return origin;
     }
 
     bool Fail(DiagnosticCode code, string text)
@@ -185,6 +257,9 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
     public SinkCasting? CastingFor(string behavior) => Caster is not null && _behaviors.Contains(behavior) ? new SinkCasting(Caster, behavior) : null;
     public IRatingSource? RatingOf(string behavior) => _driver is not null && _behaviors.Contains(behavior) ? new LiveRating(_driver, behavior) : null;
     public TrainingCallback? CallbackFor(string behavior) => _driver is not null && _behaviors.Contains(behavior) ? new LeagueCallback(_driver, behavior) : null;
+
+    /// <summary>The run's opponents, for the session of every behavior: each run folder shows all sides.</summary>
+    public TrainingCallback? Section() => _driver is null ? null : new RunSelfPlay(_driver, _rules!, _settings.State.Matches);
 
     /// <summary>A rated behavior is not evaluated too: it says so once, where training happens.</summary>
     public EvaluationPlan? EvaluationOf(string behavior, EvaluationPlan? evaluation, DiagnosticList diagnostics)
@@ -209,6 +284,9 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
     sealed class LeagueCallback(LeagueDriver driver, string behavior) : TrainingCallback
     {
         public override void BeforeUpdate(TrainingContext ctx) => ctx.Record(SelfPlayMetrics.Rating, driver.RatingOf(behavior)!.Value);
+
+        public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx) =>
+            metadata[ModelOrigin.Rating] = driver.RatingOf(behavior)!.Value.ToString("R", CultureInfo.InvariantCulture);
 
         public override void AfterUpdate(in UpdateInfo update, TrainingContext ctx)
         {
@@ -237,6 +315,7 @@ internal sealed class SelfPlayRun : IDisposable, IMatchListener
 
         /// <summary>A model that fits no behavior in self-play; null when all do.</summary>
         public string? Unusable { get; }
+        public IReadOnlyDictionary<string, ModelFile>? Models => _models;
         public string Name => _opponent.Name;
         public float Weight => _opponent.Weight;
         public float Rating => _opponent.Rating;

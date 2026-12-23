@@ -18,6 +18,7 @@ public sealed class EvaluationRequests : IDisposable
     readonly List<EvaluationRequest> _waiting = new();
     readonly WireBuffer _buffer = new();
     readonly IDisposable _subscription;
+    readonly HashSet<BehaviorHandle> _playing = new();
 
     public EvaluationRequests(ModuleRouter router)
     {
@@ -27,6 +28,11 @@ public sealed class EvaluationRequests : IDisposable
         _router = router;
         _subscription = router.On(EvaluationChannels.Requests, message => _waiting.Add(EvaluationRequest.Read(message.Payload)));
     }
+
+    /// <summary>How many evaluations this process has begun.</summary>
+    public long Begun { get; private set; }
+    /// <summary>Whether one is being played.</summary>
+    public bool IsPlaying => _playing.Count > 0;
 
     /// <summary>Whether any evaluation waits to be played (a sink's cheap check before it looks for its own).</summary>
     public bool AnyWaiting => _waiting.Count > 0;
@@ -51,6 +57,8 @@ public sealed class EvaluationRequests : IDisposable
             if (request.Behavior != behavior || request.PolicyVersion > loadedVersion) continue;
             _waiting.RemoveAt(i);
             tally = new EvaluationTally(request);
+            Begun++;
+            _playing.Add(behavior);
             return true;
         }
         tally = null;
@@ -61,10 +69,14 @@ public sealed class EvaluationRequests : IDisposable
     public void Finish(EvaluationTally tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
+        _playing.Remove(tally.Request.Behavior);
         _buffer.Clear();
         tally.ToReport().Write(_buffer);
         _router.Send(EvaluationChannels.Reports, _buffer.Written);
     }
+
+    /// <summary>The behavior ended, so what it was evaluating is not finished.</summary>
+    public void Ended(BehaviorHandle behavior) => _playing.Remove(behavior);
 
     public void Dispose() => _subscription.Dispose();
 }

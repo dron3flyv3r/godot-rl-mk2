@@ -10,7 +10,7 @@ Training (RLAcademy)
 
 **On this page you will learn how to:**
 
-- **Basic:** [play against older versions](#play-against-older-versions) · [see who is stronger](#see-who-is-stronger) · [stop when it is good enough](#stop-when-it-is-good-enough)
+- **Basic:** [play against older versions](#play-against-older-versions) · [see who is stronger](#see-who-is-stronger) · [play against a saved version](#play-against-a-saved-version) · [make difficulty levels](#make-difficulty-levels) · [stop when it is good enough](#stop-when-it-is-good-enough)
 - **Advanced:** [play against your own bot](#play-against-your-own-bot) · [play against a trained model](#play-against-a-trained-model) · [train unlike sides](#train-unlike-sides) · [train teams](#train-teams) · [choose who is met](#choose-who-is-met) · [write a sampler in C#](#write-a-sampler-in-c) · [change the rating](#change-the-rating)
 - **Fix a problem:** [there is only one side](#there-is-only-one-side) · [the rating does not move](#the-rating-does-not-move) · [the reward stays near zero](#the-reward-stays-near-zero) · [the evaluation does nothing](#the-evaluation-does-nothing)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
@@ -55,7 +55,9 @@ forget how to beat what it did before.
 
 ## See who is stronger
 
-The run has a **rating** in its charts. It starts at 1200, goes up with a win and down with a loss. A win against a stronger
+Open the run's **Matches** tab. It shows the rating over time, how the latest matches ended, and every saved version.
+
+The **rating** starts at 1200, goes up with a win and down with a loss. A win against a stronger
 opponent moves it more.
 
 `best.rlmodel` is the version with the highest rating, not the one with the highest reward.
@@ -72,6 +74,22 @@ A match between two newest versions of the same side moves nothing. Between unli
 ratings.
 
 </details>
+
+## Play against a saved version
+
+Click **Play against…** beside a version in the **Matches** tab. Choose which side it plays, and who plays the other one:
+
+- **You**: you play through your agent's `_heuristic()`, so [read your keys there](behaviors-and-models.md#play-with-your-keyboard).
+- **The newest agent**: you watch.
+
+Nothing is trained, and your scene stays as it is.
+
+## Make difficulty levels
+
+Click **Export opponents…** in the **Matches** tab. **Pick** chooses versions that are evenly spread by rating, and names them
+from Easy to Expert. Change what you like, and click **Export**.
+
+You get one `RLModelSet` file. [Play it in your game](behaviors-and-models.md#play-difficulty-levels).
 
 ## Stop when it is good enough
 

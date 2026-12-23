@@ -25,6 +25,27 @@ public sealed class GaussianHead : ActionHeadKind
     public override IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
         (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
 
+    /// <summary>A squashed head's means, and its usual spread.</summary>
+    public override bool StartFrom(ActionHeadKind other, in HeadWeights from, ReadOnlySpan<float> typical, in HeadWeights to)
+    {
+        if (other is not TanhGaussianHead) return false;
+        int size = to.Learned.Length;
+        for (int k = 0; k < size; k++)
+        {
+            for (int i = 0; i < to.Inputs; i++) to.From(i, k) = from.From(i, k);
+            to.Bias[k] = from.Bias[k];
+            to.Learned[k] = ContinuousRange.ClampLogStd(typical[size + k]);
+        }
+        return true;
+    }
+
+    /// <summary>Back to the spread of a new policy: log std 0.</summary>
+    public override bool ExploreAgain(in HeadWeights weights)
+    {
+        for (int k = 0; k < weights.Learned.Length; k++) weights.Learned[k] = MathF.Max(0f, weights.Learned[k]);
+        return true;
+    }
+
     public override IHeadKernel Kernel(in BranchSlot slot) => new NormalKernel(slot.Range, slot.ValueSize);
 
     sealed class Distribution : IDistribution

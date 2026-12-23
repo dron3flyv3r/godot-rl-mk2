@@ -53,7 +53,7 @@ public sealed class UpdateContext
     }
 
     /// <summary>
-    /// Zero, backward, clip, step; records the gradient norm. The learning rate: an optimizer made by
+    /// Zero, backward, clip, step (weights held at the start of a run from a model stay: <see cref="HeldWeights"/>); records the gradient norm. The learning rate: an optimizer made by
     /// <see cref="AlgorithmSetup.Optimizer"/> follows its schedule, or its slot's knob; any
     /// other optimizer (a transform's own <c>new Adam(...)</c>) keeps its own settings and schedule, and records no gradient norm.
     /// </summary>
@@ -65,6 +65,7 @@ public sealed class UpdateContext
         if (entry is not null) optimizer.LearningRate = entry.LearningRateAt(Clock);
         optimizer.ZeroGrad();
         loss.Backward();
+        _host.Held.DropGradients(optimizer);
         float norm = GradClip.ClipGradNorm(optimizer.Parameters, entry?.Config.MaxGradNorm ?? float.PositiveInfinity);
         optimizer.Step();
         if (entry is not null) _frame.Record(entry.Slot.GradNorm, norm);

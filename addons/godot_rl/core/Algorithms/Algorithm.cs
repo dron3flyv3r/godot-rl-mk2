@@ -18,6 +18,9 @@ public enum ActionKinds { None = 0, Discrete = 1, Continuous = 2, Both = Discret
 public sealed record AlgorithmTraits(string Id, string Label, IReadOnlyList<Head> Heads, IReadOnlyList<LossGroupKey> Groups,
     ActionKinds Actions, HeadCaps RequiredCaps = HeadCaps.None, bool Memory = false)
 {
+    /// <summary>The updates a fresh value estimate needs before a policy from a trained model may learn from it.</summary>
+    public int WarmUpUpdates { get; init; } = 10;
+
     public static readonly DiagnosticCode UnsupportedActions = new("algorithm.unsupported_actions", Severity.Error,
         "The algorithm cannot train one kind of the agent's actions (for example choices with an algorithm for ranges only).",
         "Pick an algorithm that trains those actions (PPO and A2C train every kind; SAC trains ranges only), or change the actions.");

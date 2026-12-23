@@ -32,6 +32,21 @@ public sealed class TanhGaussianHead : ActionHeadKind
     public override IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
         (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
 
+    /// <summary>A Gaussian's means, squashed now, and its learned spread, the same for every observation.</summary>
+    public override bool StartFrom(ActionHeadKind other, in HeadWeights from, ReadOnlySpan<float> typical, in HeadWeights to)
+    {
+        if (other is not GaussianHead) return false;
+        int size = from.Learned.Length;
+        to.Weight.Clear();
+        for (int k = 0; k < size; k++)
+        {
+            for (int i = 0; i < to.Inputs; i++) to.From(i, k) = from.From(i, k);
+            to.Bias[k] = from.Bias[k];
+            to.Bias[size + k] = ContinuousRange.ClampLogStd(from.Learned[k]);
+        }
+        return true;
+    }
+
     public override IHeadKernel Kernel(in BranchSlot slot) => new SquashedKernel(slot.Range, slot.ValueSize);
 
     /// <summary><c>log(1 − a² + ε)</c> per value: the log-derivative of tanh at the pre-squash value.</summary>

@@ -105,6 +105,15 @@ public sealed class AlgorithmSetup
     }
 
     /// <summary>A group of <paramref name="defaults"/>, then the config's loss terms of this group, in list order.</summary>
+    /// <summary>The policy comes from a trained model (<see cref="Training.TrainerContext.Start"/>), so an algorithm may begin more careful.</summary>
+    public bool StartsTrained => Open()._host.StartsTrained;
+
+    /// <summary>
+    /// Weights of the algorithm's own that must stand still with the policy at the start of a run from a model, because they
+    /// follow from how it acts (<see cref="HeldWeights"/>).
+    /// </summary>
+    public void HoldWithPolicy(IEnumerable<Tensor> weights) => Open()._host.Held.Add(weights);
+
     public LossGroup LossGroup(LossGroupKey key, params LossTerm[] defaults)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -177,6 +186,9 @@ internal sealed class AlgorithmHost(AlgorithmConfig config, PolicySource source,
     public StateTree State { get; } = state;
     public KnobSet Knobs { get; } = knobs;
     public TrainingClock Clock { get; set; }
+    /// <summary>The weights that stand still at the start of a run from a trained model.</summary>
+    public HeldWeights Held { get; init; } = new(policy, 0);
+    public bool StartsTrained { get; init; }
     public List<LossGroup> Groups { get; } = new();
     public List<OptimizerEntry> Optimizers { get; } = new();
     public List<(LossValue Value, Func<LossBatch, Tensor> Compute)> Provided { get; } = new();

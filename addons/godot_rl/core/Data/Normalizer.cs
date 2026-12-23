@@ -2,6 +2,8 @@ using System;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
+using GodotRL.Models;
+using GodotRL.Models.Starting;
 using GodotRL.NN.Graphs;
 using GodotRL.NN.Layers;
 using GodotRL.Observations;
@@ -19,7 +21,7 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
 {
     public const double InitialCount = 1e-4;
 
-    readonly double[] _mean, _variance;
+    readonly double[] _mean, _variance, _count;
     readonly double[] _batchMean, _batchVariance;
     readonly double[] _deltaMean, _deltaVariance;
     double _deltaCount;
@@ -29,16 +31,18 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
         _mean = new double[size];
         _variance = new double[size];
+        _count = new double[size];
         _batchMean = new double[size];
         _batchVariance = new double[size];
         _deltaMean = new double[size];
         _deltaVariance = new double[size];
         Array.Fill(_variance, 1.0);
-        Count = InitialCount;
+        Array.Fill(_count, InitialCount);
     }
 
     public int Size => _mean.Length;
-    public double Count { get; private set; }
+    /// <summary>How many rows each value's statistics stand for; they differ when some were carried over (<see cref="Carry"/>).</summary>
+    public ReadOnlySpan<double> Counts => _count;
     public ReadOnlySpan<double> Mean => _mean;
     public ReadOnlySpan<double> Variance => _variance;
 
@@ -59,14 +63,21 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
                 _batchVariance[i] += d * d;
             }
         for (int i = 0; i < Size; i++) _batchVariance[i] /= count;
-        Count = Merge(_mean, _variance, Count, _batchMean, _batchVariance, count);
-        _deltaCount = Merge(_deltaMean, _deltaVariance, _deltaCount, _batchMean, _batchVariance, count);
+        Merge(_batchMean, _batchVariance, count);
+        for (int i = 0; i < Size; i++) Merge(ref _deltaMean[i], ref _deltaVariance[i], _deltaCount, _batchMean[i], _batchVariance[i], count);
+        _deltaCount += count;
+    }
+
+    /// <summary>Gives one value statistics from elsewhere, as if they came from <paramref name="count"/> rows.</summary>
+    public void Carry(int index, double mean, double variance, double count)
+    {
+        (_mean[index], _variance[index], _count[index]) = (mean, variance, count);
     }
 
     public void Save(StateWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
-        w.Double("count", Count);
+        w.Doubles("counts", _count);
         w.Doubles("mean", _mean);
         w.Doubles("variance", _variance);
     }
@@ -74,8 +85,10 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
     public void Load(StateReader r)
     {
         ArgumentNullException.ThrowIfNull(r);
-        if (!Read(r, _mean, _variance, out double count)) return;
-        Count = count;
+        if (!Read(r, _mean, _variance)) return;
+        if (!r.Has("counts")) Array.Fill(_count, r.Double("count"));
+        else if (r.Doubles("counts") is { } counts && counts.Length == Size) counts.CopyTo(_count);
+        else r.Diagnostics.Error(StateReader.SizeMismatch, "counts", $"The saved counts are not one per value ({Size}).");
         ForgetDelta();
     }
 
@@ -92,28 +105,31 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
     public void MergeDelta(StateReader r)
     {
         ArgumentNullException.ThrowIfNull(r);
-        if (!Read(r, _batchMean, _batchVariance, out double count)) return;
-        Count = Merge(_mean, _variance, Count, _batchMean, _batchVariance, count);
+        if (Read(r, _batchMean, _batchVariance)) Merge(_batchMean, _batchVariance, r.Double("count"));
     }
 
-    /// <summary>Merges another population into (<paramref name="mean"/>, <paramref name="variance"/>, <paramref name="count"/>); returns the new count.</summary>
-    static double Merge(double[] mean, double[] variance, double count, double[] otherMean, double[] otherVariance, double otherCount)
+    /// <summary>Merges another population, every value of <paramref name="otherCount"/> rows, into these statistics.</summary>
+    void Merge(double[] otherMean, double[] otherVariance, double otherCount)
     {
-        if (otherCount <= 0) return count;
-        double total = count + otherCount;
-        for (int i = 0; i < mean.Length; i++)
+        if (otherCount <= 0) return;
+        for (int i = 0; i < _mean.Length; i++)
         {
-            double delta = otherMean[i] - mean[i];
-            double m2 = variance[i] * count + otherVariance[i] * otherCount + delta * delta * count * otherCount / total;
-            mean[i] += delta * otherCount / total;
-            variance[i] = m2 / total;
+            Merge(ref _mean[i], ref _variance[i], _count[i], otherMean[i], otherVariance[i], otherCount);
+            _count[i] += otherCount;
         }
-        return total;
     }
 
-    bool Read(StateReader r, double[] mean, double[] variance, out double count)
+    static void Merge(ref double mean, ref double variance, double count, double otherMean, double otherVariance, double otherCount)
     {
-        count = r.Double("count");
+        double total = count + otherCount;
+        double delta = otherMean - mean;
+        double m2 = variance * count + otherVariance * otherCount + delta * delta * count * otherCount / total;
+        mean += delta * otherCount / total;
+        variance = m2 / total;
+    }
+
+    bool Read(StateReader r, double[] mean, double[] variance)
+    {
         var savedMean = r.Doubles("mean");
         var savedVariance = r.Doubles("variance");
         if (savedMean.Length != Size || savedVariance.Length != Size)
@@ -146,6 +162,11 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
     public static readonly DiagnosticCode ScopeUnsupported = new("data.normalize_scope", Severity.Error,
         "The observation normalizer was set to a scope that is not supported yet.",
         "Set the normalizer's scope to PerValue.");
+
+    /// <summary>The rows a model's statistics count for: enough that they drift slower than the policy learns.</summary>
+    public const double CarriedCount = 1_000_000;
+    /// <summary>Below this a value stood still: only what is left of the first variance of 1.</summary>
+    const double ConstantVariance = 1e-5;
 
     RunningMeanStd? _statistics;
     float[] _mean = [];
@@ -189,9 +210,9 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         ArgumentNullException.ThrowIfNull(input);
         Refresh();
         int offset = spec.OffsetOf(input), size = spec.ShapeOf(input).Size;
-        string id = input == ObservationKey.Vector ? "norm" : "norm_" + NetworkGraph.IdFor(input.Name);
-        var mean = Node(id + "_mean", new ConstantSettings(size));
-        var invStd = Node(id + "_inv_std", new ConstantSettings(size));
+        string id = NodeId(input);
+        var mean = Node(id + MeanSuffix, new ConstantSettings(size));
+        var invStd = Node(id + InvStdSuffix, new ConstantSettings(size));
         GraphNode[] nodes =
         [
             mean,
@@ -206,6 +227,51 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
             new(invStd, ConstantLayer.FixedValue, _invStd.AsSpan(offset, size).ToArray()),
         ]);
     }
+
+    const string MeanSuffix = "_mean", InvStdSuffix = "_inv_std";
+
+    static string NodeId(ObservationKey input) => input == ObservationKey.Vector ? "norm" : "norm_" + NetworkGraph.IdFor(input.Name);
+
+    /// <summary>
+    /// The statistics of the observations the model knows, as of <see cref="CarriedCount"/> rows (a model file does not say how
+    /// many there were); a new observation starts with none and finds its own scale within an update.
+    /// </summary>
+    public override bool StartFrom(StartScaling model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        foreach (var input in model.SavedInputs)
+        {
+            string id = NodeId(input);
+            if (model.Take(id)?.Settings is not MapSettings { Low: var low, High: var high } || low != -Clip || high != Clip) return false;
+            var mean = model.TakeValues(id + MeanSuffix);
+            var invStd = model.TakeValues(id + InvStdSuffix);
+            if (mean.IsEmpty || invStd.IsEmpty || model.Take(id + "_sub") is null || model.Take(id + "_mul") is null) return false;
+            for (int i = 0; i < mean.Length; i++)
+            {
+                if (model.TodayOf(input, i) is not { } value) continue;
+                double variance = Math.Max(0.0, 1.0 / ((double)invStd[i] * invStd[i]) - Epsilon);
+                Statistics.Carry(value, mean[i], variance, CountOf(variance));
+            }
+        }
+        _stale = true;
+        return true;
+    }
+
+    /// <summary>Turns one row of scaled observations into the raw ones <paramref name="model"/> scales to them; as they are without scaling.</summary>
+    internal static void ToRaw(ModelFile model, Span<float> scaled)
+    {
+        var spec = model.Header.Observations;
+        foreach (var input in spec.Inputs)
+        {
+            var mean = model.ConstantOf(NodeId(input) + MeanSuffix);
+            var invStd = model.ConstantOf(NodeId(input) + InvStdSuffix);
+            int offset = spec.OffsetOf(input);
+            for (int i = 0; i < mean.Length; i++) scaled[offset + i] = mean[i] + scaled[offset + i] / invStd[i];
+        }
+    }
+
+    /// <summary>A value that never changed in the model's run says nothing of its scale: it finds one as a new observation does.</summary>
+    static double CountOf(double variance) => variance < ConstantVariance ? RunningMeanStd.InitialCount : CarriedCount;
 
     static GraphNode Node(string id, LayerSettings settings, params string[] inputs) => new(id, LayerType.Of(settings), settings, inputs);
 

@@ -58,6 +58,12 @@ public class Sac : Algorithm<SacConfig, Replay>
     /// <summary>[rows]: <see cref="SoftTdTarget"/>, without gradient.</summary>
     public static readonly LossValue TdTarget = new("sac/td_target");
 
+    /// <summary>
+    /// The most α starts at when the policy comes from a trained model. It is sure of its actions, and the usual first α would
+    /// reward it for giving them up.
+    /// </summary>
+    public const float TrainedAlpha = 0.01f;
+
     readonly CriticSet _critics;
     readonly SacTemperature _temperature;
     readonly KnobControl<float> _alpha;
@@ -83,7 +89,8 @@ public class Sac : Algorithm<SacConfig, Replay>
         _rng = setup.Rng;
         setup.Steps.Add(Std.Columns.NextObservation, _policy.Observations.TotalSize);
         _critics = new CriticSet(setup, "critics", [Std.Heads.Q, Q2], new TargetUpdate.Polyak(config.Tau));
-        _temperature = setup.State.Add("temperature", new SacTemperature(config.InitialAlpha, config.TargetEntropy ?? -_layout.ValueSize));
+        _temperature = setup.State.Add("temperature", new SacTemperature(setup.StartsTrained ? MathF.Min(config.InitialAlpha, TrainedAlpha) : config.InitialAlpha, config.TargetEntropy ?? -_layout.ValueSize));
+        setup.HoldWithPolicy(_temperature.Parameters());
         _alpha = setup.Knob(Std.Knobs.EntropyCoef, _ => _temperature.Value);
         _actorOptimizer = setup.Optimizer(ActorOptimizerSlot, config.ActorOptimizer, ActorParameters(_policy, _critics));
         _criticOptimizer = setup.Optimizer(CriticOptimizerSlot, config.CriticOptimizer, _critics.Parameters);

@@ -81,6 +81,10 @@ public sealed class ModelFile
     public ModelHeader Header { get; }
     public float[] Weights { get; }
 
+    /// <summary>The values of a constant node; empty when there is none of that id.</summary>
+    internal ReadOnlySpan<float> ConstantOf(string node) =>
+        Header.Blocks.TryGetValue(node + "." + NN.Layers.ConstantLayer.Value.Name, out var block) ? Block(block.Offset, block.Count).Span : [];
+
     /// <summary>Weights of block <paramref name="offset"/>/<paramref name="count"/>.</summary>
     public ReadOnlyMemory<float> Block(int offset, int count) => Weights.AsMemory(offset, count);
 

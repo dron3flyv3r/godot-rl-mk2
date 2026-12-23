@@ -18,7 +18,10 @@ namespace GodotRL.Algorithms.A2c;
 public sealed class A2c : Algorithm<A2cConfig, Rollout>, IStepFloor
 {
     public static readonly AlgorithmTraits Traits = new("a2c", "A2C",
-        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true);
+        [Std.Heads.Policy, Std.Heads.Value], [LossGroupKey.Policy, LossGroupKey.Value], ActionKinds.Both, Memory: true)
+    {
+        WarmUpUpdates = 300, // one gradient step each
+    };
 
     /// <summary>The classic n-step piece each agent gives an update.</summary>
     public const int StepsPerAgent = 5;

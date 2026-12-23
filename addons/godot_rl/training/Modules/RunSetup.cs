@@ -79,6 +79,12 @@ public sealed class RunSetup
     /// </summary>
     public EvaluationPlan? Evaluation { get; set; }
 
+    /// <summary>
+    /// The trained model this setup's behaviors begin with; null: they begin untrained.
+    /// <para>Read only by a session that starts a new run: one that resumes goes on from its checkpoint, whether the file still exists or not.</para>
+    /// </summary>
+    public StartModelFile? Start { get; set; }
+
     /// <summary>The provider registered here; null when none.</summary>
     internal ParamProvider? ParamProvider { get; private set; }
 

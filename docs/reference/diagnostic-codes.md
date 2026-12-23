@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -459,6 +459,18 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `snapshot.format` | Error | A saved policy snapshot cannot be read (not a snapshot, another format, or cut short). | Use a snapshot made by this version of GodotRL, or start a new run. |
+
+### start_model
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `start_model.dropped_observations` | Warning | The model a run starts from used observations the agent no longer has, so the agent may act differently at first. | Give the agent those observations again under the same names, or let training make up for them. |
+| `start_model.loaded` | Info | A run starts from a trained model. The message lists what was carried over and what is new. | Nothing to fix: check that the list is what you expect. |
+| `start_model.no_match` | Error | The model a run should start from does not fit the behavior: another network, or no observation or action in common. | Use the network (kind, layers and activation) the model was trained with, or pick another model. The message lists what differs. |
+| `start_model.no_model` | Error | An RLStartFromModel node has no model, or one that is not a file of its own. | Set Model on the RLStartFromModel node to an .rlmodel file, or remove the node to train from nothing. |
+| `start_model.other_action_range` | Warning | A range action of the model a run starts from had other limits, so the same decision now does something else in the game. | Give the action its old range and scale it in your game, or let training adapt. |
+| `start_model.other_decision_period` | Warning | The model a run starts from was trained deciding at another rate than the agents decide now. | Set the behavior's Decision Period to the one in the message, or let training adapt. |
+| `start_model.scaling_differs` | Error | The model a run should start from was trained with other observation scaling than the algorithm uses now. | Set Normalize Observations and Observation Clip on the algorithm to what the message says. |
 
 ### state
 

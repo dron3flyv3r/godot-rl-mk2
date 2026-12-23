@@ -909,6 +909,7 @@ What a module gets in `ConfigureRun()`.
 - `Curriculum`: The curriculum of this setup's behaviors.
 - `Ranking`: How the best model is chosen for this setup's behaviors.
 - `Evaluation`: How this setup's behaviors are evaluated; null: progress comes from training episodes.
+- `Start`: The trained model this setup's behaviors begin with; null: they begin untrained.
 
 **Functions you call**
 
@@ -1222,6 +1223,7 @@ What a session is built for.
 - `Transforms`: Changes made to the steps before they are learned from.
 - `Network`: Your own network; null: the config's.
 - `TotalSteps`: The run's length in steps; null: no budget.
+- `Start`: The trained model the run begins with; null: from nothing. Leave it out for a run that resumes.
 - `Conditions`: How the game runs (decision period), written into each model.
 <!-- /api -->
 

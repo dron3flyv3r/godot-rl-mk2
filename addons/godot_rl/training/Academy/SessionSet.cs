@@ -9,6 +9,7 @@ using GodotRL.Data;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Evaluation;
+using GodotRL.Models.Starting;
 using GodotRL.MultiProcess.Calibration;
 using GodotRL.Training;
 using GodotRL.Training.Callbacks;
@@ -134,7 +135,8 @@ internal sealed class SessionSet : IDisposable
         CurriculumDriver? curriculum = null;
         IProgressRanking? ranking = null;
         EvaluationPlan? evaluation = null;
-        string? curriculumBy = null, rankingBy = null, evaluationBy = null;
+        StartModelFile? start = null;
+        string? curriculumBy = null, rankingBy = null, evaluationBy = null, startBy = null;
         var callbacks = new List<(TrainingCallback, string)>();
         var transforms = new List<StepTransform>();
         foreach (var run in modules)
@@ -147,10 +149,11 @@ internal sealed class SessionSet : IDisposable
             Take(setup.Curriculum, ref curriculum, ref curriculumBy, module.Name, "drive the curriculum", diagnostics);
             Take(setup.Ranking, ref ranking, ref rankingBy, module.Name, "rank models", diagnostics);
             Take(setup.Evaluation, ref evaluation, ref evaluationBy, module.Name, "evaluate", diagnostics);
+            Take(setup.Start, ref start, ref startBy, module.Name, "pick the model to start from", diagnostics);
             if (module.CreateCallback() is { } callback) callbacks.Add((callback, module.Name));
             if (module.CreateTransform() is { } transform) transforms.Add(transform);
         }
-        return new SessionComponents(curriculum, ranking, callbacks, transforms) { Evaluation = evaluation };
+        return new SessionComponents(curriculum, ranking, callbacks, transforms) { Evaluation = evaluation, Start = start };
     }
 
     /// <summary>Builds the sessions of plans not built yet and claims every planned agent for its session's sink.</summary>
@@ -251,6 +254,8 @@ internal sealed class SessionSet : IDisposable
         var factory = algorithm.ToCore(problems);
         var components = ComponentsFor(plan.Name, _modules, problems);
         var network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, problems);
+        var folder = _settings.RunFolder is { } run ? FolderOf(Path.Combine(run, plan.Name)) : null;
+        var start = folder is { IsResumed: true } ? null : components.Start?.Read(problems);
         scoped.AddRange(problems);
         if (problems.HasErrors || !Observations.ObservationCheck.Passes(plan.Agents, scoped)) return null;
 
@@ -263,12 +268,13 @@ internal sealed class SessionSet : IDisposable
             Network = network,
             TotalSteps = _settings.TotalSteps,
             Conditions = BehaviorConditions.Of(plan, scoped),
+            Start = start,
         };
         var options = new SessionOptions
         {
             TotalSteps = _settings.TotalSteps,
             ProgressEpisodes = _settings.ProgressEpisodes,
-            Folder = _settings.RunFolder is { } run ? FolderOf(Path.Combine(run, plan.Name)) : null,
+            Folder = folder,
             Curriculum = components.Curriculum,
             SaveCurriculum = false,
             Ranking = components.Ranking,
@@ -308,6 +314,8 @@ internal sealed class SessionSet : IDisposable
             ReportFailedStart(session.Finished, scoped, plan.Name);
             return built;
         }
+        if (session.Trainer?.Get<ModelStart>() is { } started)
+            foreach (var note in started.Report) scoped.Add(note);
         if (CountsClaimed && session.Trainer?.Get<ActiveAgents>() is { } active) active.Total = plan.Agents.Count;
         _starting.Add((session, evaluation));
         return built;

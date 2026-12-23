@@ -22,6 +22,16 @@ public static class PluginHeads
         return head.Name.Replace('.', '_').Replace('/', '_');
     }
 
+    /// <summary>The linear node of one action's computed parameters.</summary>
+    public static string ComputedNode(Head head, ActionLayout actions, int action)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        return NodeName(head) + "_" + (actions.Spec.Branches[action].Name ?? "b" + action.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The constant node of one action's learned parameters.</summary>
+    public static string LearnedNode(Head head, ActionLayout actions, int action) => ComputedNode(head, actions, action) + "_learned";
+
     /// <summary>The head's nodes in graph order, reading <paramref name="features"/>; the last one is the head's output.</summary>
     public static IReadOnlyList<HeadNode> For(Head head, string features, ActionLayout actions)
     {
@@ -35,7 +45,7 @@ public static class PluginHeads
         {
             var branch = actions.Spec.Branches[slot.Index];
             var source = slot.Head.ParameterSource(branch);
-            string part = id + "_" + (branch.Name ?? "b" + slot.Index.ToString(CultureInfo.InvariantCulture));
+            string part = ComputedNode(head, actions, slot.Index);
             if (source.Computed > 0)
             {
                 nodes.Add(new HeadNode(part, new LinearSettings(source.Computed), [features]));
@@ -43,8 +53,8 @@ public static class PluginHeads
             }
             if (source.Learned > 0)
             {
-                nodes.Add(new HeadNode(part + "_learned", new ConstantSettings(source.Learned, Trainable: true), []));
-                parts.Add(part + "_learned");
+                nodes.Add(new HeadNode(LearnedNode(head, actions, slot.Index), new ConstantSettings(source.Learned, Trainable: true), []));
+                parts.Add(LearnedNode(head, actions, slot.Index));
             }
         }
         nodes.Add(new HeadNode(id, new ConcatSettings(), parts));

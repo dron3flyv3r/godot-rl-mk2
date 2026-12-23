@@ -104,6 +104,20 @@ public abstract class ActionHeadKind : Descriptor
     /// </summary>
     public virtual bool GreedyTie(ReadOnlySpan<float> parameters, in BranchSlot slot, int value, float a, float b, Tolerance tolerance) => false;
 
+    /// <summary>
+    /// Takes over an action another kind of head was trained for: writes <paramref name="to"/>, which reads the same inputs, so
+    /// that this head acts about as <paramref name="other"/> did with <paramref name="from"/>. <paramref name="typical"/> holds the
+    /// other head's parameters, averaged over ordinary observations, for what this head cannot compute from one. False (the default) when it
+    /// cannot; the action then starts untrained.
+    /// </summary>
+    public virtual bool StartFrom(ActionHeadKind other, in HeadWeights from, ReadOnlySpan<float> typical, in HeadWeights to) => false;
+
+    /// <summary>
+    /// Makes a trained action try new things again: more spread, the same preferences. False (the default) when the head
+    /// leaves that to the algorithm.
+    /// </summary>
+    public virtual bool ExploreAgain(in HeadWeights weights) => false;
+
     public virtual HeadPreview Preview => Caps.HasFlag(HeadCaps.Discrete) ? HeadPreview.Probabilities : HeadPreview.MeanAndStd;
     public virtual void Check(ActionBranch branch, DiagnosticList diagnostics) { }
 }

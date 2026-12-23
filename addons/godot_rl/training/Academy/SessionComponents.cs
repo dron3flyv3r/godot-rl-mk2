@@ -11,4 +11,6 @@ internal sealed record SessionComponents(CurriculumDriver? Curriculum, IProgress
 {
     /// <summary>How the session evaluates; null: progress from training episodes.</summary>
     public EvaluationPlan? Evaluation { get; init; }
+    /// <summary>The trained model a new run begins with; null: from nothing.</summary>
+    public StartModelFile? Start { get; init; }
 }

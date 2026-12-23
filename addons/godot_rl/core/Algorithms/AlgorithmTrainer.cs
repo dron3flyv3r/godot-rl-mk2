@@ -8,6 +8,7 @@ using GodotRL.Discovery;
 using GodotRL.Distributed;
 using GodotRL.Keys;
 using GodotRL.Models;
+using GodotRL.Models.Starting;
 using GodotRL.Policies;
 using GodotRL.Seeding;
 using GodotRL.State;
@@ -83,6 +84,7 @@ public sealed class AlgorithmTrainer : ITrainer
     readonly StepTable _added;
     readonly ActiveAgents _agents = new();
     readonly RolloutUpdateSize? _updateSize;
+    readonly ModelStart? _start;
 
     public AlgorithmTrainer(AlgorithmConfig config, TrainerContext context) : this(config, context, AlgorithmKind.For(config)) { }
 
@@ -104,6 +106,8 @@ public sealed class AlgorithmTrainer : ITrainer
         traits.CheckMemory(policy.State.Size, _diagnostics);
         _diagnostics.ThrowIfErrors();
         PolicyInit.Default(policy, seeds.Spawn("init").Rng());
+        if (context.Start is { } model) _start = ModelStart.Into(policy, model, WarmUpOf(model, traits), context.Conditions, _diagnostics);
+        _diagnostics.ThrowIfErrors();
 
         State = new StateTree();
         State.Add("policy", policy);
@@ -114,6 +118,8 @@ public sealed class AlgorithmTrainer : ITrainer
         _host = new AlgorithmHost(config, source, policyContext, policy, context.Device, steps, State.Child("algorithm"), Knobs)
         {
             Clock = new TrainingClock(0, context.TotalSteps, 0),
+            Held = State.Add("warm_up", new HeldWeights(policy, WarmUpOf(context.Start, traits)), optional: true),
+            StartsTrained = context.Start is not null,
         };
 
         var setup = new AlgorithmSetup(_host, rngs.Add("algorithm", seeds.Spawn("algorithm").Rng()));
@@ -133,6 +139,8 @@ public sealed class AlgorithmTrainer : ITrainer
             _updateSize = new RolloutUpdateSize(rollout, _agents, floor.Mode, context.Behavior, Updates(context.Role));
         SetUpTransforms(steps, seeds.Spawn("transforms"));
         _observers = ObserversOf(_transforms);
+        _start?.Into(_observers, context.Observation, _diagnostics);
+        _diagnostics.ThrowIfErrors();
 
         Knobs.Advance(_host.Clock);
         State.Add("knobs", Knobs);
@@ -212,6 +220,7 @@ public sealed class AlgorithmTrainer : ITrainer
             Algorithm.UpdateUntyped(_store, _update);
             _frame.Record(Std.Metrics.BufferSize, _store.Count);
             _store.AfterUpdate();
+            _host.Held.AfterUpdate(_host.Optimizers);
             _counters.Updates++;
         }
         finally
@@ -285,11 +294,14 @@ public sealed class AlgorithmTrainer : ITrainer
 
     public KnobControl<T>? TryKnob<T>(Knob<T> knob) where T : unmanaged, IComparable<T> => Knobs.TryGet(knob);
 
+    static int WarmUpOf(StartModel? start, AlgorithmTraits traits) => start is null ? 0 : start.WarmUpUpdates ?? traits.WarmUpUpdates;
+
     /// <summary>
     /// The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it), its algorithm
-    /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, or its <see cref="IUpdateSize"/> (over a rollout only).
+    /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, its <see cref="IUpdateSize"/> (over a rollout only), or the
+    /// <see cref="ModelStart"/> of a run that began with a trained model.
     /// </summary>
-    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T;
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T;
 
     public LossGroup? TryLossGroup(LossGroupKey key)
     {

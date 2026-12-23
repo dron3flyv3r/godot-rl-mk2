@@ -14,6 +14,9 @@ public sealed class CategoricalHead : ActionHeadKind
     /// <summary>Added to a masked class's logit: large but finite, so gradients stay free of NaN.</summary>
     public const float MaskedLogit = -1e8f;
 
+    /// <summary>What <see cref="ExploreAgain"/> keeps of the difference between two choices' logits.</summary>
+    public const float KeptPreference = 0.25f;
+
     public override string Id => "categorical";
     public override string Label => "Categorical";
     public override HeadCaps Caps => HeadCaps.Discrete;
@@ -25,6 +28,14 @@ public sealed class CategoricalHead : ActionHeadKind
 
     public override IDistribution Rebuild(IDistribution previous, Tensor parameters, in BranchSlot slot, in HeadInputs inputs) =>
         (previous as Distribution ?? new Distribution()).Filled(parameters, slot, inputs);
+
+    /// <summary>Every logit scaled down: the choices keep their order, and the unlikely ones are tried again.</summary>
+    public override bool ExploreAgain(in HeadWeights weights)
+    {
+        foreach (ref float weight in weights.Weight) weight *= KeptPreference;
+        foreach (ref float bias in weights.Bias) bias *= KeptPreference;
+        return true;
+    }
 
     public override IHeadKernel Kernel(in BranchSlot slot) => new ChoiceKernel();
 

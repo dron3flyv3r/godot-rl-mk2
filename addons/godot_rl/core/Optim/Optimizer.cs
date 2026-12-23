@@ -71,6 +71,18 @@ public abstract class Optimizer : IStateful
     /// <summary>Parameters without a gradient are skipped; the step count still increments.</summary>
     public abstract void Step();
 
+    /// <summary>Forgets every step taken: the step count and all state are as for a new optimizer.</summary>
+    public virtual void Restart()
+    {
+        StepCount = 0;
+        foreach (var (_, values) in _slots)
+            foreach (var value in values)
+            {
+                using var write = value.OpenWrite();
+                write.Values.Clear();
+            }
+    }
+
     public void ZeroGrad()
     {
         foreach (var p in _parameters) p.ZeroGrad();

@@ -58,7 +58,7 @@ internal sealed record GraphDifference(
     /// <summary>Another layer or settings, or another read that a missing or extra node does not explain.</summary>
     static bool IsChanged(GraphNode saved, GraphNode traced, Dictionary<string, GraphNode> savedNodes, Dictionary<string, GraphNode> tracedNodes)
     {
-        if (saved.Layer != traced.Layer || SettingsText(saved) != SettingsText(traced) || saved.Inputs.Count != traced.Inputs.Count) return true;
+        if (!SameLayer(saved, traced) || saved.Inputs.Count != traced.Inputs.Count) return true;
         for (int i = 0; i < saved.Inputs.Count; i++)
         {
             var (was, now) = (saved.Inputs[i], traced.Inputs[i]);
@@ -68,12 +68,16 @@ internal sealed record GraphDifference(
     }
 
     static bool Same(GraphNode saved, GraphNode traced, Func<string, string> paired) =>
-        saved.Layer == traced.Layer && SettingsText(saved) == SettingsText(traced)
+        SameLayer(saved, traced)
         && saved.Inputs.Select(paired).SequenceEqual(traced.Inputs, StringComparer.Ordinal);
 
     static bool SameHeads(NetworkGraph saved, NetworkGraph traced, Func<string, string> paired) =>
         saved.Outputs.Count == traced.Outputs.Count
         && traced.Outputs.All(o => saved.FindOutput(o.Head) is { } old && paired(old.Node) == o.Node);
+
+    /// <summary>The same layer with the same settings, whatever it reads.</summary>
+    public static bool SameLayer(GraphNode saved, GraphNode traced) =>
+        saved.Layer == traced.Layer && SettingsText(saved) == SettingsText(traced);
 
     static string SettingsText(GraphNode node)
     {

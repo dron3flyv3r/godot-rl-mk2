@@ -4,6 +4,7 @@ using GodotRL.Data;
 using GodotRL.Devices;
 using GodotRL.Distributed;
 using GodotRL.Models;
+using GodotRL.Models.Starting;
 using GodotRL.Policies;
 using GodotRL.Observations;
 using GodotRL.Seeding;
@@ -34,6 +35,8 @@ public sealed record TrainerContext(ObservationSpec Observation, ActionSpec Acti
     /// <para>The source of <see cref="Config.TrainingClock"/>.</para>
     /// </summary>
     public long? TotalSteps { get; init; }
+    /// <summary>The trained model the run begins with; null: from nothing. Leave it out for a run that resumes.</summary>
+    public StartModel? Start { get; init; }
     /// <summary>The pace of the sessions this one ends with.</summary>
     internal SchedulePace Pace { get; init; } = new();
     /// <summary>

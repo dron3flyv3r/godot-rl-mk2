@@ -5,6 +5,7 @@ using GodotRL.Devices;
 using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Keys;
+using GodotRL.Models.Starting;
 using GodotRL.NN;
 using GodotRL.NN.Graphs;
 using GodotRL.Observations;
@@ -86,4 +87,11 @@ public abstract class ObservationTransform : StepTransform
     /// <summary>In place, on the decision rows' <paramref name="column"/> (Observation, then FinalObservation).</summary>
     public abstract void Observe(StepTable decisions, StepColumn<float> column);
     public abstract GraphFragment ExportObservation(ObservationSpec spec, ObservationKey input);
+
+    /// <summary>
+    /// Takes over what the transform of a model's run did (<see cref="ExportObservation"/>'s nodes in the file), after
+    /// <see cref="StepTransform.Setup"/>. False (the default) when the model holds nothing of this kind, or other settings: the
+    /// run cannot start from it then.
+    /// </summary>
+    public virtual bool StartFrom(StartScaling model) => false;
 }

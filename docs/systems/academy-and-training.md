@@ -199,6 +199,7 @@ off a reward goal it has already met.
 
 > [!WARNING]
 > Keep the observations, actions, algorithm and network as they were. A checkpoint only fits the agent it came from.
+> To teach a trained agent something new, [start a new run from its model](start-from-a-model.md).
 
 <details>
 <summary><b>Read more:</b> when checkpoints are written</summary>

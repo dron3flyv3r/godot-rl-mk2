@@ -64,6 +64,13 @@ static func hand_over_to(node: Node, other: Node, result: EpisodeResult = Episod
 		core.hand_over_to(other, result)
 
 
+## The node's agent decides in the next physics tick. With **Decision Mode** set to **On Request** it decides only then.
+static func request_decision(node: Node) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.request_decision()
+
+
 ## Freezes the node's agent for this many seconds of game time, or until `RL.resume()` when you give none. Its episode
 ## goes on.
 static func pause(node: Node, seconds := 0.0) -> void:

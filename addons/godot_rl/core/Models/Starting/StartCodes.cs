@@ -22,5 +22,5 @@ public static class StartCodes
         "Give the action its old range and scale it in your game, or let training adapt.");
     public static readonly DiagnosticCode OtherDecisionPeriod = new("start_model.other_decision_period", Severity.Warning,
         "The model a run starts from was trained deciding at another rate than the agents decide now.",
-        "Set the behavior's Decision Period to the one in the message, or let training adapt.");
+        "Set the behavior's Decision Mode and Decision Period to those in the message, or let training adapt.");
 }

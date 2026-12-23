@@ -11,6 +11,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Agents](systems/agents.md): the node that sees, decides and acts.
 - [Environments and episodes](systems/environments-and-episodes.md): start, end and reset an attempt.
 - [Matches and teams](systems/matches-and-teams.md): several agents, who wins, and who plays when.
+- [Turn-based games](systems/turn-based-games.md): agents that decide when it is their turn.
 - [Observations](systems/observations.md): what the agent sees.
 - [Sensors](systems/sensors.md): nodes that observe for the agent.
 - [Actions](systems/actions.md): what the agent can do.

@@ -130,6 +130,8 @@ static func _behavior_text(behavior: String, description: RLRunDescription) -> S
 
 ## "15 per second, every 4 physics ticks"; empty when the run does not say.
 static func _decisions_text(shape: RLRunShape) -> String:
+	if shape.on_request:
+		return "when the game asks"
 	var per_second: Variant = shape.decisions_per_second()
 	if per_second == null:
 		return ""

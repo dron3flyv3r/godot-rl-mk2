@@ -183,7 +183,7 @@ func close_all() -> Array:
 		var core := _cores[i]
 		if core == null:
 			continue
-		core.reopen_when_paused()
+		core.reopen_when_held()
 		if not core.closed_step or not core.is_external():
 			continue
 		_closed_agents.append(i)

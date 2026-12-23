@@ -37,6 +37,20 @@ var _runtime := AgentRuntime.new(self)
 	set(value):
 		step_penalty = value
 		_runtime.settings.step_penalty = value
+## Turn on to give this agent its own **Decision Mode** instead of its behavior's.
+@export var override_decision_mode := AgentSettings.DEFAULT_OVERRIDE:
+	set(value):
+		override_decision_mode = value
+		_runtime.settings.override_decision_mode = value
+		RLInherit.changed(self)
+## Whether the agent decides at a steady rate or only when the game calls `request_decision()`. It is the behavior's value while
+## **Override Decision Mode** is off.
+@export var decision_mode: RLBehavior.DecisionMode = AgentSettings.DEFAULT_DECISION_MODE:
+	get:
+		return _runtime.decision_mode()
+	set(value):
+		decision_mode = value
+		_runtime.settings.decision_mode = value
 ## Turn on to give this agent its own **Decision Period** instead of its behavior's.
 @export var override_decision_period := AgentSettings.DEFAULT_OVERRIDE:
 	set(value):
@@ -184,6 +198,18 @@ func is_sitting_out() -> bool:
 ## agent for each role.
 func hand_over_to(other: Node, result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 	_runtime.hand_over_to(other, result)
+
+
+## The agent decides in the next physics tick. With **Decision Mode** set to **On Request** it decides only then.
+##
+## Asking a paused agent is fine: it decides once the pause is over. Rewards until the next request count for this decision.
+func request_decision() -> void:
+	_runtime.request_decision()
+
+
+## True while the agent plays or is about to, and false once it is done or sits out.
+func is_in_match() -> bool:
+	return _runtime.is_in_match()
 
 
 ## Freezes the agent without ending its episode: no decisions and no `_on_actions()` for this many seconds of game time, or

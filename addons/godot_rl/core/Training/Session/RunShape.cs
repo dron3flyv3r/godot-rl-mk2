@@ -18,7 +18,7 @@ public sealed class RunShape(TrainerContext context) : IRunSection
     {
         public const string Section = RunShape.Section, ObservationSize = "observation_size", ActionBranches = "action_branches",
             ActionSizes = "action_sizes", DecisionPeriod = "decision_period", RepeatActions = "repeat_actions",
-            PhysicsTicksPerSecond = "physics_ticks_per_second";
+            PhysicsTicksPerSecond = "physics_ticks_per_second", OnRequest = "on_request";
     }
 
     public static readonly RunSectionKey SectionKey = new(Section);
@@ -36,5 +36,6 @@ public sealed class RunShape(TrainerContext context) : IRunSection
         json.WriteNumber(Keys.DecisionPeriod, conditions.DecisionPeriod);
         json.WriteBoolean(Keys.RepeatActions, conditions.RepeatActions);
         json.WriteNumber(Keys.PhysicsTicksPerSecond, conditions.PhysicsTicksPerSecond);
+        json.WriteBoolean(Keys.OnRequest, conditions.OnRequest);
     }
 }

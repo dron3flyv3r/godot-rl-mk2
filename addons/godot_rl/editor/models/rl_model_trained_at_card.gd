@@ -10,6 +10,7 @@ const DECISION_RATE := "Trained at"
 const DECISION_PERIOD := "Decision period"
 const REPEAT_ACTIONS := "Repeat actions"
 const NOT_RECORDED := "not recorded"
+const WHEN_ASKED := "when the game asks"
 
 
 func title() -> String:
@@ -30,6 +31,11 @@ func show(details: ModelDetails) -> void:
 		grid.set_value(DECISION_RATE, NOT_RECORDED)
 		grid.set_value(DECISION_PERIOD, NOT_RECORDED)
 		grid.set_value(REPEAT_ACTIONS, NOT_RECORDED)
+		return
+	if info.on_request:
+		grid.set_value(DECISION_RATE, WHEN_ASKED)
+		grid.set_value(DECISION_PERIOD, WHEN_ASKED)
+		grid.set_value(REPEAT_ACTIONS, "no")
 		return
 	grid.set_value(DECISION_RATE, "%s decisions/s" % NumberText.compact(float(info.decisions_per_second)))
 	grid.set_value(DECISION_PERIOD, "every physics tick" if int(info.decision_period) == 1 else "every %d physics ticks" % int(info.decision_period))

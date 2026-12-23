@@ -46,7 +46,8 @@ internal static partial class RLContract
             SetHeuristicOverride = "set_heuristic_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
-            ParamDraw = "param_draw", DecisionPeriod = "decision_period", RepeatActions = "repeat_actions";
+            ParamDraw = "param_draw", DecisionPeriod = "decision_period", RepeatActions = "repeat_actions",
+            DecidesOnRequest = "decides_on_request", RequestDecision = "request_decision";
     }
 
     /// <summary>

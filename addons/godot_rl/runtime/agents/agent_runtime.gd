@@ -9,6 +9,7 @@ extends RefCounted
 ## and a decision by the action source, or by the outside decider when external), then tick_end()
 ## (_on_actions()).
 
+const SECONDS_UNASKED := 60.0
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const EpisodeStateMachine := preload("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")
 const RewardLedger := preload("res://addons/godot_rl/runtime/agents/reward_ledger.gd")
@@ -50,6 +51,10 @@ const RANDOM_WITHOUT_TRAINING := &"agent.random_without_training"
 ## Fix: Call pause() while the agent plays, for example in its _on_episode_begin(). To keep an agent out of the match, use
 ## sit_out() in the environment's _on_reset().
 const PAUSE_OUTSIDE_EPISODE := &"agent.pause_outside_episode"
+## Warning: An agent that trains decides only on request, and nobody has asked it for a minute of game time, so it learns nothing.
+## Fix: Add an RLTurnOrder to its environment or call request_decision(). For decisions at a steady rate, set Decision Mode
+## to Periodic.
+const NEVER_ASKED := &"agent.never_asked"
 ## Warning: The behavior of an agent that is being trained was replaced, and training goes on with the old one.
 ## Fix: Give the body one agent for each behavior and switch with hand_over_to(). Turn off Starts In Match on the ones that
 ## play later.
@@ -95,6 +100,8 @@ var _plays_heuristic := false
 ## A model that failed to bind; retried only when the model changes.
 var _failed_model: RLModel
 
+var _has_ever_decided := false
+var _ticks_unasked := 0
 var _decision_due := false
 ## The open step was closed and reopened, so its penalty and components have been counted.
 var _is_step_charged := false
@@ -127,6 +134,14 @@ func set_behavior(value: RLBehavior) -> void:
 	if _external and value != _behavior:
 		RLLog.warn_once(BEHAVIOR_CHANGED, "The behavior changed during training; training keeps the old one.", _path())
 	_behavior = value
+
+
+func decision_mode() -> RLBehavior.DecisionMode:
+	return settings.effective_decision_mode(_behavior)
+
+
+func decides_on_request() -> bool:
+	return decision_mode() == RLBehavior.DecisionMode.ON_REQUEST
 
 
 ## The decision period in force: the agent's own when it overrides, else its behavior's.
@@ -236,7 +251,7 @@ func _sibling_agent(parent: Node) -> Node:
 func tick_close() -> void:
 	closed_step = false
 	ended_summary = null
-	if not _ensure_setup() or not _episode.tick(decision_period()):
+	if not _ensure_setup() or not _episode.tick(decision_period(), decides_on_request()):
 		return
 	if _episode.steps == 0 and _episode.is_ending():
 		_end_without_a_decision()
@@ -259,7 +274,7 @@ func tick_close() -> void:
 	_finish_episode()
 
 
-## What every step costs or earns, once, however often it is closed (reopen_when_paused()).
+## What every step costs or earns, once, however often it is closed (reopen_when_held()).
 func _charge_step() -> void:
 	if settings.step_penalty != 0.0:
 		_ledger.add(-settings.step_penalty, STEP_PENALTY)
@@ -267,12 +282,15 @@ func _charge_step() -> void:
 		component.on_step(_body)
 
 
-## After every agent closed, before the steps are reported: another agent's end may have paused this one when its step had
-## already closed. The step goes on, so the rewards of the pause still count for its action.
-func reopen_when_paused() -> void:
-	if not closed_step or close_outcome != Contract.StepOutcome.CONTINUED or not _episode.is_paused():
+## After every agent closed, before the steps are reported: another agent's end may have paused this one, or taken back the
+## request it was to answer, when its step had already closed. The step goes on, so what comes still counts for its action.
+func reopen_when_held() -> void:
+	if not closed_step or close_outcome != Contract.StepOutcome.CONTINUED:
 		return
-	_episode.count_paused_tick()
+	if _episode.is_paused():
+		_episode.count_paused_tick()
+	elif not decides_on_request() or _episode.is_asked():
+		return
 	_ledger.return_step(close_reward)
 	_is_step_charged = true
 	_decision_due = false
@@ -297,9 +315,16 @@ func tick_begin() -> void:
 		if _environment != null:
 			_environment._side_plays(RL.side_of(_body))
 		_begin_episode()
-	if not _decision_due or not _episode.is_acting() or _waits_with_first_decision():
+	if not _decision_due or not _episode.is_acting():
 		return
+	if _waits_with_first_decision():
+		_notice_when_nobody_asks()
+		return
+	_has_ever_decided = true
 	_decision_due = false
+	_episode.forget_request()
+	if _episode.steps == 0:
+		_ledger.drop_step()
 	if not _collect_observation() or not _collect_mask():
 		return
 	if _external:
@@ -315,10 +340,19 @@ func tick_begin() -> void:
 	_decided = true
 
 
-## A pause in _on_episode_begin() delays the first decision. One that comes this late in the tick for an agent whose step
-## has closed holds it from the next tick on: it still decides and acts.
+## A pause in _on_episode_begin() delays the first decision, and so does waiting to be asked. A pause that comes this late in
+## the tick for an agent whose step has closed holds it from the next tick on: it still decides and acts.
 func _waits_with_first_decision() -> bool:
-	return _episode.is_paused() and _episode.steps == 0
+	return _episode.steps == 0 and (_episode.is_paused() or decides_on_request() and not _episode.is_asked())
+
+
+## Only while nobody ever asked: later on a long wait is a long game.
+func _notice_when_nobody_asks() -> void:
+	if _has_ever_decided or not _external or _episode.is_paused():
+		return
+	_ticks_unasked += 1
+	if _ticks_unasked >= PhysicsTicks.in_seconds(SECONDS_UNASKED):
+		RLLog.warn_once(NEVER_ASKED, "The agent decides on request, and nobody asks it.", _path())
 
 
 ## Every agent that does not play asks, one that sits out too, so the environment notices when a match is over. One that is
@@ -348,7 +382,7 @@ func tick_end() -> void:
 
 
 func _repeats_now() -> bool:
-	return repeat_actions() and not _episode.is_paused() and _episode.may_repeat()
+	return repeat_actions() and not decides_on_request() and not _episode.is_paused() and _episode.may_repeat()
 
 
 ## True between begin_all() and apply_actions() when the outside decider owes this agent its actions.
@@ -401,6 +435,11 @@ func is_external() -> bool:
 	return _external
 
 
+## In an episode that goes on.
+func is_playing() -> bool:
+	return _episode.is_playing()
+
+
 func is_in_episode() -> bool:
 	return _episode.is_acting()
 
@@ -440,6 +479,24 @@ func hand_over_to(other: Node, result: RL.EpisodeResult) -> void:
 ## From the environment, before its _on_reset().
 func reset_for_match() -> void:
 	_episode.reset_for_match(settings.starts_in_match and _ensure_setup())
+
+
+func request_decision() -> void:
+	_episode.ask()
+
+
+## Whether the agent has decided since it entered the game.
+func has_ever_decided() -> bool:
+	return _has_ever_decided
+
+
+func is_asked() -> bool:
+	return _episode.is_asked()
+
+
+## The agent need not decide any more, unless it has already.
+func withdraw_request() -> void:
+	_episode.forget_request()
 
 
 func pause(seconds: float) -> void:
@@ -731,6 +788,6 @@ func _warn_if_trained_at_another_period(model: RLModel) -> void:
 	var label := model.resource_path
 	if label.is_empty():
 		label = _behavior.get_display_name() if _behavior != null else "model"
-	var diagnostic := model.header.training.mismatch_with(decision_period(), label)
+	var diagnostic := model.header.training.mismatch_with(decision_period(), label, decides_on_request())
 	if diagnostic != null and RLLog.is_new(diagnostic.code, diagnostic.path):
 		RLLog.report(diagnostic)

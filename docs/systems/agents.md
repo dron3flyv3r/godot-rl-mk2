@@ -297,6 +297,22 @@ lasts 400 physics ticks. A new episode begins on the tick the last one ended, un
 
 </details>
 
+## Decide only when asked
+
+Set the behavior's **Decision Mode** to **On Request**, and call `request_decision()` on the agent when it should decide:
+
+<!-- snippet: agents.on_request -->
+```gdscript
+func _on_card_drawn() -> void:
+	request_decision()
+```
+<!-- /snippet -->
+
+`_on_actions()` runs once for each request, and **Decision Period** and **Repeat Actions** do not count. Rewards that come in before
+the next request count for this decision. For players that take turns, see [Turn-based games](turn-based-games.md).
+
+An agent with a steady period can be asked too. It then decides early, and its period starts again.
+
 ## Add a component
 
 A **component** is a resource that gives any agent an extra rule. Extend `RLAgentComponent`:
@@ -420,6 +436,8 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 - **Behavior** (`behavior`): What this agent shares with others of its kind: the mode, the model and the decision period. Without one it takes no part in training and plays `_heuristic()`.
 - **Max Steps** (`max_steps`, default `0`): Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
 - **Step Penalty** (`step_penalty`, default `0.0`): Taken from the reward at every decision, so the agent learns to hurry. It is counted apart from your own rewards.
+- **Override Decision Mode** (`override_decision_mode`, default `false`): Turn on to give this agent its own **Decision Mode** instead of its behavior's.
+- **Decision Mode** (`decision_mode`, default `PERIODIC`): Whether the agent decides at a steady rate or only when the game calls `request_decision()`. It is the behavior's value while **Override Decision Mode** is off.
 - **Override Decision Period** (`override_decision_period`, default `false`): Turn on to give this agent its own **Decision Period** instead of its behavior's.
 - **Decision Period** (`decision_period`, default `1`): Physics ticks from one decision to the next. It is the behavior's value while **Override Decision Period** is off.
 - **Override Repeat Actions** (`override_repeat_actions`, default `false`): Turn on to give this agent its own **Repeat Actions** instead of its behavior's.
@@ -445,6 +463,8 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 - `join_match()`: Comes into the running match with a new episode: a late start, a reserve or a respawn. Does nothing while the agent plays.
 - `is_sitting_out() -> bool`: True after `sit_out()`, and from the start of a match when **Starts In Match** is off.
 - `hand_over_to(other: Node, result: RL.EpisodeResult = NONE)`: Ends this agent's episode, and `other` joins the match in its place. For a player that changes role: give its body one agent for each role.
+- `request_decision()`: The agent decides in the next physics tick. With **Decision Mode** set to **On Request** it decides only then.
+- `is_in_match() -> bool`: True while the agent plays or is about to, and false once it is done or sits out.
 - `pause(seconds := 0.0)`: Freezes the agent without ending its episode: no decisions and no `_on_actions()` for this many seconds of game time, or until `resume()` when you give none.
 - `resume()`: Ends a pause: the agent decides again in the next physics tick.
 - `is_paused() -> bool`: True while `pause()` holds the agent.
@@ -628,5 +648,5 @@ func _heuristic() -> void:
 
 ---
 
-**Next:** [Observations](observations.md) · [Actions](actions.md) · [Rewards](rewards.md) ·
+**Next:** [Turn-based games](turn-based-games.md) · [Observations](observations.md) · [Actions](actions.md) · [Rewards](rewards.md) ·
 [Behaviors and models](behaviors-and-models.md)

@@ -22,6 +22,8 @@ internal interface IAgent
     ActionSpec Actions { get; }
     /// <summary>Physics ticks between two decisions of this agent (its own when it overrides, else its behavior's).</summary>
     int DecisionPeriod { get; }
+    /// <summary>The agent decides only when the game asks, so its period and repeat do not count.</summary>
+    bool DecidesOnRequest { get; }
     /// <summary>Whether the agent repeats its last action on the ticks between decisions (its own or its behavior's).</summary>
     bool RepeatActions { get; }
     /// <summary>Decided outside the agent (a training session); set by the stepper when it claims the agent.</summary>

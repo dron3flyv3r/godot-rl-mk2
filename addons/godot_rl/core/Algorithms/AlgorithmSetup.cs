@@ -207,7 +207,8 @@ internal sealed class AlgorithmHost(AlgorithmConfig config, PolicySource source,
     public string Behavior { get; init; } = "";
     /// <summary>The teams the scene has the behavior play in; null when nobody told the trainer.</summary>
     public TeamSpec? TeamSpec { get; init; }
-    public int TicksPerDecision { get; init; } = 1;
+    /// <summary>Null when the game asks for decisions.</summary>
+    public int? TicksPerDecision { get; init; } = 1;
     /// <summary>Set when the algorithm asked for its agents' teams.</summary>
     public TeamRecord? Team { get; set; }
     public List<LossGroup> Groups { get; } = new();

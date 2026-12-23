@@ -59,6 +59,11 @@ public static class RL
         CoreOf(node)?.Call(RLContract.Core.HandOverTo, other, (int)result);
 
     /// <summary>
+    /// The agent of <paramref name="node"/> decides in the next physics tick. With Decision Mode On Request it decides only then.
+    /// </summary>
+    public static void RequestDecision(Node node) => CoreOf(node)?.Call(RLContract.Core.RequestDecision);
+
+    /// <summary>
     /// Freezes the agent of <paramref name="node"/> for <paramref name="seconds"/> of game time, or until
     /// <see cref="Resume"/> when 0. Its episode goes on.
     /// </summary>

@@ -11,6 +11,7 @@ var path := ""
 ## The behavior's mode when the file holds one, else null.
 var mode: Variant = null
 var decision_period: Variant = null
+var decides_on_request := false
 ## "Player/Agent in arena.tscn": every node that holds the behavior.
 var agents := PackedStringArray()
 

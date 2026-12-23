@@ -18,7 +18,8 @@ const TRUNCATED := &"model.truncated"
 const BAD_HEADER := &"model.bad_header"
 const UNREADABLE := &"model.unreadable"
 ## Warning: The model was trained deciding at another rate than this agent decides, so it may act poorly.
-## Fix: Set the agent's (or behavior's) Decision Period to the one the model was trained with, or train again.
+## Fix: Set the agent's (or behavior's) Decision Mode and Decision Period to the ones the model was trained with, or train
+## again.
 const DECISION_PERIOD_DIFFERS := &"model.decision_period_differs"
 
 ## What the model expects and how it was trained.

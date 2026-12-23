@@ -9,6 +9,9 @@ const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_setti
 ##
 ## Mirrors GodotRL.Bridge.BehaviorMode.
 enum BehaviorMode { TRAIN, INFERENCE, HEURISTIC }
+## When the agents decide. PERIODIC: every **Decision Period**. ON_REQUEST: only when the game calls `request_decision()`, for
+## turns.
+enum DecisionMode { PERIODIC, ON_REQUEST }
 
 ## The name of the behavior in training, runs and model files. Empty: the name of the resource file.
 ##
@@ -22,9 +25,15 @@ enum BehaviorMode { TRAIN, INFERENCE, HEURISTIC }
 ## Always take the most likely action. Off: the agent draws its actions by their probabilities, so it varies.
 ## An agent reads it when it starts to play a model, so set it before that.
 @export var deterministic := true
-## Physics ticks between two decisions. An agent can set its own.
+## Whether the agents decide at a steady rate or only when the game asks. An agent can set its own.
+@export var decision_mode := DecisionMode.PERIODIC:
+	set(value):
+		decision_mode = value
+		RLInherit.changed(self)
+## Physics ticks between two decisions, in **Periodic** mode. An agent can set its own.
 @export_range(1, 100, 1) var decision_period := AgentSettings.DEFAULT_DECISION_PERIOD
-## Call `_on_actions()` with the last actions on the ticks between two decisions too. An agent can set its own.
+## Call `_on_actions()` with the last actions on the ticks between two decisions too, in **Periodic** mode. An agent can set
+## its own.
 @export var repeat_actions := AgentSettings.DEFAULT_REPEAT_ACTIONS
 ## Train this behavior with its own Algorithm instead of the Academy's **Default Algorithm**.
 @export var override_algorithm := false:
@@ -42,9 +51,12 @@ enum BehaviorMode { TRAIN, INFERENCE, HEURISTIC }
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLNetwork,RLCsNetwork") var network: Resource
 
 
-## A value whose override flag is off is read-only in the Inspector (RLInherit).
+## A value that is not used is read-only in the Inspector: one whose override flag is off (RLInherit), or the rate of agents that
+## wait to be asked.
 func _validate_property(property: Dictionary) -> void:
 	RLInherit.validate_property(self, property)
+	if decision_mode == DecisionMode.ON_REQUEST and property.name in [&"decision_period", &"repeat_actions"]:
+		property.usage |= PROPERTY_USAGE_READ_ONLY
 
 
 # docs: internal

@@ -5,6 +5,8 @@ extends Node
 
 ## An agent's episode ended, before the reset. Emitted once for each agent.
 signal agent_episode_ended(agent: Node, summary: RLEpisodeSummary)
+## A match begins: `_on_reset()` has run, and its agents begin right after this.
+signal match_started
 ## The match is over, before the reset. A match in which nobody called one of the `end_match` functions is a draw.
 signal match_ended(result: RLMatchResult)
 
@@ -167,6 +169,7 @@ func _reset(tick: int) -> void:
 	_reset_tick = tick
 	_resets += 1
 	_on_reset()
+	match_started.emit()
 	AgentStepper.current().queue_match(self, _result, was_decided)
 	_is_ending = false
 	_result = null

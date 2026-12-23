@@ -55,6 +55,7 @@ static func _describe_behavior(user: ModelUser, behavior: RLBehavior) -> void:
 		return
 	user.mode = behavior.mode
 	user.decision_period = behavior.decision_period
+	user.decides_on_request = behavior.decision_mode == RLBehavior.DecisionMode.ON_REQUEST
 
 
 static func _is_scene(path: String) -> bool:

@@ -19,15 +19,16 @@ public sealed class TeamRecord : IStepAttachment, IStateful
 {
     public static readonly FragmentBlockKey Block = new("team_frames");
 
+    readonly int? _ticksPerDecision;
     readonly byte[] _layout;
     readonly StepTable _taken;
     readonly Queue<StepTable> _waiting = new();
     readonly Stack<StepTable> _spare = new();
     StepTable? _received;
 
-    internal TeamRecord(TeamSpec spec, StepSpec steps, int ticksPerDecision = 1)
+    internal TeamRecord(TeamSpec spec, StepSpec steps, int? ticksPerDecision = 1)
     {
-        TicksPerDecision = Math.Max(1, ticksPerDecision);
+        _ticksPerDecision = ticksPerDecision;
         TeamColumns.AddTo(steps);
         Log = new TeamFrameLog(spec);
         Frames = new StepTable(spec.Frames, 64);
@@ -36,8 +37,11 @@ public sealed class TeamRecord : IStepAttachment, IStateful
     }
 
     public TeamSpec Spec => Log.Spec;
-    /// <summary>The ticks between two decisions of the behavior: how far apart two frames are for its discount.</summary>
-    public int TicksPerDecision { get; }
+    /// <summary>
+    /// How many decisions lie between two frames that are <paramref name="ticks"/> apart, for the discount. When the game asks for
+    /// decisions, time says nothing, so each frame counts as one, also when it was a teammate's decision.
+    /// </summary>
+    public float DecisionsIn(int ticks) => _ticksPerDecision is { } period ? ticks / (float)period : 1f;
     /// <summary>The frames of the update's steps.</summary>
     public StepTable Frames { get; }
     /// <summary>Where the scene's <see cref="TeamBoard"/> writes.</summary>

@@ -165,7 +165,7 @@ func freeze_seeker() -> void:
 <!-- /snippet -->
 
 A paused agent makes no decisions, and its `_on_actions()` does not run. Rewards meanwhile count for its last action, so the
-seeker learns what its tag led to. Without a number, the pause lasts until you call `resume()`.
+seeker learns what its tag led to. Before an agent's first action, they count for the episode's reward but for no action. Without a number, the pause lasts until you call `resume()`.
 
 > [!NOTE]
 > Physics goes on. A `RigidBody2D` keeps sliding unless you stop it.
@@ -420,12 +420,13 @@ The same for `RLTeam`, `RLTeam2D` and `RLTeam3D`:
 
 The calls for any script. All of them take the agent, a node under it, or the body it sits directly under.
 
-<!-- api: RL: sit_out join_match hand_over_to pause resume team_of side_of -->
+<!-- api: RL: sit_out join_match hand_over_to pause resume request_decision team_of side_of -->
 **Functions you call**
 
 - `sit_out(node: Node)`: The node's agent leaves the match: no decisions, no rewards, and nobody waits for it.
 - `join_match(node: Node)`: The node's agent comes into the running match with a new episode.
 - `hand_over_to(node: Node, other: Node, result: EpisodeResult = NONE)`: Ends the episode of the node's agent, and `other` joins the match in its place, for a player that changes role.
+- `request_decision(node: Node)`: The node's agent decides in the next physics tick. With **Decision Mode** set to **On Request** it decides only then.
 - `pause(node: Node, seconds := 0.0)`: Freezes the node's agent for this many seconds of game time, or until `RL.resume()` when you give none. Its episode goes on.
 - `resume(node: Node)`: Ends the pause of the node's agent.
 - `team_of(node: Node) -> Node`: The team the node plays for: the node itself when it is an `RLTeam`, its agent's team, or the nearest team above it. Null when there is none.
@@ -640,5 +641,5 @@ func is_locked_in() -> bool:
 
 ---
 
-**Next:** [Self-play](self-play.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
+**Next:** [Turn-based games](turn-based-games.md) · [Self-play](self-play.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
 [Multi-process training](multi-process.md)

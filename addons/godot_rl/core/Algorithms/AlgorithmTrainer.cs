@@ -122,7 +122,7 @@ public sealed class AlgorithmTrainer : ITrainer
             StartsTrained = context.Start is not null,
             Behavior = context.Behavior,
             TeamSpec = context.Team,
-            TicksPerDecision = context.Conditions?.DecisionPeriod ?? 1,
+            TicksPerDecision = context.Conditions is { OnRequest: true } ? null : context.Conditions?.DecisionPeriod ?? 1,
         };
 
         var setup = new AlgorithmSetup(_host, rngs.Add("algorithm", seeds.Spawn("algorithm").Rng()));

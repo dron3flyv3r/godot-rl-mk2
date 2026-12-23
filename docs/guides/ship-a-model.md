@@ -129,10 +129,10 @@ func warning_for(model: RLModel) -> RLDiagnostic:
 ```
 <!-- /snippet -->
 
-`null` means it matches. At another rate the agent also warns by itself, once per model:
+`null` means it matches. For a behavior that decides **On Request**, pass `true` as the third argument. At another rate the agent also warns by itself, once per model:
 
 ```text
-WARNING: GodotRL: res://models/coin_chaser.rlmodel: The model was trained deciding every 4 physics tick(s); this agent decides every 1, so it may act poorly. [model.decision_period_differs]
+WARNING: GodotRL: res://models/coin_chaser.rlmodel: The model was trained deciding every 4 physics tick(s); this agent decides every 1 physics tick(s), so it may act poorly. [model.decision_period_differs]
 ```
 
 See [keep the decision rate](../systems/behaviors-and-models.md#keep-the-decision-rate).

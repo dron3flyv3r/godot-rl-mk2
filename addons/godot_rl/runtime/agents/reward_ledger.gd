@@ -29,6 +29,11 @@ func take_step() -> float:
 	return total
 
 
+## What came in before the first decision counts for the episode, but for no action.
+func drop_step() -> void:
+	step_total = 0.0
+
+
 ## Puts back what take_step() took: the step goes on.
 func return_step(total: float) -> void:
 	step_total += total

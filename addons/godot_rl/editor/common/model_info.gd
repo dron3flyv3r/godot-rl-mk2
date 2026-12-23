@@ -38,6 +38,8 @@ var decision_period: Variant = null
 ## the model does not say.
 var repeat_actions: Variant = null
 var decisions_per_second: Variant = null
+## The model decided when the game asked, not at a rate.
+var on_request := false
 var observation_size := 0
 var observation_names := PackedStringArray()
 var actions: Array[RLActionBranch] = []
@@ -72,6 +74,7 @@ func _describe(model_: RLModel) -> void:
 		decision_period = header.training.decision_period
 		repeat_actions = header.training.repeat_actions
 		decisions_per_second = header.training.decisions_per_second()
+		on_request = header.training.on_request
 	observation_size = header.observation_size
 	observation_names = header.observation_names
 	actions = header.branches()

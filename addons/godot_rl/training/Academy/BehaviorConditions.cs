@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using GodotRL.Bridge;
 using GodotRL.Diagnostics;
@@ -10,8 +11,8 @@ namespace GodotRL.Academy;
 internal static class BehaviorConditions
 {
     internal static readonly DiagnosticCode MixedDecisionPeriods = new("training.mixed_decision_periods", Severity.Warning,
-        "The agents of one behavior decide at different rates (Decision Period or repeat actions differ).",
-        "Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's.");
+        "The agents of one behavior decide at different rates (Decision Mode, Decision Period or repeat actions differ).",
+        "Give every agent of a behavior the same Decision Mode, Decision Period and repeat setting, or remove their overrides so they use the behavior's.");
 
     /// <summary>
     /// The decision period and action repeat every agent of <paramref name="plan"/> shares, at the physics ticks per
@@ -20,17 +21,21 @@ internal static class BehaviorConditions
     /// </summary>
     public static TrainingConditions? Of(BehaviorPlan plan, DiagnosticList diagnostics)
     {
+        if (plan.Agents.All(agent => agent.DecidesOnRequest)) return TrainingConditions.WhenAsked(GameTicksPerSecond());
         int period = plan.Agents[0].DecisionPeriod;
         bool repeat = plan.Agents[0].RepeatActions;
         foreach (var agent in plan.Agents)
         {
-            if (agent.DecisionPeriod == period && agent.RepeatActions == repeat) continue;
+            if (!agent.DecidesOnRequest && !plan.Agents[0].DecidesOnRequest && agent.DecisionPeriod == period && agent.RepeatActions == repeat) continue;
             diagnostics.Warn(MixedDecisionPeriods, plan.Behavior.Resource.ResourcePath,
-                $"The agents of behavior '{plan.Name}' decide every {period} and every {agent.DecisionPeriod} physics ticks (repeating actions: {repeat} and {agent.RepeatActions}); the model records no decision conditions.");
+                $"The agents of behavior '{plan.Name}' decide {Rate(plan.Agents[0])} and {Rate(agent)}; the model records no decision conditions.");
             return null;
         }
         return new TrainingConditions(period, repeat, GameTicksPerSecond());
     }
+
+    static string Rate(IAgent agent) => agent.DecidesOnRequest ? "when the game asks"
+        : $"every {agent.DecisionPeriod} physics ticks ({(agent.RepeatActions ? "" : "not ")}repeating actions)";
 
     static int GameTicksPerSecond() =>
         Engine.TimeScale > 0 ? Math.Max(1, (int)Math.Round(Engine.PhysicsTicksPerSecond / Engine.TimeScale)) : Engine.PhysicsTicksPerSecond;

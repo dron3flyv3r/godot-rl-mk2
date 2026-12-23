@@ -5,7 +5,7 @@ extends RefCounted
 ## UNBOUND -bind-> AWAITING_BEGIN -begin-> ACTING -close_step(end requested)-> AWAITING_BEGIN.
 ## SITTING_OUT is outside the match until JOINING or the next reset_for_match(). An agent that asks to leave or to come
 ## back while its episode is ending goes there once the episode has closed (_after_end).
-## A step is due when the decision period has passed, a pause is over or an end is pending.
+## A step is due when the game asked for a decision, the decision period has passed, a pause is over or an end is pending.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
@@ -25,6 +25,10 @@ var steps := 0
 var ticks_since_decision := 0
 ## True while _on_episode_begin() runs: rewards then are ignored.
 var in_begin := false
+
+## The game asked for a decision. It holds until the agent decides, also through a pause and into the agent's next episode. A
+## new match or sitting out takes it back, and so does an end in the middle of a pause, whose choice was never made.
+var _is_asked := false
 
 ## Where the agent goes when the episode it is in has closed.
 var _after_end: AgentPhase = AgentPhase.AWAITING_BEGIN
@@ -59,6 +63,7 @@ func bind() -> void:
 func sit_out() -> void:
 	if phase != AgentPhase.ACTING:
 		phase = AgentPhase.SITTING_OUT
+		_is_asked = false
 		return
 	request(Contract.EndRequest.INTERRUPT)
 	_after_end = AgentPhase.SITTING_OUT
@@ -75,6 +80,21 @@ func join() -> void:
 ## A new match: the agent starts in it or sits out, whatever it did in the last one.
 func reset_for_match(starts_in_match: bool) -> void:
 	phase = AgentPhase.AWAITING_BEGIN if starts_in_match else AgentPhase.SITTING_OUT
+	_is_asked = false
+
+
+## The next decision is due now. Nothing for an agent outside the match.
+func ask() -> void:
+	_is_asked = phase != AgentPhase.SITTING_OUT
+
+
+func is_asked() -> bool:
+	return _is_asked
+
+
+## The agent decides now, or need not any more.
+func forget_request() -> void:
+	_is_asked = false
 
 
 ## No decisions for `ticks` acting ticks, or until resume() with PAUSED_UNTIL_RESUMED. The open step stays open.
@@ -100,7 +120,7 @@ func may_repeat() -> bool:
 
 
 ## Counts an acting tick; true when a step closes now.
-func tick(decision_period: int) -> bool:
+func tick(decision_period: int, only_when_asked: bool) -> bool:
 	_paused_this_tick = false
 	if phase != AgentPhase.ACTING:
 		return false
@@ -110,7 +130,7 @@ func tick(decision_period: int) -> bool:
 		count_paused_tick()
 		return false
 	ticks_since_decision += 1
-	return _pause_is_over or ticks_since_decision >= decision_period
+	return _is_asked or not only_when_asked and (_pause_is_over or ticks_since_decision >= decision_period)
 
 
 ## The pause takes this tick.
@@ -127,6 +147,8 @@ func close_step() -> Contract.StepOutcome:
 	if not is_ending():
 		return Contract.StepOutcome.CONTINUED
 	phase = _after_end
+	if phase == AgentPhase.SITTING_OUT or is_paused():
+		_is_asked = false
 	return Contract.StepOutcome.TERMINATED if pending == Contract.EndRequest.END else Contract.StepOutcome.TRUNCATED
 
 
@@ -150,6 +172,11 @@ func is_joining() -> bool:
 ## Plays now and goes on, or is about to: what counts for a team that is asked whether anyone is left.
 func is_in_match() -> bool:
 	return is_joining() or (is_acting() and (not is_ending() or _after_end == AgentPhase.JOINING))
+
+
+## In an episode that goes on.
+func is_playing() -> bool:
+	return is_acting() and not is_ending()
 
 
 func is_sitting_out() -> bool:

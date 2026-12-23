@@ -49,7 +49,7 @@ func _decision_mismatch(user: ModelUser, details: ModelDetails) -> RLDiagnostic:
 	var training := details.info.model.header.training
 	if training == null or user.decision_period == null:
 		return null
-	return training.mismatch_with(int(user.decision_period), details.info.path)
+	return training.mismatch_with(int(user.decision_period), details.info.path, user.decides_on_request)
 
 
 func _listed(agents: PackedStringArray) -> String:

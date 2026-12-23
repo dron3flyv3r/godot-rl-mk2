@@ -14,6 +14,7 @@ class Keys:
 	const DECISION_PERIOD := "decision_period"
 	const REPEAT_ACTIONS := "repeat_actions"
 	const PHYSICS_TICKS_PER_SECOND := "physics_ticks_per_second"
+	const ON_REQUEST := "on_request"
 
 
 var observation_size := 0
@@ -22,6 +23,8 @@ var action_sizes := PackedInt32Array()
 var decision_period: Variant = null
 var repeat_actions: Variant = null
 var physics_ticks_per_second: Variant = null
+## The agents decided only when the game asked.
+var on_request := false
 
 
 func key() -> StringName:
@@ -36,10 +39,11 @@ func read(data: Dictionary) -> void:
 	var repeat: Variant = data.get(Keys.REPEAT_ACTIONS)
 	repeat_actions = repeat if repeat is bool else null
 	physics_ticks_per_second = whole_or_null(data.get(Keys.PHYSICS_TICKS_PER_SECOND))
+	on_request = data.get(Keys.ON_REQUEST, false) == true
 
 
-## Decisions per second ("15 decisions/s"); null when the conditions are unknown.
+## Decisions per second ("15 decisions/s"); null when the conditions are unknown or the game asked.
 func decisions_per_second() -> Variant:
-	if decision_period == null or physics_ticks_per_second == null:
+	if on_request or decision_period == null or physics_ticks_per_second == null:
 		return null
 	return float(physics_ticks_per_second) / int(decision_period)

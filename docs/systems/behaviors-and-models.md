@@ -680,8 +680,9 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - **Mode** (`mode`, default `TRAIN`): Whether the agents train, play the Model or obey your `_heuristic()`. A change applies from the next decision.
 - **Model** (`model`): The trained model the agents play in Inference mode.
 - **Deterministic** (`deterministic`, default `true`): Always take the most likely action. Off: the agent draws its actions by their probabilities, so it varies. An agent reads it when it starts to play a model, so set it before that.
-- **Decision Period** (`decision_period`, default `1`): Physics ticks between two decisions. An agent can set its own.
-- **Repeat Actions** (`repeat_actions`, default `true`): Call `_on_actions()` with the last actions on the ticks between two decisions too. An agent can set its own.
+- **Decision Mode** (`decision_mode`, default `PERIODIC`): Whether the agents decide at a steady rate or only when the game asks. An agent can set its own.
+- **Decision Period** (`decision_period`, default `1`): Physics ticks between two decisions, in **Periodic** mode. An agent can set its own.
+- **Repeat Actions** (`repeat_actions`, default `true`): Call `_on_actions()` with the last actions on the ticks between two decisions too, in **Periodic** mode. An agent can set its own.
 - **Override Algorithm** (`override_algorithm`, default `false`): Train this behavior with its own Algorithm instead of the Academy's **Default Algorithm**.
 - **Algorithm** (`algorithm`): The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model needs none; leave it empty in a game without .NET.
 - **Network** (`network`): The network to train: a script that extends `RLNetwork` (GDScript) or `RLCsNetwork` (C#). Empty: the algorithm's default network.
@@ -696,6 +697,9 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
   - `TRAIN`
   - `INFERENCE`
   - `HEURISTIC`
+- `DecisionMode`: When the agents decide. PERIODIC: every **Decision Period**. `ON_REQUEST`: only when the game calls `request_decision()`, for turns.
+  - `PERIODIC`
+  - `ON_REQUEST`
 <!-- /api -->
 
 ## RLModel
@@ -745,11 +749,12 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - **Decision Period** (`decision_period`, default `1`): Physics ticks between two decisions.
 - **Repeat Actions** (`repeat_actions`, default `false`): Whether the agents repeated their last action on the ticks between decisions.
 - **Physics Ticks Per Second** (`physics_ticks_per_second`, default `60`): Physics ticks in a second of game time.
+- **On Request** (`on_request`, default `false`): The agents decided only when the game asked, so they had no steady rate.
 
 **Functions you call**
 
-- `decisions_per_second() -> float`: How many decisions a second the model was trained at: 4 ticks at 60 per second give 15.
-- `mismatch_with(period: int, model_path: String) -> RLDiagnostic`: The warning for playing the model at the decision period `period`; null when it matches. `model_path` names the model in the warning.
+- `decisions_per_second() -> float`: How many decisions a second the model was trained at: 4 ticks at 60 per second give 15. It says nothing when `on_request` is on.
+- `mismatch_with(period: int, model_path: String, asked := false) -> RLDiagnostic`: The warning for playing the model at the decision period `period`, or only when the game asks (`asked`); null when it matches. `model_path` names the model in the warning.
 <!-- /api -->
 
 ## RLPolicy

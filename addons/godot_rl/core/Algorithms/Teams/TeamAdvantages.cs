@@ -104,7 +104,7 @@ public sealed class TeamAdvantages
         {
             if (over[f] != 0) values[f] = rewards[f];
             if (next[f] == TeamColumns.None) continue;
-            float decisions = (ticks[next[f]] - ticks[f]) / (float)_team.TicksPerDecision;
+            float decisions = _team.DecisionsIn(ticks[next[f]] - ticks[f]);
             advantages[f] = rewards[f] - values[f] + MathF.Pow(_gamma, decisions) * values[next[f]] + MathF.Pow(_gamma * _lambda, decisions) * advantages[next[f]];
             LaterReturns[f] = advantages[f] + values[f];
             _knownLater.Add(f);

@@ -49,6 +49,8 @@ class Core:
 	const PARAM_DRAW := &"param_draw"
 	## The decision period in force for this agent (its own when it overrides, else its behavior's).
 	const DECISION_PERIOD := &"decision_period"
+	const DECIDES_ON_REQUEST := &"decides_on_request"
+	const REQUEST_DECISION := &"request_decision"
 	const REPEAT_ACTIONS := &"repeat_actions"
 
 

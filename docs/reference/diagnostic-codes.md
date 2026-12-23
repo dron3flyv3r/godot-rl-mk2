@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -37,6 +37,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `agent.all_choices_forbidden` | Error | The agent's action mask forbids every choice of one action, so there is nothing left to pick. | Leave at least one choice of each action allowed when you forbid choices. |
 | `agent.behavior_changed` | Warning | The behavior of an agent that is being trained was replaced, and training goes on with the old one. | Give the body one agent for each behavior and switch with hand_over_to(). Turn off Starts In Match on the ones that play later. |
 | `agent.heuristic_choice_forbidden` | Warning | Your _heuristic() picked a choice the mask forbids; the nearest allowed choice is used instead. | In _heuristic(), pick only choices that are allowed in that moment. |
+| `agent.never_asked` | Warning | An agent that trains decides only on request, and nobody has asked it for a minute of game time, so it learns nothing. | Add an RLTurnOrder to its environment or call request_decision(). For decisions at a steady rate, set Decision Mode to Periodic. |
 | `agent.no_model` | Error | The behavior's Mode is Inference, but its Model is empty, so the agent cannot act. | Set the behavior's Model to a trained .rlmodel file (Use Model… on the Runs page does it), or set Mode to Train or Heuristic. |
 | `agent.no_observations` | Error | The agent's _collect_observations() wrote no values, so it has nothing to see. | Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent. |
 | `agent.observation_changed` | Error | The agent wrote a different number of observation values than at its first decision. | Write the same observations at every decision: the same keys, each with the same size, in every branch of your code. |
@@ -311,7 +312,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `model.bad_header` | Error | A model file's header is damaged or does not match its weights. | Export the model again from its run (Use Model… on the Runs page). |
 | `model.bad_magic` | Error | The file is not an .rlmodel file. | Pick a model file (.rlmodel) made by GodotRL. |
-| `model.decision_period_differs` | Warning | The model was trained deciding at another rate than this agent decides, so it may act poorly. | Set the agent's (or behavior's) Decision Period to the one the model was trained with, or train again. |
+| `model.decision_period_differs` | Warning | The model was trained deciding at another rate than this agent decides, so it may act poorly. | Set the agent's (or behavior's) Decision Mode and Decision Period to the ones the model was trained with, or train again. |
 | `model.too_new` | Error | The model file was made by a newer GodotRL than this one. | Update the GodotRL plugin, or export the model with this version. |
 | `model.too_old` | Error | The model file was made by an older GodotRL whose format this one no longer reads. | Export the model again from its run (Use Model… on the Runs page), or train again. |
 | `model.truncated` | Error | The model file is cut short. | Export or copy the model again; the file was not written completely. |
@@ -483,7 +484,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `start_model.no_match` | Error | The model a run should start from does not fit the behavior: another network, or no observation or action in common. | Use the network (kind, layers and activation) the model was trained with, or pick another model. The message lists what differs. |
 | `start_model.no_model` | Error | An RLStartFromModel node has no model, or one that is not a file of its own. | Set Model on the RLStartFromModel node to an .rlmodel file, or remove the node to train from nothing. |
 | `start_model.other_action_range` | Warning | A range action of the model a run starts from had other limits, so the same decision now does something else in the game. | Give the action its old range and scale it in your game, or let training adapt. |
-| `start_model.other_decision_period` | Warning | The model a run starts from was trained deciding at another rate than the agents decide now. | Set the behavior's Decision Period to the one in the message, or let training adapt. |
+| `start_model.other_decision_period` | Warning | The model a run starts from was trained deciding at another rate than the agents decide now. | Set the behavior's Decision Mode and Decision Period to those in the message, or let training adapt. |
 | `start_model.scaling_differs` | Error | The model a run should start from was trained with other observation scaling than the algorithm uses now. | Set Normalize Observations and Observation Clip on the algorithm to what the message says. |
 
 ### state
@@ -541,10 +542,18 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `training.exclusive_conflict` | Error | Two Academy modules both want to do a job only one may do (for example two curricula for one behavior). | Keep one of the two modules for that behavior. |
 | `training.floor_raises_update` | Info | The step floor makes each update bigger than Steps per update: every agent gives an update at least the floor's steps. | Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed. |
 | `training.knob_not_offered` | Error | A module asked to steer a training setting the algorithm does not have. | Use the module with an algorithm that offers that setting, or remove the module. |
-| `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
+| `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Mode, Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Mode, Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |
 | `training.session_not_started` | Error | A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains. | Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names. |
 | `training.would_finish` | Info | The scene check found that this training would finish (for example a goal is already met). | Nothing to fix: it tells you what a real run would do. |
+
+### turn
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `turn.never_ends` | Warning | Nobody has moved for a minute of game time in a turn, so the game may be waiting for a turn that never ends. | Call end_turn() once the player has moved. While a person thinks, pause() their agent and resume() it for the move. |
+| `turn.no_environment` | Error | An RLTurnOrder is not under an RLEnvironment, so it has no match whose turns it could order. | Put the RLTurnOrder under the environment whose agents take turns. |
+| `turn.not_on_request` | Warning | An agent in a turn order decides at a steady rate, so it also plays during the turns of others. | Set Decision Mode to On Request on the agent's behavior. |
 
 ### use_model
 

@@ -80,8 +80,11 @@ public sealed class ModelStart
             _report.Warn(StartCodes.DroppedObservations, _start.Name, $"'{_start.Name}' also used {List(dropped)}, which the agent no longer has; it may act differently at first.");
         if (_start.Model.Header.Training is { } was && conditions is { } now && was.DecisionsPerSecond != now.DecisionsPerSecond)
             _report.Warn(StartCodes.OtherDecisionPeriod, _start.Name,
-                FormattableString.Invariant($"'{_start.Name}' was trained deciding every {was.DecisionPeriod} ticks at {was.PhysicsTicksPerSecond} per second; the agents now decide every {now.DecisionPeriod} at {now.PhysicsTicksPerSecond}."));
+                FormattableString.Invariant($"'{_start.Name}' was trained deciding {Rate(was)}; the agents now decide {Rate(now)}."));
     }
+
+    static string Rate(TrainingConditions conditions) => conditions.OnRequest ? "when the game asks"
+        : FormattableString.Invariant($"every {conditions.DecisionPeriod} ticks at {conditions.PhysicsTicksPerSecond} per second");
 
     static List<int> ValuesOf(ObservationSpec spec, IReadOnlySet<string> labels)
     {

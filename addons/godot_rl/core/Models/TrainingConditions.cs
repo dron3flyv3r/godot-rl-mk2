@@ -5,7 +5,8 @@ namespace GodotRL.Models;
 
 /// <summary>
 /// What a model was trained under that changes how it must be played, written under <c>"training"</c> in the header.
-/// A model trained at decision period 4 and 60 physics ticks per second expects a decision 15 times a second.
+/// A model trained at decision period 4 and 60 physics ticks per second expects a decision 15 times a second; one that decided
+/// when the game asked (<see cref="OnRequest"/>) expects no rate.
 /// </summary>
 public sealed record TrainingConditions
 {
@@ -19,18 +20,24 @@ public sealed record TrainingConditions
         PhysicsTicksPerSecond = physicsTicksPerSecond;
     }
 
-    /// <summary>Physics ticks between two decisions.</summary>
+    /// <summary>Agents that decided only when the game asked, as in a game of turns.</summary>
+    public static TrainingConditions WhenAsked(int physicsTicksPerSecond) => new(1, false, physicsTicksPerSecond) { OnRequest = true };
+
+    public bool OnRequest { get; private init; }
+    /// <summary>Physics ticks between two decisions; 1 and without meaning when they were made on request.</summary>
     public int DecisionPeriod { get; }
     /// <summary>Whether the agents repeated their last action on the ticks between decisions.</summary>
     public bool RepeatActions { get; }
     public int PhysicsTicksPerSecond { get; }
-    public float DecisionsPerSecond => (float)PhysicsTicksPerSecond / DecisionPeriod;
+    /// <summary>Null when the game decided when to ask.</summary>
+    public float? DecisionsPerSecond => OnRequest ? null : (float)PhysicsTicksPerSecond / DecisionPeriod;
 
     internal void WriteJson(Utf8JsonWriter writer)
     {
         writer.WriteNumber("decision_period", DecisionPeriod);
         writer.WriteBoolean("repeat_actions", RepeatActions);
         writer.WriteNumber("physics_ticks_per_second", PhysicsTicksPerSecond);
+        if (OnRequest) writer.WriteBoolean("on_request", true);
     }
 
     internal static TrainingConditions Read(HeaderJson data)
@@ -42,6 +49,6 @@ public sealed record TrainingConditions
         var repeat = data.Value("repeat_actions");
         if (repeat.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             throw HeaderJson.Bad(data.Path + ".repeat_actions", "repeat_actions is true or false.");
-        return new TrainingConditions(period, repeat.GetBoolean(), ticks);
+        return new TrainingConditions(period, repeat.GetBoolean(), ticks) { OnRequest = data.Flag("on_request", false) };
     }
 }

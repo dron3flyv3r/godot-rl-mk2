@@ -40,6 +40,7 @@ internal sealed class SessionSet : IDisposable
     readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
+    TeamPlan? _teams;
     AgentStepper? _stepper;
     DiagnosticList? _diagnostics;
 
@@ -162,6 +163,8 @@ internal sealed class SessionSet : IDisposable
     {
         _stepper = stepper;
         _diagnostics = diagnostics;
+        _teams ??= TeamPlan.Of(plans);
+        stepper.Teams = _teams.Board;
         foreach (var plan in plans)
             if (!_byBehavior.ContainsKey(plan.Behavior.Resource) && BuildSession(plan, diagnostics) is { } session)
                 _byBehavior[plan.Behavior.Resource] = session;
@@ -233,6 +236,7 @@ internal sealed class SessionSet : IDisposable
             (session.Options.Evaluation as IDisposable)?.Dispose();
         }
         _sessions.Clear();
+        if (_stepper is not null && GodotObject.IsInstanceValid(_stepper)) _stepper.Teams = null;
         _evaluations?.Dispose();
         _evaluations = null;
         _byBehavior.Clear();
@@ -269,6 +273,7 @@ internal sealed class SessionSet : IDisposable
             TotalSteps = _settings.TotalSteps,
             Conditions = BehaviorConditions.Of(plan, scoped),
             Start = start,
+            Team = _teams?.SpecFor(plan.Name),
         };
         var options = new SessionOptions
         {
@@ -302,7 +307,7 @@ internal sealed class SessionSet : IDisposable
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
 
         var session = new TrainingSession(context, factory, options, callbacks);
-        var built = new Built(session, session.Trainer is not null ? SinkFor(session, first.Observation) : null, Route);
+        var built = new Built(session, session.Trainer is not null ? SinkFor(session, plan.Name, first.Observation) : null, Route);
         session.Ended += ended =>
         {
             Route.Close(ended);
@@ -345,9 +350,9 @@ internal sealed class SessionSet : IDisposable
     /// inference-only preview of the newest weights, or nowhere (idle: the agents are not ticked or claimed). Where the
     /// scene collects, its sinks also play the evaluations asked of this process (one queue per process).
     /// </summary>
-    IAgentSink? SinkFor(TrainingSession session, Observations.ObservationSpec observation) => Route.Scene switch
+    IAgentSink? SinkFor(TrainingSession session, string behavior, Observations.ObservationSpec observation) => Route.Scene switch
     {
-        SceneDrive.Collect => Wrapped(session, Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages)))),
+        SceneDrive.Collect => Wrapped(session, Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages), _teams?.SeatOf(behavior)))),
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };

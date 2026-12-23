@@ -12,6 +12,8 @@ class Agent:
 ## The protocol member of an RLTeam: its team_runtime.gd.
 class Team:
 	const CORE := &"_rl_team"
+	## Max Size, on the object CORE returns.
+	const MAX_SIZE := &"max_size"
 
 
 ## Methods of the object _rl_core() returns, called once per agent at registration or by the game
@@ -167,11 +169,14 @@ class TableVersion:
 
 
 ## Columns of close_all()'s packed Array: the steps that closed this tick. FINAL_OBSERVATIONS holds one
-## observation per ended step (terminated or truncated), in order.
-enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, COUNT }
+## observation per ended step (terminated or truncated), in order. PAID_TEAMS and PAID_AMOUNTS: the rewards of whole
+## teams (instance ids) since the last call.
+enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, PAID_TEAMS, PAID_AMOUNTS, COUNT }
 
-## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick.
-enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, COUNT }
+## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick. TEAMS
+## holds each one's team (instance id), or NO_TEAM.
+enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, TEAMS, OVER_TEAMS, COUNT }
+const NO_TEAM := 0
 
 ## Slots of one ended episode in CloseSlot.EPISODES (the RLEpisodeSummary fields).
 enum EpisodeSlot { AGENT, REWARD, LENGTH, RESULT, STAGE, TABLE_VERSION, SOURCES, COUNT }

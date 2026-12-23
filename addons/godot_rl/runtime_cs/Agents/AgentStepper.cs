@@ -5,6 +5,7 @@ using Godot;
 using GodotRL.Actions;
 using GodotRL.Curriculum;
 using GodotRL.Diagnostics;
+using GodotRL.Teams;
 using GodotRL.Training;
 
 namespace GodotRL.Bridge;
@@ -51,6 +52,9 @@ internal sealed partial class AgentStepper : Node
 
     /// <summary>After every tick, once all groups ran every phase (the Academy polls its sessions here).</summary>
     public event Action? Ticked;
+
+    /// <summary>Who plays with whom, for algorithms that learn from teammates; null when nobody asked.</summary>
+    public TeamBoard? Teams { get; set; }
 
     /// <summary>The claimed agents, in claim order.</summary>
     public IReadOnlyList<IAgent> Agents => _agents;
@@ -151,6 +155,8 @@ internal sealed partial class AgentStepper : Node
             group.CloseAll(_closed);
             _closeSpans.Add(new CloseSpan(first, _closed.Agents.Count, firstFinal, firstEpisode, _closed.Episodes.Count));
         }
+        if (Teams is { } teams)
+            foreach (var (team, amount) in _closed.TeamRewards) teams.Pay(team, amount);
         for (int g = 0; g < _groups.Count; g++) RouteClosed(_groups[g], _closeSpans[g]);
         foreach (var state in _sinkOrder) state.Sink.ClosePhaseDone();
     }
@@ -185,6 +191,8 @@ internal sealed partial class AgentStepper : Node
             group.BeginAll(_requests);
             _requestSpans.Add(new RequestSpan(first, _requests.Agents.Count, firstObservation, firstMask));
         }
+        if (Teams is { } teams)
+            foreach (long team in _requests.OverTeams) teams.MatchOver(team);
     }
 
     void Decide()
@@ -204,7 +212,7 @@ internal sealed partial class AgentStepper : Node
                 {
                     shape = claim.Shape;
                     _requestRows.Add(new RequestRow(claim.State, claim.State.Rows.Count, shape.ActionWidth));
-                    claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth));
+                    claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth), _requests.Teams[i]);
                 }
                 else if (StrayShape(_groups[g], _requests.Agents[i]) is { } stray)
                 {
@@ -226,6 +234,7 @@ internal sealed partial class AgentStepper : Node
                 state.Sink.Decide(state.Rows);
                 InterruptAsked(state);
             }
+        Teams?.TickDone();
     }
 
     /// <summary>The agents whose episode the sink ended in its rows (<see cref="DecisionRows.Interrupt"/>) are interrupted.</summary>

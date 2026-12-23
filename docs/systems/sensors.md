@@ -1,7 +1,7 @@
 # Sensors
 
 What an agent sees when it decides is its **observation**, a list of numbers. A **sensor** is a node under your agent
-that adds to it. GodotRL has ray casts ready to use, and you can write your own:
+that adds to it. GodotRL has ray casts and a view of the other players ready to use, and you can write your own:
 
 <!-- snippet: sensors.cheese_sensor -->
 ```gdscript
@@ -18,7 +18,7 @@ func _write(obs: RLObservationWriter) -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
+- **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [see the other players](#see-the-other-players) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
 - **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d)
 - **Fix a problem:** [the rays miss things](#the-rays-miss-something) · [the rays start in the wrong place](#the-rays-start-in-the-wrong-place) · [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
@@ -101,6 +101,38 @@ func turn_rays() -> void:
 <!-- /snippet -->
 
 Forward is +X in 2D and -Z in 3D. A body that rotates turns the sensor with it, and then you need no code.
+
+## See the other players
+
+Add an `RLTeamSensor2D` (or `RLTeamSensor3D`) below the agent:
+
+```text
+Runner (CharacterBody2D)
+└── Agent (RLAgent2D)
+    └── Mates (RLTeamSensor2D)      Max Teammates: 3
+```
+
+It tells the agent where its teammates are and how fast they move, the nearest first. Raise **Max Opponents** to see the other
+sides too. Both numbers are the most it can see. Empty places are filled with zeros, so a team may shrink or grow up to that
+number.
+
+Set **Sight Range** to the size of your arena, and **Top Speed** to how fast the players get.
+
+<details>
+<summary><b>Read more:</b> the values, and changing the team size later</summary>
+
+For each place the agent gets whether somebody is there (`mates/teammate_in_match`), where (`mates/teammate_position`) and how
+fast that body moves (`mates/teammate_velocity`). Opponents have the same with `opponent`.
+
+Places and speeds are seen from the sensor and turn with it. A position is a share of **Sight Range**, and one further away
+counts as at the edge. The speed is known for a `CharacterBody` and a `RigidBody`, and is 0 for other nodes.
+
+Only agents that play are seen, not those that sit out or have ended.
+
+The network has an input for every place. So train 2 against 2 with **Max Teammates** 4 when the same model must play 5 against
+5 later.
+
+</details>
 
 ## Write your own sensor
 
@@ -370,6 +402,32 @@ It also has **Auto Collect**, from `RLSensor3D`.
 - **Collide With Areas** (`collide_with_areas`, default `false`): Whether rays hit areas. Turn it on to see an Area3D such as a pickup.
 - **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether rays hit physics bodies, such as walls and characters.
 - **Debug Draw** (`debug_draw`, default `false`): Draw the rays: in the editor, and while the game runs (red up to a hit, green on a miss).
+<!-- /api -->
+
+## RLTeamSensor2D
+
+It also has **Auto Collect**, from `RLSensor2D`.
+
+<!-- api: RLTeamSensor2D -->
+**Settings in the Inspector**
+
+- **Max Teammates** (`max_teammates`, default `3`): How many teammates the agent can see at once. Set it to the most you will ever play with: another number changes the network's input, so a trained model no longer fits.
+- **Max Opponents** (`max_opponents`, default `0`): How many opponents the agent can see at once. Set it to the most you will ever play against, as with Max Teammates.
+- **Sight Range** (`sight_range`, default `500.0`): The distance in pixels that counts as 1. One further away is still seen, at the edge.
+- **Top Speed** (`top_speed`, default `300.0`): The speed in pixels per second that counts as 1.
+<!-- /api -->
+
+## RLTeamSensor3D
+
+It also has **Auto Collect**, from `RLSensor3D`.
+
+<!-- api: RLTeamSensor3D -->
+**Settings in the Inspector**
+
+- **Max Teammates** (`max_teammates`, default `3`): How many teammates the agent can see at once. Set it to the most you will ever play with: another number changes the network's input, so a trained model no longer fits.
+- **Max Opponents** (`max_opponents`, default `0`): How many opponents the agent can see at once. Set it to the most you will ever play against, as with Max Teammates.
+- **Sight Range** (`sight_range`, default `20.0`): The distance in meters that counts as 1. One further away is still seen, at the edge.
+- **Top Speed** (`top_speed`, default `10.0`): The speed in meters per second that counts as 1.
 <!-- /api -->
 
 ## The complete example

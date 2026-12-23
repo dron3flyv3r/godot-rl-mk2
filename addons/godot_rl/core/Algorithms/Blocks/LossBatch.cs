@@ -73,6 +73,9 @@ public sealed class LossBatch
     /// <summary>Importance weights [rows] from the sampler's plan; null when the plan has none.</summary>
     public Tensor? Weights => _hasWeights ? _weights ??= Vector(_weightValues) : null;
 
+    /// <summary>The stored value of a whole-number column of this batch's row <paramref name="row"/>.</summary>
+    public int At(StepColumn<int> column, int row) => Steps.At(column, SourceRows[row]);
+
     public Tensor Get(StepColumn<float> column)
     {
         ArgumentNullException.ThrowIfNull(column);

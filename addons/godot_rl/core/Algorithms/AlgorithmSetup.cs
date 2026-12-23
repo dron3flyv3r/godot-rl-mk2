@@ -10,6 +10,7 @@ using GodotRL.Optim;
 using GodotRL.Policies;
 using GodotRL.Seeding;
 using GodotRL.State;
+using GodotRL.Teams;
 using GodotRL.Tensors;
 using GodotRL.Training;
 
@@ -104,7 +105,6 @@ public sealed class AlgorithmSetup
         return optimizer;
     }
 
-    /// <summary>A group of <paramref name="defaults"/>, then the config's loss terms of this group, in list order.</summary>
     /// <summary>The policy comes from a trained model (<see cref="Training.TrainerContext.Start"/>), so an algorithm may begin more careful.</summary>
     public bool StartsTrained => Open()._host.StartsTrained;
 
@@ -114,6 +114,21 @@ public sealed class AlgorithmSetup
     /// </summary>
     public void HoldWithPolicy(IEnumerable<Tensor> weights) => Open()._host.Held.Add(weights);
 
+    /// <summary>
+    /// The team of every agent as it decided, for an algorithm that learns from teammates: their observations and actions,
+    /// who played and what the team was paid (<see cref="Teams.TeamRecord"/>). It adds the <see cref="Teams.TeamColumns"/> to the steps.
+    /// </summary>
+    public TeamRecord Team()
+    {
+        Open();
+        if (_host.Team is { } team) return team;
+        var alone = new TeamRole(_host.Behavior, _host.Policy.Observations, _host.Layout, slots: 1);
+        return _host.Team = _host.TeamSpec is { } spec
+            ? new TeamRecord(spec, _host.Steps, _host.TicksPerDecision)
+            : new TeamRecord(TeamSpec.Alone(alone), _host.Steps);
+    }
+
+    /// <summary>A group of <paramref name="defaults"/>, then the config's loss terms of this group, in list order.</summary>
     public LossGroup LossGroup(LossGroupKey key, params LossTerm[] defaults)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -189,6 +204,12 @@ internal sealed class AlgorithmHost(AlgorithmConfig config, PolicySource source,
     /// <summary>The weights that stand still at the start of a run from a trained model.</summary>
     public HeldWeights Held { get; init; } = new(policy, 0);
     public bool StartsTrained { get; init; }
+    public string Behavior { get; init; } = "";
+    /// <summary>The teams the scene has the behavior play in; null when nobody told the trainer.</summary>
+    public TeamSpec? TeamSpec { get; init; }
+    public int TicksPerDecision { get; init; } = 1;
+    /// <summary>Set when the algorithm asked for its agents' teams.</summary>
+    public TeamRecord? Team { get; set; }
     public List<LossGroup> Groups { get; } = new();
     public List<OptimizerEntry> Optimizers { get; } = new();
     public List<(LossValue Value, Func<LossBatch, Tensor> Compute)> Provided { get; } = new();

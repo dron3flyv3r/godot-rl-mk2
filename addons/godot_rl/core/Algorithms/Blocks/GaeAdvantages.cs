@@ -78,28 +78,12 @@ public sealed class GaeAdvantages
     }
 
     /// <summary>
-    /// <c>1 − Var(R − V) / Var(R)</c> of the stored value head against <c>Return</c> over the rows of
-    /// <paramref name="steps"/>: how much of the returns the value estimates explain. 0 for fewer than two rows or
-    /// returns whose variance is at most 1e-12.
+    /// How much of <c>Return</c> the stored value head explains over the rows of <paramref name="steps"/>
+    /// (<see cref="Algorithms.ExplainedVariance"/>).
     /// </summary>
     public float ExplainedVariance(StepTable steps)
     {
         ArgumentNullException.ThrowIfNull(steps);
-        var predicted = steps.Column(Std.Heads.Value.Column);
-        var actual = steps.Column(Std.Columns.Return);
-        int n = actual.Length;
-        if (n < 2) return 0f;
-        double meanY = FloatAverage.Mean(actual), squares = 0;
-        foreach (float y in actual) squares += (y - meanY) * (y - meanY);
-        if (squares / n <= 1e-12) return 0f;
-        double meanResidual = 0, residual = 0;
-        for (int i = 0; i < n; i++) meanResidual += actual[i] - predicted[i];
-        meanResidual /= n;
-        for (int i = 0; i < n; i++)
-        {
-            double d = actual[i] - predicted[i] - meanResidual;
-            residual += d * d;
-        }
-        return (float)(1.0 - residual / squares);
+        return Algorithms.ExplainedVariance.Of(steps.Column(Std.Heads.Value.Column), steps.Column(Std.Columns.Return));
     }
 }

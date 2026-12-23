@@ -151,7 +151,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         }
         link.Received++;
         fragment.Fill(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, message.Full, message.StatisticDeltas.Span,
-            message.Episodes.Span);
+            message.Episodes.Span, message.Blocks.Span);
         if (IsRollouts) link.Waiting.Enqueue(fragment);
         else _streamed.Enqueue(fragment);
     }
@@ -364,6 +364,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         try
         {
             SyncedStatistics.MergeDeltas(Trainer.State, fragment.Deltas, _diagnostics);
+            HandOverAttachment(fragment);
             Trainer.AddSteps(fragment.Steps);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -385,6 +386,14 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
                 $"The episodes and metrics in a fragment of '{Behavior}' from worker {fragment.Worker} could not be read: {e.Message}");
         }
         return true;
+    }
+
+    void HandOverAttachment(ReceivedFragment fragment)
+    {
+        if (Trainer.Get<IStepAttachment>() is not { } attachment) return;
+        if (!FragmentBlocks.TryFind(fragment.Blocks, attachment.Block, out var block))
+            throw new WireFormatException($"It has no '{attachment.Block.Name}' block.");
+        attachment.Receive(block.Span);
     }
 
     /// <summary>The session's update on its runner (in the background on a learner); BeforeUpdate callbacks run here, on the main thread.</summary>

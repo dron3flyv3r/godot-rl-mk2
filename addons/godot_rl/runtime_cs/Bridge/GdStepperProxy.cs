@@ -94,6 +94,9 @@ internal sealed class GdStepperProxy : IAgentGroup
             into.Outcomes.Add((StepOutcome)outcomes[i]);
         }
         into.FinalObservations.AddRange(columns[(int)CloseSlot.FinalObservations].AsFloat32Array());
+        long[] teams = columns[(int)CloseSlot.PaidTeams].AsInt64Array();
+        float[] amounts = columns[(int)CloseSlot.PaidAmounts].AsFloat32Array();
+        for (int i = 0; i < teams.Length; i++) into.TeamRewards.Add((teams[i], amounts[i]));
         foreach (var episode in columns[(int)CloseSlot.Episodes].AsGodotArray()) AddEpisode(episode.AsGodotArray(), into);
     }
 
@@ -104,6 +107,8 @@ internal sealed class GdStepperProxy : IAgentGroup
         into.Agents.AddRange(columns[(int)DecisionSlot.Agents].AsInt32Array());
         into.Observations.AddRange(columns[(int)DecisionSlot.Observations].AsFloat32Array());
         into.Masks.AddRange(columns[(int)DecisionSlot.Masks].AsByteArray());
+        into.Teams.AddRange(columns[(int)DecisionSlot.Teams].AsInt64Array());
+        into.OverTeams.AddRange(columns[(int)DecisionSlot.OverTeams].AsInt64Array());
     }
 
     /// <summary>

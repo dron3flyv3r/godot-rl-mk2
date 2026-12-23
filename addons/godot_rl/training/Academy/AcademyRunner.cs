@@ -32,6 +32,10 @@ public partial class AcademyRunner : Node
     [Signal] public delegate void TrainingFinishedEventHandler(Resource behavior, string runFolder);
     [Signal] public delegate void LessonChangedEventHandler(Resource behavior, int lesson);
 
+    static readonly DiagnosticCode CheckRunFailed = new("training.check_run_failed", Severity.Error,
+        "A behavior's training stopped with an error during the scene check, so the real run would stop too.",
+        "Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message.");
+
     readonly EngineSpeed _speed = new();
     readonly AgentRegistry _registry = new();
     readonly RunState _runState = new();
@@ -278,6 +282,9 @@ public partial class AcademyRunner : Node
     {
         _preflightDone = true;
         if (ReportsTraining) _trainingAgents.Check(_ticks, _registry.Agents, Academy, _diagnostics);
+        foreach (var session in _sessions!.Sessions)
+            if (session.Finished is { Kind: FinishKind.Failed or FinishKind.Diverged } failed && ErrorCount(_diagnostics) == 0)
+                _diagnostics.Error(CheckRunFailed, session.Behavior, failed.Detail);
         var kind = ErrorCount(_diagnostics) > 0 ? FinishKind.PreflightFailed : FinishKind.Completed;
         _sessions!.Finish(new FinishReason(kind, $"the preflight ran its {_launch.CheckTicks} ticks", Name, nameof(AcademyRunner)));
         Report();

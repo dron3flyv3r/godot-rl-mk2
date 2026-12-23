@@ -120,6 +120,9 @@ public sealed class AlgorithmTrainer : ITrainer
             Clock = new TrainingClock(0, context.TotalSteps, 0),
             Held = State.Add("warm_up", new HeldWeights(policy, WarmUpOf(context.Start, traits)), optional: true),
             StartsTrained = context.Start is not null,
+            Behavior = context.Behavior,
+            TeamSpec = context.Team,
+            TicksPerDecision = context.Conditions?.DecisionPeriod ?? 1,
         };
 
         var setup = new AlgorithmSetup(_host, rngs.Add("algorithm", seeds.Spawn("algorithm").Rng()));
@@ -145,7 +148,8 @@ public sealed class AlgorithmTrainer : ITrainer
         Knobs.Advance(_host.Clock);
         State.Add("knobs", Knobs);
         _log = State.Add("log", new StepLog(steps, 1, 64));
-        _fragments = State.Add("fragments", new WaitingFragments(steps));
+        _fragments = State.Add("fragments", new WaitingFragments(steps, _host.Team));
+        if (_host.Team is { } team) State.Add("team", team);
         _added = new StepTable(steps, 64);
         _tick = new DecisionTick(_host, _log, Algorithm, _transforms, _observers, _counters, rngs.Add("act", seeds.Spawn("act").Rng()));
         State.Add("memory", _tick.Memory);
@@ -213,6 +217,8 @@ public sealed class AlgorithmTrainer : ITrainer
         {
             Algorithm.PrepareUntyped(_log);
             _log.CutInto(_added);
+            _host.Team?.Cut(_log.Steps);
+            _host.Team?.BeginJoin();
             _fragments.MoveInto(_added);
             used = _added.Count;
             _store.Add(_added);
@@ -239,6 +245,7 @@ public sealed class AlgorithmTrainer : ITrainer
         Algorithm.PrepareUntyped(_log);
         var fragment = new StepTable(_host.Steps, Math.Max(1, _log.ClosedCount));
         _log.CutInto(fragment);
+        _host.Team?.Cut(_log.Steps);
         return fragment;
     }
 
@@ -249,6 +256,7 @@ public sealed class AlgorithmTrainer : ITrainer
         into.RequireSameLayout(_host.Steps);
         Algorithm.PrepareUntyped(_log);
         _log.CutInto(into);
+        _host.Team?.Cut(_log.Steps);
     }
 
     /// <summary>A worker's prepared fragment, kept (not copied) until the next update adds it to the store.</summary>
@@ -298,10 +306,11 @@ public sealed class AlgorithmTrainer : ITrainer
 
     /// <summary>
     /// The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it), its algorithm
-    /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, its <see cref="IUpdateSize"/> (over a rollout only), or the
+    /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, its
+    /// <see cref="Teams.TeamRecord"/> (when the algorithm asked for one), its <see cref="IUpdateSize"/> (over a rollout only), or the
     /// <see cref="ModelStart"/> of a run that began with a trained model.
     /// </summary>
-    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T;
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T ?? _host.Team as T;
 
     public LossGroup? TryLossGroup(LossGroupKey key)
     {

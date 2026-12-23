@@ -3,6 +3,7 @@ extends RefCounted
 ## class_name.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 
 ## Error: More members of a team want to play than its Max Size allows, so the last ones sit out.
 ## Fix: Raise Max Size on the RLTeam (0 means no limit), or keep the extra members out with sit_out() until there is room.
@@ -22,6 +23,7 @@ var _members: Array[Node] = []
 
 func _init(team_: Node) -> void:
 	_team = team_
+	_team.tree_exiting.connect(_leaves_the_game)
 
 
 func member_entered(agent: Node) -> void:
@@ -84,6 +86,16 @@ func add_reward(amount: float, source: RLRewardSource) -> void:
 			paid = true
 	if not paid:
 		RLLog.warn_once(REWARD_TO_NOBODY, "No member of the team plays, so its reward is lost.", _path())
+		return
+	var stepper := AgentStepper.current()
+	if stepper != null:
+		stepper.queue_team_reward(_team, amount)
+
+
+func _leaves_the_game() -> void:
+	var stepper := AgentStepper.current()
+	if stepper != null:
+		stepper.queue_team_over(_team.get_instance_id())
 
 
 func _assign(node: Node, team: Node) -> void:

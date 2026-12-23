@@ -33,6 +33,8 @@ public sealed class WorkerBehaviorLink
     readonly ReusePool<PendingWeights> _weightsPool = new(static () => new PendingWeights());
     readonly SceneReports _reports = new();
     readonly WireBuffer _steps = new();
+    readonly WireBuffer _attached = new();
+    readonly WireBuffer _blocks = new();
     readonly DiagnosticList _diagnostics = new();
     readonly HashSet<int> _collectors = new();
     LinkState _state = LinkState.Requesting;
@@ -210,9 +212,21 @@ public sealed class WorkerBehaviorLink
         bool full = steps.Count >= _target;
         NoteCollectors(steps);
         int agents = Sync!.Kind == SyncKind.Rollouts ? _collectors.Count : trainer.Get<ActiveAgents>()?.Count ?? 0;
-        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, agents, full, _steps.WrittenMemory, deltas, reports, ReadOnlyMemory<byte>.Empty));
+        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, agents, full, _steps.WrittenMemory, deltas, reports, BlocksOf(trainer)));
         FragmentsSent++;
         StepsSent += steps.Count;
+    }
+
+    /// <summary>What belongs to the steps just taken without being a column of them (<see cref="IStepAttachment"/>).</summary>
+    ReadOnlyMemory<byte> BlocksOf(ITrainer trainer)
+    {
+        if (trainer.Get<IStepAttachment>() is not { } attachment) return ReadOnlyMemory<byte>.Empty;
+        _attached.Clear();
+        attachment.WriteTaken(_attached);
+        _blocks.Clear();
+        FragmentBlocks.Begin(_blocks, 1);
+        FragmentBlocks.Write(_blocks, attachment.Block, _attached.Written);
+        return _blocks.WrittenMemory;
     }
 
     /// <summary>

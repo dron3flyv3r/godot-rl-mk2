@@ -41,10 +41,10 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     [Export(PropertyHint.Range, "0,1,0.001")] public float Lambda { get; set; } = 0.95f;
     /// <summary>Ratio clip.</summary>
     [Export(PropertyHint.Range, "0,1,0.001")] public double ClipRange { get; set; } = 0.2;
-    /// <summary>Value loss weight.</summary>
-    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public float ValueCoef { get; set; } = 0.5f;
     /// <summary>Entropy bonus.</summary>
     [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public double EntropyCoef { get; set; } = 0.0;
+    /// <summary>Value loss weight.</summary>
+    [Export(PropertyHint.Range, "0,1,0.0001,or_greater,hide_control")] public float ValueCoef { get; set; } = 0.5f;
     /// <summary>Turns Target Kl on; off leaves it unset.</summary>
     [ExportGroup("Optional")]
     [Export] public bool UseTargetKl { get; set; }
@@ -83,9 +83,9 @@ public partial class RLPpoConfig : RLAlgorithmConfig
         Gamma = Gamma,
         Lambda = Lambda,
         ClipRange = ScheduleOf(ClipRange, ClipRangeSchedule),
-        ValueCoef = ValueCoef,
         EntropyCoef = ScheduleOf(EntropyCoef, EntropyCoefSchedule),
         TargetKl = UseTargetKl ? TargetKl : (float?)null,
+        ValueCoef = ValueCoef,
         SequenceLength = SequenceLength,
         Optimizer = SlotOf(Optimizer, new global::GodotRL.Algorithms.Ppo.PpoConfig().Optimizer, diagnostics, nameof(Optimizer)),
     };

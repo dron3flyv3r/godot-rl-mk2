@@ -28,11 +28,20 @@ var _closed_rewards := PackedFloat32Array()
 var _closed_outcomes := PackedInt32Array()
 var _closed_final_observations := PackedFloat32Array()
 var _closed_episodes := []
+## Team rewards wait here for the next close_all(): one paid while steps close counts from the tick on that they close in.
+var _paid_teams := PackedInt64Array()
+var _paid_amounts := PackedFloat32Array()
+var _closed_paid_teams := PackedInt64Array()
+var _closed_paid_amounts := PackedFloat32Array()
 var _closed := []
 
 var _decision_agents := PackedInt32Array()
 var _decision_observations := PackedFloat32Array()
 var _decision_masks := PackedByteArray()
+var _decision_teams := PackedInt64Array()
+## Teams whose match was reset wait here for the next begin_all().
+var _over_teams := PackedInt64Array()
+var _decision_over_teams := PackedInt64Array()
 ## Each deciding agent's action size, read at begin_all(), so apply_actions() keeps its rows aligned when
 ## an agent leaves in between.
 var _decision_sizes := PackedInt32Array()
@@ -56,10 +65,14 @@ func _init() -> void:
 	_closed[Contract.CloseSlot.OUTCOMES] = _closed_outcomes
 	_closed[Contract.CloseSlot.FINAL_OBSERVATIONS] = _closed_final_observations
 	_closed[Contract.CloseSlot.EPISODES] = _closed_episodes
+	_closed[Contract.CloseSlot.PAID_TEAMS] = _closed_paid_teams
+	_closed[Contract.CloseSlot.PAID_AMOUNTS] = _closed_paid_amounts
 	_decisions.resize(Contract.DecisionSlot.COUNT)
 	_decisions[Contract.DecisionSlot.AGENTS] = _decision_agents
 	_decisions[Contract.DecisionSlot.OBSERVATIONS] = _decision_observations
 	_decisions[Contract.DecisionSlot.MASKS] = _decision_masks
+	_decisions[Contract.DecisionSlot.TEAMS] = _decision_teams
+	_decisions[Contract.DecisionSlot.OVER_TEAMS] = _decision_over_teams
 
 
 ## The stepper of this process. The first call creates it; it joins the tree root on the next physics
@@ -141,6 +154,9 @@ func set_driven_externally(value: bool) -> void:
 	_driven_externally = value
 	_declared.clear()
 	_next_metric_id = 0
+	_paid_teams.resize(0)
+	_paid_amounts.resize(0)
+	_over_teams.resize(0)
 	_clear_records(_records[0])
 	_clear_records(_records[1])
 
@@ -157,6 +173,7 @@ func close_all() -> Array:
 	_closed_outcomes.resize(0)
 	_closed_final_observations.resize(0)
 	_closed_episodes.clear()
+	_take_paid()
 	for core in _cores:
 		if core != null:
 			core.tick_close()
@@ -183,6 +200,7 @@ func begin_all() -> Array:
 	_decision_agents.resize(0)
 	_decision_observations.resize(0)
 	_decision_masks.resize(0)
+	_decision_teams.resize(0)
 	_decision_sizes.resize(0)
 	for i in _cores.size():
 		var core := _cores[i]
@@ -194,7 +212,11 @@ func begin_all() -> Array:
 		_decision_agents.append(i)
 		_decision_observations.append_array(core.observation())
 		_decision_masks.append_array(core.mask())
+		_decision_teams.append(core.team_id())
 		_decision_sizes.append(core.action_size())
+	_decision_over_teams.resize(0)
+	_decision_over_teams.append_array(_over_teams)
+	_over_teams.resize(0)
 	return _decisions
 
 
@@ -223,6 +245,29 @@ func end_all() -> void:
 	for core in _cores:
 		if core != null:
 			core.tick_end()
+
+
+## A whole team was paid, for the C# stepper: a team algorithm credits members that are already done with it too.
+func queue_team_reward(team: Node, amount: float) -> void:
+	if not _driven_externally:
+		return
+	_paid_teams.append(team.get_instance_id())
+	_paid_amounts.append(amount)
+
+
+## The team's match is over: what it earns from now on belongs to the next one.
+func queue_team_over(team_id: int) -> void:
+	if _driven_externally:
+		_over_teams.append(team_id)
+
+
+func _take_paid() -> void:
+	_closed_paid_teams.resize(0)
+	_closed_paid_amounts.resize(0)
+	_closed_paid_teams.append_array(_paid_teams)
+	_closed_paid_amounts.append_array(_paid_amounts)
+	_paid_teams.resize(0)
+	_paid_amounts.resize(0)
 
 
 ## Game metrics since the last call. Columns: Contract.RecordSlot. Valid until the next call.

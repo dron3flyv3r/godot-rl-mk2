@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using GodotRL.Data;
 using GodotRL.State;
+using GodotRL.Teams;
 
 namespace GodotRL.Algorithms;
 
 /// <summary>Prepared worker fragments kept (not copied) until the next update adds them to the store.</summary>
-internal sealed class WaitingFragments(StepSpec steps) : IStateful
+internal sealed class WaitingFragments(StepSpec steps, TeamRecord? team) : IStateful
 {
     readonly List<StepTable> _tables = new();
 
@@ -13,23 +14,38 @@ internal sealed class WaitingFragments(StepSpec steps) : IStateful
 
     public void Add(StepTable table)
     {
-        _tables.Add(table);
-        Rows += table.Count;
+        team?.Added(table);
+        Keep(table);
     }
 
     public void MoveInto(StepTable added)
     {
-        foreach (var table in _tables) added.Append(table);
+        foreach (var table in _tables)
+        {
+            int first = added.Count;
+            added.Append(table);
+            team?.Join(added, first);
+        }
         _tables.Clear();
         Rows = 0;
     }
 
-    /// <summary>All waiting rows as one table.</summary>
+    void Keep(StepTable table)
+    {
+        _tables.Add(table);
+        Rows += table.Count;
+    }
+
+    /// <summary>All waiting rows as one table, and how many each fragment has when they name team frames of their own.</summary>
     public void Save(StateWriter w)
     {
         var all = new StepTable(steps, Rows);
         foreach (var table in _tables) all.Append(table);
         all.Write(w.Child("steps"));
+        if (team is null) return;
+        var sizes = new int[_tables.Count];
+        for (int i = 0; i < sizes.Length; i++) sizes[i] = _tables[i].Count;
+        w.Ints("fragments", sizes);
     }
 
     public void Load(StateReader r)
@@ -38,6 +54,20 @@ internal sealed class WaitingFragments(StepSpec steps) : IStateful
         saved.RequireSameLayout(steps);
         _tables.Clear();
         Rows = 0;
-        if (saved.Count > 0) Add(saved);
+        if (team is null)
+        {
+            if (saved.Count > 0) Keep(saved);
+            return;
+        }
+        int first = 0;
+        foreach (int size in r.Ints("fragments"))
+        {
+            var rows = new int[size];
+            for (int i = 0; i < size; i++) rows[i] = first + i;
+            var table = new StepTable(steps, size);
+            table.Gather(saved, rows);
+            Keep(table);
+            first += size;
+        }
     }
 }

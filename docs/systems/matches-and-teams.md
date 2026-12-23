@@ -12,7 +12,7 @@ func _on_time_up() -> void:
 **On this page you will learn how to:**
 
 - **Basic:** [end a match](#end-a-match) · [make teams](#make-teams) · [reward a team](#reward-a-team) · [take one agent out](#take-one-agent-out)
-- **Advanced:** [start an agent later](#start-an-agent-later) · [bring an agent back](#bring-an-agent-back) · [freeze an agent](#freeze-an-agent) · [change role during a match](#change-role-during-a-match) · [rank more than two sides](#rank-more-than-two-sides) · [count wins](#count-the-matches-a-side-won) · [play against your agents](#play-against-your-agents) · [train several roles](#train-several-roles)
+- **Advanced:** [start an agent later](#start-an-agent-later) · [bring an agent back](#bring-an-agent-back) · [freeze an agent](#freeze-an-agent) · [change role during a match](#change-role-during-a-match) · [rank more than two sides](#rank-more-than-two-sides) · [count wins](#count-the-matches-a-side-won) · [play against your agents](#play-against-your-agents) · [train several roles](#train-several-roles) · [learn as a team](#learn-as-a-team)
 - **Fix a problem:** [the game never resets](#the-game-never-resets) · [an agent never plays](#an-agent-never-plays) · [training never ends](#training-never-ends) · [a new behavior changes nothing](#a-new-behavior-changes-nothing) · [the team reward is lost](#the-team-reward-is-lost)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -291,6 +291,46 @@ falling reward does not mean that nothing is learned.
 
 </details>
 
+## Learn as a team
+
+Sometimes one agent has to lose for its team to win. Here the runner that pushes the button is out, and only the other one can
+leave:
+
+<!-- snippet: teams.sacrifice -->
+```gdscript
+func push_button(runner: EscapeAgent) -> void:
+	runner.end_episode(RL.EpisodeResult.FAILURE)
+
+
+func escape() -> void:
+	runners.add_reward(1.0, ESCAPED)
+	end_match(runners)
+```
+<!-- /snippet -->
+
+Set **Default Algorithm** to **New RLPocaConfig** (MA-POCA). An agent whose episode ended then still learns from what its team
+earns later in the match. With PPO it learns only from its own episode, so nobody pushes the button.
+
+In a test run of this room, MA-POCA learned to escape in less than a minute, and PPO kept collecting coins.
+
+The members should see each other. Put an [`RLTeamSensor2D`](sensors.md#see-the-other-players) under each agent. Which algorithm
+fits when is on [Choose an algorithm](algorithms.md#train-a-team).
+
+<details>
+<summary><b>Read more:</b> own rewards, late members and Max Size</summary>
+
+A reward for one agent stays its own: `agent.add_reward()` counts for that agent, `team.add_reward()` for all of them. Each
+member is judged by both, so a healer and a tank can be paid for different things.
+
+A member that sits out is not part of the team until it joins. One that ended keeps earning with its team until the match
+resets, also when it handed over to a teammate or nobody plays for a while.
+
+A team algorithm has a place for each member, counted when training starts: **Max Size** for each behavior in the team, or the
+members in the scene when that is 0. An agent that finds no place learns as if it had no team, and GodotRL reports
+`team.no_slot`. Members that play later must be in the scene from the start, with **Starts In Match** off.
+
+</details>
+
 ---
 
 # Fix a problem
@@ -491,6 +531,108 @@ extends Node2D
 
 func is_infected() -> bool:
 	return not infected.is_sitting_out()
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
+<summary>The escape room: the environment</summary>
+
+<!-- snippet: teams.whole_arena -->
+```gdscript
+class_name EscapeArena
+extends RLEnvironment
+## Two runners in a locked room. Pushing the button locks in whoever pushed it, and then the door opens. So one runner has to
+## stay behind for the other to escape.
+
+const MATCH_SECONDS := 2.0
+
+static var ESCAPED := RLRewardSource.new(&"escaped")
+static var COINS := RLRewardSource.new(&"coins")
+
+@onready var runners: RLTeam2D = $Runners
+@onready var rng := RL.rng_for(self)
+
+var is_open := false
+var time_left := 0.0
+var by_button: EscapeAgent
+
+
+func _on_reset() -> void:
+	is_open = false
+	time_left = MATCH_SECONDS
+	by_button = runners.members()[rng.randi_range(0, 1)]
+	for runner: EscapeAgent in runners.members():
+		runner.player.position = Vector2(-80.0 if runner == by_button else 80.0, 0.0)
+
+
+func _physics_process(delta: float) -> void:
+	if reset_index() == 0:
+		return
+	is_open = is_open or by_button.is_locked_in()
+	time_left -= delta
+	if time_left <= 0.0:
+		end_match_draw()
+
+
+func push_button(runner: EscapeAgent) -> void:
+	runner.end_episode(RL.EpisodeResult.FAILURE)
+
+
+func escape() -> void:
+	runners.add_reward(1.0, ESCAPED)
+	end_match(runners)
+```
+<!-- /snippet -->
+
+</details>
+
+<details>
+<summary>The runner</summary>
+
+<!-- snippet: teams.whole_runner -->
+```gdscript
+class_name EscapeAgent
+extends RLAgent2D
+## Collects coins while it is in the room. The runner by the button can push it, the other can walk out once the door is open.
+
+enum Move { COLLECT, ACT }
+
+static var BY_BUTTON := RLObservationKey.scalar(&"by_button")
+static var DOOR_IS_OPEN := RLObservationKey.scalar(&"door_is_open")
+static var TIME_LEFT := RLObservationKey.scalar(&"time_left", 0.0, EscapeArena.MATCH_SECONDS)
+
+
+class Actions:
+	extends RLActionSet
+	var move := Move.COLLECT
+
+
+var act := Actions.new()
+
+@onready var player := get_parent() as Node2D
+@onready var arena := RL.environment_of(self) as EscapeArena
+
+
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add(BY_BUTTON, float(arena.by_button == self))
+	obs.add(DOOR_IS_OPEN, float(arena.is_open))
+	obs.add(TIME_LEFT, maxf(arena.time_left, 0.0))
+
+
+func _on_actions() -> void:
+	add_reward(0.05, EscapeArena.COINS)
+	if act.move == Move.COLLECT:
+		return
+	if arena.by_button == self:
+		arena.push_button(self)
+	elif arena.is_open:
+		arena.escape()
+
+
+func is_locked_in() -> bool:
+	return not RL.team_of(self).members_in_match().has(self)
 ```
 <!-- /snippet -->
 

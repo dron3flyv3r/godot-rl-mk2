@@ -5,6 +5,7 @@ using GodotRL.Keys;
 using GodotRL.Diagnostics;
 using GodotRL.Observations;
 using GodotRL.State;
+using GodotRL.Teams;
 using GodotRL.Training;
 
 namespace GodotRL.Data;
@@ -31,8 +32,9 @@ public sealed class DecisionBatch
     /// <summary>
     /// The standard decision columns for a behavior: agent, observation, final observation, reward, outcome, start,
     /// action (one row of agent-unit values) and, when any branch has a mask, the mask.
+    /// With <paramref name="teams"/> also the <see cref="TeamColumns"/>, for a scene that records who plays with whom.
     /// </summary>
-    public static StepSpec SpecFor(ObservationSpec observation, ActionLayout actions)
+    public static StepSpec SpecFor(ObservationSpec observation, ActionLayout actions, bool teams = false)
     {
         ArgumentNullException.ThrowIfNull(observation);
         ArgumentNullException.ThrowIfNull(actions);
@@ -45,6 +47,7 @@ public sealed class DecisionBatch
         spec.Add(Std.Columns.Start);
         spec.Add(Std.Columns.Action, actions.ValueSize);
         if (actions.MaskSize > 0) spec.Add(Std.Columns.Mask, actions.MaskSize);
+        if (teams) TeamColumns.AddTo(spec);
         spec.Freeze();
         return spec;
     }

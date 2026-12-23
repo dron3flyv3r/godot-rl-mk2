@@ -90,7 +90,7 @@ measurements can pick differently.
 <details>
 <summary><b>Read more:</b> why does Auto stop before all cores are used?</summary>
 
-With many agents, the [step floor](algorithms.md#know-how-many-steps-an-update-uses) of PPO and A2C makes each update bigger
+With many agents, the [step floor](algorithms.md#know-how-many-steps-an-update-uses) of PPO, A2C and the team algorithms makes each update bigger
 than **Steps Per Update**. Auto stays below that. Turn on **Allow Larger Updates** to let it go further.
 
 The **Workers** tab then says so: `Auto stopped at 16 × 2. More agents would make each update bigger than Steps per update:
@@ -256,7 +256,7 @@ MultiProcess (RLMultiProcess)
                Policy Lag   1
 ```
 
-With **Sync** empty, the algorithm decides. PPO and A2C run in **rounds**: each worker sends its share, the learner updates,
+With **Sync** empty, the algorithm decides. PPO, A2C, MA-POCA and MAPPO run in **rounds**: each worker sends its share, the learner updates,
 and the workers wait for the new policy. SAC **streams**: workers never wait. `RLStreamSteps` tunes the streaming of
 off-policy algorithms, and `RLSyncRollouts` makes SAC run in rounds too.
 

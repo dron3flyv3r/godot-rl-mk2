@@ -25,6 +25,8 @@ internal static partial class RLContract
     public static class Team
     {
         public static readonly StringName Core = "_rl_team";
+        /// <summary>Max Size, on the object <see cref="Core"/> returns.</summary>
+        public static readonly StringName MaxSize = "max_size";
     }
 
     /// <summary>
@@ -122,23 +124,24 @@ internal static partial class RLContract
 /// <summary>
 /// Columns of <c>close_all()</c>'s packed Array: the steps that closed this tick, one entry per closed step.
 /// <c>Agents</c> are stepper indices; <c>FinalObservations</c> holds one observation per ended step (terminated or
-/// truncated), in order.
+/// truncated), in order. <c>PaidTeams</c> and <c>PaidAmounts</c>: the rewards of whole teams (instance ids) since the last call.
 /// </summary>
 [GdMirror(RLContract.Script)]
 internal enum CloseSlot
 {
-    Agents, Rewards, Outcomes, FinalObservations, Episodes,
+    Agents, Rewards, Outcomes, FinalObservations, Episodes, PaidTeams, PaidAmounts,
     Count,
 }
 
 /// <summary>
 /// Columns of <c>begin_all()</c>'s packed Array: the externally decided agents that decide this tick, observations
-/// and masks concatenated in <c>Agents</c> order.
+/// and masks concatenated in <c>Agents</c> order. <c>Teams</c>: each one's team (instance id), 0 without one.
+/// <c>OverTeams</c>: the teams whose match was reset before these decisions.
 /// </summary>
 [GdMirror(RLContract.Script)]
 internal enum DecisionSlot
 {
-    Agents, Observations, Masks,
+    Agents, Observations, Masks, Teams, OverTeams,
     Count,
 }
 

@@ -1224,6 +1224,7 @@ What a session is built for.
 - `Network`: Your own network; null: the config's.
 - `TotalSteps`: The run's length in steps; null: no budget.
 - `Start`: The trained model the run begins with; null: from nothing. Leave it out for a run that resumes.
+- `Team`: The teams the behavior's agents play in, when the scene records them; null: each agent plays for itself.
 - `Conditions`: How the game runs (decision period), written into each model.
 <!-- /api -->
 

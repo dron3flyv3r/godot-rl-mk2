@@ -15,6 +15,7 @@ internal sealed class ReceivedFragment
 {
     readonly WireBuffer _deltas = new();
     readonly WireBuffer _reports = new();
+    readonly WireBuffer _blocks = new();
 
     public ReceivedFragment(StepSpec spec)
     {
@@ -32,9 +33,12 @@ internal sealed class ReceivedFragment
     public StepTable Steps { get; }
     public ReadOnlyMemory<byte> Deltas => _deltas.WrittenMemory;
     public ReadOnlyMemory<byte> Reports => _reports.WrittenMemory;
+    /// <summary>What came beside the steps (<see cref="Messages.FragmentBlocks"/>).</summary>
+    public ReadOnlyMemory<byte> Blocks => _blocks.WrittenMemory;
 
     /// <summary>The facts of a received fragment and copies of its blobs; its steps are read into <see cref="Steps"/> apart.</summary>
-    public void Fill(int worker, int round, int version, int agents, bool full, ReadOnlySpan<byte> deltas, ReadOnlySpan<byte> reports)
+    public void Fill(int worker, int round, int version, int agents, bool full, ReadOnlySpan<byte> deltas, ReadOnlySpan<byte> reports,
+        ReadOnlySpan<byte> blocks)
     {
         Worker = worker;
         Round = round;
@@ -45,5 +49,7 @@ internal sealed class ReceivedFragment
         _deltas.WriteRaw(deltas);
         _reports.Clear();
         _reports.WriteRaw(reports);
+        _blocks.Clear();
+        _blocks.WriteRaw(blocks);
     }
 }

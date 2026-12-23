@@ -512,13 +512,16 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `team.full` | Error | More members of a team want to play than its Max Size allows, so the last ones sit out. | Raise Max Size on the RLTeam (0 means no limit), or keep the extra members out with sit_out() until there is room. |
 | `team.no_environment` | Error | A team is not under an RLEnvironment, so it has no match to win or lose. | Put the RLTeam under the environment whose matches it plays. |
+| `team.no_slot` | Error | More agents of one behavior play in a team than its team algorithm was built for, so the last one learns as if it had no team. | Set Max Size on the RLTeam to the most members that ever play at once, or have them all in the scene from the start. |
 | `team.reward_to_nobody` | Warning | A team was paid a reward while none of its members played, so nobody got it. | Pay a team while at least one of its members plays, and before you end the match. |
+| `team.unknown_behavior` | Error | An agent joined a team during training, but the team's algorithm was not built for that agent's behavior, so its teammates learn without seeing it. | Have at least one agent of every behavior that can join the team in it from the start; turn off Starts In Match on those that play later. |
 
 ### training
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `training.callback_failed` | Error | A part of training (an Academy module or a callback) threw an error, and the run stopped. | Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel. |
+| `training.check_run_failed` | Error | A behavior's training stopped with an error during the scene check, so the real run would stop too. | Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message. |
 | `training.evaluation_refused` | Warning | An evaluation played no episodes, so it gave no progress. | Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code). |
 | `training.exclusive_conflict` | Error | Two Academy modules both want to do a job only one may do (for example two curricula for one behavior). | Keep one of the two modules for that behavior. |
 | `training.floor_raises_update` | Info | The step floor makes each update bigger than Steps per update: every agent gives an update at least the floor's steps. | Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed. |

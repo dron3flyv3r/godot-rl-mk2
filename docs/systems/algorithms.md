@@ -17,7 +17,7 @@ func _enter_tree() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own-algorithm) · [use SAC](#use-sac) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
+- **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own-algorithm) · [use SAC](#use-sac) · [train a team](#train-a-team) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
 - **Advanced:** [schedules](#change-a-setting-while-training) · [steps with many agents](#know-how-many-steps-an-update-uses) · [add a loss term](#add-a-loss-term) · [write your own algorithm](#write-your-own-algorithm)
 - **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used) · [`Optimizer` does not compile](#cannot-find-member-learningrate-in-base-null)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
@@ -110,6 +110,38 @@ coin_chaser.actions.move: SAC cannot train discrete actions. [algorithm.unsuppor
 ```
 
 SAC's default network is two layers of 256, larger than PPO's two of 64. It first collects **Warmup Steps** (1000 unless you change it) with the untrained policy, then starts learning.
+
+## Train a team
+
+When agents share a reward, set **Default Algorithm**, or the behavior's own **Algorithm**, to an algorithm made for teams:
+
+- **MA-POCA** (`RLPocaConfig`) is the first to try. It works out how much each member did for the team's reward, by comparing
+  with what the team would have earned had that member acted otherwise.
+- **MAPPO** (`RLMappoConfig`) is simpler. It judges the whole team's situation, but not who earned what.
+
+Both learn as PPO does, take the same actions, and have PPO's settings. PPO, A2C and SAC work in a team too: each member then
+learns by itself, with the team's reward added to its own.
+
+The difference shows when one member has to give something up. See
+[learn as a team](matches-and-teams.md#learn-as-a-team).
+
+> [!WARNING]
+> Neither trains a network with memory yet, such as an LSTM. The scene check then reports `algorithm.no_memory`.
+
+<details>
+<summary><b>Read more:</b> what the team algorithms see</summary>
+
+A **critic** is a second network that estimates how much reward is still to come. It is used in training only. In PPO it sees
+what the agent sees. Here it sees the observations of every member that plays and trains, and MA-POCA's also sees the others' actions. A teammate
+that a person or a fixed model plays is not seen, but the reward it earns for the team counts.
+The policy still sees its own agent only, so the exported model plays alone, as any other.
+
+The critic is new in every run. Its size is **Critic Units**, and it has its own **Critic Optimizer**.
+
+An agent without a team is a team of one, and learns about as it would with PPO. Members may have different behaviors, each
+with its own algorithm.
+
+</details>
 
 ## Change the learning rate
 
@@ -451,11 +483,62 @@ static func learn_faster(ppo: Resource) -> void:
 - **Gamma** (`Gamma`, default `0.99`): Discount.
 - **Lambda** (`Lambda`, default `0.95`): GAE lambda.
 - **Clip Range** (`ClipRange`, default `0.2`): Ratio clip.
-- **Value Coef** (`ValueCoef`, default `0.5`): Value loss weight.
 - **Entropy Coef** (`EntropyCoef`, default `0.0`): Entropy bonus.
+- **Value Coef** (`ValueCoef`, default `0.5`): Value loss weight.
 - **Use Target Kl** (`UseTargetKl`, default `false`): Turns Target Kl on; off leaves it unset.
 - **Target Kl** (`TargetKl`, default `0`): Stop the update's epochs at 1.5 × this KL.
 - **Sequence Length** (`SequenceLength`, default `16`): Networks with memory train on chunks of this many consecutive steps of one agent.
+- **Optimizer** (`Optimizer`): How the network is trained: the kind of optimizer, its learning rate and gradient clipping.
+- **Clip Range Schedule** (`ClipRangeSchedule`): How Clip Range changes over the run; empty keeps it constant.
+- **Entropy Coef Schedule** (`EntropyCoefSchedule`): How Entropy Coef changes over the run; empty keeps it constant.
+<!-- /api -->
+
+### RLPocaConfig
+
+<!-- api: RLPocaConfig -->
+**Settings in the Inspector**
+
+- **Normalize Observations** (`NormalizeObservations`, default `true`): Scale observations by their running mean and standard deviation (stored in the model).
+- **Observation Clip** (`ObservationClip`, default `10`): Normalized observations are clipped to ± this.
+- **Steps Per Update** (`StepsPerUpdate`, default `2048`): Environment steps collected per update, over all agents. With many agents an update may use more: see Step Floor.
+- **Step Floor** (`StepFloor`): The fewest steps each agent gives an update. Auto: the algorithm's own (PPO from Gamma and Lambda, A2C 5). Off: Steps per update only. Fixed: Min Steps Per Agent.
+- **Min Steps Per Agent** (`MinStepsPerAgent`, default `64`): The fewest steps each agent gives an update when Step Floor is Fixed.
+- **Batch Size** (`BatchSize`, default `64`): Rows per minibatch.
+- **Epochs** (`Epochs`, default `10`): Passes over the rollout per update.
+- **Gamma** (`Gamma`, default `0.99`): Discount.
+- **Lambda** (`Lambda`, default `0.95`): GAE lambda.
+- **Clip Range** (`ClipRange`, default `0.2`): Ratio clip.
+- **Entropy Coef** (`EntropyCoef`, default `0.0`): Entropy bonus.
+- **Use Target Kl** (`UseTargetKl`, default `false`): Turns Target Kl on; off leaves it unset.
+- **Target Kl** (`TargetKl`, default `0`): Stop the update's epochs at 1.5 × this KL.
+- **Critic Units** (`CriticUnits`, default `128`): The width of the network that judges the team. It is used in training only, never in the shipped model.
+- **Attention Heads** (`AttentionHeads`, default `4`): How many ways the team critic compares the members. Critic Units must be a multiple of it.
+- **Critic Optimizer** (`CriticOptimizer`): How the team critic is trained.
+- **Optimizer** (`Optimizer`): How the network is trained: the kind of optimizer, its learning rate and gradient clipping.
+- **Clip Range Schedule** (`ClipRangeSchedule`): How Clip Range changes over the run; empty keeps it constant.
+- **Entropy Coef Schedule** (`EntropyCoefSchedule`): How Entropy Coef changes over the run; empty keeps it constant.
+<!-- /api -->
+
+### RLMappoConfig
+
+<!-- api: RLMappoConfig -->
+**Settings in the Inspector**
+
+- **Normalize Observations** (`NormalizeObservations`, default `true`): Scale observations by their running mean and standard deviation (stored in the model).
+- **Observation Clip** (`ObservationClip`, default `10`): Normalized observations are clipped to ± this.
+- **Steps Per Update** (`StepsPerUpdate`, default `2048`): Environment steps collected per update, over all agents. With many agents an update may use more: see Step Floor.
+- **Step Floor** (`StepFloor`): The fewest steps each agent gives an update. Auto: the algorithm's own (PPO from Gamma and Lambda, A2C 5). Off: Steps per update only. Fixed: Min Steps Per Agent.
+- **Min Steps Per Agent** (`MinStepsPerAgent`, default `64`): The fewest steps each agent gives an update when Step Floor is Fixed.
+- **Batch Size** (`BatchSize`, default `64`): Rows per minibatch.
+- **Epochs** (`Epochs`, default `10`): Passes over the rollout per update.
+- **Gamma** (`Gamma`, default `0.99`): Discount.
+- **Lambda** (`Lambda`, default `0.95`): GAE lambda.
+- **Clip Range** (`ClipRange`, default `0.2`): Ratio clip.
+- **Entropy Coef** (`EntropyCoef`, default `0.0`): Entropy bonus.
+- **Use Target Kl** (`UseTargetKl`, default `false`): Turns Target Kl on; off leaves it unset.
+- **Target Kl** (`TargetKl`, default `0`): Stop the update's epochs at 1.5 × this KL.
+- **Critic Units** (`CriticUnits`, default `128`): The width of the network that judges the team. It is used in training only, never in the shipped model.
+- **Critic Optimizer** (`CriticOptimizer`): How the team critic is trained.
 - **Optimizer** (`Optimizer`): How the network is trained: the kind of optimizer, its learning rate and gradient clipping.
 - **Clip Range Schedule** (`ClipRangeSchedule`): How Clip Range changes over the run; empty keeps it constant.
 - **Entropy Coef Schedule** (`EntropyCoefSchedule`): How Entropy Coef changes over the run; empty keeps it constant.

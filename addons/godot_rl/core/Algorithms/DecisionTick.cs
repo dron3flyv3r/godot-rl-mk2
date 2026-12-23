@@ -6,6 +6,7 @@ using GodotRL.Keys;
 using GodotRL.NN;
 using GodotRL.Policies;
 using GodotRL.Seeding;
+using GodotRL.Teams;
 using GodotRL.Tensors;
 using GodotRL.Training;
 
@@ -29,6 +30,8 @@ internal sealed class DecisionTick
     readonly StepTable _closedSteps;
     readonly AgentMemory _memory;
     readonly FinalObservationForward _finalForward;
+    readonly LoneTeams? _lone;
+    StepTable? _places;
     ActionDistribution? _distribution;
     int[] _identity = [];
     int[] _closedRows = [];
@@ -50,11 +53,15 @@ internal sealed class DecisionTick
         _closedSteps = new StepTable(host.Steps, 1);
         _memory = new AgentMemory(host.Policy.State.Size);
         _finalForward = new FinalObservationForward(host.Policy);
+        if (host.Team is { } team && host.TeamSpec is null) _lone = new LoneTeams(team);
     }
 
     public AgentMemory Memory => _memory;
 
     public void Forget(int agent) => _memory.Forget(agent);
+
+    /// <summary>Where each row finds its team columns: in the batch, when the scene records teams.</summary>
+    StepTable? PlacesOf(StepTable rows, bool decide) => _host.Team is null ? null : _lone?.Place(rows, decide) ?? rows;
 
     public void Run(DecisionBatch batch)
     {
@@ -64,10 +71,12 @@ internal sealed class DecisionTick
         Grow(agents);
         using (_arena.Begin())
         {
+            _places = PlacesOf(batch.Rows, decide: true);
             Observe(batch.Rows);
             int closed = CloseSteps(batch.Rows);
             TransformClosedSteps(closed);
             Act(batch);
+            _lone?.Acted(batch.Rows);
         }
     }
 
@@ -85,6 +94,7 @@ internal sealed class DecisionTick
         Grow(rows.Count);
         using (_arena.Begin())
         {
+            _places = PlacesOf(rows, decide: false);
             foreach (var observer in _observers) observer.Observe(rows, Std.Columns.FinalObservation);
             int closed = CloseSteps(rows);
             TransformClosedSteps(closed);
@@ -123,6 +133,7 @@ internal sealed class DecisionTick
                 throw DiagnosticException.Of(AlgorithmTrainer.MissingFinalObservation, "batch", "An ended step needs its final observation; the batch has no FinalObservation column.");
             var next = outcome == StepOutcome.Continued ? rows.Row(Std.Columns.Observation, i) : rows.Row(Std.Columns.FinalObservation, i);
             _log.Close(agent, hasReward ? rows.At(Std.Columns.Reward, i) : 0f, outcome, next);
+            if (_places is not null) KeepNextPlace(_places, i, open, outcome);
             _closedRows[closed++] = open;
             if (outcome == StepOutcome.Truncated)
             {
@@ -133,6 +144,14 @@ internal sealed class DecisionTick
         _counters.TotalSteps += closed;
         if (truncated > 0) Truncated(rows, truncated);
         return closed;
+    }
+
+    /// <summary>A continued step leads to the frame its agent decides with now, an ended one to what the scene says follows.</summary>
+    void KeepNextPlace(StepTable places, int row, int open, StepOutcome outcome)
+    {
+        bool goesOn = outcome == StepOutcome.Continued;
+        _log.Steps.At(TeamColumns.NextFrame, open) = places.At(goesOn ? TeamColumns.Frame : TeamColumns.NextFrame, row);
+        _log.Steps.At(TeamColumns.NextSlot, open) = places.At(goesOn ? TeamColumns.Slot : TeamColumns.NextSlot, row);
     }
 
     void Truncated(StepTable rows, int count)
@@ -172,6 +191,7 @@ internal sealed class DecisionTick
         acted.Count = 0;
         acted.Count = n;
         acted.CopyRows(rows, all, all);
+        if (_places is not null) acted.CopyRows(_places, all, all);
         foreach (var setting in AlgorithmTrainer.PolicySettings)
             if (!rows.Spec.Has(setting.Column)) acted.Column(setting.Column).Fill(setting.DefaultValue);
 

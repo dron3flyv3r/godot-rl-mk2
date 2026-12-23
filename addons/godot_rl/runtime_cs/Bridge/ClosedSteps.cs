@@ -23,6 +23,9 @@ internal sealed class ClosedSteps
     /// <summary>The episodes that ended with these steps; <c>Agent</c> is the group index.</summary>
     public List<EpisodeSummary> Episodes { get; } = new();
 
+    /// <summary>The teams paid a reward as a whole since the last tick (instance ids), and how much.</summary>
+    public List<(long Team, float Amount)> TeamRewards { get; } = new();
+
     /// <summary>An ended episode whose source totals live in this buffer until the next <see cref="Clear"/>.</summary>
     public void AddEpisode(int agent, float reward, int length, EpisodeResult result, StageRef stage, TableVersion version,
         ReadOnlySpan<SourceTotal> sources)
@@ -42,6 +45,7 @@ internal sealed class ClosedSteps
         Outcomes.Clear();
         FinalObservations.Clear();
         Episodes.Clear();
+        TeamRewards.Clear();
         _sourceCount = 0;
     }
 }

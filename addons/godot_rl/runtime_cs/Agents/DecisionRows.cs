@@ -1,4 +1,5 @@
 using System;
+using GodotRL.Teams;
 
 namespace GodotRL.Bridge;
 
@@ -10,6 +11,7 @@ namespace GodotRL.Bridge;
 internal sealed class DecisionRows
 {
     int[] _agents = new int[8];
+    long[] _teams = new long[8];
     bool[] _interrupts = new bool[8];
     float[] _observations;
     byte[] _masks;
@@ -27,6 +29,8 @@ internal sealed class DecisionRows
     public int Count { get; private set; }
 
     public int AgentAt(int row) => _agents[row];
+    /// <summary>The team the agent plays for (instance id), or <see cref="TeamBoard.NoTeam"/>.</summary>
+    public long TeamAt(int row) => _teams[row];
     public ReadOnlySpan<float> Observation(int row) => _observations.AsSpan(row * Shape.ObservationWidth, Shape.ObservationWidth);
     public ReadOnlySpan<byte> Mask(int row) => _masks.AsSpan(row * Shape.MaskWidth, Shape.MaskWidth);
     public Span<float> Action(int row) => _actions.AsSpan(row * Shape.ActionWidth, Shape.ActionWidth);
@@ -39,10 +43,11 @@ internal sealed class DecisionRows
 
     public void Clear() => Count = 0;
 
-    public void Add(int agent, ReadOnlySpan<float> observation, ReadOnlySpan<byte> mask)
+    public void Add(int agent, ReadOnlySpan<float> observation, ReadOnlySpan<byte> mask, long team = TeamBoard.NoTeam)
     {
         if (Count == _agents.Length) Grow();
         _agents[Count] = agent;
+        _teams[Count] = team;
         _interrupts[Count] = false;
         observation.CopyTo(_observations.AsSpan(Count * Shape.ObservationWidth));
         mask.CopyTo(_masks.AsSpan(Count * Shape.MaskWidth));
@@ -53,6 +58,7 @@ internal sealed class DecisionRows
     void Grow()
     {
         Array.Resize(ref _agents, _agents.Length * 2);
+        Array.Resize(ref _teams, _agents.Length);
         Array.Resize(ref _interrupts, _agents.Length);
         Array.Resize(ref _observations, _agents.Length * Shape.ObservationWidth);
         Array.Resize(ref _masks, _agents.Length * Shape.MaskWidth);

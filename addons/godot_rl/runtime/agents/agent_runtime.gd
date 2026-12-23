@@ -300,6 +300,8 @@ func tick_begin() -> void:
 		return
 	if _external:
 		_awaiting_actions = true
+		if _environment != null:
+			_environment._team_decides(team())
 		_decided = true
 		return
 	var source := _source()
@@ -451,6 +453,12 @@ func is_paused() -> bool:
 ## The agent's team; null when it is its own side.
 func team() -> Node:
 	return _membership.team()
+
+
+## The team's instance id, or Contract.NO_TEAM. Without an environment there is no match a team could play, so none either.
+func team_id() -> int:
+	var own_team := team() if _environment != null else null
+	return own_team.get_instance_id() if own_team != null else Contract.NO_TEAM
 
 
 ## From RLTeam: this agent plays for `team` wherever it is in the tree; null makes it its own side.

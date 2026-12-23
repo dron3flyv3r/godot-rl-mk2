@@ -79,6 +79,8 @@ Read them in this order, in `core/Algorithms/` of the plugin:
 - **A2C** (`A2c/A2c.cs`): one gradient step on the whole rollout. It has every part and is the shortest.
 - **PPO** (`Ppo/Ppo.cs`): A2C plus a clipped ratio, epochs and minibatches. Yours starts here.
 - **SAC** (`Sac/Sac.cs`): a replay buffer, twin critics, three optimizers, a target network and a learned temperature.
+- **MA-POCA** (`Poca/Poca.cs`): PPO's update with a critic that sees the whole team. MAPPO (`Mappo/Mappo.cs`) is the same
+  with a simpler critic.
 
 <details>
 <summary><b>Read more:</b> what each built-in can train</summary>
@@ -88,6 +90,7 @@ A **head** is one output of the network. A **loss group** is a set of loss terms
 
 - `ppo`: discrete and continuous actions, memory, heads `policy` and `value`, groups `policy` and `value`, `Rollout`.
 - `a2c`: the same as `ppo`.
+- `poca` and `mappo`: discrete and continuous actions, no memory, head `policy`, groups `policy` and `value`, `Rollout`.
 - `sac`: continuous actions only, no memory, heads `policy`, `q` and `q2`, groups `policy`, `critic` and `alpha`,
   `Replay`.
 
@@ -228,7 +231,7 @@ var batchSize = schema.Find(nameof(PpoConfig.BatchSize))!;
 
 ## 4. Write the loss terms
 
-The built-in `A2cPolicyLoss` and `PpoPolicyLoss` are the ones to read beside these.
+The built-in `A2cPolicyLoss` and `ClippedPolicyLoss` are the ones to read beside these.
 
 The new policy loss is PPO's without the clip. It reads the advantages:
 
@@ -361,6 +364,7 @@ protected override void Prepare(StepLog log) => _gae.Prepare(log);
 - `Minibatches(size, sequenceLength)`: shuffled rows, or runs of consecutive steps when the network has memory. So one
   algorithm trains both kinds.
 - `PolicyCopy(name)`: a target network.
+- `Team()`: what the agent's whole team saw, did and was paid, as MA-POCA and MAPPO read it.
 - `Provide(value, compute)`: a loss value of your own for other terms to read.
 
 GodotRL builds in this order: the network (from the config's `Policy`, else the behavior's, else `DefaultNetwork`, two

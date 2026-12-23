@@ -31,7 +31,7 @@ internal sealed class TimedSink(IAgentSink inner, PreflightTiming timing) : IAge
         timing.AddInference(Stopwatch.GetElapsedTime(began));
     }
 
-    public void Record(Metric metric, float value, TableVersion version) => inner.Record(metric, value, version);
+    public void Record(int agent, Metric metric, float value, TableVersion version) => inner.Record(agent, metric, value, version);
 
     public void Departed(int agent) => inner.Departed(agent);
 }

@@ -15,11 +15,12 @@ namespace GodotRL.Bridge;
 /// game code (priority <see cref="Priority"/>), through their <see cref="IAgentGroup"/>s only: the GDScript group
 /// (<see cref="GdStepperProxy"/>) and any other group an agent brings (the C# twin's). Per tick: every group's
 /// <c>CloseAll</c> into one <see cref="ClosedSteps"/>, steps to each claimed agent's <see cref="IAgentSink"/>, then
-/// every sink's <see cref="IAgentSink.ClosePhaseDone"/>; every
-/// group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
-/// <see cref="IAgentSink.Decide"/> (the agents a sink interrupts in its rows are interrupted), each group's action rows
+/// every sink's <see cref="IAgentSink.ClosePhaseDone"/>; every group's <c>BeginAll</c> into one <see cref="DecisionRequests"/>, one <see cref="DecisionRows"/> per sink to its
+/// <see cref="IAgentSink.Decide"/> (what a sink asks of an agent in its rows is passed on), each group's action rows
 /// back through <c>ApplyActions</c>; every group's
-/// <c>EndAll</c>; every group's <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>.
+/// <c>EndAll</c>, then its <c>TakeRecords</c> to <see cref="IAgentSink.Record"/>; then <see cref="Ticked"/>. With somebody listening
+/// to <see cref="Matches"/>, records are also taken before the begin phase, so what an agent recorded as its episode ended goes to
+/// whoever played that match.
 /// Each group's entries are read from the span it appended (counts before and after its call). A row of an agent
 /// nobody claimed is skipped by that agent's own widths (and its action row is zeros), so the rows after it stay
 /// aligned.
@@ -55,6 +56,9 @@ internal sealed partial class AgentStepper : Node
 
     /// <summary>Who plays with whom, for algorithms that learn from teammates; null when nobody asked.</summary>
     public TeamBoard? Teams { get; set; }
+
+    /// <summary>Told of every match that begins; null in a run without self-play.</summary>
+    public IMatchListener? Matches { get; set; }
 
     /// <summary>The claimed agents, in claim order.</summary>
     public IReadOnlyList<IAgent> Agents => _agents;
@@ -97,7 +101,7 @@ internal sealed partial class AgentStepper : Node
             _sinkOrder.Add(state);
         }
         _strayShapes.Remove(agent);
-        _claims[agent] = new Membership(state, state.Join(agent), shape);
+        _claims[agent] = new Membership(state, state.Join(agent), shape, unchecked((long)agent.Body.GetInstanceId()));
         _agents.Add(agent);
         agent.IsExternal = true;
     }
@@ -106,7 +110,7 @@ internal sealed partial class AgentStepper : Node
     {
         _strayShapes.Remove(agent);
         if (!_claims.Remove(agent, out var claim)) return;
-        claim.State.Leave(claim.Id);
+        if (claim.State.Leave(claim.Id)) agent.PlayHeuristic(false);
         claim.State.Sink.Departed(claim.Id);
         _agents.Remove(agent);
         agent.IsExternal = false;
@@ -137,6 +141,7 @@ internal sealed partial class AgentStepper : Node
     public void Tick()
     {
         CloseAll();
+        if (Matches is not null) TakeRecords();
         BeginAll();
         Decide();
         ApplyActions();
@@ -193,6 +198,8 @@ internal sealed partial class AgentStepper : Node
         }
         if (Teams is { } teams)
             foreach (long team in _requests.OverTeams) teams.MatchOver(team);
+        if (Matches is { } listener)
+            foreach (var match in _requests.Matches) listener.MatchBegins(match, _requests);
     }
 
     void Decide()
@@ -212,7 +219,7 @@ internal sealed partial class AgentStepper : Node
                 {
                     shape = claim.Shape;
                     _requestRows.Add(new RequestRow(claim.State, claim.State.Rows.Count, shape.ActionWidth));
-                    claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth), _requests.Teams[i]);
+                    claim.State.Rows.Add(claim.Id, observations.Slice(observation, shape.ObservationWidth), masks.Slice(mask, shape.MaskWidth), _requests.Teams[i], claim.Self);
                 }
                 else if (StrayShape(_groups[g], _requests.Agents[i]) is { } stray)
                 {
@@ -232,17 +239,21 @@ internal sealed partial class AgentStepper : Node
             if (state.Rows.Count > 0)
             {
                 state.Sink.Decide(state.Rows);
-                InterruptAsked(state);
+                PassOn(state);
             }
         Teams?.TickDone();
     }
 
-    /// <summary>The agents whose episode the sink ended in its rows (<see cref="DecisionRows.Interrupt"/>) are interrupted.</summary>
-    static void InterruptAsked(SinkState state)
+    /// <summary>What the sink asked in its rows: whose episode it ended, and whom the game's heuristic plays (told only when that changes).</summary>
+    static void PassOn(SinkState state)
     {
         var rows = state.Rows;
         for (int row = 0; row < rows.Count; row++)
-            if (rows.Interrupts(row)) state.AgentOf(rows.AgentAt(row))?.Interrupt();
+        {
+            int id = rows.AgentAt(row);
+            if (rows.Interrupts(row)) state.AgentOf(id)?.Interrupt();
+            if (state.ChangesHeuristic(id, rows.PlaysHeuristic(row))) state.AgentOf(id)?.PlayHeuristic(rows.PlaysHeuristic(row));
+        }
     }
 
     void ApplyActions()
@@ -277,7 +288,7 @@ internal sealed partial class AgentStepper : Node
         for (int g = 0; g < _groups.Count; g++)
             for (int i = _recordSpans[g].First; i < _recordSpans[g].End; i++)
                 if (_groups[g].AgentAt(_records.Agents[i]) is { } agent && _claims.TryGetValue(agent, out var claim))
-                    claim.State.Sink.Record(_records.Metrics[i], _records.Values[i], TableVersion.FromWire(_records.TableVersions[i]));
+                    claim.State.Sink.Record(claim.Id, _records.Metrics[i], _records.Values[i], TableVersion.FromWire(_records.TableVersions[i]));
     }
 
     /// <summary>The claim of the agent at <paramref name="groupIndex"/>; null (reported once) when nobody claimed it.</summary>
@@ -310,12 +321,14 @@ internal sealed partial class AgentStepper : Node
     /// <summary>A decision request's action row: row <paramref name="Row"/> of a sink's rows, or zeros without a sink.</summary>
     readonly record struct RequestRow(SinkState? State, int Row, int Width);
 
-    sealed record Membership(SinkState State, int Id, AgentShape Shape);
+    /// <param name="Self">The agent's instance id: its side while it has no team.</param>
+    sealed record Membership(SinkState State, int Id, AgentShape Shape, long Self);
 
     /// <summary>One sink's rows and its agents by id (a freed id is handed out again).</summary>
     sealed class SinkState(IAgentSink sink, DecisionRows rows)
     {
         readonly List<IAgent?> _byId = new();
+        readonly List<bool> _heuristics = new();
 
         public IAgentSink Sink { get; } = sink;
         public DecisionRows Rows { get; } = rows;
@@ -327,12 +340,25 @@ internal sealed partial class AgentStepper : Node
             {
                 id = _byId.Count;
                 _byId.Add(agent);
+                _heuristics.Add(false);
             }
             else _byId[id] = agent;
             return id;
         }
 
-        public void Leave(int id) => _byId[id] = null;
+        /// <summary>True when the game's heuristic was playing the agent.</summary>
+        public bool Leave(int id)
+        {
+            _byId[id] = null;
+            return ChangesHeuristic(id, false);
+        }
+
+        public bool ChangesHeuristic(int id, bool plays)
+        {
+            if (_heuristics[id] == plays) return false;
+            _heuristics[id] = plays;
+            return true;
+        }
 
         public IAgent? AgentOf(int id) => id < _byId.Count ? _byId[id] : null;
     }

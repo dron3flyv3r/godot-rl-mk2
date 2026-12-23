@@ -22,6 +22,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Academy and training](systems/academy-and-training.md): run, watch and stop training.
 - [Algorithms](systems/algorithms.md): PPO, A2C, SAC, two for teams, and your own.
 - [Curriculum](systems/curriculum.md): from easy to hard, lesson by lesson.
+- [Self-play](systems/self-play.md): learn by playing against older versions.
 - [Start from a trained model](systems/start-from-a-model.md): begin a new run with an old skill.
 - [Multi-process training](systems/multi-process.md): train on more cores.
 

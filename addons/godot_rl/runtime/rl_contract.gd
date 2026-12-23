@@ -40,6 +40,7 @@ class Core:
 	const BEHAVIOR := &"behavior"
 	const MODEL_OVERRIDE := &"model_override"
 	const SET_MODEL_OVERRIDE := &"set_model_override"
+	const SET_HEURISTIC_OVERRIDE := &"set_heuristic_override"
 	const EPISODE_COUNT := &"episode_count"
 	const EPISODE_STEPS := &"episode_steps"
 	const EPISODE_REWARD := &"episode_reward"
@@ -174,8 +175,14 @@ class TableVersion:
 enum CloseSlot { AGENTS, REWARDS, OUTCOMES, FINAL_OBSERVATIONS, EPISODES, PAID_TEAMS, PAID_AMOUNTS, COUNT }
 
 ## Columns of begin_all()'s packed Array: the externally decided agents that decide this tick. TEAMS
-## holds each one's team (instance id), or NO_TEAM.
-enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, TEAMS, OVER_TEAMS, COUNT }
+## holds each one's team (instance id), or NO_TEAM. MATCHES: the environments that began a match, one after the other as
+## MatchSlot values, then what they count.
+enum DecisionSlot { AGENTS, OBSERVATIONS, MASKS, TEAMS, OVER_TEAMS, MATCHES, COUNT }
+
+## The fixed values of one match in DecisionSlot.MATCHES. DECIDED: 1 when the game said how the match before ended. SIDES: how
+## many id and rank pairs follow; 0 before the first match. MEMBERS: how many agents of the match that
+## begins follow those: the instance ids of each one's side and behavior, and 1 when it plays from the start.
+enum MatchSlot { ENVIRONMENT, DECIDED, SIDES, MEMBERS, COUNT }
 const NO_TEAM := 0
 
 ## Slots of one ended episode in CloseSlot.EPISODES (the RLEpisodeSummary fields).

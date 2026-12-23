@@ -20,9 +20,10 @@ internal interface IAgentSink
     void ClosePhaseDone();
     /// <summary><c>Agent</c> is the sink's agent id.</summary>
     void EpisodeEnded(in EpisodeSummary episode);
-    /// <summary>Writes an action row (agent units) for every row, and may end a row's episode (<see cref="DecisionRows.Interrupt"/>).</summary>
+    /// <summary>Writes an action row (agent units) for every row, may end a row's episode (<see cref="DecisionRows.Interrupt"/>) or leave the choice to the game's heuristic (<see cref="DecisionRows.PlayHeuristic"/>).</summary>
     void Decide(DecisionRows rows);
-    void Record(Metric metric, float value, TableVersion version);
+    /// <summary>A game metric <paramref name="agent"/> recorded since its last decision, its episode's end included.</summary>
+    void Record(int agent, Metric metric, float value, TableVersion version);
     /// <summary>The agent left; its id may be handed out again.</summary>
     void Departed(int agent);
 }

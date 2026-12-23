@@ -5,10 +5,10 @@ using GodotRL.State;
 
 namespace GodotRL.Training.Session;
 
-/// <summary>Keeps the best model (and per-stage best, by reward within the stage) by an <see cref="IProgressRanking"/>.</summary>
+/// <summary>Keeps the best model (and each stage's best) by an <see cref="IProgressRanking"/>.</summary>
 public sealed class BestModelKeeper(RunFolder? folder, IProgressRanking ranking) : IStateful
 {
-    readonly SortedDictionary<int, float> _bestRewardByStage = new();
+    readonly SortedDictionary<int, ProgressReading> _bestByStage = new();
 
     public RunFolder? Folder { get; } = folder;
     public IProgressRanking Ranking { get; } = ranking;
@@ -23,7 +23,7 @@ public sealed class BestModelKeeper(RunFolder? folder, IProgressRanking ranking)
         ArgumentNullException.ThrowIfNull(export);
         bool best = Best is not { } current || Ranking.IsBetter(reading, current);
         int stage = reading.Stage.Index;
-        bool stageBest = !reading.Stage.IsNone && (!_bestRewardByStage.TryGetValue(stage, out float reward) || reading.Reward > reward);
+        bool stageBest = !reading.Stage.IsNone && (!_bestByStage.TryGetValue(stage, out var kept) || Ranking.IsBetter(reading, kept));
         if (!best && !stageBest) return false;
         var model = Folder is null ? null : export();
         if (best)
@@ -33,7 +33,7 @@ public sealed class BestModelKeeper(RunFolder? folder, IProgressRanking ranking)
         }
         if (stageBest)
         {
-            _bestRewardByStage[stage] = reading.Reward;
+            _bestByStage[stage] = reading;
             if (model is not null) Folder!.WriteModel(RunFolder.BestOfStage(stage), model);
         }
         return best;
@@ -41,30 +41,15 @@ public sealed class BestModelKeeper(RunFolder? folder, IProgressRanking ranking)
 
     public void Save(StateWriter w)
     {
-        if (Best is { } best)
-        {
-            w.Floats("best_reward", [best.Reward]);
-            w.Ints("best_stage", [best.Stage.Index, best.FromEvaluation ? 1 : 0]);
-        }
-        var stages = new int[_bestRewardByStage.Count];
-        var rewards = new float[_bestRewardByStage.Count];
-        int i = 0;
-        foreach (var (stage, reward) in _bestRewardByStage) (stages[i], rewards[i++]) = (stage, reward);
-        w.Ints("stages", stages);
-        w.Floats("stage_rewards", rewards);
+        if (Best is { } best) best.Save(w.Child("best"));
+        w.Ints("stages", [.. _bestByStage.Keys]);
+        foreach (var (stage, reading) in _bestByStage) reading.Save(w.Child($"stage_{stage}"));
     }
 
     public void Load(StateReader r)
     {
-        Best = null;
-        _bestRewardByStage.Clear();
-        if (r.Has("best_reward"))
-        {
-            var stage = r.Ints("best_stage");
-            Best = new ProgressReading(r.Floats("best_reward")[0], new Curriculum.StageRef(stage[0]), stage[1] != 0);
-        }
-        var stages = r.Ints("stages");
-        var rewards = r.Floats("stage_rewards");
-        for (int i = 0; i < stages.Length && i < rewards.Length; i++) _bestRewardByStage[stages[i]] = rewards[i];
+        Best = r.HasChild("best") ? ProgressReading.Load(r.Child("best")) : null;
+        _bestByStage.Clear();
+        foreach (int stage in r.Ints("stages")) _bestByStage[stage] = ProgressReading.Load(r.Child($"stage_{stage}"));
     }
 }

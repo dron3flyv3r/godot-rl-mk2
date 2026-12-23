@@ -105,8 +105,7 @@ internal sealed class SessionRun : IStateful, IDisposable
         Best.Save(w.Child("best"));
         if (LastProgress is { } last)
         {
-            w.Floats("last_progress", [last.Reward]);
-            w.Ints("last_progress_stage", [last.Stage.Index, last.FromEvaluation ? 1 : 0]);
+            last.Save(w.Child("last_progress"));
         }
     }
 
@@ -118,11 +117,7 @@ internal sealed class SessionRun : IStateful, IDisposable
         Recent.Load(r.Child("recent"));
         Best.Load(r.Child("best"));
         LastProgress = null;
-        if (r.Has("last_progress"))
-        {
-            var stage = r.Ints("last_progress_stage");
-            LastProgress = new ProgressReading(r.Floats("last_progress")[0], new Curriculum.StageRef(stage[0]), stage[1] != 0);
-        }
+        if (r.HasChild("last_progress")) LastProgress = ProgressReading.Load(r.Child("last_progress"));
     }
 
     public void Dispose()

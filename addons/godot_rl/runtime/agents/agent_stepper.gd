@@ -42,6 +42,7 @@ var _decision_teams := PackedInt64Array()
 ## Teams whose match was reset wait here for the next begin_all().
 var _over_teams := PackedInt64Array()
 var _decision_over_teams := PackedInt64Array()
+var _decision_matches := PackedInt64Array()
 ## Each deciding agent's action size, read at begin_all(), so apply_actions() keeps its rows aligned when
 ## an agent leaves in between.
 var _decision_sizes := PackedInt32Array()
@@ -73,6 +74,7 @@ func _init() -> void:
 	_decisions[Contract.DecisionSlot.MASKS] = _decision_masks
 	_decisions[Contract.DecisionSlot.TEAMS] = _decision_teams
 	_decisions[Contract.DecisionSlot.OVER_TEAMS] = _decision_over_teams
+	_decisions[Contract.DecisionSlot.MATCHES] = _decision_matches
 
 
 ## The stepper of this process. The first call creates it; it joins the tree root on the next physics
@@ -201,6 +203,7 @@ func begin_all() -> Array:
 	_decision_observations.resize(0)
 	_decision_masks.resize(0)
 	_decision_teams.resize(0)
+	_decision_matches.resize(0)
 	_decision_sizes.resize(0)
 	for i in _cores.size():
 		var core := _cores[i]
@@ -259,6 +262,33 @@ func queue_team_reward(team: Node, amount: float) -> void:
 func queue_team_over(team_id: int) -> void:
 	if _driven_externally:
 		_over_teams.append(team_id)
+
+
+## A match began in the environment, after its _on_reset(); `result` is how the one before ended, null before the first.
+func queue_match(environment: Node, result: RLMatchResult, was_decided: bool) -> void:
+	if not _driven_externally:
+		return
+	var ranks: Dictionary[int, int] = {}
+	if result != null:
+		ranks = result._ranks_by_id()
+	var members: Array[Node] = environment._agents_of_the_match()
+	members = members.filter(func(agent: Node) -> bool: return agent.behavior != null)
+	_decision_matches.append(environment.get_instance_id())
+	_decision_matches.append(int(was_decided))
+	_decision_matches.append(ranks.size())
+	_decision_matches.append(members.size())
+	for side in ranks:
+		_decision_matches.append(side)
+		_decision_matches.append(ranks[side])
+	for agent in members:
+		_decision_matches.append(RL.side_of(agent).get_instance_id())
+		_decision_matches.append(agent.behavior.get_instance_id())
+		_decision_matches.append(int(_starts(agent)))
+
+
+static func _starts(agent: Node) -> bool:
+	var core: RefCounted = agent.call(Contract.Agent.CORE)
+	return core.awaits_begin() or core.is_joining()
 
 
 func _take_paid() -> void:

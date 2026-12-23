@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -295,6 +295,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
+| `match.no_result` | Warning | The matches of a self-play run keep ending without a result, so each counts as a draw and the rating says nothing. | Call end_match() with the winner, end_match_ranked() or end_match_draw() when a match is over. |
 | `match.nobody_plays` | Warning | Every agent of a match has been sitting out for a minute, so nothing happens and nothing is learned. | Bring an agent in with join_match(), or end the match with end_match() or end_episode_all(), so the game resets. |
 | `match.unknown_side` | Error | A match was ended for a node that is no side of it: not a team, an agent or an agent's body under this environment. | Pass the winner's RLTeam, its agent or the body the agent sits under. Without a winner, call end_match_draw(). |
 
@@ -436,6 +437,19 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `schema.missing_range` | Error | A float action has no range. | Declare the range with @export_range(low, high), or use an RLRange field. Only a Vector2 or Vector3 has a range of its own, -1 to 1. |
 | `schema.unsupported_field` | Error | A field of an action set or parameter script has a type GodotRL cannot use. | Use a supported type: for actions a bool, a script enum, a float with @export_range, a Vector2, a Vector3, or an action object (RLChoice, RLEnumChoice, RLToggle, RLRange, RLRange2, RLRange3); for parameters a bool, int, float, script enum, Vector2 or Vector3. |
 
+### self_play
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `self_play.bad_value` | Error | A self-play setting cannot be used. | Fix the value the message names, in the Inspector. |
+| `self_play.evaluation_ignored` | Warning | A behavior that plays against itself is not evaluated: its rating already says how strong it is. | Remove the behavior from RLEvaluation, or remove RLEvaluation. |
+| `self_play.no_opponent_model` | Error | An RLModelOpponent has no model, or one that is not a file of its own. | Set its Models to .rlmodel files, or remove the opponent. |
+| `self_play.no_rule` | Error | An RLSamplerByRule has no rule, or its rule is not a script that extends RLOpponentRule. | Set its Rule to a resource whose script extends RLOpponentRule. |
+| `self_play.one_side` | Error | A behavior plays against itself in an environment that has fewer than two sides that train. | Give the match a second side: two RLTeams, or two agents without a team, under one RLEnvironment. Or list only the behaviors that have opponents under Behaviors of RLSelfPlay. |
+| `self_play.opponent_fits_nobody` | Error | A model listed as an opponent cannot play: no behavior in self-play has its name, observations and actions, or no side has all of its behaviors. | Use models trained as the behaviors of this scene, one for each behavior of the side they play. |
+| `self_play.other_sides` | Error | The saved run played with other sides than the scene has now. | Resume with the teams and behaviors the run was trained with, or start a new run. |
+| `self_play.unknown_side` | Warning | A match has a side with a combination of behaviors that no side had when training began, so it always plays its newest version, and its matches are not rated. | Put the agents in their teams before training begins: under the RLTeam in the scene, or with add_member() in _ready(). |
+
 ### session
 
 | Code | Severity | What it means | How to fix |
@@ -505,6 +519,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `stop.member_behaviors_ignored` | Warning | A stop condition inside a group lists behaviors, but only the group's own behaviors count. | Clear the behaviors of the condition inside the group, and set them on the group instead. |
 | `stop.no_rule` | Error | An RLStopByRule node has no rule, or its rule is not a script that extends RLStopRule. | Set the node's Rule to a resource whose script extends RLStopRule. |
 | `stop.not_a_condition` | Warning | A group of stop conditions has a child that is not a stop condition; the group ignores it, and it does nothing there. | Move the node to be a child of the Academy, or remove it. |
+| `stop.not_rated` | Warning | A stop condition waits for a rating, but the behavior does not play against itself, so it has none. | Add an RLSelfPlay node to the Academy, or use RLStopAtReward. |
 
 ### team
 

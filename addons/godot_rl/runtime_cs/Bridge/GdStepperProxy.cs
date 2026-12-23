@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
+using GodotRL.SelfPlay;
 using GodotRL.Curriculum;
 using GodotRL.Keys;
 using GodotRL.Training;
@@ -109,6 +110,20 @@ internal sealed class GdStepperProxy : IAgentGroup
         into.Masks.AddRange(columns[(int)DecisionSlot.Masks].AsByteArray());
         into.Teams.AddRange(columns[(int)DecisionSlot.Teams].AsInt64Array());
         into.OverTeams.AddRange(columns[(int)DecisionSlot.OverTeams].AsInt64Array());
+        ReadMatches(columns[(int)DecisionSlot.Matches].AsInt64Array(), into);
+    }
+
+    static void ReadMatches(long[] values, DecisionRequests into)
+    {
+        for (int at = 0; at < values.Length;)
+        {
+            var match = new MatchStart(values[at + (int)MatchSlot.Environment], values[at + (int)MatchSlot.Decided] != 0, into.Places.Count,
+                (int)values[at + (int)MatchSlot.Sides], into.Members.Count, (int)values[at + (int)MatchSlot.Members]);
+            at += (int)MatchSlot.Count;
+            into.Matches.Add(match);
+            for (int side = 0; side < match.Sides; side++, at += 2) into.Places.Add(new SidePlace(values[at], (int)values[at + 1]));
+            for (int member = 0; member < match.Members; member++, at += 3) into.Members.Add(new SideMember(values[at], values[at + 1], values[at + 2] != 0));
+        }
     }
 
     /// <summary>

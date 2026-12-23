@@ -20,10 +20,13 @@ internal sealed class PendingWeights
     public bool IsGrant => _snapshot.Length == 0;
     /// <summary>Set when these are the behavior's last weights: why it ended.</summary>
     public BehaviorEnded? Ending { get; private set; }
+    /// <summary>The synced values that arrived before them (<see cref="Sync.SyncedValues.ReceivedCount"/>): they take effect together.</summary>
+    public long SyncedBefore { get; private set; }
 
     /// <summary>Copies <paramref name="weights"/>, which is valid during its dispatch only.</summary>
-    public void Fill(in Weights weights, BehaviorEnded? ending)
+    public void Fill(in Weights weights, BehaviorEnded? ending, long syncedBefore)
     {
+        SyncedBefore = syncedBefore;
         Ending = ending;
         Version = weights.Version;
         _snapshot.Clear();

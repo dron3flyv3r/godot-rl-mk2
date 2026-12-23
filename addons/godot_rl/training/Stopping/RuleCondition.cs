@@ -64,10 +64,5 @@ internal sealed class RuleCondition : StopCondition
     }
 
     /// <summary>True when <paramref name="rule"/>'s script is <c>RLStopRule</c> or extends it.</summary>
-    public static bool IsRule(Resource? rule)
-    {
-        for (var script = rule?.GetScript().AsGodotObject() as Script; script is not null; script = script.GetBaseScript())
-            if (script.ResourcePath == StopRuleContract.RuleScript) return true;
-        return false;
-    }
+    public static bool IsRule(Resource? rule) => RuleScripts.Extends(rule, StopRuleContract.RuleScript);
 }

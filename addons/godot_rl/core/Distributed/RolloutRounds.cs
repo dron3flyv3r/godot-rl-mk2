@@ -31,6 +31,17 @@ internal sealed class RolloutRounds(Learner learner)
     /// <summary>The workers on their first start that have not joined yet: every round expects them.</summary>
     public IReadOnlyList<int> Awaited => _awaited;
 
+    /// <summary>A behavior that syncs by rounds still trains.</summary>
+    public bool AnyLive
+    {
+        get
+        {
+            foreach (var host in _hosts)
+                if (host.IsLive) return true;
+            return false;
+        }
+    }
+
     public void Add(LearnerBehaviorHost host) => _hosts.Add(host);
 
     public void Poll()
@@ -49,6 +60,7 @@ internal sealed class RolloutRounds(Learner learner)
         }
         if (!live || !RoundIsIn()) return;
         learner.Messages.Poll();
+        learner.Messages.ArriveRound();
         TrainRound();
     }
 

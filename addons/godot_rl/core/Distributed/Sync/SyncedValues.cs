@@ -22,6 +22,8 @@ public sealed class SyncedValues
     readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     readonly List<Entry> _order = new();
     readonly WireBuffer _scratch = new();
+    readonly Queue<(string Key, byte[] Value, int Version)> _received = new();
+    long _taken;
 
     public SyncedValues(ProcessRole role) => Role = role;
 
@@ -58,8 +60,15 @@ public sealed class SyncedValues
     }
 
     /// <summary>The boundary: every pending value takes effect and its watchers run, in the order the keys were first seen.</summary>
-    public void ApplyPending()
+    public void ApplyPending() => ApplyPending(ReceivedCount);
+
+    /// <summary>The values received so far. Weights remember it, so that a start applies what was sent before them and not what came after.</summary>
+    public long ReceivedCount => _taken + _received.Count;
+
+    /// <summary>The boundary of the weights that arrived after <paramref name="received"/> values: later ones wait for theirs.</summary>
+    public void ApplyPending(long received)
     {
+        for (; _taken < received && _received.TryDequeue(out var next); _taken++) Untyped(next.Key).SetPendingBytes(next.Value, next.Version);
         for (int i = 0; i < _order.Count; i++) _order[i].Apply();
     }
 
@@ -96,8 +105,8 @@ public sealed class SyncedValues
         reader.ExpectEnd();
     }
 
-    /// <summary>One value from the learner; it takes effect at the next boundary.</summary>
-    public void Receive(in Synced message) => Untyped(message.Key).SetPendingBytes(message.Value.Span, message.Version);
+    /// <summary>One value from the learner; it takes effect at the boundary of the weights sent after it.</summary>
+    public void Receive(in Synced message) => _received.Enqueue((message.Key, message.Value.ToArray(), message.Version));
 
     /// <summary>Hands each value changed by a boundary since the last call to <paramref name="send"/> (the learner sends them before the next weights).</summary>
     public void TakeChanges(Action<Synced> send)

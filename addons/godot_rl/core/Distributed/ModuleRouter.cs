@@ -37,6 +37,35 @@ public sealed class ModuleRouter
 
     public ProcessRole Role { get; }
 
+    /// <summary>
+    /// Raised where the scene plays, just before a round's steps go to training: what is sent now is delivered before that
+    /// round trains. In one process every tick is a round; with only streamed behaviors, every shipment is.
+    /// </summary>
+    public event Action? RoundEnding;
+    /// <summary>
+    /// Raised where training happens once a round is in and its messages are delivered, before anything trains on it. Values
+    /// published now take effect with the next round's weights.
+    /// </summary>
+    public event Action? RoundArrived;
+    /// <summary>
+    /// Raised on a learner once per tick, with the messages delivered, while no behavior trains in rounds: nothing says which
+    /// messages belong together, so all that came count now.
+    /// </summary>
+    public event Action? StreamArrived;
+
+    internal void EndRound() => RoundEnding?.Invoke();
+    internal void ArriveRound() => RoundArrived?.Invoke();
+    internal void ArriveStream() => StreamArrived?.Invoke();
+
+    /// <summary>One process: the round that ends here arrives here.</summary>
+    internal void PassRound()
+    {
+        if (RoundEnding is null && RoundArrived is null) return;
+        EndRound();
+        Poll();
+        ArriveRound();
+    }
+
     /// <summary>Learner: a worker's channel; messages from it carry <c>From = worker</c>.</summary>
     public void Attach(int worker, IMessageChannel channel)
     {

@@ -120,15 +120,21 @@ public sealed class WorkerBehaviorLink
         if (Sync?.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty)
             while (_pending.TryDequeue(out var older)) _weightsPool.Return(older);
         var pending = _weightsPool.Rent();
-        pending.Fill(weights, _announcedEnd);
+        pending.Fill(weights, _announcedEnd, _client.Synced.ReceivedCount);
         _pending.Enqueue(pending);
     }
 
     /// <summary>The behavior ended on the learner: the next weights are its last.</summary>
     internal void AnnounceEnd(in BehaviorEnded message) => _announcedEnd = message;
 
-    /// <summary>Loads its next weights; its round begins with <see cref="BeginCollecting"/>.</summary>
-    internal void LoadNext() => Load(_pending.Dequeue());
+    /// <summary>Loads its next weights; its round begins with <see cref="BeginCollecting"/>. Returns how many synced values came before them.</summary>
+    internal long LoadNext()
+    {
+        var next = _pending.Dequeue();
+        long syncedBefore = next.SyncedBefore;
+        Load(next);
+        return syncedBefore;
+    }
 
     /// <summary>Collects with the weights it loaded, up to a share planned from the synced values that apply now.</summary>
     internal void BeginCollecting()
@@ -149,12 +155,18 @@ public sealed class WorkerBehaviorLink
     internal void PollStream()
     {
         if (_state != LinkState.Streaming || Session.Trainer is not { } trainer) return;
-        if (HasShare) Ship(trainer);
+        if (HasShare) ShipStream(trainer);
         if (!_pending.TryDequeue(out var newer)) return;
-        if (trainer.PendingSteps > 0) Ship(trainer);
+        if (trainer.PendingSteps > 0) ShipStream(trainer);
         Load(newer);
         _client.Synced.ApplyPending();
         BeginCollecting();
+    }
+
+    void ShipStream(ITrainer trainer)
+    {
+        _client.StreamShips();
+        Ship(trainer);
     }
 
     /// <summary>

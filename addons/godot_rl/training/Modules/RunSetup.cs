@@ -7,6 +7,7 @@ using GodotRL.Diagnostics;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Sync;
 using GodotRL.Seeding;
+using GodotRL.SelfPlay;
 using GodotRL.State;
 using GodotRL.Training;
 
@@ -84,6 +85,15 @@ public sealed class RunSetup
     /// <para>Read only by a session that starts a new run: one that resumes goes on from its checkpoint, whether the file still exists or not.</para>
     /// </summary>
     public StartModelFile? Start { get; set; }
+
+    /// <summary>
+    /// How this setup's behaviors play against themselves; null: every side plays the newest policy.
+    /// <para>One module per run may set it. It must be set in every process (<see cref="ModulePlacement.Everywhere"/>): the opponents are chosen
+    /// where training happens and played where the scene runs.</para>
+    /// </summary>
+    public SelfPlayPlan? SelfPlay { get; set; }
+    /// <summary>How a self-play run turns match results into ratings; null: Elo with its default settings. One module per run may set it.</summary>
+    public RatingSystem? Rating { get; set; }
 
     /// <summary>The provider registered here; null when none.</summary>
     internal ParamProvider? ParamProvider { get; private set; }

@@ -126,8 +126,17 @@ public sealed class WorkerClient : IDisposable
             roundEnds |= link.IsCollecting && link.HasShare;
         }
         if (!roundEnds) return;
+        Messages.EndRound();
         foreach (var link in _links)
             if (link.IsCollecting) link.ShipRound();
+    }
+
+    /// <summary>A streamed behavior ships: that ends a round only when no behavior syncs by rounds.</summary>
+    internal void StreamShips()
+    {
+        foreach (var link in _links)
+            if (link.Sync?.Kind == SyncKind.Rollouts && !link.IsClosed) return;
+        Messages.EndRound();
     }
 
     /// <summary>
@@ -149,8 +158,9 @@ public sealed class WorkerClient : IDisposable
         _starting.Clear();
         foreach (var link in _links)
             if (link.NeedsWeights) _starting.Add(link);
-        foreach (var link in _starting) link.LoadNext();
-        if (boundary) Synced.ApplyPending();
+        long syncedBefore = 0;
+        foreach (var link in _starting) syncedBefore = Math.Max(syncedBefore, link.LoadNext());
+        if (boundary) Synced.ApplyPending(syncedBefore);
         foreach (var link in _starting) link.BeginCollecting();
         return true;
     }

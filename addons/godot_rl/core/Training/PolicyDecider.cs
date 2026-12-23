@@ -15,14 +15,17 @@ public sealed class PolicyDecider : IDecider
 {
     readonly Inference.Policy _policy;
     readonly ActMode _mode;
+    readonly SeedSequence? _seeds;
     readonly Dictionary<int, Inference.PolicyAgent> _agents = new();
 
     /// <param name="mode">Null: <see cref="ActMode.Deterministic"/>.</param>
-    public PolicyDecider(Inference.Policy policy, ActMode? mode = null)
+    /// <param name="seeds">Where each agent's own stream comes from; null: from its id alone.</param>
+    public PolicyDecider(Inference.Policy policy, ActMode? mode = null, SeedSequence? seeds = null)
     {
         ArgumentNullException.ThrowIfNull(policy);
         _policy = policy;
         _mode = mode ?? ActMode.Deterministic;
+        _seeds = seeds;
     }
 
     /// <summary>
@@ -55,7 +58,7 @@ public sealed class PolicyDecider : IDecider
     {
         if (!_agents.TryGetValue(id, out var agent))
         {
-            agent = new Inference.PolicyAgent(_policy, new Rng((ulong)id + 1)) { Mode = _mode };
+            agent = new Inference.PolicyAgent(_policy, _seeds?.Spawn(id).Rng() ?? new Rng((ulong)id + 1)) { Mode = _mode };
             _agents[id] = agent;
         }
         return agent;

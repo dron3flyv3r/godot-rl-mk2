@@ -59,6 +59,11 @@ internal sealed class GdAgentProxy : IAgent
         if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.SetModelOverride, model);
     }
 
+    public void PlayHeuristic(bool plays)
+    {
+        if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.SetHeuristicOverride, plays);
+    }
+
     public void Interrupt()
     {
         if (GodotObject.IsInstanceValid(Core)) Core.Call(RLContract.Core.Interrupt);

@@ -25,8 +25,6 @@ var steps := 0
 var ticks_since_decision := 0
 ## True while _on_episode_begin() runs: rewards then are ignored.
 var in_begin := false
-## An episode of this agent ran in the current match.
-var took_part := false
 
 ## Where the agent goes when the episode it is in has closed.
 var _after_end: AgentPhase = AgentPhase.AWAITING_BEGIN
@@ -77,7 +75,6 @@ func join() -> void:
 ## A new match: the agent starts in it or sits out, whatever it did in the last one.
 func reset_for_match(starts_in_match: bool) -> void:
 	phase = AgentPhase.AWAITING_BEGIN if starts_in_match else AgentPhase.SITTING_OUT
-	took_part = false
 
 
 ## No decisions for `ticks` acting ticks, or until resume() with PAUSED_UNTIL_RESUMED. The open step stays open.
@@ -169,7 +166,6 @@ func begin() -> void:
 	_paused_ticks = NOT_PAUSED
 	_pause_is_over = false
 	_paused_this_tick = false
-	took_part = true
 	phase = AgentPhase.ACTING
 
 

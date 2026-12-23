@@ -46,6 +46,8 @@ public sealed record SessionOptions
     /// <para>The one callback implementing <see cref="IProgressRanking"/>, else <c>DefaultRanking</c>.</para>
     /// </summary>
     public IProgressRanking? Ranking { get; init; }
+    /// <summary>What rates the policy against its opponents; null: the run is judged by its reward.</summary>
+    public IRatingSource? Rating { get; init; }
     /// <summary>
     /// Messages between processes; null: one process.
     /// <para>Module traffic across processes; null = a local router (<see cref="ProcessRole.Local"/>).</para>

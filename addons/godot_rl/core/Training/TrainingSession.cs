@@ -208,7 +208,7 @@ public sealed class TrainingSession : IDisposable
         }
 
         ProgressReading? candidate = Options.EvaluateEvery is null && run.Progress.Full
-            ? new ProgressReading(run.Progress.MeanReward, _stage, FromEvaluation: false)
+            ? new ProgressReading(run.Progress.MeanReward, _stage, FromEvaluation: false) { Rating = Options.Rating?.Rating }
             : null;
 
         if (Curriculum is not null && !run.IsPreflight) Curriculum.AfterUpdate(Behavior, info.TotalSteps);

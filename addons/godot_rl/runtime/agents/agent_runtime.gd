@@ -90,6 +90,8 @@ var _heuristic := HeuristicSource.new()
 var _random: RandomSource
 var _inference: InferenceSource
 var _external_source := ExternalSource.new()
+## Training has the game's heuristic play this agent (a self-play opponent), in place of the actions it hands over.
+var _plays_heuristic := false
 ## A model that failed to bind; retried only when the model changes.
 var _failed_model: RLModel
 
@@ -292,6 +294,8 @@ func tick_begin() -> void:
 	if not _ensure_setup():
 		return
 	if not _episode.is_acting() and _begins_now():
+		if _environment != null:
+			_environment._side_plays(RL.side_of(_body))
 		_begin_episode()
 	if not _decision_due or not _episode.is_acting() or _waits_with_first_decision():
 		return
@@ -317,9 +321,10 @@ func _waits_with_first_decision() -> bool:
 	return _episode.is_paused() and _episode.steps == 0
 
 
-## Every agent that does not play asks, one that sits out too, so the environment notices when a match is over.
+## Every agent that does not play asks, one that sits out too, so the environment notices when a match is over. One that is
+## about to be freed does not begin.
 func _begins_now() -> bool:
-	if _environment != null and not _environment._may_begin(self):
+	if _environment != null and (not _environment._may_begin(self) or _environment._is_leaving(_body)):
 		return false
 	return (_episode.awaits_begin() or _episode.is_joining()) and _has_room_in_team()
 
@@ -376,13 +381,20 @@ func set_action_values(values: PackedFloat32Array) -> void:
 
 ## One agent's row of a batch of decided actions, starting at `offset`.
 func receive_actions(values: PackedFloat32Array, offset: int) -> void:
-	_external_source.receive(values, offset, action_size())
-	_actions.set_values(_external_source.act(self, _observation, _mask))
+	if _plays_heuristic:
+		_actions.set_values(_heuristic.act(self, _observation, _mask))
+	else:
+		_external_source.receive(values, offset, action_size())
+		_actions.set_values(_external_source.act(self, _observation, _mask))
 	_awaiting_actions = false
 
 
 func set_external(value: bool) -> void:
 	_external = value
+
+
+func set_heuristic_override(value: bool) -> void:
+	_plays_heuristic = value
 
 
 func is_external() -> bool:
@@ -408,11 +420,6 @@ func is_joining() -> bool:
 
 func is_sitting_out() -> bool:
 	return _episode.is_sitting_out()
-
-
-## An episode of this agent ran in the current match.
-func took_part() -> bool:
-	return _episode.took_part
 
 
 func sit_out() -> void:

@@ -25,4 +25,8 @@ public static class StopCodes
     public static readonly DiagnosticCode NoRule = new("stop.no_rule", Severity.Error,
         "An RLStopByRule node has no rule, or its rule is not a script that extends RLStopRule.",
         "Set the node's Rule to a resource whose script extends RLStopRule.");
+    /// <summary>An RLStopAtRating watches a behavior that has no rating.</summary>
+    public static readonly DiagnosticCode NotRated = new("stop.not_rated", Severity.Warning,
+        "A stop condition waits for a rating, but the behavior does not play against itself, so it has none.",
+        "Add an RLSelfPlay node to the Academy, or use RLStopAtReward.");
 }

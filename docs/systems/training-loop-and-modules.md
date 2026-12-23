@@ -910,6 +910,8 @@ What a module gets in `ConfigureRun()`.
 - `Ranking`: How the best model is chosen for this setup's behaviors.
 - `Evaluation`: How this setup's behaviors are evaluated; null: progress comes from training episodes.
 - `Start`: The trained model this setup's behaviors begin with; null: they begin untrained.
+- `SelfPlay`: How this setup's behaviors play against themselves; null: every side plays the newest policy.
+- `Rating`: How a self-play run turns match results into ratings; null: Elo with its default settings. One module per run may set it.
 
 **Functions you call**
 
@@ -1203,6 +1205,7 @@ How a run goes and what it keeps.
 - `Curriculum`: The curriculum; null: none.
 - `SaveCurriculum`: Whether the session saves the curriculum itself (on).
 - `Ranking`: What decides which model is the best; null: the default.
+- `Rating`: What rates the policy against its opponents; null: the run is judged by its reward.
 - `Messages`: Messages between processes; null: one process.
 - `UpdateRunner`: Where updates run; null: on the calling thread. One per session.
 <!-- /api -->

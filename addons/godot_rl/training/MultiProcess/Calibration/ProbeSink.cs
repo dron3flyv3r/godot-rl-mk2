@@ -66,9 +66,9 @@ internal sealed class ProbeSink : IAgentSink
         for (int row = 0; row < rows.Count; row++) Script(rows, row);
     }
 
-    public void Record(Metric metric, float value, TableVersion version)
+    public void Record(int agent, Metric metric, float value, TableVersion version)
     {
-        if (_probe.IsDone) _inner.Record(metric, value, version);
+        if (_probe.IsDone) _inner.Record(agent, metric, value, version);
     }
 
     public void Departed(int agent)

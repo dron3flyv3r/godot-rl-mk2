@@ -40,6 +40,7 @@ internal sealed class SessionSet : IDisposable
     readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
+    SelfPlayRun? _selfPlay;
     TeamPlan? _teams;
     AgentStepper? _stepper;
     DiagnosticList? _diagnostics;
@@ -56,6 +57,8 @@ internal sealed class SessionSet : IDisposable
 
     public IReadOnlyList<TrainingSession> Sessions => _sessions;
     public IUpdateRoute Route { get; }
+    /// <summary>Null in a run without self-play.</summary>
+    public SelfPlayRun? SelfPlay => _selfPlay;
 
     /// <summary>Every session built so far, one per behavior, in build order: what the status reports.</summary>
     public IEnumerable<TrainingSession> Reported
@@ -165,6 +168,9 @@ internal sealed class SessionSet : IDisposable
         _diagnostics = diagnostics;
         _teams ??= TeamPlan.Of(plans);
         stepper.Teams = _teams.Board;
+        _selfPlay ??= SelfPlayRun.Of(_modules, Route, _settings.Seeds, diagnostics);
+        _selfPlay?.Add(plans);
+        stepper.Matches = _selfPlay is { Caster: not null } ? _selfPlay : null;
         foreach (var plan in plans)
             if (!_byBehavior.ContainsKey(plan.Behavior.Resource) && BuildSession(plan, diagnostics) is { } session)
                 _byBehavior[plan.Behavior.Resource] = session;
@@ -236,7 +242,9 @@ internal sealed class SessionSet : IDisposable
             (session.Options.Evaluation as IDisposable)?.Dispose();
         }
         _sessions.Clear();
-        if (_stepper is not null && GodotObject.IsInstanceValid(_stepper)) _stepper.Teams = null;
+        if (_stepper is not null && GodotObject.IsInstanceValid(_stepper)) (_stepper.Teams, _stepper.Matches) = (null, null);
+        _selfPlay?.Dispose();
+        _selfPlay = null;
         _evaluations?.Dispose();
         _evaluations = null;
         _byBehavior.Clear();
@@ -261,6 +269,7 @@ internal sealed class SessionSet : IDisposable
         var folder = _settings.RunFolder is { } run ? FolderOf(Path.Combine(run, plan.Name)) : null;
         var start = folder is { IsResumed: true } ? null : components.Start?.Read(problems);
         scoped.AddRange(problems);
+        if (_selfPlay?.Failed == true) return null;
         if (problems.HasErrors || !Observations.ObservationCheck.Passes(plan.Agents, scoped)) return null;
 
         var first = plan.Agents[0];
@@ -283,10 +292,11 @@ internal sealed class SessionSet : IDisposable
             Curriculum = components.Curriculum,
             SaveCurriculum = false,
             Ranking = components.Ranking,
+            Rating = _selfPlay?.RatingOf(plan.Name),
             Messages = Route.Messages,
             UpdateRunner = Route.CreateUpdateRunner(),
         };
-        var evaluation = SessionEvaluation.Of(components.Evaluation);
+        var evaluation = SessionEvaluation.Of(_selfPlay is null ? components.Evaluation : _selfPlay.EvaluationOf(plan.Name, components.Evaluation, scoped));
         if (evaluation is not null) options = evaluation.Into(options);
         var description = new RunDescription(plan.Name)
         {
@@ -300,6 +310,7 @@ internal sealed class SessionSet : IDisposable
         callbacks.Add(description, nameof(RunDescription));
         callbacks.Add(progress, nameof(RunProgress));
         foreach (var (callback, label) in components.Callbacks) callbacks.Add(callback, label);
+        if (_selfPlay?.CallbackFor(plan.Name) is { } selfPlay) callbacks.Add(selfPlay, nameof(RLSelfPlay));
         if (_settings.PrintProgress) callbacks.Add(new ConsoleProgress(), nameof(ConsoleProgress));
         if (_academyCallback is not null)
             callbacks.Add(_academyCallback(plan.Behavior.Resource, options.Folder?.Path ?? ""), nameof(AcademyRunner));
@@ -352,7 +363,7 @@ internal sealed class SessionSet : IDisposable
     /// </summary>
     IAgentSink? SinkFor(TrainingSession session, string behavior, Observations.ObservationSpec observation) => Route.Scene switch
     {
-        SceneDrive.Collect => Wrapped(session, Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages), _teams?.SeatOf(behavior)))),
+        SceneDrive.Collect => Wrapped(session, Timed(new SessionSink(session, observation, Route, _evaluations ??= new EvaluationRequests(Route.Messages), _teams?.SeatOf(behavior), _selfPlay?.CastingFor(behavior)))),
         SceneDrive.Preview => new PreviewSink(session, observation),
         _ => null,
     };
@@ -390,8 +401,9 @@ internal sealed class SessionSet : IDisposable
     }
 
     /// <summary>Agents of an ended session play the model it wrote; without one they keep their behavior's own source.</summary>
-    static void PlayEndedModel(Built built, IReadOnlyList<IAgent> agents)
+    void PlayEndedModel(Built built, IReadOnlyList<IAgent> agents)
     {
+        _selfPlay?.Ended(built.Session.Behavior);
         if (built.EndedModel is not { } model) return;
         foreach (var agent in agents) agent.PlayModel(model);
     }

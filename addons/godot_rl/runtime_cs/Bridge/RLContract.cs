@@ -42,7 +42,8 @@ internal static partial class RLContract
             Pause = "pause", Resume = "resume", IsPaused = "is_paused", Team = "team",
             Record = "record",
             RecordByName = "record_by_name", AddRewardByName = "add_reward_by_name",
-            Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override", EpisodeCount = "episode_count",
+            Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override",
+            SetHeuristicOverride = "set_heuristic_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
             ActionSpec = "action_spec", ObservationSpec = "observation_spec",
             ParamDraw = "param_draw", DecisionPeriod = "decision_period", RepeatActions = "repeat_actions";
@@ -136,12 +137,25 @@ internal enum CloseSlot
 /// <summary>
 /// Columns of <c>begin_all()</c>'s packed Array: the externally decided agents that decide this tick, observations
 /// and masks concatenated in <c>Agents</c> order. <c>Teams</c>: each one's team (instance id), 0 without one.
-/// <c>OverTeams</c>: the teams whose match was reset before these decisions.
+/// <c>OverTeams</c>: the teams whose match was reset before these decisions. <c>Matches</c>: the environments that began a match, one after
+/// the other as <see cref="MatchSlot"/> values, then what they count.
 /// </summary>
 [GdMirror(RLContract.Script)]
 internal enum DecisionSlot
 {
-    Agents, Observations, Masks, Teams, OverTeams,
+    Agents, Observations, Masks, Teams, OverTeams, Matches,
+    Count,
+}
+
+/// <summary>
+/// The fixed values of one match in <c>DecisionSlot.Matches</c>. <c>Decided</c>: 1 when the game said how the match before ended.
+/// <c>Sides</c>: how many id and rank pairs follow; 0 before the first match. <c>Members</c>: how many agents of the
+/// match that begins follow those: the instance ids of each one's side and behavior, and 1 when it plays from the start.
+/// </summary>
+[GdMirror(RLContract.Script)]
+internal enum MatchSlot
+{
+    Environment, Decided, Sides, Members,
     Count,
 }
 

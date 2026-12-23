@@ -26,6 +26,7 @@ public sealed class LocalRoute : IUpdateRoute
 
     public void Poll(TrainingSession session)
     {
+        Messages.PassRound();
         Synced.ApplyPending();
         session.UpdateIfReady();
     }

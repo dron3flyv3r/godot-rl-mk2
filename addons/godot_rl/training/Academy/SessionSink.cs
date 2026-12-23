@@ -22,6 +22,8 @@ namespace GodotRL.Academy;
 /// <para>When the learner (or this process) asks for an evaluation, the sink plays it (<see cref="SinkEvaluation"/>) before
 /// it collects again: from the decision that begins it, the agents act with the frozen weights and nothing reaches the
 /// trainer or the session; each agent's open training step ends as truncated at its first decision under the evaluation.</para>
+/// <para>In self-play an opponent may play some of its agents for a match (<see cref="SinkCasting"/>): their rows never reach the
+/// trainer, and their steps, episodes and metrics count nowhere.</para>
 /// </summary>
 internal sealed class SessionSink : IAgentSink
 {
@@ -31,6 +33,8 @@ internal sealed class SessionSink : IAgentSink
     readonly List<ContinuedStep> _continued = new();
     readonly DecisionBatch _ended;
     readonly SinkEvaluation? _evaluation;
+    readonly SinkCasting? _casting;
+    readonly List<int> _training = new();
     readonly TeamBoard? _teams;
     readonly int _role;
     readonly bool _hasTeamColumns;
@@ -45,9 +49,10 @@ internal sealed class SessionSink : IAgentSink
     /// It tells the board of its <paramref name="seat"/> what its agents do, and has them recorded when its algorithm learns from teammates.
     /// </summary>
     public SessionSink(TrainingSession session, ObservationSpec observation, IUpdateRoute? route = null, EvaluationRequests? evaluations = null,
-        TeamSeat? seat = null)
+        TeamSeat? seat = null, SinkCasting? casting = null)
     {
         _session = session;
+        _casting = casting;
         _observation = observation;
         _layout = (session.Trainer?.Get<PolicyModel>() ?? throw new ArgumentException("The session has no trainer.", nameof(session))).Actions;
         Shape = AgentShape.Of(observation, _layout);
@@ -60,6 +65,7 @@ internal sealed class SessionSink : IAgentSink
         }
         _batch = NewBatch(_capacity = 8);
         _ended = NewBatch(8);
+        if (casting is not null) casting.Spec = DecisionBatch.SpecFor(observation, _layout);
         if (route is not null && evaluations is not null) _evaluation = new SinkEvaluation(session, route, evaluations, observation, _layout);
     }
 
@@ -70,7 +76,7 @@ internal sealed class SessionSink : IAgentSink
 
     public void StepClosed(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> finalObservation)
     {
-        if (_evaluation?.TakesClosedStep(agent, reward, outcome) == true) return;
+        if (_evaluation?.TakesClosedStep(agent, reward, outcome) == true || _casting?.TakesClosedStep(agent, outcome) == true) return;
         while (_continued.Count <= agent) _continued.Add(ContinuedStep.None);
         if (outcome == StepOutcome.Continued)
         {
@@ -86,13 +92,14 @@ internal sealed class SessionSink : IAgentSink
 
     public void EpisodeEnded(in EpisodeSummary episode)
     {
+        if (_casting?.IsCast(episode.Agent) == true) return;
         if (_evaluation is null || _evaluation.PassesEpisode(episode)) _session.OnEpisodeEnded(episode);
     }
 
-    /// <summary>Game metrics go to the session, except while an evaluation plays (it records nothing).</summary>
-    public void Record(Metric metric, float value, TableVersion version)
+    /// <summary>Game metrics go to the session, except while an evaluation plays or an opponent plays the agent (neither records anything).</summary>
+    public void Record(int agent, Metric metric, float value, TableVersion version)
     {
-        if (_evaluation is not { IsActive: true }) _session.Record(metric, value, version);
+        if (_evaluation is not { IsActive: true } && _casting?.IsCast(agent) != true) _session.Record(metric, value, version);
     }
 
     public void Departed(int agent)
@@ -100,6 +107,7 @@ internal sealed class SessionSink : IAgentSink
         EndSteps();
         if (agent < _continued.Count) _continued[agent] = ContinuedStep.None;
         _evaluation?.Departed(agent);
+        _casting?.Departed(agent);
         _teams?.Left(_role, agent);
         _session.Trainer?.RemoveAgent(agent);
     }
@@ -116,12 +124,19 @@ internal sealed class SessionSink : IAgentSink
         _isEvaluating = false;
         if (rows.Count > _capacity) _batch = NewBatch(_capacity = Math.Max(rows.Count, _capacity * 2));
         var table = _batch.Rows;
-        table.Count = rows.Count;
-        for (int row = 0; row < rows.Count; row++) FillRow(table, row, rows);
-        trainer.Decide(_batch);
-        table.Column(Std.Columns.Action).CopyTo(rows.Actions);
-        for (int row = 0; RecordsTeams && row < rows.Count; row++) _teams!.Acted(_role, rows.AgentAt(row), rows.Action(row));
+        _training.Clear();
+        for (int row = 0; row < rows.Count; row++)
+            if (_casting?.Takes(rows, row, IsStart(rows.AgentAt(row))) != true) _training.Add(row);
+        table.Count = _training.Count;
+        for (int at = 0; at < _training.Count; at++) FillRow(table, at, rows, _training[at]);
+        if (_training.Count > 0) trainer.Decide(_batch);
+        for (int at = 0; at < _training.Count; at++) table.Row(Std.Columns.Action, at).CopyTo(rows.Action(_training[at]));
+        for (int at = 0; RecordsTeams && at < _training.Count; at++) _teams!.Acted(_role, rows.AgentAt(_training[at]), rows.Action(_training[at]));
+        _casting?.Decide(rows);
     }
+
+    /// <summary>The agent's next decision begins an episode as far as training knows.</summary>
+    bool IsStart(int agent) => agent >= _continued.Count || !_continued[agent].Closed;
 
     /// <summary>The board writes for the trainer that runs now: a scene check and the run after it each build their own.</summary>
     void RecordTeams()
@@ -177,21 +192,22 @@ internal sealed class SessionSink : IAgentSink
         rows.Count = 0;
     }
 
-    void FillRow(StepTable table, int row, DecisionRows rows)
+    /// <summary>Row <paramref name="from"/> of the agents' rows as the trainer's row <paramref name="row"/>.</summary>
+    void FillRow(StepTable table, int row, DecisionRows rows, int from)
     {
-        int agent = rows.AgentAt(row);
+        int agent = rows.AgentAt(from);
         var step = agent < _continued.Count ? _continued[agent] : ContinuedStep.None;
         _evaluation?.TrainingRow(agent, step.Closed);
         table.At(Std.Columns.Agent, row) = agent;
-        rows.Observation(row).CopyTo(table.Row(Std.Columns.Observation, row));
-        if (_layout.MaskSize > 0) rows.Mask(row).CopyTo(table.Row(Std.Columns.Mask, row));
+        rows.Observation(from).CopyTo(table.Row(Std.Columns.Observation, row));
+        if (_layout.MaskSize > 0) rows.Mask(from).CopyTo(table.Row(Std.Columns.Mask, row));
         table.At(Std.Columns.Outcome, row) = StepOutcome.Continued;
         table.At(Std.Columns.Reward, row) = step.Reward;
         table.Row(Std.Columns.FinalObservation, row).Clear();
         table.At(Std.Columns.Start, row) = (byte)(step.Closed ? 0 : 1);
         if (RecordsTeams)
         {
-            var place = _teams!.Decides(_role, agent, rows.TeamAt(row), rows.Observation(row));
+            var place = _teams!.Decides(_role, agent, rows.TeamAt(from), rows.Observation(from));
             if (_hasTeamColumns) (table.At(TeamColumns.Frame, row), table.At(TeamColumns.Slot, row)) = place;
         }
         if (agent < _continued.Count) _continued[agent] = ContinuedStep.None;

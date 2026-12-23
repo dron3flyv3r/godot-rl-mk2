@@ -174,6 +174,8 @@ func reward_goal() -> RLStopAtReward:
 attempt) reaches **Reward**. `RLStopAfterTime` ends it after a number of **Minutes**. With several, the first one met wins.
 The **Runs** page says which node ended a run and why: `stopped by StopAtReward: reached reward 1.31 (target 1.3)`.
 
+For agents that play against each other, stop at a [rating](self-play.md#stop-when-it-is-good-enough) instead.
+
 To stop by hand, press **Stop** next to the **Train** menu (not Godot's own stop button), or call:
 
 <!-- snippet: academy_and_training.stop -->

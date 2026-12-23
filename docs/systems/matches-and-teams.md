@@ -287,7 +287,7 @@ from the start of training to its end. For behaviors that end together it follow
 learning halfway.
 
 Rewards of agents that play against each other go up and down: when the seeker gets better, the hiders earn less. A flat or
-falling reward does not mean that nothing is learned.
+falling reward does not mean that nothing is learned. [Self-play](self-play.md) gives each side a rating that says more.
 
 </details>
 
@@ -640,5 +640,5 @@ func is_locked_in() -> bool:
 
 ---
 
-**Next:** [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
+**Next:** [Self-play](self-play.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
 [Multi-process training](multi-process.md)

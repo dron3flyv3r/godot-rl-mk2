@@ -33,6 +33,8 @@ var _result: RLMatchResult
 var _ticks_with_nobody := 0
 ## Instance ids of the teams an agent decided for in this match, also of those all members left since.
 var _teams_in_match := {}
+## Instance ids of the sides that played in this match, noted as their agents begin: an agent may change sides or be freed.
+var _sides_in_match: Dictionary[int, bool] = {}
 
 
 ## Put the game back to its start here. Runs before every match, the first one too, once every agent that plays has ended.
@@ -154,15 +156,18 @@ func _is_running() -> bool:
 ## What the game told an agent before the first match (sit_out(), join_match()) holds for that match. A match cannot be
 ## ended by its own _on_reset(): nobody plays yet.
 func _reset(tick: int) -> void:
+	var was_decided := _result != null
 	if _is_running():
 		_announce_result()
 		_tell_teams_it_is_over()
 		for agent in _agents:
 			_core_of(agent).reset_for_match()
+	_sides_in_match.clear()
 	_ticks_with_nobody = 0
 	_reset_tick = tick
 	_resets += 1
 	_on_reset()
+	AgentStepper.current().queue_match(self, _result, was_decided)
 	_is_ending = false
 	_result = null
 
@@ -170,14 +175,20 @@ func _reset(tick: int) -> void:
 func _announce_result() -> void:
 	if _result == null:
 		_result = RLMatchResult.new()
-		_result._draw(_sides_that_played())
+		_result._draw(_sides_in_match.keys())
 	match_ended.emit(_result)
+
+
+## The agent runtime: an agent begins an episode for `side`.
+func _side_plays(side: Node) -> void:
+	_sides_in_match[side.get_instance_id()] = true
 
 
 ## The agent runtime: an agent decides for `team` (null: for itself).
 func _team_decides(team: Node) -> void:
 	if team != null:
 		_teams_in_match[team.get_instance_id()] = true
+		_side_plays(team)
 
 
 func _tell_teams_it_is_over() -> void:
@@ -189,8 +200,8 @@ func _tell_teams_it_is_over() -> void:
 func _end_with(result: RLMatchResult) -> void:
 	if not _is_running() or _result != null:
 		return
-	var sides := _sides_that_played()
-	if result.sides().is_empty():
+	var sides := _sides_in_match.keys()
+	if result._is_empty():
 		result._draw(sides)
 	else:
 		result._place_the_rest(sides)
@@ -210,13 +221,18 @@ func _is_side(node: Node) -> bool:
 	return false
 
 
-func _sides_that_played() -> Array[Node]:
-	var sides: Array[Node] = []
-	for agent in _agents:
-		var side := RL.side_of(agent)
-		if _core_of(agent).took_part() and not sides.has(side):
-			sides.append(side)
-	return sides
+## The agent runtime's stepper, as a match begins: the agents that are there to stay, whether they play yet or not.
+func _agents_of_the_match() -> Array[Node]:
+	return _agents.filter(func(agent: Node) -> bool: return not _is_leaving(agent))
+
+
+func _is_leaving(agent: Node) -> bool:
+	var node := agent
+	while node != null and node != self:
+		if node.is_queued_for_deletion():
+			return true
+		node = node.get_parent()
+	return false
 
 
 func _agent_episode_ended(agent: Node, summary: RLEpisodeSummary) -> void:

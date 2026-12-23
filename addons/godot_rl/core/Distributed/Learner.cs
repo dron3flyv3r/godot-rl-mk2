@@ -206,6 +206,11 @@ public sealed class Learner : IDisposable
         }
         AnswerSpecs();
         _rounds.Poll();
+        if (!_rounds.AnyLive)
+        {
+            Messages.Poll();
+            Messages.ArriveStream();
+        }
         foreach (var host in _hosts)
         {
             if (!host.IsRollouts) host.PollStream();

@@ -5,24 +5,28 @@ extends RefCounted
 
 const FIRST := 1
 
-var _ranks: Dictionary[Node, int] = {}
+## By the side's instance id: a side that was freed during the match keeps its rank.
+var _ranks: Dictionary[int, int] = {}
 var _is_draw := false
 
 
 ## Gives the node's side a rank; 1 is the best. Pass a team, an agent or an agent's body.
 func place(side: Node, rank: int) -> void:
-	_ranks[RL.side_of(side)] = maxi(rank, FIRST)
+	var ranked := RL.side_of(side)
+	if ranked != null:
+		_ranks[ranked.get_instance_id()] = maxi(rank, FIRST)
 
 
 ## The rank of the node's side; 0 when it has none.
 func rank_of(side: Node) -> int:
-	return _ranks.get(RL.side_of(side), 0)
+	var ranked := RL.side_of(side)
+	return 0 if ranked == null else _ranks.get(ranked.get_instance_id(), 0)
 
 
 ## Every side that has a rank and still exists.
 func sides() -> Array[Node]:
 	var ranked: Array[Node] = []
-	ranked.assign(_ranks.keys().filter(is_instance_valid))
+	ranked.assign(_ranks.keys().filter(is_instance_id_valid).map(instance_from_id))
 	return ranked
 
 
@@ -41,30 +45,39 @@ func is_draw() -> bool:
 func _ranked_first() -> Array[Node]:
 	var first: Array[Node] = []
 	for side in sides():
-		if _ranks[side] == FIRST:
+		if _ranks[side.get_instance_id()] == FIRST:
 			first.append(side)
 	return first
 
 
 ## The environment, for a match without a winner: every side shares the first rank.
-func _draw(all_sides: Array[Node]) -> void:
+func _draw(all_sides: Array) -> void:
 	_is_draw = true
 	_ranks.clear()
-	for side in all_sides:
+	for side: int in all_sides:
 		_ranks[side] = FIRST
 
 
 ## The environment: sides the game left out come last, together.
-func _place_the_rest(all_sides: Array[Node]) -> void:
+func _place_the_rest(all_sides: Array) -> void:
 	var last := 0
 	for rank: int in _ranks.values():
 		last = maxi(last, rank)
-	for side in all_sides:
+	for side: int in all_sides:
 		if not _ranks.has(side):
 			_ranks[side] = last + 1
+
+
+func _is_empty() -> bool:
+	return _ranks.is_empty()
+
+
+## Instance ids and their ranks, also of sides that are gone.
+func _ranks_by_id() -> Dictionary[int, int]:
+	return _ranks
 
 
 func _result_for(side: Node) -> RL.EpisodeResult:
 	if is_draw():
 		return RL.EpisodeResult.DRAW
-	return RL.EpisodeResult.SUCCESS if _ranks.get(side, 0) == FIRST else RL.EpisodeResult.FAILURE
+	return RL.EpisodeResult.SUCCESS if _ranks.get(side.get_instance_id(), 0) == FIRST else RL.EpisodeResult.FAILURE

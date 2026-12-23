@@ -57,7 +57,7 @@ internal sealed class PreviewSink : IAgentSink
 
     public void EpisodeEnded(in EpisodeSummary episode) { }
 
-    public void Record(Metric metric, float value, TableVersion version) { }
+    public void Record(int agent, Metric metric, float value, TableVersion version) { }
 
     public void Departed(int agent) => SetContinues(agent, false);
 

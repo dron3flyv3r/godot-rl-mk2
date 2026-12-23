@@ -25,19 +25,22 @@ internal sealed class ReceivedFragment
     public int Worker { get; private set; }
     public int Round { get; private set; }
     public int Version { get; private set; }
-    /// <summary>The worker's active agents of this behavior when it sent the fragment (its trainer's <see cref="ActiveAgents"/>).</summary>
+    /// <summary>The worker's agents of this behavior that count for the step floor.</summary>
     public int Agents { get; private set; }
+    /// <summary>It holds the worker's whole share of an update.</summary>
+    public bool Full { get; private set; }
     public StepTable Steps { get; }
     public ReadOnlyMemory<byte> Deltas => _deltas.WrittenMemory;
     public ReadOnlyMemory<byte> Reports => _reports.WrittenMemory;
 
     /// <summary>The facts of a received fragment and copies of its blobs; its steps are read into <see cref="Steps"/> apart.</summary>
-    public void Fill(int worker, int round, int version, int agents, ReadOnlySpan<byte> deltas, ReadOnlySpan<byte> reports)
+    public void Fill(int worker, int round, int version, int agents, bool full, ReadOnlySpan<byte> deltas, ReadOnlySpan<byte> reports)
     {
         Worker = worker;
         Round = round;
         Version = version;
         Agents = agents;
+        Full = full;
         _deltas.Clear();
         _deltas.WriteRaw(deltas);
         _reports.Clear();

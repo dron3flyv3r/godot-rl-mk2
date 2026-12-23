@@ -2,13 +2,14 @@
 @tool
 class_name RLArenaCopies3D
 extends Node3D
-## Fills a training scene with copies of your game scene, so many agents learn one behavior at once.
+## Fills a training scene with copies of your game scene, so many agents learn at once.
 ##
 ## The copies are named Arena0, Arena1, ... and laid out on a grid, `spacing` apart. Every agent in them that plays
-## `play_behavior` (the same resource, or one with its name) gets one shared training copy of it: mode TRAIN, the same
-## name, and the algorithm in force: the copies node's when it overrides, else the play behavior's own when it
-## overrides, else the Academy's. The play scene stays the single place that names the behavior. RLArenaCopies (a grid
-## in the plane) and RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
+## one of `play_behaviors` (the same resource, or one with its name; every behavior while the list is empty) gets a
+## training copy of it that all its agents share: mode TRAIN, the same name, and the algorithm in force: the copies
+## node's when it overrides, else the play behavior's own when it overrides, else the Academy's. An agent without a
+## behavior stays as it is. The play scene stays the single place that names its behaviors. RLArenaCopies (a grid in the
+## plane) and RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
 ## runtime/env/arena_copies_leaf.gd.template.
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
@@ -22,9 +23,9 @@ const AGENT_BEHAVIOR := &"behavior"
 ## The distance between two neighboring copies, in both directions of the grid. Make it larger than your game, so the
 ## copies do not touch.
 @export var spacing := 100.0
-## The behavior your game scene's agents use. In the copies it trains, whatever its Mode says; the game scene and the
-## behavior file stay as they are.
-@export var play_behavior: RLBehavior
+## The behaviors of your game scene that train in the copies, whatever their Mode says. Empty: all of them. The game
+## scene and the behavior files stay as they are.
+@export var play_behaviors: Array[RLBehavior] = []
 ## Train the copies with `algorithm` below, not with the behavior's or the Academy's.
 @export var override_algorithm := false:
 	set(value):
@@ -33,8 +34,8 @@ const AGENT_BEHAVIOR := &"behavior"
 ## The algorithm the copies train with while override_algorithm is on: an RLPpoConfig, RLA2cConfig or RLSacConfig.
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var algorithm: Resource
 
-## The behavior the agents in the copies train with, made when the scene starts.
-var training_behavior: RLBehavior
+## The behaviors the agents in the copies train with, one per behavior that trains, made when the scene starts.
+var training_behaviors: Array[RLBehavior] = []
 ## The copies _ready() built, by index.
 var _copies: Array[Node] = []
 
@@ -47,7 +48,6 @@ func _validate_property(property: Dictionary) -> void:
 func _ready() -> void:
 	if Engine.is_editor_hint() or scene == null:
 		return
-	training_behavior = training_copy_of(play_behavior, override_algorithm, algorithm)
 	var columns := ceili(sqrt(copies))
 	for i in copies:
 		var copy := scene.instantiate()
@@ -57,9 +57,7 @@ func _ready() -> void:
 			@warning_ignore("integer_division")
 			var row := i / columns
 			copy.position = Vector3(column,0,row) * spacing
-		for agent in agents_in(copy):
-			if _plays(agent.get(AGENT_BEHAVIOR), play_behavior):
-				agent.set(AGENT_BEHAVIOR, training_behavior)
+		_train_agents_of(copy)
 		add_child(copy)
 		_copies.append(copy)
 
@@ -75,6 +73,26 @@ func copy_at(index: int) -> Node:
 	if index < 0 or index >= _copies.size():
 		return null
 	return _copies[index]
+
+
+## The training copy the agents of `play` share in the copies. Null before the scene starts, or when `play` does not
+## train here.
+func training_behavior_of(play: RLBehavior) -> RLBehavior:
+	return _named_as(training_behaviors, play)
+
+
+## The behaviors that train in the copies: `play_behaviors`, or every behavior in `scene` while the list is empty.
+func trained_behaviors() -> Array[RLBehavior]:
+	if not play_behaviors.is_empty() or scene == null:
+		return play_behaviors
+	var found: Array[RLBehavior] = []
+	var play_scene := scene.instantiate()
+	for agent in agents_in(play_scene):
+		var behavior: RLBehavior = agent.get(AGENT_BEHAVIOR)
+		if behavior != null and _named_as(found, behavior) == null:
+			found.append(behavior)
+	play_scene.free()
+	return found
 
 
 # docs: internal
@@ -105,7 +123,34 @@ static func agents_in(root: Node) -> Array[Node]:
 	return found
 
 
-static func _plays(behavior: RLBehavior, play: RLBehavior) -> bool:
-	if play == null or behavior == null:
-		return play == null
-	return behavior == play or behavior.get_display_name() == play.get_display_name()
+func _train_agents_of(copy: Node) -> void:
+	var training_of: Dictionary[RLBehavior, RLBehavior] = {}
+	for agent in agents_in(copy):
+		var played: RLBehavior = agent.get(AGENT_BEHAVIOR)
+		var trained := played if play_behaviors.is_empty() else _named_as(play_behaviors, played)
+		if trained == null:
+			continue
+		if not training_of.has(trained):
+			training_of[trained] = _shared_training_copy(trained, training_of.values())
+		agent.set(AGENT_BEHAVIOR, training_of[trained])
+
+
+## The training copy of `play` that every arena shares. One in `taken` belongs to another behavior of the same arena with
+## the same name: that is an error of the game, which the Academy reports, so the two are not merged here.
+func _shared_training_copy(play: RLBehavior, taken: Array[RLBehavior]) -> RLBehavior:
+	for training in training_behaviors:
+		if training.get_display_name() == play.get_display_name() and training not in taken:
+			return training
+	var made := training_copy_of(play, override_algorithm, algorithm)
+	training_behaviors.append(made)
+	return made
+
+
+## The one of `behaviors` that is `wanted` or has its name, else null.
+static func _named_as(behaviors: Array[RLBehavior], wanted: RLBehavior) -> RLBehavior:
+	if wanted == null:
+		return null
+	for behavior in behaviors:
+		if behavior != null and behavior.get_display_name() == wanted.get_display_name():
+			return behavior
+	return null

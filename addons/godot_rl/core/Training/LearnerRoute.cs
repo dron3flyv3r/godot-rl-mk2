@@ -77,16 +77,21 @@ public sealed class LearnerRoute : IUpdateRoute, IDisposable
     }
 
     /// <summary>
-    /// The last session to end stops the workers, by why it ended (and a calibration that still runs); then every ended
+    /// A session that ends while others train ends its behavior on the workers. The last one stops the workers, by why it
+    /// ended (and a calibration that still runs); then every ended
     /// session's run.json is written once more, so its workers section shows them stopped rather than mid-round.
     /// </summary>
     public void Close(TrainingSession session)
     {
         if (!_open.Remove(session)) return;
         _closed.Add(session);
-        if (_open.Count > 0) return;
-        (_layouts as IDisposable)?.Dispose();
         var finished = session.Finished;
+        if (_open.Count > 0)
+        {
+            Learner.End(session, StopReasonOf(finished), finished?.Describe() ?? "");
+            return;
+        }
+        (_layouts as IDisposable)?.Dispose();
         Learner.Stop(StopReasonOf(finished), finished?.Describe() ?? "");
         foreach (var ended in _closed) ended.RewriteRunJson();
     }

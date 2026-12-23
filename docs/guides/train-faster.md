@@ -19,7 +19,7 @@ The coin chase of [Your first agent](first-agent.md), with one extra node that m
 ```text
 HeavyCoinChase (the coin chase)   Training (RLAcademy)               Seed: 1234, Time Scale: 16
 ├── Field, Coin, Player           ├── Arenas (RLArenaCopies)         Scene: heavy_coin_chase.tscn, Copies: 16
-│   └── Agent (RLAgent2D)         │                                  Spacing: 450, Play Behavior: coin_chaser.tres
+│   └── Agent (RLAgent2D)         │                                  Spacing: 450
 └── GameLoad (Node)               ├── Camera (Camera2D)
                                   ├── StopAtReward (RLStopAtReward)  Reward: 1.2
                                   ├── MultiProcess (RLMultiProcess)

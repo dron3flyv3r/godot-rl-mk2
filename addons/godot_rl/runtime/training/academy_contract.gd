@@ -34,3 +34,4 @@ const RANDOM_SEED := -1
 ## core's set_model_override(model) (rl_contract.gd Core).
 const MODEL_SCRIPT := "res://addons/godot_rl/runtime/inference/rl_model.gd"
 const MODEL_LOAD_FILE := &"load_file"
+const MODEL_FROM_BYTES := &"from_bytes"

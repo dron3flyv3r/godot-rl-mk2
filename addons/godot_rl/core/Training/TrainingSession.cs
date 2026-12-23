@@ -269,9 +269,24 @@ public sealed class TrainingSession : IDisposable
     /// </summary>
     public bool IsUpdating => _updating;
 
+    /// <summary>
+    /// While set, an ended update stays open until <see cref="ReleaseUpdate"/>: a learner whose behaviors update side by side
+    /// completes them in one order, whichever ends first.
+    /// </summary>
+    internal bool HoldsUpdateEnd { get; set; }
+    /// <summary>The update that runs has ended and waits to be completed.</summary>
+    internal bool HasEndedUpdate => _runner.HasEnded;
+
+    internal void ReleaseUpdate()
+    {
+        HoldsUpdateEnd = false;
+        if (_runner.IsRunning) CompleteUpdate();
+    }
+
     /// <summary>The started update's end, once it has ended: <see cref="EndUpdate"/>, or <c>Failed</c> when it threw.</summary>
     void CompleteUpdate()
     {
+        if (HoldsUpdateEnd) return;
         if (!_runner.TryComplete(out var info, out var error)) return;
         if (error is not null)
         {
@@ -605,6 +620,9 @@ public sealed class TrainingSession : IDisposable
             $"the exported model acts unlike the trained policy, so it was not written: {report.Diagnostics}"));
         return null;
     }
+
+    /// <summary>The policy as it is now, as a model file; null when its export does not act like it.</summary>
+    public ModelFile? CurrentModel() => ExportModel();
 
     void WriteModel(RunFolder folder, string name)
     {

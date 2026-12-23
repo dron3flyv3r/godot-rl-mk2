@@ -35,6 +35,7 @@ internal sealed class SessionSet : IDisposable
     readonly Func<Resource, string, TrainingCallback>? _academyCallback;
     readonly List<IAgent> _ending = new();
     readonly List<IAgent> _claimed = new();
+    readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
     AgentStepper? _stepper;
@@ -158,12 +159,12 @@ internal sealed class SessionSet : IDisposable
         _stepper = stepper;
         _diagnostics = diagnostics;
         foreach (var plan in plans)
+            if (!_byBehavior.ContainsKey(plan.Behavior.Resource) && BuildSession(plan, diagnostics) is { } session)
+                _byBehavior[plan.Behavior.Resource] = session;
+        StartBuilt();
+        foreach (var plan in plans)
         {
-            if (!_byBehavior.TryGetValue(plan.Behavior.Resource, out var built))
-            {
-                if (BuildSession(plan, diagnostics) is not { } session) continue;
-                _byBehavior[plan.Behavior.Resource] = built = session;
-            }
+            if (!_byBehavior.TryGetValue(plan.Behavior.Resource, out var built)) continue;
             if (!built.Session.IsActive) PlayEndedModel(built, plan.Agents);
             else if (built.Sink is not null)
                 foreach (var agent in plan.Agents) stepper.Claim(agent, built.Sink);
@@ -278,7 +279,7 @@ internal sealed class SessionSet : IDisposable
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
 
         var session = new TrainingSession(context, factory, options, callbacks);
-        var built = new Built(session, session.Trainer is not null ? SinkFor(session, first.Observation) : null);
+        var built = new Built(session, session.Trainer is not null ? SinkFor(session, first.Observation) : null, Route);
         session.Ended += ended =>
         {
             Route.Close(ended);
@@ -291,11 +292,27 @@ internal sealed class SessionSet : IDisposable
             return built;
         }
         if (CountsClaimed && session.Trainer?.Get<ActiveAgents>() is { } active) active.Total = plan.Agents.Count;
-        Route.Open(session);
-        evaluation?.Fill(session, Route);
-        if (_settings.Preflight) session.BeginPreflight();
-        else session.Begin();
+        _starting.Add((session, evaluation));
         return built;
+    }
+
+    /// <summary>
+    /// Opens every new session on the route before any begins: one that ends as it begins (a checkpoint that does not fit)
+    /// is then never taken for the run's last.
+    /// </summary>
+    void StartBuilt()
+    {
+        foreach (var (session, evaluation) in _starting)
+        {
+            Route.Open(session);
+            evaluation?.Fill(session, Route);
+        }
+        foreach (var (session, _) in _starting)
+        {
+            if (_settings.Preflight) session.BeginPreflight();
+            else session.Begin();
+        }
+        _starting.Clear();
     }
 
     /// <summary>
@@ -349,13 +366,21 @@ internal sealed class SessionSet : IDisposable
         foreach (var agent in agents) agent.PlayModel(model);
     }
 
-    /// <summary>The model the session wrote, as an <c>RLModel</c>; null when it wrote none or failed.</summary>
-    static Resource? ModelOf(TrainingSession session)
+    /// <summary>
+    /// The model of an ended session, as an <c>RLModel</c>; null when it has none or failed. A worker writes no files, so a
+    /// behavior that ended while its run goes on plays the last policy the learner sent.
+    /// </summary>
+    static Resource? ModelOf(TrainingSession session, IUpdateRoute route)
     {
-        if (session.Finished?.Status == RunStatus.Failed || session.Options.Folder is not { } folder) return null;
-        string path = folder.Of(RunFolder.Model);
-        if (!File.Exists(path)) return null;
-        return GD.Load<Script>(AcademyContract.ModelScript).Call(AcademyContract.ModelLoadFile, path).AsGodotObject() as Resource;
+        if (session.Finished?.Status == RunStatus.Failed) return null;
+        var models = GD.Load<Script>(AcademyContract.ModelScript);
+        if (session.Options.Folder is { } folder)
+        {
+            string path = folder.Of(RunFolder.Model);
+            return File.Exists(path) ? models.Call(AcademyContract.ModelLoadFile, path).AsGodotObject() as Resource : null;
+        }
+        if (route is not WorkerRoute { ExitCode: null } || session.CurrentModel() is not { } last) return null;
+        return models.Call(AcademyContract.ModelFromBytes, last.ToBytes()).AsGodotObject() as Resource;
     }
 
     static void Take<T>(T? offered, ref T? kept, ref string? keptBy, string by, string what, DiagnosticList diagnostics)
@@ -389,19 +414,19 @@ internal sealed class SessionSet : IDisposable
         "Fix the module's own errors, listed just before this one, then train again.");
 
     /// <summary>A behavior's session and its sink (none when the session could not build a trainer).</summary>
-    sealed record Built(TrainingSession Session, IAgentSink? Sink)
+    sealed record Built(TrainingSession Session, IAgentSink? Sink, IUpdateRoute Route)
     {
         Resource? _endedModel;
         bool _endedModelLoaded;
 
-        /// <summary>The model the ended session wrote, loaded once; null when it wrote none or failed.</summary>
+        /// <summary>The ended session's model, made once; null when it has none or failed.</summary>
         public Resource? EndedModel
         {
             get
             {
                 if (_endedModelLoaded) return _endedModel;
                 _endedModelLoaded = true;
-                return _endedModel = ModelOf(Session);
+                return _endedModel = ModelOf(Session, Route);
             }
         }
     }

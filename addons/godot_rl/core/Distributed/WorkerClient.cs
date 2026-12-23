@@ -27,6 +27,7 @@ public sealed class WorkerClient : IDisposable
     readonly ITransport _transport;
     readonly ModuleLane _lane = new();
     readonly List<WorkerBehaviorLink> _links = new();
+    readonly List<WorkerBehaviorLink> _starting = new();
     readonly Dictionary<ushort, WorkerBehaviorLink> _byHandle = new();
     LearnerPeer? _learner;
     ushort _nextRequest = 1;
@@ -53,6 +54,31 @@ public sealed class WorkerClient : IDisposable
     /// <summary>Why the learner stopped it, when it did.</summary>
     public StopReason? StoppedFor => _learner?.StoppedFor;
     public bool IsWelcomed => _learner?.IsWelcomed ?? false;
+    /// <summary>
+    /// A behavior waits for weights, so no agent of the scene may act: before a behavior's first weights, and (synchronous)
+    /// between a shipped round and the next grant.
+    /// </summary>
+    public bool NeedsWeights
+    {
+        get
+        {
+            foreach (var link in _links)
+                if (link.NeedsWeights) return true;
+            return false;
+        }
+    }
+    /// <summary>Every behavior this worker had has ended on the learner, while the run goes on.</summary>
+    internal bool HasOnlyEnded
+    {
+        get
+        {
+            foreach (var link in _links)
+                if (link.Ended is null) return false;
+            return _links.Count > 0;
+        }
+    }
+    /// <summary>The behaviors this worker linked, in the order it did.</summary>
+    public IReadOnlyList<WorkerBehaviorLink> Links => _links;
 
     /// <summary>The build id its <c>Hello</c> carries; the learner refuses another than its own (<see cref="LearnerOptions.BuildId"/>).</summary>
     public string BuildId { get; init; } = "";
@@ -79,11 +105,54 @@ public sealed class WorkerClient : IDisposable
         return link;
     }
 
-    /// <summary>The session ended: weights for it are ignored from now on.</summary>
+    /// <summary>The session ended here; the rounds the learner shares with this worker go on (<see cref="WorkerBehaviorLink.Leave"/>).</summary>
     public void Unlink(TrainingSession session)
     {
         foreach (var link in _links)
-            if (ReferenceEquals(link.Session, session)) link.Close();
+            if (ReferenceEquals(link.Session, session)) link.Leave();
+    }
+
+    /// <summary>
+    /// Once per tick, after every agent acted: when the first synchronous behavior holds its share, the round ends for all of
+    /// them and each ships what it holds; streamed behaviors ship and load on their own.
+    /// </summary>
+    internal void PollLinks()
+    {
+        bool roundEnds = false;
+        foreach (var link in _links)
+        {
+            link.Reload();
+            link.PollStream();
+            roundEnds |= link.IsCollecting && link.HasShare;
+        }
+        if (!roundEnds) return;
+        foreach (var link in _links)
+            if (link.IsCollecting) link.ShipRound();
+    }
+
+    /// <summary>
+    /// Starts every behavior that waits, once all of them have weights: they load, then the synced values that came before
+    /// them apply (a version boundary), then each plans its share. A behavior linked while others collect starts within
+    /// their round, which is no boundary.
+    /// </summary>
+    internal bool TryStart()
+    {
+        bool waiting = false, boundary = true;
+        foreach (var link in _links)
+        {
+            boundary &= !link.IsCollecting;
+            if (!link.NeedsWeights) continue;
+            if (!link.HasWeights) return false;
+            waiting = true;
+        }
+        if (!waiting) return false;
+        _starting.Clear();
+        foreach (var link in _links)
+            if (link.NeedsWeights) _starting.Add(link);
+        foreach (var link in _starting) link.LoadNext();
+        if (boundary) Synced.ApplyPending();
+        foreach (var link in _starting) link.BeginCollecting();
+        return true;
     }
 
     /// <summary>Connects (the first time), reads what the learner sent, and sends a heartbeat when one is due.</summary>
@@ -141,12 +210,13 @@ public sealed class WorkerClient : IDisposable
         _byHandle[answer.Handle] = link;
     }
 
-    internal void OnWeights(in Weights weights)
-    {
-        if (!_byHandle.TryGetValue(weights.Handle, out var link))
-            throw new WireFormatException($"The learner sent weights for behavior handle {weights.Handle}, which it never gave this worker.");
-        link.Receive(weights);
-    }
+    internal void OnWeights(in Weights weights) => LinkOf(weights.Handle).Receive(weights);
+
+    internal void OnBehaviorEnded(in BehaviorEnded message) => LinkOf(message.Handle).AnnounceEnd(message);
+
+    WorkerBehaviorLink LinkOf(ushort handle) => _byHandle.TryGetValue(handle, out var link)
+        ? link
+        : throw new WireFormatException($"The learner sent a message for behavior handle {handle}, which it never gave this worker.");
 
     internal void OnModule(in Module module) => _lane.Enqueue(module.Frame.Span);
 

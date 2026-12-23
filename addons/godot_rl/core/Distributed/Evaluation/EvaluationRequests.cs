@@ -9,8 +9,8 @@ namespace GodotRL.Distributed.Evaluation;
 /// Where the scene runs (a worker, or one process): the evaluations the learner asked this process for, oldest first.
 /// At a version boundary, once the requested version's weights are loaded, the host begins one (<see cref="TryBegin"/>),
 /// plays its episodes with the policy frozen and nothing recorded, adds each ended episode to the tally, and
-/// <see cref="Finish"/>es it, which reports to the learner. It collects nothing meanwhile, so an evaluation delays that
-/// round rather than mixing with it.
+/// <see cref="Finish"/>es it, which reports to the learner. Its behavior collects nothing meanwhile: alone, the
+/// round waits for it; beside others, a round they end gets no steps from it.
 /// </summary>
 public sealed class EvaluationRequests : IDisposable
 {

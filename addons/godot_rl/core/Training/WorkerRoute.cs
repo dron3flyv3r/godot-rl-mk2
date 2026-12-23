@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using GodotRL.Distributed;
 using GodotRL.Distributed.Launch;
+using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Sync;
 
 namespace GodotRL.Training;
@@ -10,8 +11,8 @@ namespace GodotRL.Training;
 /// A worker process: its scene collects steps (<see cref="SceneDrive.Collect"/>), its sessions never update, and each
 /// session's steps go to the learner through its <see cref="WorkerBehaviorLink"/>. Opening a session waits for the
 /// learner's first weights, so the agents' first decision already uses them.
-/// <para>In a synchronous run a link that shipped its round waits here for the next grant, and the game does not move
-/// meanwhile: every round then starts from the state the last one left, whatever the learner's speed, which is what makes
+/// <para>In a synchronous run a worker that shipped its round waits here for the next grant of every behavior, and the game
+/// does not move meanwhile: every round then starts from the state the last one left, whatever the learner's speed, which is what makes
 /// a fixed layout and seed reproducible. The wait keeps polling (heartbeats go on) and ends when the learner answers,
 /// stops the run or goes away.</para>
 /// <para>When the run is over for the worker (<see cref="ExitCode"/>), its sessions finish, so the launch mode can quit
@@ -43,15 +44,17 @@ public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
     public void Open(TrainingSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        WaitForWeights(Client.Link(session));
+        Client.Link(session);
+        WaitForWeights();
     }
 
     public void Poll(TrainingSession session)
     {
         Client.Poll();
-        var link = Client.Link(session);
-        link.Poll();
-        WaitForWeights(link);
+        Client.PollLinks();
+        WaitForWeights();
+        if (Client.HasOnlyEnded) WaitForExit();
+        FinishEnded();
         if (Client.ExitCode is { } code) session.Finish(ReasonFor(code));
     }
 
@@ -67,17 +70,35 @@ public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
     public void Dispose() => Client.Dispose();
 
     /// <summary>
-    /// Holds the scene until the link has its weights. Once they load (the version boundary), the module messages that came
+    /// Holds the scene until every behavior that waits has its weights. Once they load (the version boundary), the module messages that came
     /// before them are delivered, so what the learner asked at that boundary (an evaluation) is known before any agent acts.
     /// </summary>
-    void WaitForWeights(WorkerBehaviorLink link)
+    void WaitForWeights()
     {
-        while (link.NeedsWeights && Client.ExitCode is null)
+        while (Client.NeedsWeights && Client.ExitCode is null)
         {
             Client.Poll();
-            if (link.TryStart()) Client.Messages.Poll();
+            if (Client.TryStart()) Client.Messages.Poll();
             else Thread.Sleep(WaitStep);
         }
+    }
+
+    /// <summary>Nothing is left to collect here, but only the learner ends a worker: one that left on its own would count as lost.</summary>
+    void WaitForExit()
+    {
+        while (Client.ExitCode is null)
+        {
+            Client.Poll();
+            Thread.Sleep(WaitStep);
+        }
+    }
+
+    /// <summary>A behavior that ended on the learner ends here too, with its last weights loaded: its agents play on without training.</summary>
+    void FinishEnded()
+    {
+        for (int i = 0; i < Client.Links.Count; i++)
+            if (Client.Links[i] is { Ended: { } ended, Session: { IsActive: true } session })
+                session.Finish(new FinishReason(ended.Reason == StopReason.Failed ? FinishKind.Failed : FinishKind.Completed, ended.Text, ByType: nameof(WorkerRoute)));
     }
 
     FinishReason ReasonFor(int code) => code switch

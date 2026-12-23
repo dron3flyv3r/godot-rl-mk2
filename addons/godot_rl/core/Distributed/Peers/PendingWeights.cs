@@ -18,10 +18,13 @@ internal sealed class PendingWeights
     public ReadOnlyMemory<byte> Snapshot => _snapshot.WrittenMemory;
     public ReadOnlyMemory<byte> Statistics => _statistics.WrittenMemory;
     public bool IsGrant => _snapshot.Length == 0;
+    /// <summary>Set when these are the behavior's last weights: why it ended.</summary>
+    public BehaviorEnded? Ending { get; private set; }
 
     /// <summary>Copies <paramref name="weights"/>, which is valid during its dispatch only.</summary>
-    public void Fill(in Weights weights)
+    public void Fill(in Weights weights, BehaviorEnded? ending)
     {
+        Ending = ending;
         Version = weights.Version;
         _snapshot.Clear();
         _snapshot.WriteRaw(weights.Snapshot.Span);

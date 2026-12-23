@@ -90,6 +90,13 @@ public static class WireDispatch
                 handler.On(decoded);
                 return;
             }
+            case 12:
+            {
+                var decoded = BehaviorEnded.Read(ref reader);
+                reader.ExpectEnd();
+                handler.On(decoded);
+                return;
+            }
             default:
                 throw new WireFormatException($"Message id {id} is unknown.");
         }

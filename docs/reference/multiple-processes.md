@@ -41,6 +41,10 @@ On-policy steps travel in rounds. Each `Weights` message grants one round: the w
 `FragmentPlan`), sends one `Fragment` and waits. The learner trains once every worker of the round has sent, merges in
 worker-id order, and sends the next weights.
 
+Behaviors that travel in rounds share them. A worker's round ends when its first behavior has its share, and it sends one
+`Fragment` per behavior, whole share or not. The learner updates the behaviors with enough steps and keeps the steps of the
+others, whose policy did not change.
+
 **Policy lag** is how many versions a worker may act behind: 0 (the default) always uses the newest weights, 1 lets
 workers collect the next round while the learner updates.
 
@@ -491,12 +495,13 @@ forever, so any two versions can refuse each other.
 | 3 | `Welcome` | learner | run id, worker seed, copies, every synced value |
 | 4 | `Spec` | worker | request number, behavior name, policy signature |
 | 5 | `Weights` | learner | behavior handle, version, policy snapshot, statistics |
-| 6 | `Fragment` | worker | handle, version, round, agents, steps, statistic deltas, episodes and game metrics, extension blocks |
+| 6 | `Fragment` | worker | handle, version, round, agents, whether it is a whole share, steps, statistic deltas, episodes and game metrics, extension blocks |
 | 7 | `Heartbeat` | either | phase, steps per second, version, copies |
 | 8 | `Synced` | learner | synced key, version, value |
 | 9 | `Stop` | learner | a `StopReason` and text |
 | 10 | `Module` | either | one module channel frame |
 | 11 | `SpecAnswer` | learner | request number, accepted or not, handle, the behavior's `SyncTerms`, or the refusal |
+| 12 | `BehaviorEnded` | learner | behavior handle, why it ended; the `Weights` that follow are its last |
 
 </details>
 

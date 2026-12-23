@@ -6,7 +6,7 @@ namespace GodotRL.Distributed.Wire;
 /// </summary>
 public static class WireProtocol
 {
-    public const ushort Version = 5;
+    public const ushort Version = 6;
     /// <summary>The largest frame either side accepts (64 MiB); a larger length prefix closes the channel.</summary>
     public const int MaxFrameBytes = 64 << 20;
     /// <summary>Bytes of a frame's length prefix (u32, little-endian).</summary>

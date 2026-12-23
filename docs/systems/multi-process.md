@@ -10,9 +10,9 @@ Training (RLAcademy)
 
 **On this page you will learn how to:**
 
-- **Basic:** [add the node](#add-the-node) · [let Auto pick the layout](#let-auto-pick-the-layout) · [choose the numbers yourself](#choose-the-numbers-yourself) · [repeat a run](#repeat-a-run-with-workers) · [skip sounds in workers](#skip-sounds-in-workers) · [watch the workers](#watch-the-workers)
+- **Basic:** [add the node](#add-the-node) · [let Auto pick the layout](#let-auto-pick-the-layout) · [choose the numbers yourself](#choose-the-numbers-yourself) · [repeat a run](#repeat-a-run-with-workers) · [train several behaviors](#train-several-behaviors) · [skip sounds in workers](#skip-sounds-in-workers) · [watch the workers](#watch-the-workers)
 - **Advanced:** [tell the processes apart](#tell-the-processes-apart) · [change how steps are collected](#change-how-steps-are-collected) · [change the transport](#change-the-transport) · [change how workers start](#change-how-workers-start) · [write a sync strategy](#write-a-sync-strategy) · [write a launcher](#write-a-launcher)
-- **Fix a problem:** [training is not faster](#training-is-not-faster) · [the run stays in one process](#the-run-stays-in-one-process) · [two behaviors stop the run](#two-behaviors-stop-the-run) · [a worker keeps stopping](#a-worker-keeps-stopping) · [a worker is refused](#a-worker-is-refused)
+- **Fix a problem:** [training is not faster](#training-is-not-faster) · [the run stays in one process](#the-run-stays-in-one-process) · [a worker keeps stopping](#a-worker-keeps-stopping) · [a worker is refused](#a-worker-is-refused)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -141,6 +141,25 @@ With PPO or A2C, two such runs write the same `model.rlmodel`, byte for byte. A 
 - an `RLEvaluation` has a **Time Limit**,
 - **Sync** streams the steps,
 - a worker was lost. The **Workers** tab then marks the run as not reproducible.
+
+## Train several behaviors
+
+Nothing changes: a scene with several behaviors trains them all on the same workers.
+
+```text
+Training (RLAcademy)
+├── Arenas (RLArenaCopies)         ← a scene with hiders and a seeker
+└── MultiProcess (RLMultiProcess)
+```
+
+With five hiders and one seeker, the hiders collect steps five times as fast, so they also improve more often. The seeker
+keeps its steps until it has enough for an update of its own size.
+
+A behavior that reaches its goal first stops learning, and its agents keep playing with their final model while the others
+train on.
+
+Every behavior must be in the training scene from the start. A worker is refused, by name, when it adds an agent whose
+behavior the main process has never seen.
 
 ## Skip sounds in workers
 
@@ -441,29 +460,6 @@ A sensor that reads rendered pixels needs a window, and the built-in launcher st
 `multiprocess.needs_rendering`. Train that scene without the node.
 
 A scene check always runs in one process. That is normal.
-
-## Two behaviors stop the run
-
-A run with workers trains one behavior. A second one stops the run with `multiprocess.several_behaviors`.
-
-❌ **Wrong**
-
-```text
-Training (RLAcademy)
-├── MultiProcess (RLMultiProcess)
-├── Runner   ← one behavior
-└── Chaser   ← another behavior
-```
-
-✅ **Right**
-
-```text
-Training (RLAcademy)
-├── Runner
-└── Chaser
-```
-
-Or keep the node and train one behavior at a time.
 
 ## A worker keeps stopping
 

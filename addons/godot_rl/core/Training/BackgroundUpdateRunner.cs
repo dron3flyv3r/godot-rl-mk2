@@ -17,6 +17,7 @@ public sealed class BackgroundUpdateRunner : IUpdateRunner
     bool _disposed;
 
     public bool IsRunning => _running is not null;
+    public bool HasEnded => _running is { IsCompleted: true };
 
     public void Start(ITrainer trainer)
     {

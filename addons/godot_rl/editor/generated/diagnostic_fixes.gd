@@ -176,7 +176,6 @@ const FIXES: Dictionary[StringName, String] = {
 	&"multiprocess.not_reproducible": "Nothing to fix for this run; for a reproducible run, find out why the worker stopped (its output is prefixed \"worker n\").",
 	&"multiprocess.preview_export_failed": "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"multiprocess.provider_not_on_workers": "Override the module's Placement with Everywhere (decide where training happens, draw where the scene runs) or Scene, and publish what it decides as a synced value.",
-	&"multiprocess.several_behaviors": "Remove the RLMultiProcess node (or pick One process in the Train menu's Workers) to train this scene in one process.",
 	&"multiprocess.suggest_workers": "Add an RLMultiProcess node under RLAcademy (Create Node). Workers is Auto: the first run measures a few layouts and keeps the fastest. Nothing changes until you add it.",
 	&"multiprocess.trial_failed": "Read the reason in the message (a trial worker did not start, exited or went quiet); if it keeps happening, fix it and recalibrate from the Train menu, or set the layout by hand on the RLMultiProcess node.",
 	&"multiprocess.unhandled_module_channel": "Usually harmless (the module that listens may run only where training happens, or only where the scene runs); if a module expects it, check that it runs in this process (its Placement).",

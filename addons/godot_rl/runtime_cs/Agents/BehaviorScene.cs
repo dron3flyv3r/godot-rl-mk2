@@ -27,7 +27,7 @@ internal sealed class BehaviorScene : IDisposable
     {
         if (BehaviorAgents.Below(edited, behavior).Any()) return new BehaviorScene(edited, null);
         foreach (var copies in ArenaCopiesBelow(edited))
-            if (BehaviorAgents.IsBehavior(copies.Get(RLContract.ArenaCopies.PlayBehavior), behavior)
+            if (copies.Call(RLContract.ArenaCopies.TrainedBehaviors).AsGodotArray().Any(trained => BehaviorAgents.IsBehavior(trained, behavior))
                 && copies.Get(RLContract.ArenaCopies.Scene).AsGodotObject() is PackedScene play)
             {
                 var root = play.Instantiate();

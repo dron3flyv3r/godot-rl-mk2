@@ -228,8 +228,7 @@ trains the agents in its scene. Set on it:
 
 Add three children:
 
-1. An **RLArenaCopies** named `Arenas`: **Scene** `coin_chase.tscn`, **Play Behavior** `coin_chaser.tres`,
-   **Spacing** 450. It fills the scene with copies of your game (**Copies**, 16).
+1. An **RLArenaCopies** named `Arenas`: **Scene** `coin_chase.tscn`, **Spacing** 450. It fills the scene with copies of your game (**Copies**, 16).
 2. A **Camera2D** named `Camera`: **Position** 875, 875 and **Zoom** 0.35, so you see every copy.
 3. An **RLStopAtReward** named `StopAtReward`: **Reward** 1.3. Training stops when the last 100 episodes average that.
    A perfect player earns a little under 1.5.

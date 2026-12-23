@@ -18,14 +18,10 @@ namespace GodotRL.Distributed;
 /// <see cref="SyncStrategy"/>, updates the session, and sends the new weights. Works only on the main thread, and
 /// never touches the trainer while an update runs: fragments that arrive meanwhile wait for the next round.
 /// <para>Links are kept in worker-id order, so a round's fragments are trained on in that order.</para>
-/// <para>Synchronous rounds (<see cref="SyncKind.Rollouts"/>): round <c>r</c> is collected with version
-/// <c>max(start, r − lag)</c>. Rounds wait for every worker of the layout on its first start until it joins (or is lost),
-/// so the first rounds hold the same workers however late one starts. Each <see cref="Weights"/> a worker gets is its grant for one round (an empty snapshot:
-/// the version it holds), so it collects exactly the rounds the learner waits for. A round is trained once every worker
-/// it expects sent its fragment: deltas, steps and scene reports are merged in worker-id order, never arrival order.
-/// An on-policy round is always one update (the fragment plan sizes it). An off-policy store keeps a round's steps and
-/// updates only when it is ready (a replay store's warm-up and cadence); a round without an update grants the next one
-/// with the version every worker holds, so rounds stay in step and the run still repeats exactly.</para>
+/// <para>Synchronous (<see cref="SyncKind.Rollouts"/>): the run's <see cref="RolloutRounds"/> say when a round is fed,
+/// updated and granted; this host does it for its behavior. It updates when its trainer has enough steps, or when every
+/// worker sent its whole share (the fragment plan sizes an update by the shares). An off-policy store decides by its
+/// readiness alone (a replay store's warm-up and cadence).</para>
 /// <para>Streamed (<see cref="SyncKind.Streamed"/>): fragments are added as they come and the session updates whenever
 /// the strategy (the store's readiness) says so. A worker gets the newest weights in answer to a fragment, when it holds
 /// older ones, so weights go out as often as fragments come in, not once per update (an off-policy update can be a
@@ -34,14 +30,12 @@ namespace GodotRL.Distributed;
 internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
 {
     readonly Learner _learner;
+    readonly RolloutRounds _rounds;
     readonly List<HostLink> _links = new();
     readonly Queue<ReceivedFragment> _streamed = new();
     readonly List<ReceivedFragment> _fed = new();
     readonly List<ReceivedFragment> _roundIn = new();
     readonly List<ReceivedFragment> _inUpdate = new();
-    /// <summary>Workers on their first start that have not joined this behavior yet: every round expects them.</summary>
-    readonly List<int> _awaited = new();
-    bool _awaitedKnown;
     readonly DiagnosticList _diagnostics = new();
     readonly PolicyWeights _weights;
     ITrainer? _trainer;
@@ -49,15 +43,16 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     byte[] _layout = [];
     bool _started;
     bool _updating;
-    int _startVersion;
-    int _granted;
+    bool _roundWasFull;
+    BehaviorEnded? _ended;
     int _reported;
     int _encodedVersion = -1;
     ITrainer? _encodedFrom;
 
-    public LearnerBehaviorHost(Learner learner, TrainingSession session, ushort handle, SyncStrategy sync, LearningMode learning)
+    public LearnerBehaviorHost(Learner learner, RolloutRounds rounds, TrainingSession session, ushort handle, SyncStrategy sync, LearningMode learning)
     {
         _learner = learner;
+        _rounds = rounds;
         Session = session;
         Handle = handle;
         Sync = sync;
@@ -77,31 +72,38 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     /// <summary>An update of this behavior runs now (false once its session ended, even during an update it cut short).</summary>
     public bool IsUpdating => _updating && Session.IsUpdating;
     public long Dropped { get; private set; }
-    /// <summary>A round of this run was trained on: the round counter moved past the one the run started at.</summary>
-    public bool TrainedARound => _started && Round.Round > _startVersion;
     /// <summary>The behavior's active agents over every worker: its trainer's <see cref="ActiveAgents"/>, which <see cref="Feed"/> sets.</summary>
     public int Agents => _trainer?.Get<ActiveAgents>()?.Count ?? 0;
 
     /// <summary>The session runs for real (not a preflight, not ended): only then are specs answered and steps taken.</summary>
     public bool IsLive => Session.IsActive && !Session.IsPreflight && Session.Trainer is not null;
 
-    bool IsRollouts => Sync.Kind == SyncKind.Rollouts;
-    int Lag => IsRollouts ? Sync.MaxPolicyLag : 0;
+    /// <summary>
+    /// A worker's <c>Spec</c> can be answered: the session runs or has ended (<see cref="End"/>), and the weights the answer
+    /// needs can be read (they are encoded already, or no update is changing them).
+    /// </summary>
+    public bool CanAnswer => (IsLive && (!IsUpdating || HasEncodedWeights)) || _ended is not null;
+
+    public bool IsRollouts => Sync.Kind == SyncKind.Rollouts;
+    bool HasEncodedWeights => _encodedVersion == Version && ReferenceEquals(_encodedFrom, _trainer);
     ITrainer Trainer => _trainer!;
 
-    public void Poll()
+    /// <summary>Streamed: completes the update that ended, then feeds what came in and updates when the store is ready.</summary>
+    public void PollStream()
     {
         if (!IsLive) return;
         EnsureStarted();
-        if (_updating && !Session.IsUpdating) Completed();
-        if (!_updating) Progress();
-        ReportDiagnostics();
+        if (_updating && !Session.IsUpdating && Completed()) _learner.Boundary();
+        if (!_updating) ProgressStream();
     }
 
-    /// <summary>A worker asks to train this behavior: accepted when its policy signature is this trainer's.</summary>
+    /// <summary>
+    /// A worker asks to train this behavior: accepted when its policy signature is this trainer's. One that asks after the
+    /// behavior ended gets its last weights at once.
+    /// </summary>
     public void Answer(WorkerPeer peer, ushort request, ReadOnlyMemory<byte> signature)
     {
-        EnsureStarted();
+        if (_ended is null) EnsureStarted();
         var problems = new DiagnosticList();
         if (!SignatureBytes.TryRead(signature, problems, out var theirs) || CheckSignature(theirs, problems))
         {
@@ -110,13 +112,17 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             return;
         }
         peer.Send(new SpecAnswer(request, true, Handle, Sync.Terms, ""));
+        peer.Link(Handle, this);
         var link = new HostLink(peer);
+        if (_ended is { } ended)
+        {
+            SendLast(link, ended);
+            return;
+        }
         int at = 0;
         while (at < _links.Count && _links[at].Worker < peer.Worker) at++;
         _links.Insert(at, link);
-        peer.Link(Handle, this);
-        _awaited.Remove(peer.Worker);
-        if (IsRollouts) Grant(link);
+        if (IsRollouts) _rounds.Join(this, link);
         else
         {
             link.FirstRound = 0;
@@ -144,7 +150,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             throw;
         }
         link.Received++;
-        fragment.Fill(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, message.StatisticDeltas.Span,
+        fragment.Fill(worker, link.FirstRound + message.Round, message.PolicyVersion, message.Agents, message.Full, message.StatisticDeltas.Span,
             message.Episodes.Span);
         if (IsRollouts) link.Waiting.Enqueue(fragment);
         else _streamed.Enqueue(fragment);
@@ -153,16 +159,11 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     /// <summary>A worker was lost: its fragments that were not trained on go, and the round no longer waits for it. True when the round was waiting for it.</summary>
     public bool Drop(int worker)
     {
-        if (_awaited.Remove(worker))
-        {
-            Round.Drop(worker);
-            return true;
-        }
-        if (LinkOf(worker) is not { } link) return false;
+        bool expected = Round.Expects(worker);
+        Round.Drop(worker);
+        if (LinkOf(worker) is not { } link) return expected;
         _links.Remove(link);
-        while (link.Waiting.TryDequeue(out var waiting)) Recycle(waiting);
-        if (link.InRound is { } taken) Recycle(taken);
-        link.InRound = null;
+        Discard(link);
         int count = _streamed.Count;
         for (int i = 0; i < count; i++)
         {
@@ -170,48 +171,60 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             if (fragment.Worker == worker) Recycle(fragment);
             else _streamed.Enqueue(fragment);
         }
-        bool expected = false;
-        foreach (int id in Round.Expected) expected |= id == worker;
-        Round.Drop(worker);
         return expected;
     }
 
     /// <summary>
-    /// The run starts at the trainer's version (a resumed run's update count): the first rounds are granted with it. Once
-    /// the layout is known, synchronous rounds await its workers (<see cref="AwaitFirstJoins"/>).
+    /// The session ended while the run goes on: every worker is told, with the last weights, and leaves the behavior's
+    /// rounds; what it still sends is ignored.
     /// </summary>
-    void EnsureStarted()
+    public void End(StopReason reason, string text)
     {
-        if (!ReferenceEquals(Session.Trainer, _trainer))
+        if (_ended is not null || Session.Trainer is null) return;
+        TakeTrainer();
+        Version = Trainer.UpdateCount;
+        var ended = new BehaviorEnded(Handle, reason, text);
+        _ended = ended;
+        foreach (var link in _links)
         {
-            _trainer = Session.Trainer!;
-            var spec = _trainer.TakeSteps().Spec;
-            _pool = new ReusePool<ReceivedFragment>(() => new ReceivedFragment(spec));
-            _layout = StepColumns.LayoutBytes(spec);
+            SendLast(link, ended);
+            Discard(link);
+            Round.Drop(link.Worker);
         }
-        if (!_started)
-        {
-            _started = true;
-            _startVersion = Version = Trainer.UpdateCount;
-            Round.Start(Version, Version);
-            _granted = Version + Lag;
-        }
-        AwaitFirstJoins();
+        _links.Clear();
+        while (_streamed.TryDequeue(out var fragment)) Recycle(fragment);
     }
 
-    /// <summary>The layout's workers on their first start that have not joined yet are awaited, once the layout is known.</summary>
-    void AwaitFirstJoins()
+    void SendLast(HostLink link, in BehaviorEnded ended)
     {
-        if (_awaitedKnown || !IsRollouts || !_learner.HasLayout) return;
-        _awaitedKnown = true;
-        foreach (int worker in _learner.FirstStartWorkers())
-            if (LinkOf(worker) is null) _awaited.Add(worker);
-        ExpectAwaited();
+        link.Peer.Send(ended);
+        SendWeights(link);
     }
 
-    void ExpectAwaited()
+    void Discard(HostLink link)
     {
-        foreach (int worker in _awaited) Round.Expect(worker);
+        while (link.Waiting.TryDequeue(out var waiting)) Recycle(waiting);
+        if (link.InRound is { } taken) Recycle(taken);
+        link.InRound = null;
+    }
+
+    void TakeTrainer()
+    {
+        if (ReferenceEquals(Session.Trainer, _trainer)) return;
+        _trainer = Session.Trainer!;
+        var spec = _trainer.TakeSteps().Spec;
+        _pool = new ReusePool<ReceivedFragment>(() => new ReceivedFragment(spec));
+        _layout = StepColumns.LayoutBytes(spec);
+    }
+
+    /// <summary>The behavior starts at its trainer's version (a resumed run's update count); synchronous, it enters the rounds.</summary>
+    public void EnsureStarted()
+    {
+        TakeTrainer();
+        if (_started) return;
+        _started = true;
+        Version = Trainer.UpdateCount;
+        if (IsRollouts) _rounds.Enter(this);
     }
 
     /// <summary>True when the signatures differ (the problems say how).</summary>
@@ -221,28 +234,27 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         return problems.HasErrors;
     }
 
-    /// <summary>
-    /// A worker that joins holds the current version, so it can collect the rounds granted with it: from the waiting round
-    /// (at the start, when every first round uses the start version) or the one round <c>version + lag</c>. When that round
-    /// is already being trained, its first grant comes with the next weights.
-    /// </summary>
-    void Grant(HostLink link)
+    /// <summary>Round <paramref name="round"/> begins: it expects the workers granted it, and those that have yet to join.</summary>
+    public void StartRound(int round)
     {
-        int first = Math.Max(Round.Round, Version == _startVersion ? _startVersion : Version + Lag);
-        if (first > _granted) return;
-        link.FirstRound = first;
-        SendWeights(link);
-        for (int round = first + 1; round <= _granted; round++) link.Peer.Send(PolicyWeights.Grant(Handle, Version));
-        if (first == Round.Round) Round.Expect(link.Worker);
+        Round.Start(round, Version);
+        foreach (var link in _links) ExpectFrom(link);
+        foreach (int worker in _rounds.Awaited) Round.Expect(worker);
     }
 
-    void Progress()
+    /// <summary>The current round expects the worker when it was granted it.</summary>
+    public void ExpectFrom(HostLink link)
     {
-        if (IsRollouts) ProgressRound();
-        else ProgressStream();
+        if (link.FirstRound >= 0 && link.FirstRound <= Round.Round) Round.Expect(link.Worker);
     }
 
-    void ProgressRound()
+    public void Unexpect(int worker) => Round.Drop(worker);
+
+    /// <summary>The round of the next fragment <paramref name="worker"/> sends; null when it was granted none.</summary>
+    public int? NextRoundOf(int worker) => LinkOf(worker) is { FirstRound: >= 0 } link ? link.FirstRound + link.Received : null;
+
+    /// <summary>The workers' fragments of the current round are taken out of their queues; older ones are dropped.</summary>
+    public void GatherRound()
     {
         foreach (var link in _links)
         {
@@ -258,34 +270,40 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             Round.Add(link.Worker, next.Steps.Count);
         }
         Round.TrainerReady = Trainer.ReadyToUpdate;
-        if (!Sync.ReadyToUpdate(Round)) return;
-        if (!FeedRound()) return;
-        Round.Start(Round.Round + 1, Version);
-        foreach (var link in _links)
-            if (link.FirstRound >= 0 && link.FirstRound <= Round.Round) Round.Expect(link.Worker);
-        ExpectAwaited();
-        if (Learning == LearningMode.OffPolicy && !Trainer.ReadyToUpdate) GrantWithoutUpdate();
-        else Update();
     }
 
-    /// <summary>
-    /// A round whose steps did not make the store ready (off-policy): the round boundary still passes (synced values), and
-    /// the next round is granted with the version the workers hold; a worker still waiting for its first weights gets them.
-    /// </summary>
-    void GrantWithoutUpdate()
+    /// <summary>The strategy takes the gathered round as complete.</summary>
+    public bool HasRound => Sync.ReadyToUpdate(Round);
+
+    /// <summary>After a fed round: the trainer has enough steps, or (on-policy) every worker gave its whole share.</summary>
+    public bool WantsUpdate => Trainer.ReadyToUpdate || (Learning == LearningMode.OnPolicy && _roundWasFull);
+
+    /// <summary>No update of this behavior is running (one that ended may still wait for <see cref="CompleteUpdate"/>).</summary>
+    public bool HasEndedUpdate => !IsUpdating || Session.HasEndedUpdate;
+
+    /// <summary>The ended update's after-update steps run now, in the order the rounds complete their behaviors.</summary>
+    public void CompleteUpdate()
     {
-        _learner.Boundary();
-        _granted++;
+        if (!_updating) return;
+        Session.ReleaseUpdate();
+        Completed();
+    }
+
+    public void GrantAll(int round)
+    {
         foreach (var link in _links)
         {
-            if (link.FirstRound < 0)
-            {
-                link.FirstRound = _granted;
-                if (_granted == Round.Round) Round.Expect(link.Worker);
-            }
-            if (link.SentVersion == Version) link.Peer.Send(PolicyWeights.Grant(Handle, Version));
-            else SendWeights(link);
+            Grant(link, round);
+            ExpectFrom(link);
         }
+    }
+
+    /// <summary>One more round for the worker: the newest weights, or a grant alone when it holds them.</summary>
+    public void Grant(HostLink link, int round)
+    {
+        if (link.FirstRound < 0) link.FirstRound = round;
+        if (link.SentVersion == Version) link.Peer.Send(PolicyWeights.Grant(Handle, Version));
+        else SendWeights(link);
     }
 
     void ProgressStream()
@@ -306,36 +324,41 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         if (!Sync.ReadyToUpdate(Round)) return;
         Round.Next(Version);
         Update();
+        if (!Session.IsUpdating && Completed()) _learner.Boundary();
     }
 
     /// <summary>
-    /// Feeds the round's fragments in worker order; false when feeding ended the session (a callback finished the run,
-    /// which drops the links), so no next round begins. The fragments are taken out of the links first, since that can
-    /// happen mid-round.
+    /// Feeds the round's fragments in worker order. They are taken out of the links first, since a callback can end the
+    /// session mid-round, which drops the links.
     /// </summary>
-    bool FeedRound()
+    public void FeedRound()
     {
+        if (!IsLive) return;
         foreach (var link in _links)
         {
             if (link.InRound is not { } fragment) continue;
             link.InRound = null;
             _roundIn.Add(fragment);
         }
+        _roundWasFull = _roundIn.Count > 0;
         int fed = 0;
-        for (; fed < _roundIn.Count && IsLive; fed++) Feed(_roundIn[fed]);
+        for (; fed < _roundIn.Count && IsLive; fed++)
+        {
+            bool full = _roundIn[fed].Full;
+            _roundWasFull &= Feed(_roundIn[fed]) && full;
+        }
         for (int unfed = fed; unfed < _roundIn.Count; unfed++) Recycle(_roundIn[unfed]);
         _roundIn.Clear();
-        return IsLive;
     }
 
-    /// <summary>One fragment into the trainer: its statistic deltas, its steps, then its episodes and metrics into the session.</summary>
-    void Feed(ReceivedFragment fragment)
+    /// <summary>One fragment into the trainer: its statistic deltas, its steps, then its episodes and metrics into the session. False when it was dropped.</summary>
+    bool Feed(ReceivedFragment fragment)
     {
         if (!Sync.AcceptFragment(fragment.Version, Version))
         {
             Dropped++;
             Recycle(fragment);
-            return;
+            return false;
         }
         CountAgents(fragment);
         try
@@ -349,7 +372,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
                 $"A fragment of '{Behavior}' from worker {fragment.Worker} could not be trained on, so it was dropped: {e.Message}");
             Dropped++;
             Recycle(fragment);
-            return;
+            return false;
         }
         _fed.Add(fragment);
         try
@@ -361,24 +384,22 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             _diagnostics.Error(Learner.BadFragment, $"worker {fragment.Worker}",
                 $"The episodes and metrics in a fragment of '{Behavior}' from worker {fragment.Worker} could not be read: {e.Message}");
         }
+        return true;
     }
 
     /// <summary>The session's update on its runner (in the background on a learner); BeforeUpdate callbacks run here, on the main thread.</summary>
-    void Update()
+    public void Update()
     {
         _inUpdate.AddRange(_fed);
         _fed.Clear();
         _updating = true;
         Round.UpdateRunning = true;
+        Session.HoldsUpdateEnd = IsRollouts;
         Session.UpdateNow();
-        if (!Session.IsUpdating) Completed();
     }
 
-    /// <summary>
-    /// The update ended (its after-update steps ran in the session's poll): synced values change here, then the new
-    /// weights go to every worker, as the grant of the next round.
-    /// </summary>
-    void Completed()
+    /// <summary>The update's after-update steps ran: true when it made a new version, and the steps it used are free.</summary>
+    bool Completed()
     {
         _updating = false;
         Round.UpdateRunning = false;
@@ -387,30 +408,19 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         {
             _fed.InsertRange(0, _inUpdate);
             _inUpdate.Clear();
-            return;
+            return false;
         }
         foreach (var fragment in _inUpdate) Recycle(fragment);
         _inUpdate.Clear();
         Version = version;
         Round.LearnerVersion = version;
-        _learner.Boundary();
-        if (!IsRollouts) return;
-        _granted++;
-        foreach (var link in _links)
-        {
-            if (link.FirstRound < 0)
-            {
-                link.FirstRound = _granted;
-                if (_granted == Round.Round) Round.Expect(link.Worker);
-            }
-            SendWeights(link);
-        }
+        return true;
     }
 
     /// <summary>The newest weights, encoded once per version (on the main thread, never during an update).</summary>
     void SendWeights(HostLink link)
     {
-        if (_encodedVersion != Version || !ReferenceEquals(_encodedFrom, _trainer))
+        if (!HasEncodedWeights)
         {
             _weights.Encode(Trainer);
             _encodedVersion = Version;
@@ -421,7 +431,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     }
 
     /// <summary>
-    /// The worker's agents as its fragment says, and the sum over every linked worker as the trainer's active agents, so the
+    /// The worker's agents as its fragment counts them, and the sum over every linked worker as the trainer's active agents, so the
     /// trainer's step floor and update size count the agents of the whole run (the learner decides for none itself).
     /// </summary>
     void CountAgents(ReceivedFragment fragment)
@@ -449,7 +459,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         _pool?.Return(fragment);
     }
 
-    void ReportDiagnostics()
+    public void ReportDiagnostics()
     {
         for (; _reported < _diagnostics.All.Count; _reported++) RLLog.Report(_diagnostics.All[_reported]);
     }

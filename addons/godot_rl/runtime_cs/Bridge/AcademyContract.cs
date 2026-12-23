@@ -30,7 +30,7 @@ internal static class AcademyContract
     /// <summary>The <see cref="Seed"/> that picks a new seed for every run.</summary>
     public const long RandomSeed = RunSeed.Random;
 
-    /// <summary>The model a session wrote, loaded for its agents: <c>RLModel.load_file(path)</c>.</summary>
+    /// <summary>The model a session wrote, loaded for its agents: <c>RLModel.load_file(path)</c>, or <c>RLModel.from_bytes(bytes)</c> where no file was written.</summary>
     public const string ModelScript = "res://addons/godot_rl/runtime/inference/rl_model.gd";
-    public static readonly StringName ModelLoadFile = "load_file";
+    public static readonly StringName ModelLoadFile = "load_file", ModelFromBytes = "from_bytes";
 }

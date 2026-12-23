@@ -5,7 +5,7 @@ namespace GodotRL.Distributed.Sync;
 /// <summary>
 /// One round as the learner tracks it: its number, the learner's version, the live workers it waits for, and the steps
 /// each sent. The learner owns and fills it; a <see cref="SyncStrategy"/> only reads it. Synchronous rounds are numbered
-/// from the version the run started at; a streamed run counts one round per update. Reading it allocates nothing (the
+/// from the version the run started at; a streamed run counts one round per update. Behaviors that sync by rounds share the round's number; each has its own steps here. Reading it allocates nothing (the
 /// learner's strategy asks every tick).
 /// </summary>
 public sealed class SyncRound
@@ -24,6 +24,8 @@ public sealed class SyncRound
     public int StepsIn { get; private set; }
 
     public bool HasFragmentFrom(int worker) => _stepsByWorker.ContainsKey(worker);
+
+    public bool Expects(int worker) => _expected.BinarySearch(worker) >= 0;
 
     /// <summary>How many of the expected workers sent their fragment.</summary>
     public int FragmentsIn { get; private set; }

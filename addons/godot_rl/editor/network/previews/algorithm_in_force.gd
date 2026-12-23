@@ -12,7 +12,8 @@ const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 static func below(behavior: RLBehavior, root: Node, academy: RLAcademy) -> Resource:
 	var inherited: Resource = academy.default_algorithm if academy != null else null
 	for copies in EditedScene.nodes_where(root, func(node: Node) -> bool: return node.has_method(Contract.ArenaCopies.PROTOCOL)):
-		var play: RLBehavior = copies.get(Contract.ArenaCopies.PLAY_BEHAVIOR)
-		if play != null and (play == behavior or play.get_display_name() == behavior.get_display_name()):
+		for play: RLBehavior in copies.call(Contract.ArenaCopies.TRAINED_BEHAVIORS):
+			if play == null or (play != behavior and play.get_display_name() != behavior.get_display_name()):
+				continue
 			return copies.training_copy_of(play, copies.override_algorithm, copies.algorithm).algorithm_or(inherited)
 	return behavior.algorithm_or(inherited)

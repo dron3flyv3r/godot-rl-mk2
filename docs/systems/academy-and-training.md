@@ -27,7 +27,7 @@ Make a new scene next to your game, with an `RLAcademy` as its root:
 
 ```text
 Training (RLAcademy)               Default Algorithm: RLPpoConfig
-├── Arenas (RLArenaCopies)         Scene: coin_chase.tscn, Play Behavior: coin_chaser.tres
+├── Arenas (RLArenaCopies)         Scene: coin_chase.tscn
 ├── StopAtReward (RLStopAtReward)  Reward: 1.3
 └── Camera2D
 ```
@@ -62,7 +62,6 @@ func coin_arenas() -> RLArenaCopies:
 	var arenas := RLArenaCopies.new()
 	arenas.name = "Arenas"
 	arenas.scene = GAME
-	arenas.play_behavior = BEHAVIOR
 	arenas.copies = 16
 	arenas.spacing = 450.0
 	return arenas
@@ -70,6 +69,9 @@ func coin_arenas() -> RLArenaCopies:
 <!-- /snippet -->
 
 It fills the scene with a grid of copies, and all their agents learn as one. More copies let training learn faster.
+Every behavior in your game scene trains. To train only some of them, list those in **Play Behaviors**; the others keep
+playing as their **Mode** says.
+
 Use `RLArenaCopies3D` for a 3D game.
 
 The copies always train, whatever **Mode** the behavior has, so your game scene can stay in **Heuristic** or **Inference**.
@@ -437,8 +439,8 @@ For callbacks and other parts that hook into training, see [Training loop and mo
 ## Nothing trains and the run waits
 
 The warning `academy.no_training_agents` names the agents. No agent has a behavior in **Train** mode. With
-`RLArenaCopies`, **Play Behavior** must be the behavior your game's agents use. Without it, set the behavior's **Mode** to
-**Train**.
+`RLArenaCopies`, **Play Behaviors** must be empty or name the behaviors your game's agents use. Without it, set the
+behavior's **Mode** to **Train**.
 
 ## `Behavior '…' trains but has no algorithm`
 
@@ -525,17 +527,19 @@ The scene you play has an `RLAcademy` in it, and its **Time Scale** is above 1. 
 - **Scene** (`scene`): Your game scene, the one to copy.
 - **Copies** (`copies`, default `16`): How many copies to make. More give more experience per physics tick, and each tick costs more.
 - **Spacing** (`spacing`, default `1000.0`): The distance between two neighboring copies, in both directions of the grid. Make it larger than your game, so the copies do not touch.
-- **Play Behavior** (`play_behavior`): The behavior your game scene's agents use. In the copies it trains, whatever its Mode says; the game scene and the behavior file stay as they are.
+- **Play Behaviors** (`play_behaviors`): The behaviors of your game scene that train in the copies, whatever their Mode says. Empty: all of them. The game scene and the behavior files stay as they are.
 - **Override Algorithm** (`override_algorithm`, default `false`): Train the copies with `algorithm` below, not with the behavior's or the Academy's.
 - **Algorithm** (`algorithm`): The algorithm the copies train with while `override_algorithm` is on: an `RLPpoConfig`, `RLA2cConfig` or `RLSacConfig`.
 
 **Properties**
 
-- `training_behavior`: The behavior the agents in the copies train with, made when the scene starts.
+- `training_behaviors`: The behaviors the agents in the copies train with, one per behavior that trains, made when the scene starts.
 
 **Functions you call**
 
 - `copy_at(index: int) -> Node`: The root node of copy `index` (named Arena&lt;index>), counted from 0. Null before the copies exist, or past the last.
+- `training_behavior_of(play: RLBehavior) -> RLBehavior`: The training copy the agents of `play` share in the copies. Null before the scene starts, or when `play` does not train here.
+- `trained_behaviors() -> Array[RLBehavior]`: The behaviors that train in the copies: `play_behaviors`, or every behavior in `scene` while the list is empty.
 <!-- /api -->
 
 ## RLArenaCopies3D
@@ -551,17 +555,19 @@ The same for a 3D game: the grid lies on the floor, and **Spacing** starts at 10
 - **Scene** (`scene`): Your game scene, the one to copy.
 - **Copies** (`copies`, default `16`): How many copies to make. More give more experience per physics tick, and each tick costs more.
 - **Spacing** (`spacing`, default `100.0`): The distance between two neighboring copies, in both directions of the grid. Make it larger than your game, so the copies do not touch.
-- **Play Behavior** (`play_behavior`): The behavior your game scene's agents use. In the copies it trains, whatever its Mode says; the game scene and the behavior file stay as they are.
+- **Play Behaviors** (`play_behaviors`): The behaviors of your game scene that train in the copies, whatever their Mode says. Empty: all of them. The game scene and the behavior files stay as they are.
 - **Override Algorithm** (`override_algorithm`, default `false`): Train the copies with `algorithm` below, not with the behavior's or the Academy's.
 - **Algorithm** (`algorithm`): The algorithm the copies train with while `override_algorithm` is on: an `RLPpoConfig`, `RLA2cConfig` or `RLSacConfig`.
 
 **Properties**
 
-- `training_behavior`: The behavior the agents in the copies train with, made when the scene starts.
+- `training_behaviors`: The behaviors the agents in the copies train with, one per behavior that trains, made when the scene starts.
 
 **Functions you call**
 
 - `copy_at(index: int) -> Node`: The root node of copy `index` (named Arena&lt;index>), counted from 0. Null before the copies exist, or past the last.
+- `training_behavior_of(play: RLBehavior) -> RLBehavior`: The training copy the agents of `play` share in the copies. Null before the scene starts, or when `play` does not train here.
+- `trained_behaviors() -> Array[RLBehavior]`: The behaviors that train in the copies: `play_behaviors`, or every behavior in `scene` while the list is empty.
 <!-- /api -->
 
 </details>
@@ -691,7 +697,6 @@ extends Node
 ## Builds the training scene of the coin game in code: the same nodes you can add by hand.
 
 const GAME := preload("res://tests/godot/guide/getting_started/coin_chase.tscn")
-const BEHAVIOR := preload("res://tests/godot/guide/getting_started/coin_chaser.tres")
 const PPO := preload("res://tests/godot/guide/training/coin_ppo.tres")
 
 
@@ -708,7 +713,6 @@ func coin_arenas() -> RLArenaCopies:
 	var arenas := RLArenaCopies.new()
 	arenas.name = "Arenas"
 	arenas.scene = GAME
-	arenas.play_behavior = BEHAVIOR
 	arenas.copies = 16
 	arenas.spacing = 450.0
 	return arenas

@@ -43,16 +43,13 @@ public sealed class Learner : IDisposable
         "A worker's steps could not be trained on (they do not fit the learner's trainer), so they were dropped.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
-    public static readonly DiagnosticCode SeveralBehaviors = new("multiprocess.several_behaviors", Severity.Error,
-        "The scene trains more than one behavior, and training several behaviors over worker processes is not supported yet, so the run stops.",
-        "Remove the RLMultiProcess node (or pick One process in the Train menu's Workers) to train this scene in one process.");
-
     static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(3);
 
     readonly IChannelListener _listener;
     WorkerSlot[] _slots = [];
     readonly List<WorkerPeer> _joining = new();
     readonly List<LearnerBehaviorHost> _hosts = new();
+    readonly RolloutRounds _rounds;
     readonly Dictionary<TrainingSession, LearnerBehaviorHost> _bySession = new();
     readonly List<PendingSpec> _specs = new();
     readonly WireBuffer _synced = new();
@@ -77,6 +74,7 @@ public sealed class Learner : IDisposable
         Synced = new SyncedValues(ProcessRole.Learner);
         _beat = new Heartbeats(_clock, options.HeartbeatInterval, options.HeartbeatTimeout);
         _gate = new AdmissionGate(options.Token, options.BuildId);
+        _rounds = new RolloutRounds(this);
         _processes = new WorkerProcesses(options.Launcher, Print, _clock);
         _listener = transport.Listen(options.Endpoint);
         if (options.Layout is { } layout) Begin(layout, LayoutOrigin.Fixed);
@@ -172,13 +170,24 @@ public sealed class Learner : IDisposable
         if (_bySession.TryGetValue(session, out var known)) return known;
         if (HostNamed(session.Behavior) is not null)
             throw new InvalidOperationException($"The learner already hosts a session of behavior '{session.Behavior}'.");
-        if (_hosts.Count > 0) RefuseSecondBehavior(session.Behavior);
         var mode = session.Trainer is { } trainer ? TrainerFacts.LearningOf(trainer) : LearningMode.OnPolicy;
         var sync = SyncStrategy.Choose(Options.Sync, mode);
-        var host = new LearnerBehaviorHost(this, session, checked((ushort)(_hosts.Count + 1)), sync, mode);
+        var host = new LearnerBehaviorHost(this, _rounds, session, checked((ushort)(_hosts.Count + 1)), sync, mode);
         _hosts.Add(host);
+        if (host.IsRollouts) _rounds.Add(host);
         _bySession[session] = host;
         return host;
+    }
+
+    /// <summary>
+    /// <paramref name="session"/> ended while others train on: its workers get its last weights and their agents play on with
+    /// them, also a worker that joins later. After the last session, <see cref="Stop"/> ends the run instead.
+    /// </summary>
+    public void End(TrainingSession session, StopReason reason, string text)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(text);
+        if (!_stopping && _bySession.TryGetValue(session, out var host)) host.End(reason, text);
     }
 
     /// <summary>Accepts workers, reads their messages, updates when the strategy says so, sends weights. Once per tick.</summary>
@@ -196,7 +205,12 @@ public sealed class Learner : IDisposable
             foreach (var slot in _slots) slot.Peer?.Send(beat);
         }
         AnswerSpecs();
-        foreach (var host in _hosts) host.Poll();
+        _rounds.Poll();
+        foreach (var host in _hosts)
+        {
+            if (!host.IsRollouts) host.PollStream();
+            host.ReportDiagnostics();
+        }
         RefreshStatus();
         if (_failure is { } failure) FailRun(failure);
     }
@@ -232,7 +246,7 @@ public sealed class Learner : IDisposable
     void StopRow(WorkerSlot slot)
     {
         slot.StepsPerSecond = 0f;
-        if (_hosts.Count > 0) slot.Version = Math.Max(slot.Version, _hosts[0].SentVersionTo(slot.Id));
+        foreach (var host in _hosts) slot.Version = Math.Max(slot.Version, host.SentVersionTo(slot.Id));
     }
 
     /// <summary>Stops the run (if it was not stopped), closes the listener, and ends the worker processes that did not exit in time.</summary>
@@ -276,7 +290,7 @@ public sealed class Learner : IDisposable
     }
 
     internal void Request(WorkerPeer peer, in Spec spec) =>
-        _specs.Add(new PendingSpec(peer, spec.Request, spec.Behavior, spec.Signature.ToArray()));
+        _specs.Add(new PendingSpec(peer, spec.Request, spec.Behavior, spec.Signature.ToArray(), _clock.GetTimestamp()));
 
     internal void HeardFrom(WorkerPeer peer, in Heartbeat beat)
     {
@@ -385,10 +399,21 @@ public sealed class Learner : IDisposable
                 _specs.RemoveAt(i--);
                 continue;
             }
-            if (HostNamed(spec.Behavior) is not { IsLive: true } host) continue;
+            var host = HostNamed(spec.Behavior);
+            if (host is null && _clock.GetElapsedTime(spec.AskedAt) > Options.UnknownBehaviorTimeout) RefuseUnknown(spec);
+            else if (host is { CanAnswer: true }) host.Answer(spec.Peer, spec.Request, spec.Signature);
+            else continue;
             _specs.RemoveAt(i--);
-            host.Answer(spec.Peer, spec.Request, spec.Signature);
         }
+    }
+
+    /// <summary>The worker holds its whole scene for an answer, so a behavior that never comes would stop every other one.</summary>
+    void RefuseUnknown(PendingSpec spec)
+    {
+        string reason = $"behavior '{spec.Behavior}' trains on worker {spec.Peer.Worker} but not on the learner; " +
+            "an agent that plays it must be in the training scene from the start";
+        spec.Peer.Send(SpecAnswer.Refusal(spec.Request, reason));
+        if (SlotOf(spec.Peer.Worker) is { } slot) slot.RefusedFor = reason;
     }
 
     /// <summary>
@@ -434,23 +459,18 @@ public sealed class Learner : IDisposable
     }
 
     /// <summary>
-    /// The worker leaves every behavior's round, also one it had yet to join; a synchronous round that waited for it stops
-    /// being reproducible (<see cref="CostsReproducibility"/>).
+    /// The worker leaves every behavior, also when it had yet to join. A synchronous round that waited for it makes the run
+    /// unrepeatable, unless the worker was refused before the first round was trained: it never sent a step, and a rerun
+    /// refuses it again for the same mismatch, so every round is cut the same way.
     /// </summary>
     void DropFromRounds(WorkerSlot slot, string reason, bool refused)
     {
+        bool waitedFor = _rounds.Drop(slot.Id);
         foreach (var host in _hosts)
-            if (host.Drop(slot.Id) && !_stopping && CostsReproducibility(host, refused))
-                MarkNotReproducible($"worker {slot.Id} was lost during round {host.Round.Round} of '{host.Behavior}' ({reason})");
+            if (!host.IsRollouts) host.Drop(slot.Id);
+        if (waitedFor && !_stopping && !(refused && !_rounds.TrainedARound))
+            MarkNotReproducible($"worker {slot.Id} was lost during round {_rounds.Round} ({reason})");
     }
-
-    /// <summary>
-    /// Whether losing a worker that <paramref name="host"/>'s synchronous round waited for makes the run unrepeatable. A
-    /// worker refused before the behavior's first round was trained does not: it never sent a step, and a rerun refuses
-    /// it again for the same mismatch, so every round is cut the same way.
-    /// </summary>
-    static bool CostsReproducibility(LearnerBehaviorHost host, bool refused) =>
-        host.Sync.Kind == SyncKind.Rollouts && !(refused && !host.TrainedARound);
 
     void CheckResumedLayout()
     {
@@ -464,18 +484,6 @@ public sealed class Learner : IDisposable
         Status.Reproducible = false;
         Status.NotReproducibleReason = reason;
         RLLog.Report(new Diagnostic(Severity.Warning, NotReproducible, "", $"This run is no longer reproducible: {reason}."));
-    }
-
-    /// <summary>
-    /// A run with workers trains one behavior for now: a second one fails the run at the next poll, before its rounds can
-    /// hang (a worker holds its whole scene while one behavior waits for its weights).
-    /// </summary>
-    void RefuseSecondBehavior(string behavior)
-    {
-        string first = _hosts[0].Behavior;
-        RLLog.Report(new Diagnostic(Severity.Error, SeveralBehaviors, behavior,
-            $"'{behavior}' would be the second behavior this run trains, after '{first}'; a run with workers trains one behavior."));
-        _failure ??= $"the scene trains several behaviors ('{first}' and '{behavior}'), which a run with workers does not support yet";
     }
 
     void GiveUp(WorkerSlot slot, DiagnosticCode code, string message)
@@ -508,7 +516,7 @@ public sealed class Learner : IDisposable
         else RLLog.Writer(Severity.Info, $"worker {worker}: {line}");
     }
 
-    /// <summary>The status, in place: every worker's row, and the first behavior's round.</summary>
+    /// <summary>The status, in place: every worker's row, the agents of every behavior, and the round of the first one that still trains.</summary>
     void RefreshStatus()
     {
         for (int i = 0; i < _slots.Length; i++)
@@ -518,24 +526,30 @@ public sealed class Learner : IDisposable
         }
         bool updating = false;
         long dropped = 0;
+        int agents = 0, version = 0;
+        LearnerBehaviorHost? shown = null;
         foreach (var host in _hosts)
         {
             updating |= host.IsUpdating;
             dropped += host.Dropped;
+            version = Math.Max(version, host.Version);
+            if (!host.IsLive) continue;
+            agents += host.Agents;
+            shown ??= host;
         }
         if (updating && !Status.Updating) _updateStartedAt = _clock.GetTimestamp();
         Status.Updating = updating;
         Status.UpdateSeconds = updating ? _clock.GetElapsedTime(_updateStartedAt).TotalSeconds : null;
         Status.DroppedFragments = dropped;
-        if (_hosts.Count == 0) return;
-        var first = _hosts[0];
-        Status.Sync = first.Sync.Kind;
-        Status.MaxPolicyLag = first.Sync.MaxPolicyLag;
-        Status.Round = first.Round.Round;
-        Status.FragmentsIn = first.Round.FragmentsIn;
-        Status.FragmentsExpected = first.Round.Expected.Count;
-        Status.Version = first.Version;
-        Status.Agents = first.Agents;
+        Status.Version = version;
+        if (shown is not null) Status.Agents = agents;
+        else if (_hosts.Count > 0) shown = _hosts[0];
+        else return;
+        Status.Sync = shown.Sync.Kind;
+        Status.MaxPolicyLag = shown.Sync.MaxPolicyLag;
+        Status.Round = shown.Round.Round;
+        Status.FragmentsIn = shown.Round.FragmentsIn;
+        Status.FragmentsExpected = shown.Round.Expected.Count;
     }
 
     LearnerBehaviorHost? HostNamed(string behavior)

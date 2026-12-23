@@ -1179,6 +1179,7 @@ One behavior's training run.
 - `Finish(FinishReason reason)`: Ends the run: saves the model and tells the callbacks. Does nothing once ended.
 - `RewriteRunJson()`: Writes `run.json` again after the end, for a section that changed since.
 - `Dispose()`: Frees the trainer and stops any running update.
+- `CurrentModel() -> ModelFile?`: The policy as it is now, as a model file; null when its export does not act like it.
 <!-- /api -->
 
 ### SessionOptions

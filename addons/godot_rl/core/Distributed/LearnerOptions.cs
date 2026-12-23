@@ -40,6 +40,8 @@ public sealed record LearnerOptions
     public TimeSpan HeartbeatTimeout { get; init; } = TimeSpan.FromSeconds(10);
     /// <summary>How long a started worker may take to say <c>Hello</c> (a cold Godot start imports first) before it is lost.</summary>
     public TimeSpan JoinTimeout { get; init; } = TimeSpan.FromMinutes(2);
+    /// <summary>How long a worker may wait for a behavior the learner does not train before it is refused: the learner's own scene may still add it.</summary>
+    public TimeSpan UnknownBehaviorTimeout { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>The clock heartbeats and timeouts read; tests pass a fake one.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>Respawns per worker before it is given up.</summary>

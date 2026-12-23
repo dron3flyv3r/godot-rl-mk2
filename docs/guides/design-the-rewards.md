@@ -148,7 +148,7 @@ Run the scene with F6 and walk into the goal and the lava with the arrow keys.
 
 Make the training scene as in [your first agent](first-agent.md#5-make-the-training-scene), with these values:
 
-- **Scene** `lava_field.tscn` and **Play Behavior** `lava_runner.tres`.
+- **Scene** `lava_field.tscn`.
 - The same **Spacing**, camera, **Time Scale** and algorithm.
 - **Reward** 0.8 on `StopAtReward`.
 

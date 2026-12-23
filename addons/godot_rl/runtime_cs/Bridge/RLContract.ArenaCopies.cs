@@ -11,6 +11,6 @@ internal static partial class RLContract
     public static class ArenaCopies
     {
         public static readonly StringName Protocol = "_rl_arena_copies", Copies = "copies", CopyAt = "copy_at", Scene = "scene",
-            PlayBehavior = "play_behavior";
+            TrainedBehaviors = "trained_behaviors";
     }
 }

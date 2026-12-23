@@ -69,11 +69,10 @@ Agent   Flag: Flag, Lava: Lava, Step Penalty: 0.001, Max Steps: 150
 ```
 
 With **Mode: Heuristic** you play the game scene yourself with the arrow keys. Then make the training scene from the tree
-above, with two more settings so the copies train:
+above, and place its camera so you see every copy:
 
 ```text
-Arenas (RLArenaCopies)    Play Behavior: flag_runner.tres
-Camera (Camera2D)         Position: (875, 875), Zoom: (0.35, 0.35)
+Camera (Camera2D)    Position: (875, 875), Zoom: (0.35, 0.35)
 ```
 
 No reward pays for getting closer. The agent earns something only when it reaches the flag or the lava.

@@ -13,6 +13,7 @@ internal sealed class LearnerPeer(WorkerClient client, ITransport transport, Wor
 {
     public override void On(in SpecAnswer message) => client.OnSpecAnswer(message);
     public override void On(in Weights message) => client.OnWeights(message);
+    public override void On(in BehaviorEnded message) => client.OnBehaviorEnded(message);
     public override void On(in Synced message) => client.Synced.Receive(message);
     public override void On(in Module message) => client.OnModule(message);
 

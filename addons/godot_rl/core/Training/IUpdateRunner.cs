@@ -19,6 +19,8 @@ public interface IUpdateRunner : IDisposable
     bool UpdatesLocally => true;
     /// <summary>An update started and has not been completed yet.</summary>
     bool IsRunning { get; }
+    /// <summary>The started update has ended and waits to be completed: <see cref="TryComplete"/> would return true.</summary>
+    bool HasEnded => IsRunning;
     void Start(ITrainer trainer);
     /// <summary>
     /// True once the started update ended: its result, or the exception it threw. Each update is completed once.

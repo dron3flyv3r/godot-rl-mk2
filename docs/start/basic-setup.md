@@ -240,7 +240,7 @@ Make a second scene with an `RLAcademy` as its root:
 
 ```text
 Training (RLAcademy)              ← Default Algorithm: New RLPpoConfig, Time Scale: 16
-├── Arenas (RLArenaCopies)        ← Scene: collect.tscn, Play Behavior: collector.tres
+├── Arenas (RLArenaCopies)        ← Scene: collect.tscn
 ├── Camera (Camera2D)
 └── StopAtReward (RLStopAtReward) ← Reward: 0.9
 ```

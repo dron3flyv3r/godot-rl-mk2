@@ -5,10 +5,8 @@ extends RefCounted
 ## no class_name.
 
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
+const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
-const COPIES := &"copies"
-const SCENE := &"scene"
-const PLAY_BEHAVIOR := &"play_behavior"
 const AGENTS_IN := &"agents_in"
 const BEHAVIOR := &"behavior"
 
@@ -18,7 +16,7 @@ class Use:
 	extends RefCounted
 	var behavior: RLBehavior
 	var agents := 0
-	## True when the agents are the copies of an arena copies node: they train whatever their play behavior's mode says.
+	## True when an arena copies node trains the agents, whatever their play behavior's mode says.
 	var in_copies := false
 
 var uses: Array[Use] = []
@@ -39,7 +37,7 @@ static func of(root: Node) -> RefCounted:
 
 
 static func _is_copies(node: Node) -> bool:
-	return COPIES in node and SCENE in node and PLAY_BEHAVIOR in node and node.has_method(AGENTS_IN)
+	return node.has_method(Contract.ArenaCopies.PROTOCOL)
 
 
 func use_of(behavior: RLBehavior) -> Use:
@@ -50,13 +48,16 @@ func use_of(behavior: RLBehavior) -> Use:
 
 
 func _count_copies(copies: Node) -> void:
-	var scene := copies.get(SCENE) as PackedScene
+	var scene := copies.get(Contract.ArenaCopies.SCENE) as PackedScene
 	if scene == null:
 		return
 	var play := scene.instantiate(PackedScene.GEN_EDIT_STATE_DISABLED)
+	var trained: Array = copies.call(Contract.ArenaCopies.TRAINED_BEHAVIORS).map(
+			func(behavior: RLBehavior) -> String: return behavior.get_display_name() if behavior != null else "")
 	var per_copy: Array = copies.call(AGENTS_IN, play)
 	for agent: Node in per_copy:
-		_count(agent.get(BEHAVIOR) as RLBehavior, int(copies.get(COPIES)), true)
+		var behavior := agent.get(BEHAVIOR) as RLBehavior
+		_count(behavior, int(copies.get(Contract.ArenaCopies.COPIES)), behavior != null and behavior.get_display_name() in trained)
 	play.free()
 
 

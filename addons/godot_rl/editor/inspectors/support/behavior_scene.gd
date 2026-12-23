@@ -25,7 +25,9 @@ static func of(edited: Node, behavior_: RLBehavior) -> RefCounted:
 		return scene
 	for copies in EditedScene.nodes_where(edited, func(node: Node) -> bool: return node.has_method(Contract.ArenaCopies.PROTOCOL)):
 		var play: PackedScene = copies.get(Contract.ArenaCopies.SCENE)
-		if play != null and plays(copies.get(Contract.ArenaCopies.PLAY_BEHAVIOR), behavior_):
+		if play == null:
+			continue
+		if copies.call(Contract.ArenaCopies.TRAINED_BEHAVIORS).any(func(trained: RLBehavior) -> bool: return plays(trained, behavior_)):
 			scene._instantiated = play.instantiate()
 			scene.root = scene._instantiated
 			break

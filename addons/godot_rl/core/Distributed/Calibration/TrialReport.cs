@@ -37,7 +37,7 @@ public readonly record struct TrialReport(float StepsPerSecond, int Agents, int 
         var block = new WireBuffer(64);
         Write(block);
         FragmentBlocks.Write(scratch, Key, block.Written);
-        return new Fragment(0, 0, 0, Agents, default, default, default, scratch.WrittenMemory.ToArray());
+        return new Fragment(0, 0, 0, Agents, true, default, default, default, scratch.WrittenMemory.ToArray());
     }
 
     /// <summary>The report in <paramref name="fragment"/>; false when it carries none.</summary>

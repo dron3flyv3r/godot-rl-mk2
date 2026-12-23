@@ -8,6 +8,7 @@ using GodotRL.Distributed.Messages;
 using GodotRL.Distributed.Peers;
 using GodotRL.Distributed.Sync;
 using GodotRL.Distributed.Wire;
+using GodotRL.Keys;
 using GodotRL.State;
 using GodotRL.Training;
 
@@ -18,9 +19,9 @@ namespace GodotRL.Distributed;
 /// session's trainer and ships its steps as fragments by the plan the strategy sets (built from the terms the learner
 /// sent with the handle, so both sides use one strategy). The trainer only decides and keeps steps here; it never updates.
 /// <para>Synchronous rounds: each <c>Weights</c> is the grant of one round. The link loads it (an empty snapshot keeps the
-/// version it holds), applies pending synced values, collects its share of the update, ships it, and waits for the next
-/// grant (<see cref="NeedsWeights"/>) while the route holds the scene still, so every round starts from the state the
-/// last one left. Streamed: it ships a fragment whenever it holds the planned steps and, when newer weights arrive, ships
+/// version it holds), collects until the worker's round ends, ships what it holds, and waits for the next grant
+/// (<see cref="NeedsWeights"/>). The round is the worker's, not the link's: its <see cref="WorkerClient"/> ends and starts it
+/// for every synchronous behavior at once. Streamed: it ships a fragment whenever it holds the planned steps and, when newer weights arrive, ships
 /// what it holds and loads them at once.</para>
 /// <para>Steady state allocates nothing here: received weights are copied into pooled buffers, and each fragment's steps
 /// are cut into one kept table and written into one kept buffer.</para>
@@ -33,11 +34,13 @@ public sealed class WorkerBehaviorLink
     readonly SceneReports _reports = new();
     readonly WireBuffer _steps = new();
     readonly DiagnosticList _diagnostics = new();
+    readonly HashSet<int> _collectors = new();
     LinkState _state = LinkState.Requesting;
     PendingWeights? _held;
     StepTable? _shipped;
     ITrainer? _loadedInto;
     int _target = 1;
+    BehaviorEnded? _announcedEnd;
     int _reported;
 
     internal WorkerBehaviorLink(WorkerClient client, TrainingSession session, ushort request)
@@ -75,20 +78,28 @@ public sealed class WorkerBehaviorLink
 
     internal ushort Request { get; }
     internal bool IsClosed => _state == LinkState.Closed;
+    /// <summary>It takes part in the worker's synchronous round now.</summary>
+    internal bool IsCollecting => _state == LinkState.Collecting;
+    internal bool HasWeights => _pending.Count > 0;
+    /// <summary>It holds its share of an update.</summary>
+    internal bool HasShare => Session.Trainer is { } trainer && trainer.PendingSteps >= _target;
+    /// <summary>Why the behavior ended on the learner, once its last weights are loaded; null before.</summary>
+    internal BehaviorEnded? Ended { get; private set; }
 
     /// <summary>
-    /// The steps of this worker's next fragment (fixed when its weights load, at the version boundary), by the strategy's plan for the run's layout (a synced value), the
-    /// trainer's update size and the agents it counts (its active agents: on a worker, the agents its scene claimed for the
-    /// session). A trainer that counts no agents is taken as one per game copy.
+    /// The steps of this worker's next fragment (fixed when its weights load, at the version boundary): its share of an
+    /// update by the strategy's plan for the run's workers (a synced value), the trainer's update size and the agents that
+    /// count (<see cref="CountedAgents"/>), whichever copies they play in. A trainer that counts no agents is taken as one
+    /// per game copy.
     /// </summary>
     public int FragmentSteps()
     {
         var sync = Sync ?? throw new InvalidOperationException("The learner has not accepted the behavior yet.");
-        var (stepsPerUpdate, floor, agents) = TrainerFacts.UpdateSizeOf(Session.Trainer!);
+        var (stepsPerUpdate, floor, active) = TrainerFacts.UpdateSizeOf(Session.Trainer!);
+        int agents = CountedAgents(active);
         var layout = _client.Synced.TryGet(RunKeys.Layout, out var known) ? known : new WorkerLayout(1, _client.Args.Copies);
         if (agents <= 0) return sync.PlanFragments(layout, 1, stepsPerUpdate, floor).StepsOf(layout.CopiesPerWorker);
-        int perCopy = (agents + layout.CopiesPerWorker - 1) / layout.CopiesPerWorker;
-        return sync.PlanFragments(layout, perCopy, stepsPerUpdate, floor).StepsOf(agents);
+        return sync.PlanFragments(new WorkerLayout(layout.Workers, 1), agents, stepsPerUpdate, floor).StepsOf(agents);
     }
 
     internal void SendSpec() =>
@@ -103,35 +114,54 @@ public sealed class WorkerBehaviorLink
     /// <summary>Kept until its round begins (synchronous), or as the newest to load (streamed).</summary>
     internal void Receive(in Weights weights)
     {
-        if (IsClosed) return;
+        if (IsClosed || Ended is not null) return;
         if (Sync?.Kind == SyncKind.Streamed && !weights.Snapshot.IsEmpty)
             while (_pending.TryDequeue(out var older)) _weightsPool.Return(older);
         var pending = _weightsPool.Rent();
-        pending.Fill(weights);
+        pending.Fill(weights, _announcedEnd);
         _pending.Enqueue(pending);
     }
 
-    /// <summary>When the link needs weights and has them: loads them, applies synced values (the boundary) and starts collecting.</summary>
-    internal bool TryStart()
+    /// <summary>The behavior ended on the learner: the next weights are its last.</summary>
+    internal void AnnounceEnd(in BehaviorEnded message) => _announcedEnd = message;
+
+    /// <summary>Loads its next weights; its round begins with <see cref="BeginCollecting"/>.</summary>
+    internal void LoadNext() => Load(_pending.Dequeue());
+
+    /// <summary>Collects with the weights it loaded, up to a share planned from the synced values that apply now.</summary>
+    internal void BeginCollecting()
     {
-        Reload();
-        if (!NeedsWeights || !_pending.TryDequeue(out var weights)) return false;
-        Load(weights);
-        return true;
+        if (Ended is not null) return;
+        _target = Math.Max(1, FragmentSteps());
+        _state = Sync!.Kind == SyncKind.Rollouts ? LinkState.Collecting : LinkState.Streaming;
     }
 
-    /// <summary>Once per tick, after the agents ticked: ships the fragment once it holds its steps; streamed, loads newer weights.</summary>
-    internal void Poll()
+    /// <summary>The worker's round ended: whatever the behavior holds goes to the learner, its whole share or not.</summary>
+    internal void ShipRound()
     {
-        Reload();
-        if (_state is not (LinkState.Collecting or LinkState.Streaming) || Session.Trainer is not { } trainer) return;
-        if (trainer.PendingSteps >= _target) Ship(trainer);
-        if (_state == LinkState.Streaming && _pending.TryDequeue(out var newer))
-        {
-            if (trainer.PendingSteps > 0) Ship(trainer);
-            Load(newer);
-        }
-        ReportDiagnostics();
+        Ship(Session.Trainer!);
+        _state = LinkState.Waiting;
+    }
+
+    /// <summary>Streamed, once per tick after the agents ticked: ships the fragment once it holds its steps and loads newer weights.</summary>
+    internal void PollStream()
+    {
+        if (_state != LinkState.Streaming || Session.Trainer is not { } trainer) return;
+        if (HasShare) Ship(trainer);
+        if (!_pending.TryDequeue(out var newer)) return;
+        if (trainer.PendingSteps > 0) Ship(trainer);
+        Load(newer);
+        _client.Synced.ApplyPending();
+        BeginCollecting();
+    }
+
+    /// <summary>
+    /// The session ended on this worker alone (a callback finished it here). The learner still trains the behavior and waits
+    /// for this worker in every round, so a synchronous link stays in the rounds and ships what is left, then empty fragments.
+    /// </summary>
+    internal void Leave()
+    {
+        if (Sync?.Kind == SyncKind.Streamed) Close();
     }
 
     internal void Close()
@@ -152,14 +182,16 @@ public sealed class WorkerBehaviorLink
         }
         else _weightsPool.Return(weights);
         Version = weights.Version;
-        _client.Synced.ApplyPending();
-        _target = Math.Max(1, FragmentSteps());
-        _state = Sync!.Kind == SyncKind.Rollouts ? LinkState.Collecting : LinkState.Streaming;
+        if (weights.Ending is { } ending)
+        {
+            Ended = ending;
+            Close();
+        }
         ReportDiagnostics();
     }
 
     /// <summary>The session built a new trainer (a preflight's, then the run's): it gets the weights the old one held.</summary>
-    void Reload()
+    internal void Reload()
     {
         if (_held is null || Session.Trainer is not { } trainer || ReferenceEquals(trainer, _loadedInto)) return;
         _loadedInto = trainer;
@@ -175,11 +207,26 @@ public sealed class WorkerBehaviorLink
         StepColumns.Write(_steps, steps);
         var deltas = SyncedStatistics.TakeDeltas(trainer.State);
         var reports = _reports.Take(Session.GameMetrics);
-        int agents = trainer.Get<ActiveAgents>()?.Count ?? 0;
-        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, agents, _steps.WrittenMemory, deltas, reports, ReadOnlyMemory<byte>.Empty));
+        bool full = steps.Count >= _target;
+        NoteCollectors(steps);
+        int agents = Sync!.Kind == SyncKind.Rollouts ? _collectors.Count : trainer.Get<ActiveAgents>()?.Count ?? 0;
+        _client.Send(new Fragment(Handle!.Value, Version, FragmentsSent, agents, full, _steps.WrittenMemory, deltas, reports, ReadOnlyMemory<byte>.Empty));
         FragmentsSent++;
         StepsSent += steps.Count;
-        if (Sync!.Kind == SyncKind.Rollouts) _state = LinkState.Waiting;
+    }
+
+    /// <summary>
+    /// The agents the next share is planned for. In synchronous rounds: those that collected steps in the last round, so
+    /// agents that sit out don't raise the step floor; after a round without steps, before the first one, and when streaming,
+    /// the trainer's <paramref name="active"/> agents (on a worker, the agents its scene claimed for the session).
+    /// </summary>
+    int CountedAgents(int active) => active > 0 && _collectors.Count > 0 ? _collectors.Count : active;
+
+    void NoteCollectors(StepTable steps)
+    {
+        if (Sync!.Kind != SyncKind.Rollouts) return;
+        _collectors.Clear();
+        foreach (int agent in steps.Column(Std.Columns.Agent)) _collectors.Add(agent);
     }
 
     /// <summary>The trainer's closed steps: the first time in the table it makes, which is kept and refilled after.</summary>

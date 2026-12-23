@@ -38,7 +38,7 @@ The last step trains a small game with it, where a player collects a coin, in th
 
 ```text
 Training (RLAcademy)         ← Default Algorithm: New RLPenaltyPpoConfig
-├── Arenas (RLArenaCopies)   ← Scene: collect.tscn, Play Behavior: collector.tres
+├── Arenas (RLArenaCopies)   ← Scene: collect.tscn
 └── Camera (Camera2D)
 ```
 
@@ -479,7 +479,7 @@ Now make the training scene. It is the one of
 
 - `RLAcademy` (the root): **Default Algorithm**: **New RLPenaltyPpoConfig**, **Time Scale**: 16, **Total Steps**: 8192.
 - In that resource: **Steps Per Update**: 1024, **Epochs**: 4, **Penalty Coef**: 0.5, and no schedule.
-- `RLArenaCopies`: **Scene**: `collect.tscn`, **Play Behavior**: `collector.tres`, **Copies**: 16, **Spacing**: 400.
+- `RLArenaCopies`: **Scene**: `collect.tscn`, **Copies**: 16, **Spacing**: 400.
 - `Camera2D`: **Position**: 600, 600 and **Zoom**: 0.4.
 
 Then click **Train**. 8,192 steps is a short run that shows your algorithm working in a scene, not a finished agent.

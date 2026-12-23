@@ -21,6 +21,7 @@ public abstract class WireHandler
     public virtual void On(in Stop message) => Unexpected(Stop.Id);
     public virtual void On(in Module message) => Unexpected(Module.Id);
     public virtual void On(in SpecAnswer message) => Unexpected(SpecAnswer.Id);
+    public virtual void On(in BehaviorEnded message) => Unexpected(BehaviorEnded.Id);
 
     protected virtual void Unexpected(byte id) => throw new WireFormatException($"Message {id} is not expected here.");
 }

@@ -6,8 +6,13 @@ namespace GodotRL.Config;
 /// <summary>Where training is, for schedules: steps, the run's budget (null = none) and updates.</summary>
 public readonly record struct TrainingClock(long Steps, long? TotalSteps, int Updates)
 {
-    /// <summary>Steps over the budget, in [0, 1]; 0 without a budget.</summary>
-    public double Progress => TotalSteps is > 0 ? System.Math.Min(1.0, (double)Steps / TotalSteps.Value) : 0.0;
+    /// <summary>
+    /// The steps of the slowest behavior that shares the environment, since they end together; null for one that trains alone.
+    /// </summary>
+    public long? SlowestSteps { get; init; }
+
+    /// <summary>Steps over the budget, in [0, 1]; 0 without a budget. Behaviors that end together share the slowest one's.</summary>
+    public double Progress => TotalSteps is > 0 ? Math.Min(1.0, (double)Math.Min(Steps, SlowestSteps ?? Steps) / TotalSteps.Value) : 0.0;
 }
 
 /// <summary>A value over training (learning rate, entropy coefficient, clip).</summary>

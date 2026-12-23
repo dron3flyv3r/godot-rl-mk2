@@ -146,6 +146,7 @@ internal sealed class RolloutRounds(Learner learner)
     void CompleteRound()
     {
         foreach (var host in _hosts) host.CompleteUpdate();
+        foreach (var host in _hosts) host.Session.EndWithPartners();
         _updating = false;
         if (learner.IsStopping) return;
         learner.Boundary();

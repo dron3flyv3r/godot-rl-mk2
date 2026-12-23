@@ -157,11 +157,14 @@ func close_all() -> Array:
 	_closed_outcomes.resize(0)
 	_closed_final_observations.resize(0)
 	_closed_episodes.clear()
+	for core in _cores:
+		if core != null:
+			core.tick_close()
 	for i in _cores.size():
 		var core := _cores[i]
 		if core == null:
 			continue
-		core.tick_close()
+		core.reopen_when_paused()
 		if not core.closed_step or not core.is_external():
 			continue
 		_closed_agents.append(i)

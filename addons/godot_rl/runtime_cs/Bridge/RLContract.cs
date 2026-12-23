@@ -21,6 +21,12 @@ internal static partial class RLContract
         public static readonly StringName Core = "_rl_core";
     }
 
+    /// <summary>The protocol member of an <c>RLTeam</c>.</summary>
+    public static class Team
+    {
+        public static readonly StringName Core = "_rl_team";
+    }
+
     /// <summary>
     /// Methods of the object <c>_rl_core()</c> returns, called once per agent at registration or by game-facing
     /// facades (<c>RL.add_reward</c>, <c>RL.record</c>), never per tick from C#.
@@ -29,7 +35,10 @@ internal static partial class RLContract
     {
         public static readonly StringName
             SetExternal = "set_external", IsExternal = "is_external",
-            AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt", Record = "record",
+            AddReward = "add_reward", EndEpisode = "end_episode", Interrupt = "interrupt",
+            SitOut = "sit_out", JoinMatch = "join_match", IsSittingOut = "is_sitting_out", HandOverTo = "hand_over_to",
+            Pause = "pause", Resume = "resume", IsPaused = "is_paused", Team = "team",
+            Record = "record",
             RecordByName = "record_by_name", AddRewardByName = "add_reward_by_name",
             Body = "body", Behavior = "behavior", ModelOverride = "model_override", SetModelOverride = "set_model_override", EpisodeCount = "episode_count",
             EpisodeSteps = "episode_steps", EpisodeReward = "episode_reward",
@@ -66,7 +75,7 @@ internal static partial class RLContract
     /// <summary>Methods of an arena (<c>RLEnvironment</c>) C# calls.</summary>
     public static class Arena
     {
-        public static readonly StringName ResetIndex = "reset_index";
+        public static readonly StringName ResetIndex = "reset_index", EndMatch = "end_match", EndMatchDraw = "end_match_draw";
     }
 
     /// <summary>

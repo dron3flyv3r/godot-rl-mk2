@@ -11,6 +11,7 @@ const DEFAULT_STEP_PENALTY := 0.0
 const DEFAULT_DECISION_PERIOD := 1
 const DEFAULT_REPEAT_ACTIONS := true
 const DEFAULT_OVERRIDE := false
+const DEFAULT_STARTS_IN_MATCH := true
 
 ## Truncate the episode after this many steps; 0 = no limit.
 var max_steps := DEFAULT_MAX_STEPS
@@ -22,6 +23,8 @@ var decision_period := DEFAULT_DECISION_PERIOD
 var override_repeat_actions := DEFAULT_OVERRIDE
 ## Repeat the last actions between decisions (this agent's own value, used when override_repeat_actions is on).
 var repeat_actions := DEFAULT_REPEAT_ACTIONS
+## Off: sits out at each reset until it joins the match.
+var starts_in_match := DEFAULT_STARTS_IN_MATCH
 var components: Array[RLAgentComponent] = []
 
 

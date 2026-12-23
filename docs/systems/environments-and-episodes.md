@@ -132,17 +132,17 @@ reason it can't see.
 
 ## Let several agents play together
 
-Put them under the same environment. To end the round for everyone, end the winner first:
+Put them under the same environment. End the round for everyone with the winner:
 
 <!-- snippet: environments.win_round -->
 ```gdscript
 func win_round(winner: Node) -> void:
-	RL.end_episode(winner, RL.EpisodeResult.SUCCESS)
-	end_episode_all(RL.EpisodeResult.FAILURE)
+	end_match(winner)
 ```
 <!-- /snippet -->
 
-An agent keeps the first result it is given, so the winner stays at `SUCCESS` and everyone else gets `FAILURE`.
+The winner gets `SUCCESS` and everyone else `FAILURE`. Teams, late starts and changing roles are on
+[Matches and teams](matches-and-teams.md).
 
 > [!WARNING]
 > An agent that ends early waits. The game resets once, after the last agent has ended.
@@ -221,8 +221,8 @@ func _on_player_died() -> void:
 
 ## One agent ended, but nothing resets
 
-Another agent under the same environment is still playing. End them all with `end_episode_all()`, or give each agent its own
-environment.
+Another agent under the same environment is still playing. End them all with `end_match()` or `end_episode_all()`, or give each
+agent its own environment.
 
 ---
 
@@ -233,17 +233,21 @@ environment.
 <!-- api: RLEnvironment -->
 **Functions you override**
 
-- `_on_reset()`: Put the game back to its start here. Runs before every episode, the first one too, once every agent under the environment has ended. Its agents run `_on_episode_begin()` after it.
+- `_on_reset()`: Put the game back to its start here. Runs before every match, the first one too, once every agent that plays has ended. Its agents run `_on_episode_begin()` after it.
 
 **Functions you call**
 
 - `reset_index() -> int`: How many times the environment has reset: 1 during the first episode.
-- `end_episode_all(result: RL.EpisodeResult = NONE)`: Ends the episode of every agent under the environment at the end of this physics tick; one reset follows.
+- `end_match(winner: Node)`: Ends the match with one winner: a team, an agent or an agent's body. Its agents that still play get SUCCESS, all others FAILURE. The reset follows at the end of this physics tick.
+- `end_match_draw()`: Ends the match without a winner: every agent that still plays gets DRAW, and those that ended keep their result.
+- `end_match_ranked(result: RLMatchResult)`: Ends the match with a rank for each side, for more than two sides. Rank 1 gets SUCCESS, all others FAILURE; sides you leave out come last.
+- `end_episode_all(result: RL.EpisodeResult = NONE)`: Ends the episode of every agent under the environment at the end of this physics tick; one reset follows. It says nothing about who won.
 - `agents() -> Array[Node]`: The agents under this environment, in the order they entered the tree.
 
 **Signals**
 
 - `agent_episode_ended(agent: Node, summary: RLEpisodeSummary)`: An agent's episode ended, before the reset. Emitted once for each agent.
+- `match_ended(result: RLMatchResult)`: The match is over, before the reset. A match in which nobody called one of the `end_match` functions is a draw.
 <!-- /api -->
 
 ## RLEpisodeSummary
@@ -277,10 +281,11 @@ The calls for any script. All of them take the agent, a node under it, or the bo
 
 **Enums**
 
-- `EpisodeResult`: How an episode ended. NONE is neither won nor lost.
+- `EpisodeResult`: How an episode ended. NONE: nobody said. DRAW: the match had no winner.
   - `NONE`
   - `SUCCESS`
   - `FAILURE`
+  - `DRAW`
 <!-- /api -->
 
 ## The complete example
@@ -384,5 +389,5 @@ func _heuristic() -> void:
 
 ---
 
-**Next:** [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
+**Next:** [Matches and teams](matches-and-teams.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
 [Curriculum](curriculum.md)

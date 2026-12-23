@@ -8,7 +8,7 @@ public enum StepOutcome : byte { Continued = 0, Terminated = 1, Truncated = 2 }
 
 /// <summary>How an episode ended, as the game reports it. Mirrored as <c>RL.EpisodeResult</c>.</summary>
 [GdMirror("res://addons/godot_rl/runtime/rl.gd")]
-public enum EpisodeResult : byte { None = 0, Success = 1, Failure = 2 }
+public enum EpisodeResult : byte { None = 0, Success = 1, Failure = 2, Draw = 3 }
 
 /// <summary>Why a run ended. Written to run.json as its snake_case id; mirrored in the session status the editor reads.</summary>
 [GdMirror("res://addons/godot_rl/runtime/training/session_status.gd")]

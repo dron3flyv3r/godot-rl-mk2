@@ -42,6 +42,43 @@ public static class RL
     /// <summary>Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.</summary>
     public static void Interrupt(Node node) => CoreOf(node)?.Call(RLContract.Core.Interrupt);
 
+    /// <summary>The agent of <paramref name="node"/> leaves the match: no decisions, no rewards, and nobody waits for it.</summary>
+    public static void SitOut(Node node) => CoreOf(node)?.Call(RLContract.Core.SitOut);
+
+    /// <summary>The agent of <paramref name="node"/> comes into the running match with a new episode.</summary>
+    public static void JoinMatch(Node node) => CoreOf(node)?.Call(RLContract.Core.JoinMatch);
+
+    /// <summary>True while the agent of <paramref name="node"/> is out of the match.</summary>
+    public static bool IsSittingOut(Node node) => CoreOf(node)?.Call(RLContract.Core.IsSittingOut).AsBool() ?? false;
+
+    /// <summary>
+    /// Ends the episode of the agent of <paramref name="node"/>, and the agent <paramref name="other"/> joins the match in
+    /// its place, for a player that changes role.
+    /// </summary>
+    public static void HandOverTo(Node node, Node other, EpisodeResult result = EpisodeResult.None) =>
+        CoreOf(node)?.Call(RLContract.Core.HandOverTo, other, (int)result);
+
+    /// <summary>
+    /// Freezes the agent of <paramref name="node"/> for <paramref name="seconds"/> of game time, or until
+    /// <see cref="Resume"/> when 0. Its episode goes on.
+    /// </summary>
+    public static void Pause(Node node, double seconds = 0.0) => CoreOf(node)?.Call(RLContract.Core.Pause, seconds);
+
+    /// <summary>Ends the pause of the agent of <paramref name="node"/>.</summary>
+    public static void Resume(Node node) => CoreOf(node)?.Call(RLContract.Core.Resume);
+
+    /// <summary>True while a pause holds the agent of <paramref name="node"/>.</summary>
+    public static bool IsPaused(Node node) => CoreOf(node)?.Call(RLContract.Core.IsPaused).AsBool() ?? false;
+
+    /// <summary>
+    /// Ends the match <paramref name="winner"/> plays in: a team, an agent or an agent's body. Its agents that still play
+    /// get <see cref="EpisodeResult.Success"/>, all others <see cref="EpisodeResult.Failure"/>.
+    /// </summary>
+    public static void EndMatch(Node winner) => EnvironmentOf(winner)?.Call(RLContract.Arena.EndMatch, winner);
+
+    /// <summary>Ends the match <paramref name="node"/> is in without a winner.</summary>
+    public static void EndMatchDraw(Node node) => EnvironmentOf(node)?.Call(RLContract.Arena.EndMatchDraw);
+
     /// <summary>A game metric (<c>game/…</c>), tagged with the agent's draw version for the curriculum.</summary>
     public static void Record(Node node, Metric metric, float value) =>
         CoreOf(node)?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, (int)metric.Format, metric.Label, value);

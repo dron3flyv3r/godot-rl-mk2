@@ -62,6 +62,11 @@ var _runtime := AgentRuntime.new(self)
 	set(value):
 		repeat_actions = value
 		_runtime.settings.repeat_actions = value
+## Off: the agent sits out when a match starts, until `join_match()` or `hand_over_to()` brings it in.
+@export var starts_in_match := AgentSettings.DEFAULT_STARTS_IN_MATCH:
+	set(value):
+		starts_in_match = value
+		_runtime.settings.starts_in_match = value
 ## Reusable pieces that run with this agent. Add them before it first runs; each agent gets its own copy.
 @export var components: Array[RLAgentComponent] = _runtime.settings.components:
 	set(value):
@@ -150,6 +155,51 @@ func end_episode(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 ## Truncation: the value bootstraps.
 func interrupt() -> void:
 	_runtime.interrupt()
+
+
+## Leaves the match: no decisions, no rewards, and nobody waits for this agent. An episode in progress is cut short first.
+##
+## Call it in the environment's `_on_reset()` to start a match without the agent. It is back in the next match, unless
+## **Starts In Match** is off.
+func sit_out() -> void:
+	_runtime.sit_out()
+
+
+## Comes into the running match with a new episode: a late start, a reserve or a respawn. Does nothing while the agent
+## plays.
+##
+## The game does not reset for it.
+func join_match() -> void:
+	_runtime.join_match()
+
+
+## True after `sit_out()`, and from the start of a match when **Starts In Match** is off.
+func is_sitting_out() -> bool:
+	return _runtime.is_sitting_out()
+
+
+## Ends this agent's episode, and `other` joins the match in its place. For a player that changes role: give its body one
+## agent for each role.
+func hand_over_to(other: Node, result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
+	_runtime.hand_over_to(other, result)
+
+
+## Freezes the agent without ending its episode: no decisions and no `_on_actions()` for this many seconds of game time, or
+## until `resume()` when you give none.
+##
+## Rewards meanwhile count for its last action. Physics goes on: stop the body yourself if it slides.
+func pause(seconds := 0.0) -> void:
+	_runtime.pause(seconds)
+
+
+## Ends a pause: the agent decides again in the next physics tick.
+func resume() -> void:
+	_runtime.resume()
+
+
+## True while `pause()` holds the agent.
+func is_paused() -> bool:
+	return _runtime.is_paused()
 
 
 ## Records a number from your game for the training charts. Kept only while training.

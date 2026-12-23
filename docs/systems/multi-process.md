@@ -155,8 +155,9 @@ Training (RLAcademy)
 With five hiders and one seeker, the hiders collect steps five times as fast, so they also improve more often. The seeker
 keeps its steps until it has enough for an update of its own size.
 
-A behavior that reaches its goal first stops learning, and its agents keep playing with their final model while the others
-train on.
+Behaviors whose agents share an environment [end together](matches-and-teams.md#train-several-roles). One that has an
+environment of its own stops learning when it reaches its goal, and its agents keep playing with their final model while the
+others train on.
 
 Every behavior must be in the training scene from the start. A worker is refused, by name, when it adds an agent whose
 behavior the main process has never seen.

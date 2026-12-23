@@ -72,7 +72,7 @@ public sealed class ConsoleProgress(int everyUpdates = 1) : TrainingCallback
         var line = new StringBuilder();
         if (ctx.Behavior.Length > 0) line.Append('"').Append(ctx.Behavior).Append("\" ");
         line.Append(culture, $"update {clock.Updates}: {clock.Steps:N0}");
-        line.Append(clock.TotalSteps is { } total ? string.Create(culture, $" of {total:N0} steps ({clock.Progress:0.0%})") : " steps");
+        line.Append(clock.TotalSteps is { } total ? string.Create(culture, $" of {total:N0} steps ({Math.Min(1.0, (double)clock.Steps / total):0.0%})") : " steps");
         var episodes = ctx.Episodes;
         line.Append(episodes.Count > 0
             ? string.Create(culture, $", reward {episodes.MeanReward:0.###} over {episodes.Count} episodes")

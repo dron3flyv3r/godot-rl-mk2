@@ -194,7 +194,7 @@ public sealed class AlgorithmTrainer : ITrainer
 
     public UpdateInfo Update()
     {
-        var clock = new TrainingClock(TotalSteps, _context.TotalSteps, UpdateCount);
+        var clock = new TrainingClock(TotalSteps, _context.TotalSteps, UpdateCount) { SlowestSteps = _context.Pace.SlowestSteps };
         Knobs.Advance(clock);
         _frame.Clear();
         _update.Begin(clock);

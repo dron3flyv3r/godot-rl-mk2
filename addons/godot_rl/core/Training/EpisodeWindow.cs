@@ -12,7 +12,7 @@ public sealed class EpisodeWindow
     readonly EpisodeResult[] _results;
     int _next;
     double _rewardSum, _lengthSum;
-    int _successes, _failures;
+    readonly int[] _byResult = new int[Enum.GetValues<EpisodeResult>().Length];
 
     public EpisodeWindow(int capacity)
     {
@@ -47,14 +47,7 @@ public sealed class EpisodeWindow
     /// <summary>Share of episodes with <paramref name="result"/>.</summary>
     public float Rate(EpisodeResult result)
     {
-        if (Count == 0) return 0f;
-        int matching = result switch
-        {
-            EpisodeResult.Success => _successes,
-            EpisodeResult.Failure => _failures,
-            _ => Count - _successes - _failures,
-        };
-        return (float)matching / Count;
+        return Count == 0 ? 0f : (float)_byResult[(int)result] / Count;
     }
 
     public void Clear()
@@ -62,7 +55,7 @@ public sealed class EpisodeWindow
         Count = 0;
         _next = 0;
         _rewardSum = _lengthSum = 0;
-        _successes = _failures = 0;
+        Array.Clear(_byResult);
     }
 
     void Forget(int slot)
@@ -72,11 +65,7 @@ public sealed class EpisodeWindow
         Tally(_results[slot], -1);
     }
 
-    void Tally(EpisodeResult result, int by)
-    {
-        if (result == EpisodeResult.Success) _successes += by;
-        else if (result == EpisodeResult.Failure) _failures += by;
-    }
+    void Tally(EpisodeResult result, int by) => _byResult[(int)result] += by;
 
     /// <summary>The episodes oldest first, so a loaded window sums in the same order.</summary>
     internal void Save(StateWriter w)

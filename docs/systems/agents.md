@@ -248,7 +248,8 @@ model plays all of them. Give a different kind of agent its own behavior file.
 > Two different behavior files with the same name cannot train together (`behavior.duplicate_name`). Give one another
 > **Behavior Name**.
 
-More on the file itself: [Behaviors and models](behaviors-and-models.md).
+More on the file itself: [Behaviors and models](behaviors-and-models.md). Agents that play with or against each other:
+[Matches and teams](matches-and-teams.md).
 
 ---
 
@@ -423,6 +424,7 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 - **Decision Period** (`decision_period`, default `1`): Physics ticks from one decision to the next. It is the behavior's value while **Override Decision Period** is off.
 - **Override Repeat Actions** (`override_repeat_actions`, default `false`): Turn on to give this agent its own **Repeat Actions** instead of its behavior's.
 - **Repeat Actions** (`repeat_actions`, default `true`): On: `_on_actions()` also runs on the ticks between decisions, with the last actions. It is the behavior's value while **Override Repeat Actions** is off.
+- **Starts In Match** (`starts_in_match`, default `true`): Off: the agent sits out when a match starts, until `join_match()` or `hand_over_to()` brings it in.
 - **Components** (`components`): Reusable pieces that run with this agent. Add them before it first runs; each agent gets its own copy.
 
 **Functions you override**
@@ -439,6 +441,13 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 - `add_reward(amount: float, source: RLRewardSource = null)`: Adds to the agent's reward; a negative amount punishes. A `source` keeps it apart in the charts. Ignored outside an episode.
 - `end_episode(result: RL.EpisodeResult = NONE)`: Ends the episode: the attempt is over, won or lost. The agent closes it after your game code has run, within one physics tick.
 - `interrupt()`: Cuts the episode short, for a restart or your own time limit: training knows it could have gone on.
+- `sit_out()`: Leaves the match: no decisions, no rewards, and nobody waits for this agent. An episode in progress is cut short first.
+- `join_match()`: Comes into the running match with a new episode: a late start, a reserve or a respawn. Does nothing while the agent plays.
+- `is_sitting_out() -> bool`: True after `sit_out()`, and from the start of a match when **Starts In Match** is off.
+- `hand_over_to(other: Node, result: RL.EpisodeResult = NONE)`: Ends this agent's episode, and `other` joins the match in its place. For a player that changes role: give its body one agent for each role.
+- `pause(seconds := 0.0)`: Freezes the agent without ending its episode: no decisions and no `_on_actions()` for this many seconds of game time, or until `resume()` when you give none.
+- `resume()`: Ends a pause: the agent decides again in the next physics tick.
+- `is_paused() -> bool`: True while `pause()` holds the agent.
 - `record(metric: RLMetric, value: float)`: Records a number from your game for the training charts. Kept only while training.
 - `get_episode_steps() -> int`: How many decisions the agent has made in this episode.
 - `get_episode_reward() -> float`: All reward of this episode so far, added up.

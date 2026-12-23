@@ -21,6 +21,8 @@ const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_s
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
 const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
+const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
+const TeamMembership := preload("res://addons/godot_rl/runtime/teams/team_membership.gd")
 
 ## Error: The agent's _collect_observations() wrote no values, so it has nothing to see.
 ## Fix: Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent.
@@ -44,6 +46,14 @@ const NO_MODEL := &"agent.no_model"
 ## Fix: Train from the Train menu (or play a scene with an RLAcademy), or set the behavior's Mode to Inference or
 ## Heuristic to play.
 const RANDOM_WITHOUT_TRAINING := &"agent.random_without_training"
+## Warning: pause() was called on an agent that is not in an episode, so it does nothing.
+## Fix: Call pause() while the agent plays, for example in its _on_episode_begin(). To keep an agent out of the match, use
+## sit_out() in the environment's _on_reset().
+const PAUSE_OUTSIDE_EPISODE := &"agent.pause_outside_episode"
+## Warning: The behavior of an agent that is being trained was replaced, and training goes on with the old one.
+## Fix: Give the body one agent for each behavior and switch with hand_over_to(). Turn off Starts In Match on the ones that
+## play later.
+const BEHAVIOR_CHANGED := &"agent.behavior_changed"
 
 static var STEP_PENALTY := RLRewardSource.new(RLStd.Rewards.STEP_PENALTY)
 
@@ -64,6 +74,7 @@ var _param_draw := {}
 var _stepper: Node
 var _index := -1
 var _environment: RLEnvironment
+var _membership := TeamMembership.new()
 var _actions: RLActionSet
 var _setup_done := false
 var _components: Array[RLAgentComponent] = []
@@ -83,6 +94,8 @@ var _external_source := ExternalSource.new()
 var _failed_model: RLModel
 
 var _decision_due := false
+## The open step was closed and reopened, so its penalty and components have been counted.
+var _is_step_charged := false
 var _decided := false
 var _awaiting_actions := false
 var _has_acted := false
@@ -109,6 +122,8 @@ func behavior() -> RLBehavior:
 
 
 func set_behavior(value: RLBehavior) -> void:
+	if _external and value != _behavior:
+		RLLog.warn_once(BEHAVIOR_CHANGED, "The behavior changed during training; training keeps the old one.", _path())
 	_behavior = value
 
 
@@ -151,8 +166,12 @@ func entered_tree() -> void:
 	_environment = RL.environment_of(_body)
 	if _environment != null:
 		_environment._agent_entered(_body)
-	_claim_body()
+	_membership.entered_tree(_body)
+	if _agent_named_by(_body.get_parent()) == null:
+		_claim_body()
 	_sensors.connect_tree(_body.get_tree())
+	if _episode.phase == EpisodeStateMachine.AgentPhase.UNBOUND and not settings.starts_in_match:
+		_episode.sit_out()
 	_episode.bind()
 
 
@@ -163,22 +182,52 @@ func exited_tree() -> void:
 	if _environment != null and is_instance_valid(_environment):
 		_environment._agent_exited(_body)
 	_environment = null
+	_membership.exited_tree(_body)
 	_sensors.disconnect_tree(_body.get_tree())
 	_release_body()
 
 
 ## The agent's body is its parent when that is a physics body or area: game code holding the body (a collision, a
-## reward area) reaches the agent through RL.agent_of(body). A body that already names another agent keeps it.
+## reward area) reaches the agent through RL.agent_of(body). When several agents share the body, it names the one that
+## plays, or else the last one that did.
 func _claim_body() -> void:
 	var parent := _body.get_parent()
-	if (parent is CollisionObject2D or parent is CollisionObject3D) and not parent.has_meta(Contract.Meta.AGENT_OF_BODY):
+	if parent is CollisionObject2D or parent is CollisionObject3D:
 		parent.set_meta(Contract.Meta.AGENT_OF_BODY, _body)
+
+
+func _take_over_body() -> void:
+	var named := _agent_named_by(_body.get_parent())
+	if named == null or not named.call(Contract.Agent.CORE).is_in_episode():
+		_claim_body()
 
 
 func _release_body() -> void:
 	var parent := _body.get_parent()
-	if parent != null and parent.has_meta(Contract.Meta.AGENT_OF_BODY) and parent.get_meta(Contract.Meta.AGENT_OF_BODY) == _body:
-		parent.remove_meta(Contract.Meta.AGENT_OF_BODY)
+	if _agent_named_by(parent) != _body:
+		return
+	parent.remove_meta(Contract.Meta.AGENT_OF_BODY)
+	var heir := _sibling_agent(parent)
+	if heir != null:
+		parent.set_meta(Contract.Meta.AGENT_OF_BODY, heir)
+
+
+func _agent_named_by(parent: Node) -> Node:
+	if parent == null or not parent.has_meta(Contract.Meta.AGENT_OF_BODY):
+		return null
+	return parent.get_meta(Contract.Meta.AGENT_OF_BODY)
+
+
+## Another agent under `parent`: the one that plays, else any.
+func _sibling_agent(parent: Node) -> Node:
+	var found: Node = null
+	for child in parent.get_children():
+		if child == _body or not child.has_method(Contract.Agent.CORE) or not child.is_inside_tree():
+			continue
+		if child.call(Contract.Agent.CORE).is_in_episode():
+			return child
+		found = child
+	return found
 
 
 ## Phase 1 (from the stepper): close the previous step (reward, outcome) before any agent begins.
@@ -187,12 +236,16 @@ func tick_close() -> void:
 	ended_summary = null
 	if not _ensure_setup() or not _episode.tick(decision_period()):
 		return
+	if _episode.steps == 0 and _episode.is_ending():
+		_end_without_a_decision()
+		return
+	if _decision_due:
+		return
 	if settings.max_steps > 0 and _episode.steps >= settings.max_steps:
 		_episode.request(Contract.EndRequest.INTERRUPT)
-	if settings.step_penalty != 0.0:
-		_ledger.add(-settings.step_penalty, STEP_PENALTY)
-	for component in _components:
-		component.on_step(_body)
+	if not _is_step_charged:
+		_charge_step()
+	_is_step_charged = false
 	close_outcome = _episode.close_step()
 	close_reward = _ledger.take_step()
 	closed_step = true
@@ -204,6 +257,33 @@ func tick_close() -> void:
 	_finish_episode()
 
 
+## What every step costs or earns, once, however often it is closed (reopen_when_paused()).
+func _charge_step() -> void:
+	if settings.step_penalty != 0.0:
+		_ledger.add(-settings.step_penalty, STEP_PENALTY)
+	for component in _components:
+		component.on_step(_body)
+
+
+## After every agent closed, before the steps are reported: another agent's end may have paused this one when its step had
+## already closed. The step goes on, so the rewards of the pause still count for its action.
+func reopen_when_paused() -> void:
+	if not closed_step or close_outcome != Contract.StepOutcome.CONTINUED or not _episode.is_paused():
+		return
+	_episode.count_paused_tick()
+	_ledger.return_step(close_reward)
+	_is_step_charged = true
+	_decision_due = false
+	closed_step = false
+
+
+## An episode that ended before its agent decided anything has no step to report.
+func _end_without_a_decision() -> void:
+	_episode.close_step()
+	_decision_due = false
+	_finish_episode()
+
+
 ## Phase 2: begin (environment reset, _draw_params(), _on_episode_begin), observe, decide locally
 ## unless external.
 func tick_begin() -> void:
@@ -211,11 +291,9 @@ func tick_begin() -> void:
 	_awaiting_actions = false
 	if not _ensure_setup():
 		return
-	if _episode.awaits_begin():
-		if _environment != null and not _environment._may_begin(_body):
-			return
+	if not _episode.is_acting() and _begins_now():
 		_begin_episode()
-	if not _decision_due or not _episode.is_acting():
+	if not _decision_due or not _episode.is_acting() or _waits_with_first_decision():
 		return
 	_decision_due = false
 	if not _collect_observation() or not _collect_mask():
@@ -231,14 +309,39 @@ func tick_begin() -> void:
 	_decided = true
 
 
+## A pause in _on_episode_begin() delays the first decision. One that comes this late in the tick for an agent whose step
+## has closed holds it from the next tick on: it still decides and acts.
+func _waits_with_first_decision() -> bool:
+	return _episode.is_paused() and _episode.steps == 0
+
+
+## Every agent that does not play asks, one that sits out too, so the environment notices when a match is over.
+func _begins_now() -> bool:
+	if _environment != null and not _environment._may_begin(self):
+		return false
+	return (_episode.awaits_begin() or _episode.is_joining()) and _has_room_in_team()
+
+
+func _has_room_in_team() -> bool:
+	var own_team := team()
+	if own_team == null or own_team.call(Contract.Team.CORE).has_room():
+		return true
+	_episode.sit_out()
+	return false
+
+
 ## Phase 2, after actions: the step count, then _on_actions() (every tick with repeat_actions,
-## else on decision ticks).
+## else on decision ticks; a pause stops the repeats).
 func tick_end() -> void:
 	_episode.acted(_decided)
 	_has_acted = _has_acted or _decided
-	if _has_acted and _episode.is_acting() and (_decided or repeat_actions()):
+	if _has_acted and _episode.is_acting() and (_decided or _repeats_now()):
 		_body._on_actions()
 	_decided = false
+
+
+func _repeats_now() -> bool:
+	return repeat_actions() and not _episode.is_paused() and _episode.may_repeat()
 
 
 ## True between begin_all() and apply_actions() when the outside decider owes this agent its actions.
@@ -288,16 +391,77 @@ func is_in_episode() -> bool:
 	return _episode.is_acting()
 
 
-## A whole-arena reset asked for this agent: its episode ends (truncated, unless an end was already
-## requested) at the next close.
-func end_for_reset() -> void:
-	_episode.request(Contract.EndRequest.INTERRUPT)
+## The episode goes on after this tick, or one is about to begin.
+func is_in_match() -> bool:
+	return _episode.is_in_match()
+
+
+func awaits_begin() -> bool:
+	return _episode.awaits_begin()
+
+
+func is_joining() -> bool:
+	return _episode.is_joining()
+
+
+func is_sitting_out() -> bool:
+	return _episode.is_sitting_out()
+
+
+## An episode of this agent ran in the current match.
+func took_part() -> bool:
+	return _episode.took_part
+
+
+func sit_out() -> void:
+	_episode.sit_out()
+
+
+## An agent that cannot act (its action set has errors) never joins, so no match waits for it.
+func join_match() -> void:
+	if _ensure_setup():
+		_episode.join()
+
+
+func hand_over_to(other: Node, result: RL.EpisodeResult) -> void:
+	end_episode(result)
+	RL.join_match(other)
+
+
+## From the environment, before its _on_reset().
+func reset_for_match() -> void:
+	_episode.reset_for_match(settings.starts_in_match and _ensure_setup())
+
+
+func pause(seconds: float) -> void:
+	if not _episode.is_acting():
+		RLLog.warn_once(PAUSE_OUTSIDE_EPISODE, "pause() on an agent that is not in an episode does nothing.", _path())
+		return
+	_episode.pause(PhysicsTicks.in_seconds(seconds) if seconds > 0.0 else EpisodeStateMachine.PAUSED_UNTIL_RESUMED)
+
+
+func resume() -> void:
+	_episode.resume()
+
+
+func is_paused() -> bool:
+	return _episode.is_acting() and _episode.is_paused()
+
+
+## The agent's team; null when it is its own side.
+func team() -> Node:
+	return _membership.team()
+
+
+## From RLTeam: this agent plays for `team` wherever it is in the tree; null makes it its own side.
+func assign_team(team_: Node) -> void:
+	_membership.assign(_body, team_)
 
 
 func add_reward(amount: float, source: RLRewardSource = null) -> void:
 	if not _episode.is_acting() or _episode.in_begin:
 		RLLog.warn_once(REWARD_OUTSIDE_EPISODE, "Rewards outside an episode (in _on_episode_begin or a reset) are ignored.",
-				str(_body.get_path()))
+				_path())
 		return
 	_ledger.add(amount, source)
 
@@ -396,6 +560,10 @@ func _draw_params() -> void:
 			_param_draw = provider.call(_body, _environment)
 
 
+func _path() -> String:
+	return str(_body.get_path()) if _body.is_inside_tree() else String(_body.name)
+
+
 func _ensure_setup() -> bool:
 	if _setup_done:
 		return _actions != null
@@ -403,12 +571,14 @@ func _ensure_setup() -> bool:
 	var member := RLSchema.find_member(_body, RLActionSet)
 	if member.diagnostic != null:
 		RLLog.report(member.diagnostic)
+		_episode.sit_out()
 		return false
 	_actions = _body.get(member.property)
 	for diagnostic in _actions.schema().diagnostics:
 		RLLog.report(diagnostic)
 	if _actions.schema().has_errors():
 		_actions = null
+		_episode.sit_out()
 		return false
 	for component: RLAgentComponent in settings.components:
 		if component != null:
@@ -417,6 +587,7 @@ func _ensure_setup() -> bool:
 
 
 func _begin_episode() -> void:
+	_take_over_body()
 	_draw_params()
 	_ledger.clear_episode()
 	_episode.begin()
@@ -428,6 +599,7 @@ func _begin_episode() -> void:
 	if _inference != null:
 		_inference.reset_memory()
 	_decision_due = true
+	_is_step_charged = false
 
 
 func _finish_episode() -> void:
@@ -454,12 +626,12 @@ func _collect_observation() -> bool:
 	var size := _writer.size()
 	if _observation_size < 0:
 		if size == 0:
-			RLLog.error_once(NO_OBSERVATIONS, "_collect_observations() wrote no values.", str(_body.get_path()))
+			RLLog.error_once(NO_OBSERVATIONS, "_collect_observations() wrote no values.", _path())
 			return false
 		_lock_layout(size)
 	elif size != _observation_size:
 		RLLog.error_once(OBSERVATION_CHANGED, "The observation has %d values; the first one had %d." % [size, _observation_size],
-				str(_body.get_path()))
+				_path())
 		return false
 	_observation.resize(size)
 	_writer.write_row(_observation, 0)
@@ -491,7 +663,7 @@ func _collect_mask() -> bool:
 	_actions.write_mask(_mask)
 	for field in _actions.schema().fields:
 		if field.space_discrete and ActionSource.nearest_allowed(_mask, field.mask_offset, field.choices, 0) < 0:
-			RLLog.error_once(ALL_CHOICES_FORBIDDEN, "The mask forbids every choice of '%s'." % field.name, str(_body.get_path()))
+			RLLog.error_once(ALL_CHOICES_FORBIDDEN, "The mask forbids every choice of '%s'." % field.name, _path())
 			return false
 	return true
 

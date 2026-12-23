@@ -1177,6 +1177,7 @@ One behavior's training run.
 - `OnEvaluated(EvaluationResult result)`: Takes an evaluation's result as the progress reward.
 - `Poll()`: Call often: runs `OnPoll` about once a second and finishes background updates.
 - `Finish(FinishReason reason)`: Ends the run: saves the model and tells the callbacks. Does nothing once ended.
+- `EndTogetherWith(TrainingSession other)`: Links this run and `other`, and every run either is linked to: their behaviors need each other to learn.
 - `RewriteRunJson()`: Writes `run.json` again after the end, for a section that changed since.
 - `Dispose()`: Frees the trainer and stops any running update.
 - `CurrentModel() -> ModelFile?`: The policy as it is now, as a model file; null when its export does not act like it.

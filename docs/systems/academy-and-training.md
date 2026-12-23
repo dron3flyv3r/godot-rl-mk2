@@ -148,7 +148,8 @@ silence.
 
 ## Stop training
 
-Training ends after **Total Steps** (one step is one decision of one agent). Raise it to train longer:
+Training ends after **Total Steps** (one step is one decision of one agent). Behaviors that play in the same environment
+[end together](matches-and-teams.md#train-several-roles). Raise it to train longer:
 
 <!-- snippet: academy_and_training.total_steps -->
 ```gdscript

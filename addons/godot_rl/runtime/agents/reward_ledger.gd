@@ -29,6 +29,11 @@ func take_step() -> float:
 	return total
 
 
+## Puts back what take_step() took: the step goes on.
+func return_step(total: float) -> void:
+	step_total += total
+
+
 ## A new episode. The previous totals dictionary is handed over, not cleared, so its episode summary
 ## keeps it.
 func clear_episode() -> void:

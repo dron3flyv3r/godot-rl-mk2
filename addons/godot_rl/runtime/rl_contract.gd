@@ -9,6 +9,11 @@ class Agent:
 	const CORE := &"_rl_core"
 
 
+## The protocol member of an RLTeam: its team_runtime.gd.
+class Team:
+	const CORE := &"_rl_team"
+
+
 ## Methods of the object _rl_core() returns, called once per agent at registration or by the game
 ## facades (RL.add_reward, RL.record), never per tick from C#.
 class Core:
@@ -17,6 +22,14 @@ class Core:
 	const ADD_REWARD := &"add_reward"
 	const END_EPISODE := &"end_episode"
 	const INTERRUPT := &"interrupt"
+	const SIT_OUT := &"sit_out"
+	const JOIN_MATCH := &"join_match"
+	const IS_SITTING_OUT := &"is_sitting_out"
+	const HAND_OVER_TO := &"hand_over_to"
+	const PAUSE := &"pause"
+	const RESUME := &"resume"
+	const IS_PAUSED := &"is_paused"
+	const TEAM := &"team"
 	const RECORD := &"record"
 	## By-name twins for C# game code (RL.Record, RL.AddReward): no GDScript key object per call.
 	const RECORD_BY_NAME := &"record_by_name"
@@ -77,6 +90,8 @@ class Meta:
 class Arena:
 	## How many times the arena has reset (agents beginning after one reset share it).
 	const RESET_INDEX := &"reset_index"
+	const END_MATCH := &"end_match"
+	const END_MATCH_DRAW := &"end_match_draw"
 
 
 ## Members of the arena copies nodes (RLArenaCopies, RLArenaCopies3D, from runtime/env/arena_copies_leaf.gd.template)

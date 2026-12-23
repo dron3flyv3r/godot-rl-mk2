@@ -8,7 +8,7 @@ namespace GodotRL.Agents;
 /// <c>episode_state_machine.gd</c> (same names and values).
 /// </summary>
 [GdMirror("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")]
-public enum AgentPhase : byte { Unbound = 0, Idle = 1, AwaitingBegin = 2, Acting = 3, Departing = 4, Retired = 5 }
+public enum AgentPhase : byte { Unbound = 0, AwaitingBegin = 1, Acting = 2, SittingOut = 3, Joining = 4 }
 
 /// <summary>
 /// What the game asked for the open step: end the episode (terminal) or interrupt it (truncated, the value

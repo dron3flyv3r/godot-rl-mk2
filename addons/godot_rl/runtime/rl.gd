@@ -12,10 +12,10 @@ const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
 ##
 ## Mirrors GodotRL.Distributed.ProcessRole.
 enum ProcessRole { NONE, LOCAL, LEARNER, WORKER, CALIBRATE }
-## How an episode ended. NONE is neither won nor lost.
+## How an episode ended. NONE: nobody said. DRAW: the match had no winner.
 ##
 ## Mirrors GodotRL.Training.EpisodeResult.
-enum EpisodeResult { NONE, SUCCESS, FAILURE }
+enum EpisodeResult { NONE, SUCCESS, FAILURE, DRAW }
 
 ## rng_for met a node or ancestor with an engine-made name ("@Node2D@12"); its stream key uses the sibling index instead.
 const AUTO_NAMED_NODE := &"rl.auto_named_node"
@@ -43,6 +43,42 @@ static func interrupt(node: Node) -> void:
 		core.interrupt()
 
 
+## The node's agent leaves the match: no decisions, no rewards, and nobody waits for it.
+static func sit_out(node: Node) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.sit_out()
+
+
+## The node's agent comes into the running match with a new episode.
+static func join_match(node: Node) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.join_match()
+
+
+## Ends the episode of the node's agent, and `other` joins the match in its place, for a player that changes role.
+static func hand_over_to(node: Node, other: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.hand_over_to(other, result)
+
+
+## Freezes the node's agent for this many seconds of game time, or until `RL.resume()` when you give none. Its episode
+## goes on.
+static func pause(node: Node, seconds := 0.0) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.pause(seconds)
+
+
+## Ends the pause of the node's agent.
+static func resume(node: Node) -> void:
+	var core := _core_of(node)
+	if core != null:
+		core.resume()
+
+
 ## Writes down a number from your game for the node's agent. Training charts it under the metric's name; outside
 ## training nothing is kept.
 ##
@@ -66,6 +102,32 @@ static func agent_of(node: Node) -> Node:
 			return cursor.get_meta(Contract.Meta.AGENT_OF_BODY)
 		cursor = cursor.get_parent()
 	return null
+
+
+## The team the node plays for: the node itself when it is an `RLTeam`, its agent's team, or the nearest team above it.
+## Null when there is none.
+static func team_of(node: Node) -> Node:
+	if _is_team(node):
+		return node
+	var core := _core_of(node)
+	return core.team() if core != null else _nearest_team(node)
+
+
+## Who wins and loses together with the node: its team, or its agent when that has no team. Null when it has neither.
+static func side_of(node: Node) -> Node:
+	var team := team_of(node)
+	return team if team != null else agent_of(node)
+
+
+static func _nearest_team(node: Node) -> Node:
+	var cursor := node
+	while cursor != null and not _is_team(cursor):
+		cursor = cursor.get_parent()
+	return cursor
+
+
+static func _is_team(node: Node) -> bool:
+	return node != null and node.has_method(Contract.Team.CORE)
 
 
 ## The nearest RLEnvironment above the node. Null when there is none.

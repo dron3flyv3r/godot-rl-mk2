@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -35,10 +35,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `agent.all_choices_forbidden` | Error | The agent's action mask forbids every choice of one action, so there is nothing left to pick. | Leave at least one choice of each action allowed when you forbid choices. |
+| `agent.behavior_changed` | Warning | The behavior of an agent that is being trained was replaced, and training goes on with the old one. | Give the body one agent for each behavior and switch with hand_over_to(). Turn off Starts In Match on the ones that play later. |
 | `agent.heuristic_choice_forbidden` | Warning | Your _heuristic() picked a choice the mask forbids; the nearest allowed choice is used instead. | In _heuristic(), pick only choices that are allowed in that moment. |
 | `agent.no_model` | Error | The behavior's Mode is Inference, but its Model is empty, so the agent cannot act. | Set the behavior's Model to a trained .rlmodel file (Use Model… on the Runs page does it), or set Mode to Train or Heuristic. |
 | `agent.no_observations` | Error | The agent's _collect_observations() wrote no values, so it has nothing to see. | Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent. |
 | `agent.observation_changed` | Error | The agent wrote a different number of observation values than at its first decision. | Write the same observations at every decision: the same keys, each with the same size, in every branch of your code. |
+| `agent.pause_outside_episode` | Warning | pause() was called on an agent that is not in an episode, so it does nothing. | Call pause() while the agent plays, for example in its _on_episode_begin(). To keep an agent out of the match, use sit_out() in the environment's _on_reset(). |
 | `agent.random_without_training` | Warning | An agent's behavior is in Train mode, but no training session runs, so it acts at random. | Train from the Train menu (or play a scene with an RLAcademy), or set the behavior's Mode to Inference or Heuristic to play. |
 | `agent.reward_outside_episode` | Warning | A reward came in outside an episode (in _on_episode_begin() or during a reset) and is ignored. | Give rewards between an episode's start and its end only, for example in _on_actions(); end the previous episode before rewarding the next. |
 | `agent.shape_differs` | Error | An agent sees a different number of values than the other agents of its behavior. | Agents of one behavior must observe the same values and take the same actions: give the odd agent the same observations, sensors and action set, or its own behavior. |
@@ -289,6 +291,13 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `layer.failed` | Error | A network layer could not be built; the message holds the error. | Fix the layer's settings the message names. |
 | `layer.unknown_settings` | Error | A network uses layer settings that no installed layer type takes. | Use settings of an installed layer type (a [Layer] class with that settings record). |
 
+### match
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `match.nobody_plays` | Warning | Every agent of a match has been sitting out for a minute, so nothing happens and nothing is learned. | Bring an agent in with join_match(), or end the match with end_match() or end_episode_all(), so the game resets. |
+| `match.unknown_side` | Error | A match was ended for a node that is no side of it: not a team, an agent or an agent's body under this environment. | Pass the winner's RLTeam, its agent or the body the agent sits under. Without a winner, call end_match_draw(). |
+
 ### metrics
 
 | Code | Severity | What it means | How to fix |
@@ -484,6 +493,14 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `stop.member_behaviors_ignored` | Warning | A stop condition inside a group lists behaviors, but only the group's own behaviors count. | Clear the behaviors of the condition inside the group, and set them on the group instead. |
 | `stop.no_rule` | Error | An RLStopByRule node has no rule, or its rule is not a script that extends RLStopRule. | Set the node's Rule to a resource whose script extends RLStopRule. |
 | `stop.not_a_condition` | Warning | A group of stop conditions has a child that is not a stop condition; the group ignores it, and it does nothing there. | Move the node to be a child of the Academy, or remove it. |
+
+### team
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `team.full` | Error | More members of a team want to play than its Max Size allows, so the last ones sit out. | Raise Max Size on the RLTeam (0 means no limit), or keep the extra members out with sit_out() until there is room. |
+| `team.no_environment` | Error | A team is not under an RLEnvironment, so it has no match to win or lose. | Put the RLTeam under the environment whose matches it plays. |
+| `team.reward_to_nobody` | Warning | A team was paid a reward while none of its members played, so nobody got it. | Pay a team while at least one of its members plays, and before you end the match. |
 
 ### training
 

@@ -33,6 +33,7 @@ internal sealed class SessionSet : IDisposable
     readonly IReadOnlyList<ModuleRun> _modules;
     readonly RunSettings _settings;
     readonly Func<Resource, string, TrainingCallback>? _academyCallback;
+    readonly Dictionary<ulong, TrainingSession> _partnerIn = new();
     readonly List<IAgent> _ending = new();
     readonly List<IAgent> _claimed = new();
     readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
@@ -161,6 +162,7 @@ internal sealed class SessionSet : IDisposable
         foreach (var plan in plans)
             if (!_byBehavior.ContainsKey(plan.Behavior.Resource) && BuildSession(plan, diagnostics) is { } session)
                 _byBehavior[plan.Behavior.Resource] = session;
+        if (!CountsClaimed) LinkPartners(plans);
         StartBuilt();
         foreach (var plan in plans)
         {
@@ -170,6 +172,21 @@ internal sealed class SessionSet : IDisposable
                 foreach (var agent in plan.Agents) stepper.Claim(agent, built.Sink);
         }
         CountClaimed();
+    }
+
+    /// <summary>Behaviors whose agents share an environment end together (<see cref="TrainingSession.EndTogetherWith"/>); a worker's learner decides that.</summary>
+    void LinkPartners(IReadOnlyList<BehaviorPlan> plans)
+    {
+        foreach (var plan in plans)
+        {
+            if (!_byBehavior.TryGetValue(plan.Behavior.Resource, out var built)) continue;
+            foreach (var agent in plan.Agents)
+            {
+                if (RL.EnvironmentOf(agent.Body) is not { } environment) continue;
+                if (_partnerIn.TryGetValue(environment.GetInstanceId(), out var partner)) built.Session.EndTogetherWith(partner);
+                _partnerIn[environment.GetInstanceId()] = built.Session;
+            }
+        }
     }
 
     /// <summary>

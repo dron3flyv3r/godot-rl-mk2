@@ -121,7 +121,11 @@ public sealed class TrainingSession : IDisposable
 
     /// <summary>Starts the wall clock and the speed window again from now (a learner that waited for its layout).</summary>
     internal void RestartClocks() => _run?.RestartClocks();
-    internal TrainingClock Clock => new(Trainer?.TotalSteps ?? 0, Options.TotalSteps, Trainer?.UpdateCount ?? 0);
+    internal TrainingClock Clock => new(Trainer?.TotalSteps ?? 0, Options.TotalSteps, Trainer?.UpdateCount ?? 0) { SlowestSteps = Link?.SlowestSteps };
+    /// <summary>The sessions this one ends with; null when its agents share no environment with another behavior's.</summary>
+    internal SessionLink? Link { get; set; }
+    /// <summary>An update ended with the budget's steps taken; the run goes on while a linked session has not come this far.</summary>
+    internal bool HasReachedBudget { get; private set; }
     internal EpisodeWindow ProgressWindow => Run.Progress;
     internal ProgressReading? LastProgress => _run?.LastProgress;
     internal ProgressReading? BestProgress => _run?.Best.Best;
@@ -159,6 +163,7 @@ public sealed class TrainingSession : IDisposable
         else if (State != SessionState.Created) throw new InvalidOperationException($"A run begins from Created or Preflight, not {State}.");
 
         State = SessionState.Running;
+        HasReachedBudget = false;
         if (Options.Folder is { IsResumed: true } && !Resume()) return;
         _stage = Curriculum?.Stage ?? StageRef.None;
         if (Curriculum is not null)
@@ -175,9 +180,11 @@ public sealed class TrainingSession : IDisposable
     /// <summary>Opens an update: callbacks run first. False when the run ended or updates run in another process.</summary>
     public bool TryBeginUpdate()
     {
+        EndWithPartners();
         if (!IsActive || !_runner.UpdatesLocally) return false;
         Callbacks.BeforeUpdate(Context);
         if (!IsActive) return false;
+        _trainerContext.Pace.SlowestSteps = Link?.SlowestSteps;
         Run.Speed.Pause();
         _updating = true;
         return true;
@@ -231,8 +238,9 @@ public sealed class TrainingSession : IDisposable
         if (!IsActive) return;
         if (!TakeHeldEvaluations()) return;
 
-        if (Options.TotalSteps is { } budget && info.TotalSteps >= budget)
-            RequestFinish(new FinishReason(FinishKind.Completed, $"reached {budget:N0} steps"));
+        HasReachedBudget = info.TotalSteps >= Options.TotalSteps;
+        if (HasReachedBudget && Link is null or { AllReachedBudget: true })
+            RequestFinish(new FinishReason(FinishKind.Completed, $"reached {Options.TotalSteps:N0} steps"));
         if (!IsActive) return;
 
         if (Options is { EvaluateEvery: { } every, Evaluation: { } evaluation } && every > 0 && info.Update % every == 0 && !run.IsPreflight)
@@ -371,6 +379,7 @@ public sealed class TrainingSession : IDisposable
     /// <summary>Call often: runs <c>OnPoll</c> about once a second and finishes background updates.</summary>
     public void Poll()
     {
+        EndWithPartners();
         if (!IsActive) return;
         if (_runner.IsRunning) CompleteUpdate();
         if (!IsActive) return;
@@ -401,9 +410,23 @@ public sealed class TrainingSession : IDisposable
         State = reason.Status == RunStatus.Failed ? SessionState.Failed : SessionState.Finished;
         Finished = reason;
         if (!IsPreflight) Options.Folder?.WriteRunJson(reason.Status, reason);
+        if (!IsPreflight) Link?.OnEnded(this);
         _run?.Metrics?.Dispose();
         if (_run is not null) Callbacks.Finished(reason, Context);
         RaiseEnded();
+    }
+
+    /// <summary>
+    /// Links this run and <paramref name="other"/>, and every run either is linked to: their behaviors need each other to learn.
+    /// <para>They complete together, once every one has reached its budget, and any other end of one ends all. Schedules
+    /// follow the slowest.</para>
+    /// </summary>
+    public void EndTogetherWith(TrainingSession other) => SessionLink.Join(this, other);
+
+    /// <summary>Ends the run when a session it is linked to has ended. Called where a session may end: between updates.</summary>
+    internal void EndWithPartners()
+    {
+        if (IsActive && !IsPreflight && Link?.EndFor(this) is { } reason) Finish(reason);
     }
 
     /// <summary>Raised once the run has ended.</summary>
@@ -532,6 +555,7 @@ public sealed class TrainingSession : IDisposable
         _run = null;
         State = SessionState.Failed;
         Finished = reason;
+        Link?.OnEnded(this);
         Options.Folder?.WriteRunJson(reason.Status, reason);
         RaiseEnded();
     }

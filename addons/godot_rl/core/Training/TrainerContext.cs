@@ -34,6 +34,8 @@ public sealed record TrainerContext(ObservationSpec Observation, ActionSpec Acti
     /// <para>The source of <see cref="Config.TrainingClock"/>.</para>
     /// </summary>
     public long? TotalSteps { get; init; }
+    /// <summary>The pace of the sessions this one ends with.</summary>
+    internal SchedulePace Pace { get; init; } = new();
     /// <summary>
     /// How the game runs (decision period), written into each model.
     /// <para>What the environment runs at (decision period); written into every model the trainer exports. Null: unknown.</para>

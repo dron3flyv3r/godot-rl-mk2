@@ -1,24 +1,43 @@
 class_name RLEnvironment
 extends Node
-## An arena: resets itself and its agents between episodes. Agents under it reach it through
-## RL; the environment resets before its agents' curriculum draws and _on_episode_begin().
+## An arena and its matches: a match runs from one reset to the next. Agents under it reach it through RL; it resets before
+## its agents' curriculum draws and _on_episode_begin().
 
 ## An agent's episode ended, before the reset. Emitted once for each agent.
 signal agent_episode_ended(agent: Node, summary: RLEpisodeSummary)
+## The match is over, before the reset. A match in which nobody called one of the `end_match` functions is a draw.
+signal match_ended(result: RLMatchResult)
 
 const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
+const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
+
+## Error: A match was ended for a node that is no side of it: not a team, an agent or an agent's body under this
+## environment.
+## Fix: Pass the winner's RLTeam, its agent or the body the agent sits under. Without a winner, call end_match_draw().
+const UNKNOWN_SIDE := &"match.unknown_side"
+## Warning: Every agent of a match has been sitting out for a minute, so nothing happens and nothing is learned.
+## Fix: Bring an agent in with join_match(), or end the match with end_match() or end_episode_all(), so the game resets.
+const NOBODY_PLAYS := &"match.nobody_plays"
+
+const SECONDS_WITH_NOBODY := 60.0
 
 var _agents: Array[Node] = []
+var _checked_tick := -1
 var _reset_tick := -1
 var _resets := 0
+## The game ended the match: agents finish, nobody joins, the reset follows.
+var _is_ending := false
+## What the game said about the match; null before it did.
+var _result: RLMatchResult
+var _ticks_with_nobody := 0
 
 
-## Put the game back to its start here. Runs before every episode, the first one too, once every agent under the
-## environment has ended. Its agents run _on_episode_begin() after it.
+## Put the game back to its start here. Runs before every match, the first one too, once every agent that plays has ended.
+## Its agents run _on_episode_begin() after it.
 ##
-## Called in the begin phase, before any of its agents draws parameters. An agent that ends alone in a multi-agent arena waits
-## for the others (it begins with them); a single-agent arena resets with each episode of its agent.
+## Called in the begin phase, before any of its agents draws parameters. An agent that ends alone in a multi-agent arena
+## waits for the others (it begins with them); a single-agent arena resets with each episode of its agent.
 func _on_reset() -> void:
 	pass
 
@@ -32,10 +51,38 @@ func reset_index() -> int:
 	return _resets
 
 
-## Ends the episode of every agent under the environment at the end of this physics tick; one reset follows.
+## Ends the match with one winner: a team, an agent or an agent's body. Its agents that still play get SUCCESS, all others
+## FAILURE. The reset follows at the end of this physics tick.
+##
+## An agent keeps the first result it was given. Results are labels, not rewards.
+func end_match(winner: Node) -> void:
+	var result := RLMatchResult.new()
+	if _is_side(winner):
+		result.place(winner, RLMatchResult.FIRST)
+	_end_with(result)
+
+
+## Ends the match without a winner: every agent that still plays gets DRAW, and those that ended keep their result.
+func end_match_draw() -> void:
+	_end_with(RLMatchResult.new())
+
+
+## Ends the match with a rank for each side, for more than two sides. Rank 1 gets SUCCESS, all others FAILURE; sides you
+## leave out come last.
+func end_match_ranked(result: RLMatchResult) -> void:
+	for side in result.sides():
+		if not _is_side(side):
+			result = RLMatchResult.new()
+			break
+	_end_with(result)
+
+
+## Ends the episode of every agent under the environment at the end of this physics tick; one reset follows. It says nothing
+## about who won.
 func end_episode_all(result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
 	for agent in _agents:
-		agent.call(Contract.Agent.CORE).end_episode(result)
+		_core_of(agent).end_episode(result)
+	_is_ending = _is_running()
 
 
 ## The agents under this environment, in the order they entered the tree.
@@ -53,21 +100,113 @@ func _agent_exited(agent: Node) -> void:
 	_agents.erase(agent)
 
 
-## The agent runtime, before an agent begins an episode: false while an arena mate is still in its
-## episode; otherwise the arena resets and the agent may begin. Every agent waiting in the tick of a
-## reset begins after it.
-func _may_begin(agent: Node) -> bool:
+## The agent runtime, asked in the begin phase for every agent that does not play. The first one asked in a tick finds out
+## whether the match is over and resets then. An agent waiting for the match begins after a reset; a joining one begins in
+## the running match.
+func _may_begin(core: RefCounted) -> bool:
 	var tick: int = AgentStepper.current().ticks
-	if _reset_tick == tick:
-		return true
-	for other in _agents:
-		if other != agent and other.call(Contract.Agent.CORE).is_in_episode():
-			return false
+	if _checked_tick != tick:
+		_checked_tick = tick
+		if _is_over():
+			_reset(tick)
+	if core.is_joining():
+		return _is_running() and not _is_ending
+	return _reset_tick == tick
+
+
+## Over when nobody plays and somebody waits, or the game ended it. The first match starts whoever is there.
+func _is_over() -> bool:
+	var plays := false
+	var joins := false
+	var waits := false
+	for agent in _agents:
+		var core := _core_of(agent)
+		plays = plays or core.is_in_episode()
+		joins = joins or core.is_joining()
+		waits = waits or core.awaits_begin()
+	if plays:
+		if _is_ending:
+			_end_the_rest()
+		return false
+	_notice_when_nobody_is_left(joins or waits)
+	return _is_ending or not _is_running() or (waits and not joins)
+
+
+## An agent that began after the match was ended ends too.
+func _end_the_rest() -> void:
+	for agent in _agents:
+		if _core_of(agent).is_in_episode():
+			_core_of(agent).interrupt()
+
+
+func _notice_when_nobody_is_left(somebody_is_left: bool) -> void:
+	_ticks_with_nobody = 0 if somebody_is_left else _ticks_with_nobody + 1
+	if _ticks_with_nobody >= PhysicsTicks.in_seconds(SECONDS_WITH_NOBODY):
+		RLLog.warn_once(NOBODY_PLAYS, "Every agent of the match sits out.", str(get_path()))
+
+
+func _is_running() -> bool:
+	return _resets > 0
+
+
+## What the game told an agent before the first match (sit_out(), join_match()) holds for that match. A match cannot be
+## ended by its own _on_reset(): nobody plays yet.
+func _reset(tick: int) -> void:
+	if _is_running():
+		_announce_result()
+		for agent in _agents:
+			_core_of(agent).reset_for_match()
+	_ticks_with_nobody = 0
 	_reset_tick = tick
 	_resets += 1
 	_on_reset()
-	return true
+	_is_ending = false
+	_result = null
+
+
+func _announce_result() -> void:
+	if _result == null:
+		_result = RLMatchResult.new()
+		_result._draw(_sides_that_played())
+	match_ended.emit(_result)
+
+
+func _end_with(result: RLMatchResult) -> void:
+	if not _is_running() or _result != null:
+		return
+	var sides := _sides_that_played()
+	if result.sides().is_empty():
+		result._draw(sides)
+	else:
+		result._place_the_rest(sides)
+	_result = result
+	for agent in _agents:
+		if _core_of(agent).is_in_episode():
+			_core_of(agent).end_episode(result._result_for(RL.side_of(agent)))
+	_is_ending = true
+
+
+func _is_side(node: Node) -> bool:
+	var side := RL.side_of(node)
+	if side != null and RL.environment_of(side) == self:
+		return true
+	RLLog.error_once(UNKNOWN_SIDE, "%s is no team and no agent of this environment; the match ends as a draw." % node,
+			str(get_path()))
+	return false
+
+
+func _sides_that_played() -> Array[Node]:
+	var sides: Array[Node] = []
+	for agent in _agents:
+		var side := RL.side_of(agent)
+		if _core_of(agent).took_part() and not sides.has(side):
+			sides.append(side)
+	return sides
 
 
 func _agent_episode_ended(agent: Node, summary: RLEpisodeSummary) -> void:
 	agent_episode_ended.emit(agent, summary)
+
+
+static func _core_of(agent: Node) -> RefCounted:
+	return agent.call(Contract.Agent.CORE)

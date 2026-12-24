@@ -28,6 +28,9 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
     public static readonly DiagnosticCode NameCollision = new("codegen.name_collision", Severity.Error,
         "Two settings of a config would get the same Inspector name.",
         "Rename one of the settings.");
+    public static readonly DiagnosticCode GroupNamedLikeASetting = new("codegen.group_named_like_a_setting", Severity.Error,
+        "An Inspector group of a config has the name of one of its settings, so GDScript cannot reach that setting through a typed variable.",
+        "Give the group another name in [Hyper(Group = ...)].");
     public static readonly DiagnosticCode ScheduleDefault = new("codegen.schedule_default", Severity.Error,
         "A schedule's default cannot be shown in the Inspector.",
         "Use a constant or a linear schedule from a non-zero start as the default.");
@@ -63,6 +66,8 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         foreach (var clash in exports.Select(e => (e.Name, Path: e.Entry.Path)).Concat(slots.Select(s => (s.Name, Path: s.Slot.Path)))
                      .GroupBy(e => e.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
             at.Error(NameCollision, clash.Key, $"{string.Join(" and ", clash.Select(e => e.Path))} would share the export '{clash.Key}'.");
+        foreach (string group in GroupsNamedLikeASetting([.. exports, .. slots]))
+            at.Error(GroupNamedLikeASetting, group, $"The group '{group}' has the name of the setting '{group}'.");
         var conditions = ConditionsOf(exports, at);
         diagnostics.AddRange(problems);
         if (problems.HasErrors) return null;
@@ -117,6 +122,9 @@ public sealed class ConfigLeafEmitter : CodegenEmitter
         b.Append("}\n");
         return new GeneratedFile($"{folder}/{kind.LeafName}.cs", b.ToString());
     }
+
+    static IEnumerable<string> GroupsNamedLikeASetting(IReadOnlyList<LeafMember> members) =>
+        members.Select(m => m.Group).OfType<string>().Distinct().Intersect(members.Select(m => m.Name), StringComparer.Ordinal);
 
     /// <summary>One export: its entry, and for a schedule its start value and, when it decays linearly, the end factor.</summary>
     sealed record Export(HyperEntry Entry, (double Start, double? Shape)? Schedule) : LeafMember

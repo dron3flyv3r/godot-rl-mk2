@@ -19,7 +19,7 @@ func _enter_tree() -> void:
 
 - **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own-algorithm) · [use SAC](#use-sac) · [train a team](#train-a-team) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
 - **Advanced:** [schedules](#change-a-setting-while-training) · [steps with many agents](#know-how-many-steps-an-update-uses) · [add a loss term](#add-a-loss-term) · [write your own algorithm](#write-your-own-algorithm)
-- **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used) · [`Optimizer` does not compile](#cannot-find-member-learningrate-in-base-null)
+- **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -149,7 +149,7 @@ The **learning rate** is how big each learning step is. It belongs to the optimi
 
 <!-- snippet: algorithms.learning_rate -->
 ```gdscript
-static func learn_faster(ppo: Resource) -> void:
+static func learn_faster(ppo: RLPpoConfig) -> void:
 	ppo.Optimizer.LearningRate = 0.001
 ```
 <!-- /snippet -->
@@ -234,7 +234,7 @@ PPO lowers its learning rate to zero over the Academy's **Total Steps**. To keep
 
 <!-- snippet: algorithms.constant_rate -->
 ```gdscript
-static func keep_the_learning_rate(ppo: Resource) -> void:
+static func keep_the_learning_rate(ppo: RLPpoConfig) -> void:
 	ppo.Optimizer.LearningRateSchedule = null
 ```
 <!-- /snippet -->
@@ -437,18 +437,6 @@ static func use_a2c(behavior: RLBehavior) -> void:
 <!-- /snippet -->
 
 If it is on, look at your `RLArenaCopies`: its own **Algorithm** wins.
-
-## "Cannot find member `LearningRate` in base `null`"
-
-GDScript cannot reach a setting of `Optimizer` through a variable typed `RLPpoConfig` or `RLA2cConfig`: the Inspector
-group and the setting share the name. Type the variable as `Resource`:
-
-<!-- snippet: algorithms.learning_rate -->
-```gdscript
-static func learn_faster(ppo: Resource) -> void:
-	ppo.Optimizer.LearningRate = 0.001
-```
-<!-- /snippet -->
 
 ---
 
@@ -679,7 +667,7 @@ static func use_sac(behavior: RLBehavior) -> void:
 	behavior.algorithm = sac
 
 
-static func learn_faster(ppo: Resource) -> void:
+static func learn_faster(ppo: RLPpoConfig) -> void:
 	ppo.Optimizer.LearningRate = 0.001
 
 
@@ -696,7 +684,7 @@ static func learn_from_more_steps(ppo: RLPpoConfig) -> void:
 	ppo.BatchSize = 128
 
 
-static func keep_the_learning_rate(ppo: Resource) -> void:
+static func keep_the_learning_rate(ppo: RLPpoConfig) -> void:
 	ppo.Optimizer.LearningRateSchedule = null
 
 

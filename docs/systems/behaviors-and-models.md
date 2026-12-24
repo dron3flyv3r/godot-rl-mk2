@@ -706,6 +706,7 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - **Decision Mode** (`decision_mode`, default `PERIODIC`): Whether the agents decide at a steady rate or only when the game asks. An agent can set its own.
 - **Decision Period** (`decision_period`, default `1`): Physics ticks between two decisions, in **Periodic** mode. An agent can set its own.
 - **Repeat Actions** (`repeat_actions`, default `true`): Call `_on_actions()` with the last actions on the ticks between two decisions too, in **Periodic** mode. An agent can set its own.
+- **Spread Decisions** (`spread_decisions`, default `false`): Share the agents' decisions out over the ticks of a **Decision Period**, so many agents do not all decide in one tick. Each agent's first decision in an episode waits for its turn, less than one period. For a finished game: training ignores it.
 - **Override Algorithm** (`override_algorithm`, default `false`): Train this behavior with its own Algorithm instead of the Academy's **Default Algorithm**.
 - **Algorithm** (`algorithm`): The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model needs none; leave it empty in a game without .NET.
 - **Network** (`network`): The network to train: a script that extends `RLNetwork` (GDScript) or `RLCsNetwork` (C#). Empty: the algorithm's default network.

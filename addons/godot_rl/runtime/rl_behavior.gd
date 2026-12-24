@@ -35,6 +35,9 @@ enum DecisionMode { PERIODIC, ON_REQUEST }
 ## Call `_on_actions()` with the last actions on the ticks between two decisions too, in **Periodic** mode. An agent can set
 ## its own.
 @export var repeat_actions := AgentSettings.DEFAULT_REPEAT_ACTIONS
+## Share the agents' decisions out over the ticks of a **Decision Period**, so many agents do not all decide in one tick. Each
+## agent's first decision in an episode waits for its turn, less than one period. For a finished game: training ignores it.
+@export var spread_decisions := false
 ## Train this behavior with its own Algorithm instead of the Academy's **Default Algorithm**.
 @export var override_algorithm := false:
 	set(value):
@@ -55,7 +58,7 @@ enum DecisionMode { PERIODIC, ON_REQUEST }
 ## wait to be asked.
 func _validate_property(property: Dictionary) -> void:
 	RLInherit.validate_property(self, property)
-	if decision_mode == DecisionMode.ON_REQUEST and property.name in [&"decision_period", &"repeat_actions"]:
+	if decision_mode == DecisionMode.ON_REQUEST and property.name in [&"decision_period", &"repeat_actions", &"spread_decisions"]:
 		property.usage |= PROPERTY_USAGE_READ_ONLY
 
 

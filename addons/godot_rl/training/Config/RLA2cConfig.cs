@@ -44,7 +44,7 @@ public partial class RLA2cConfig : RLAlgorithmConfig
     [ExportGroup("Memory")]
     [Export(PropertyHint.Range, "1,256,1,or_greater")] public int SequenceLength { get; set; } = 16;
     /// <summary>How the network is trained: the kind of optimizer, its learning rate and gradient clipping.</summary>
-    [ExportGroup("Optimizer")]
+    [ExportGroup("Optimization")]
     [Export] public RLOptimizerConfig? Optimizer { get; set; } = new RLAdamConfig { LearningRate = 0.0007, Epsilon = 1E-05f };
     /// <summary>How Entropy Coef changes over the run; empty keeps it constant.</summary>
     [ExportGroup("Schedules")]

@@ -273,6 +273,10 @@ While **Override Decision Period** is off, the agent's **Decision Period** is re
 At 60 physics ticks per second, a period of 2 means 30 decisions per second. **Repeat Actions** (on by default) keeps
 `_on_actions()` running on the ticks in between. Turn it off for one-time actions, such as a jump.
 
+When many agents share a behavior in a finished game, turn on its **Spread Decisions**. Agents that begin together
+otherwise all decide in the same tick, which can make that frame slow. See
+[many agents in one scene](../guides/ship-a-model.md#many-agents-in-one-scene).
+
 > [!WARNING]
 > Keep one period for all agents of a behavior while you train. The scene check warns when they differ
 > (`training.mixed_decision_periods`).

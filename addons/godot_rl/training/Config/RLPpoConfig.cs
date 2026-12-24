@@ -54,7 +54,7 @@ public partial class RLPpoConfig : RLAlgorithmConfig
     [ExportGroup("Memory")]
     [Export(PropertyHint.Range, "1,256,1,or_greater")] public int SequenceLength { get; set; } = 16;
     /// <summary>How the network is trained: the kind of optimizer, its learning rate and gradient clipping.</summary>
-    [ExportGroup("Optimizer")]
+    [ExportGroup("Optimization")]
     [Export] public RLOptimizerConfig? Optimizer { get; set; } = new RLAdamConfig { LearningRateSchedule = new RLLinearSchedule { EndFactor = 0.0 }, Epsilon = 1E-05f };
     /// <summary>How Clip Range changes over the run; empty keeps it constant.</summary>
     [ExportGroup("Schedules")]

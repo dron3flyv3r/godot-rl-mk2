@@ -18,5 +18,5 @@ public abstract record ClippedPolicyConfig : OnPolicyConfig
     [Hyper(Group = "Loss", Min = 0, Help = "Entropy bonus.")] public Schedule EntropyCoef { get; init; } = 0.0;
     /// <summary>Stop the update's epochs once the KL passes 1.5 × this; null = never.</summary>
     [Hyper(Group = "Optional", Min = 0, Help = "Stop the update's epochs at 1.5 × this KL.")] public float? TargetKl { get; init; }
-    [Hyper(Group = "Optimizer", Summary = true, Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = Schedule.Linear(3e-4, 0), Epsilon = 1e-5f };
+    [Hyper(Group = "Optimization", Summary = true, Help = "How the network is trained: the kind of optimizer, its learning rate and gradient clipping.")] public OptimizerConfig Optimizer { get; init; } = new AdamConfig { LearningRate = Schedule.Linear(3e-4, 0), Epsilon = 1e-5f };
 }

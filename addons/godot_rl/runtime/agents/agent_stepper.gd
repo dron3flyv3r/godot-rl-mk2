@@ -21,6 +21,7 @@ var _index_of := {}
 ## Released slots, taken again by the next claims.
 var _free := PackedInt32Array()
 var _driven_externally := false
+var _turns_taken := 0
 var _version := 0
 
 var _closed_agents := PackedInt32Array()
@@ -136,6 +137,12 @@ func release(agent: Node) -> void:
 	_cores[index] = null
 	_free.append(index)
 	_version += 1
+
+
+## The next turn for an agent that spreads its decisions. Slots would not do: agents that spread may all sit a period apart.
+func take_turn() -> int:
+	_turns_taken += 1
+	return _turns_taken
 
 
 ## Every agent by stepper index; null in a released slot no agent took again.

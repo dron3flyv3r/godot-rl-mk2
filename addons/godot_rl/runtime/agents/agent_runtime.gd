@@ -22,6 +22,7 @@ const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_s
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
 const RLSensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
+const DecisionTurn := preload("res://addons/godot_rl/runtime/agents/decision_turn.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 const TeamMembership := preload("res://addons/godot_rl/runtime/teams/team_membership.gd")
 
@@ -107,7 +108,7 @@ var _decision_due := false
 var _is_step_charged := false
 var _decided := false
 var _awaiting_actions := false
-var _has_acted := false
+var _turn := DecisionTurn.new()
 
 ## Phase 1 results, read by the stepper right after tick_close().
 var closed_step := false
@@ -340,10 +341,21 @@ func tick_begin() -> void:
 	_decided = true
 
 
-## A pause in _on_episode_begin() delays the first decision, and so does waiting to be asked. A pause that comes this late in
+## A pause in _on_episode_begin() delays the first decision, and so does waiting to be asked or for a turn. A pause that comes this late in
 ## the tick for an agent whose step has closed holds it from the next tick on: it still decides and acts.
 func _waits_with_first_decision() -> bool:
-	return _episode.steps == 0 and (_episode.is_paused() or decides_on_request() and not _episode.is_asked())
+	if _episode.steps > 0:
+		return false
+	if _episode.is_paused():
+		return true
+	return not _episode.is_asked() and (decides_on_request() or _waits_for_its_turn())
+
+
+## Agents that begin together would go on deciding in the same tick. Training decides in batches, so there nobody waits.
+func _waits_for_its_turn() -> bool:
+	if _behavior == null or not _behavior.spread_decisions or _stepper.is_driven_externally():
+		return false
+	return not _turn.is_now(_stepper, decision_period())
 
 
 ## Only while nobody ever asked: later on a long wait is a long game.
@@ -375,8 +387,7 @@ func _has_room_in_team() -> bool:
 ## else on decision ticks; a pause stops the repeats).
 func tick_end() -> void:
 	_episode.acted(_decided)
-	_has_acted = _has_acted or _decided
-	if _has_acted and _episode.is_acting() and (_decided or _repeats_now()):
+	if _episode.steps > 0 and _episode.is_acting() and (_decided or _repeats_now()):
 		_body._on_actions()
 	_decided = false
 

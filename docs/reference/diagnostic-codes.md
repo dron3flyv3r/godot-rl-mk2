@@ -129,6 +129,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `codegen.duplicate_wire_id` | Error | Two protocol messages have the same id, so neither can be told apart on the wire. | Give one of the messages a free id (and raise WireProtocol.Version). |
 | `codegen.gd_kernel_without_id` | Warning | A GDScript kernel has no id() returning a literal, so it is not listed. | Add 'func id() -> StringName: return &"<id>"' to the kernel. |
 | `codegen.generated` | Info | Generate code wrote the files the message lists. | Nothing to fix. |
+| `codegen.group_named_like_a_setting` | Error | An Inspector group of a config has the name of one of its settings, so GDScript cannot reach that setting through a typed variable. | Give the group another name in [Hyper(Group = ...)]. |
 | `codegen.layer_class_collision` | Error | Two layer types would get the same GDScript class, because their settings records have the same name. | Rename one of the settings records: the GDScript class is named after it. |
 | `codegen.layer_name_collision` | Error | Two layer types, or a layer type and a network class, would get the same network class name. | Rename one of the settings records (the class is named after it, without 'Settings'). |
 | `codegen.layer_unsupported` | Error | A layer's settings record cannot be written as a network class constructor. | Make the settings record public, with a public constructor and defaults of a number, bool, enum, string or null. |
@@ -561,7 +562,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
-| `training.callback_failed` | Error | A part of training (an Academy module or a callback) threw an error, and the run stopped. | Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel. |
+| `training.callback_failed` | Error | A part of training (an Academy module or a callback) threw an error. In a game the run goes on without what that part was doing; a run started from C# code ends as failed. | Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel. |
 | `training.check_run_failed` | Error | A behavior's training stopped with an error during the scene check, so the real run would stop too. | Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message. |
 | `training.evaluation_refused` | Warning | An evaluation played no episodes, so it gave no progress. | Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code). |
 | `training.exclusive_conflict` | Error | Two Academy modules both want to do a job only one may do (for example two curricula for one behavior). | Keep one of the two modules for that behavior. |

@@ -14,7 +14,7 @@ public partial class RLStreamSteps : RLSyncStrategy
 {
     /// <summary>Steps taken with a policy more than this many updates old are thrown away.</summary>
     [Export(PropertyHint.Range, "0,64,1,or_greater")]
-    public int MaxPolicyLag { get; set; } = 4;
+    public int MaxPolicyLag { get; set; } = StreamedSteps.DefaultMaxPolicyLag;
 
     /// <summary>Steps a worker collects before it sends them; 0 (the default) lets the number of workers decide.</summary>
     [Export(PropertyHint.Range, "0,4096,1,or_greater")]

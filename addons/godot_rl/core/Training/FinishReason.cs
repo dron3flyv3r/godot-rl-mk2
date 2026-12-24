@@ -10,9 +10,9 @@ namespace GodotRL.Training;
 /// <param name="ByType">The type of what ended it; null when unknown.</param>
 public sealed record FinishReason(FinishKind Kind, string Detail = "", string? By = null, string? ByType = null)
 {
-    /// <summary>The problem code of a run that a throwing callback ended.</summary>
+    /// <summary>The problem code of a callback that threw. A run started from code ends as failed; a game goes on training.</summary>
     public static readonly DiagnosticCode CallbackFailed = new("training.callback_failed", Severity.Error,
-        "A part of training (an Academy module or a callback) threw an error, and the run stopped.",
+        "A part of training (an Academy module or a callback) threw an error. In a game the run goes on without what that part was doing; a run started from C# code ends as failed.",
         "Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel.");
 
     /// <summary>Finished, stopped or failed, as <c>run.json</c> says it.</summary>

@@ -13,7 +13,7 @@ func play_as_expert() -> void:
 ```
 <!-- /snippet -->
 
-**Steps:** [make the play scene](#make-the-play-scene) · [get the model](#get-the-model-into-your-project) · [add easy and hard](#add-easy-and-hard) · [load a download](#load-a-downloaded-model) · [check the rate](#check-the-decision-rate) · [ship](#ship-it)
+**Steps:** [make the play scene](#make-the-play-scene) · [get the model](#get-the-model-into-your-project) · [add easy and hard](#add-easy-and-hard) · [load a download](#load-a-downloaded-model) · [check the rate](#check-the-decision-rate) · [many agents](#many-agents-in-one-scene) · [ship](#ship-it)
 
 ## What you'll build
 
@@ -137,6 +137,23 @@ WARNING: GodotRL: res://models/coin_chaser.rlmodel: The model was trained decidi
 
 See [keep the decision rate](../systems/behaviors-and-models.md#keep-the-decision-rate).
 
+## Many agents in one scene
+
+Agents that begin an episode together also decide together: with a **Decision Period** of 4, one tick does all the work
+and the next three do none. With many agents, players can feel that as a stutter. Let the agents take turns:
+
+<!-- snippet: shipping.spread -->
+```gdscript
+func take_turns_deciding() -> void:
+	behavior.spread_decisions = true
+```
+<!-- /snippet -->
+
+Or turn on **Spread Decisions** on the behavior in the Inspector. It is off by default. Each agent still decides every 4
+ticks, but its first decision in an episode waits up to 3 ticks for its turn, and it does nothing until then. Leave it off
+where agents must react in the same tick, such as a duel. It does nothing with a **Decision Period** of 1, and training
+ignores it.
+
 ## Ship it
 
 A desktop game needs nothing extra: export it as usual. Agents play with GDScript, so players need no .NET.
@@ -197,6 +214,10 @@ func warning_for(model: RLModel) -> RLDiagnostic:
 	if model.header.training == null:
 		return null
 	return model.header.training.mismatch_with(behavior.decision_period, model.resource_path)
+
+
+func take_turns_deciding() -> void:
+	behavior.spread_decisions = true
 ```
 <!-- /snippet -->
 

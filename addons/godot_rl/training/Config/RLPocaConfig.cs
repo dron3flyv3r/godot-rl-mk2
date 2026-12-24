@@ -56,7 +56,7 @@ public partial class RLPocaConfig : RLAlgorithmConfig
     /// <summary>How the team critic is trained.</summary>
     [Export] public RLOptimizerConfig? CriticOptimizer { get; set; } = new RLAdamConfig { LearningRate = 0.0005, LearningRateSchedule = new RLLinearSchedule { EndFactor = 0.0 }, Epsilon = 1E-05f };
     /// <summary>How the network is trained: the kind of optimizer, its learning rate and gradient clipping.</summary>
-    [ExportGroup("Optimizer")]
+    [ExportGroup("Optimization")]
     [Export] public RLOptimizerConfig? Optimizer { get; set; } = new RLAdamConfig { LearningRateSchedule = new RLLinearSchedule { EndFactor = 0.0 }, Epsilon = 1E-05f };
     /// <summary>How Clip Range changes over the run; empty keeps it constant.</summary>
     [ExportGroup("Schedules")]

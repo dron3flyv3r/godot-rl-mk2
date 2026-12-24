@@ -526,7 +526,7 @@ A worker that prints `multiprocess.learner_lost` lost the learner. A worker neve
 <!-- api: RLStreamSteps -->
 **Settings in the Inspector**
 
-- **Max Policy Lag** (`MaxPolicyLag`, default `4`): Steps taken with a policy more than this many updates old are thrown away.
+- **Max Policy Lag** (`MaxPolicyLag`, default `8`): Steps taken with a policy more than this many updates old are thrown away.
 - **Fragment Steps** (`FragmentSteps`): Steps a worker collects before it sends them; 0 (the default) lets the number of workers decide.
 <!-- /api -->
 

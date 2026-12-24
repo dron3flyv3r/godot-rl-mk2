@@ -73,6 +73,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"codegen.duplicate_wire_id": "Give one of the messages a free id (and raise WireProtocol.Version).",
 	&"codegen.gd_kernel_without_id": "Add 'func id() -> StringName: return &\"<id>\"' to the kernel.",
 	&"codegen.generated": "Nothing to fix.",
+	&"codegen.group_named_like_a_setting": "Give the group another name in [Hyper(Group = ...)].",
 	&"codegen.layer_class_collision": "Rename one of the settings records: the GDScript class is named after it.",
 	&"codegen.layer_name_collision": "Rename one of the settings records (the class is named after it, without 'Settings').",
 	&"codegen.layer_unsupported": "Make the settings record public, with a public constructor and defaults of a number, bool, enum, string or null.",

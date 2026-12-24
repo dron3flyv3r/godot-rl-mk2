@@ -3,7 +3,7 @@ extends RefCounted
 
 
 ## Each group of last-axis values to mean 0 and variance 1, times gamma, plus beta.
-class LayerNormKernel:
+class RLLayerNormKernel:
 	extends RLLayerKernel
 
 	const GAMMA := &"gamma"

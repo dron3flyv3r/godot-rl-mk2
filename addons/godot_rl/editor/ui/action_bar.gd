@@ -12,7 +12,7 @@ const MoreMenu := preload("res://addons/godot_rl/editor/ui/more_menu.gd")
 
 
 ## One action of the bar and where it shows: its button, or its id in the menu.
-class ActionButton:
+class RLActionButton:
 	var action: RLAction
 	## The button; null for an action in the menu.
 	var button: Button
@@ -20,7 +20,7 @@ class ActionButton:
 	var menu_id := -1
 
 
-var entries: Array[ActionButton] = []
+var entries: Array[RLActionButton] = []
 ## The "⋯" menu; null when no action is in it.
 var menu: MenuButton
 
@@ -33,7 +33,7 @@ func _init(context: RLEditorContext, actions: Array[RLAction]) -> void:
 	for action in actions:
 		if not action.files_changed.is_connected(context.notify_files_changed):
 			action.files_changed.connect(context.notify_files_changed)
-		var entry := ActionButton.new()
+		var entry := RLActionButton.new()
 		entry.action = action
 		if action.in_menu():
 			entry.menu_id = entries.size()
@@ -44,7 +44,7 @@ func _init(context: RLEditorContext, actions: Array[RLAction]) -> void:
 			entry.button.pressed.connect(_activate.bind(action))
 			add_child(entry.button)
 		entries.append(entry)
-	if entries.any(func(entry: ActionButton) -> bool: return entry.button == null):
+	if entries.any(func(entry: RLActionButton) -> bool: return entry.button == null):
 		menu = MoreMenu.new()
 		menu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		menu.about_to_popup.connect(_fill_menu)
@@ -109,7 +109,7 @@ func menu_titles() -> PackedStringArray:
 	return titles
 
 
-func _entry_of(script: Script) -> ActionButton:
+func _entry_of(script: Script) -> RLActionButton:
 	for entry in entries:
 		if entry.action.get_script() == script:
 			return entry

@@ -5,7 +5,7 @@ extends Node
 ##
 ## A turn lasts until `end_turn()`. Its players need **Decision Mode** set to **On Request**.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 
@@ -220,8 +220,8 @@ func _agents_of(player: Node) -> Array[Node]:
 	var agents: Array[Node] = []
 	if player == null:
 		return agents
-	if player.has_method(Contract.Team.CORE):
-		agents.assign(player.call(Contract.Team.CORE).members_in_match())
+	if player.has_method(RLContract.RLTeamContract.CORE):
+		agents.assign(player.call(RLContract.RLTeamContract.CORE).members_in_match())
 		return agents
 	for agent in _environment.agents():
 		if (agent == player or agent.get_parent() == player) and _is_in_match(agent):
@@ -246,4 +246,4 @@ static func _is_about_to_move(agent: Variant) -> bool:
 
 
 static func _core_of(agent: Node) -> RefCounted:
-	return agent.call(Contract.Agent.CORE)
+	return agent.call(RLContract.RLAgentContract.CORE)

@@ -65,7 +65,7 @@ func remove(entry: RLChartEntry) -> void:
 		_save()
 
 
-func move(entry: RLChartEntry, group: RLMetric.MetricGroup) -> void:
+func move(entry: RLChartEntry, group: RLMetric.RLMetricGroup) -> void:
 	var at := _index_of(entry)
 	if at >= 0:
 		layout.entries[at].group = group

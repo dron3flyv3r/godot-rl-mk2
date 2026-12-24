@@ -13,11 +13,11 @@ func label() -> String:
 
 
 func file_prefix() -> String:
-	return RunFolder.STAGE_COMPLETE_PREFIX
+	return RLRunFolder.STAGE_COMPLETE_PREFIX
 
 
 func file_suffix() -> String:
-	return RunFolder.STAGE_COMPLETE_SUFFIX
+	return RLRunFolder.STAGE_COMPLETE_SUFFIX
 
 
 func order() -> int:
@@ -32,13 +32,13 @@ func is_listed_in_models_card() -> bool:
 	return false
 
 
-func name_of(model: RunModel) -> String:
+func name_of(model: RLRunModel) -> String:
 	return "Lesson %d complete" % lesson_number(model)
 
 
-func export_suffix(model: RunModel) -> String:
-	return super(model) + RunFolder.STAGE_COMPLETE_SUFFIX
+func export_suffix(model: RLRunModel) -> String:
+	return super(model) + RLRunFolder.STAGE_COMPLETE_SUFFIX
 
 
-func choice_explanation(_run: RunFolder) -> String:
+func choice_explanation(_run: RLRunFolder) -> String:
 	return "The model when each curriculum lesson was done and the next began"

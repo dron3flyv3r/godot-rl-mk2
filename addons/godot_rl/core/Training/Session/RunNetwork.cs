@@ -15,7 +15,7 @@ public sealed class RunNetwork(TrainingSession session) : IRunSection
     public const string Section = "network";
 
     /// <summary>The keys of the <c>network</c> section.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_network.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_network.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunNetwork.Section, Hash = "hash", Graph = "graph";

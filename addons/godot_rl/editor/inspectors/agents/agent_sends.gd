@@ -4,11 +4,11 @@ extends RefCounted
 ## metrics it declares, and the sensors under the agent. Read from the script (agent_sends_reader.gd) at Inspector
 ## time. Preloaded, no class_name.
 
-const SentObservation := preload("res://addons/godot_rl/editor/inspectors/agents/sent_observation.gd")
+const RLSentObservation := preload("res://addons/godot_rl/editor/inspectors/agents/sent_observation.gd")
 
 ## The agent script's file name ("reach_agent.gd").
 var script_name := ""
-var observations: Array[SentObservation] = []
+var observations: Array[RLSentObservation] = []
 var branches: Array[RLActionBranch] = []
 ## False when the actions could not be read (a C# agent, or an action set that does not load).
 var actions_known := false

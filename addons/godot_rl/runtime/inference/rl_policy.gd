@@ -26,7 +26,7 @@ static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -
 	if graph_ == null:
 		return null
 	if graph_.output_size != layout_.parameter_size:
-		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, RLModel.BAD_HEADER, "graph.outputs.policy",
+		diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, RLModel.BAD_HEADER, "graph.outputs.policy",
 				"The policy output has %d values per row, the action heads need %d."
 				% [graph_.output_size, layout_.parameter_size]))
 		return null

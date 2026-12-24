@@ -3,9 +3,9 @@ extends RLPlan
 ## What the Play against dialog does when confirmed, as data: launch a scene with a saved version (or a listed opponent) on one
 ## side, and you or the newest agents on the others. Nothing is trained or changed. Preloaded, no class_name.
 
-const SceneSides := preload("res://addons/godot_rl/editor/common/scene_sides.gd")
+const RLSceneSides := preload("res://addons/godot_rl/editor/common/scene_sides.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 ## Error: The match could not be started from the editor.
 ## Fix: Stop the game that is running, then play again.
@@ -15,7 +15,7 @@ enum Rival { YOU, NEWEST }
 
 var run_path := ""
 var scene := ""
-var sides: Array[SceneSides.SceneSide] = []
+var sides: Array[RLSceneSides.RLSceneSide] = []
 ## The behaviors the opponent plays, and the folder of their models in the run; empty for the game's own heuristic.
 var behaviors := PackedStringArray()
 var folder := ""
@@ -42,7 +42,7 @@ func problem() -> String:
 func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 	if EditorLaunches.start(context, RLLaunchRequest.play_sides(scene, players()), false):
 		return []
-	return [RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NOT_STARTED, scene, "The match could not start.")]
+	return [RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NOT_STARTED, scene, "The match could not start.")]
 
 
 ## Who plays each side: the opponent, on the first other side you (when you play), and the newest agents on the rest. A side
@@ -66,15 +66,15 @@ func players() -> Array[RLSidePlayer]:
 func _opponent() -> RLSidePlayer:
 	var paths: Dictionary[String, String] = {}
 	for behavior in behaviors if not folder.is_empty() else PackedStringArray():
-		paths[behavior] = run_path.path_join(folder).path_join(behavior + RunFolder.MODEL_EXTENSION)
+		paths[behavior] = run_path.path_join(folder).path_join(behavior + RLRunFolder.MODEL_EXTENSION)
 	return RLSidePlayer.with_models(sides[side].name, paths)
 
 
 ## The newest model of each behavior of `of_side` the run trained.
-func _newest_models(of_side: SceneSides.SceneSide) -> Dictionary[String, String]:
+func _newest_models(of_side: RLSceneSides.RLSceneSide) -> Dictionary[String, String]:
 	var paths: Dictionary[String, String] = {}
 	for behavior in of_side.behaviors if not of_side.behaviors.is_empty() else DirAccess.get_directories_at(run_path):
-		var model := run_path.path_join(behavior).path_join("model" + RunFolder.MODEL_EXTENSION)
+		var model := run_path.path_join(behavior).path_join("model" + RLRunFolder.MODEL_EXTENSION)
 		if FileAccess.file_exists(model):
 			paths[behavior] = model
 	return paths

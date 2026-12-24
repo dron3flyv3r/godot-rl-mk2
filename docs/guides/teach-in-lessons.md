@@ -169,7 +169,7 @@ Move on when 8 in 10 of the last 100 episodes succeed:
 <!-- snippet: curriculum.goal -->
 ```gdscript
 static func eight_of_ten_succeed() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
+	return RLLessonGoal.of(RLLessonGoal.RLMeasure.SUCCESS_RATE, 0.8, RLLessonGoal.RLCompare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 
@@ -243,7 +243,7 @@ static func build() -> RLCurriculum:
 
 
 static func eight_of_ten_succeed() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
+	return RLLessonGoal.of(RLLessonGoal.RLMeasure.SUCCESS_RATE, 0.8, RLLessonGoal.RLCompare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 

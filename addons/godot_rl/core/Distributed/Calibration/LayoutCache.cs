@@ -26,7 +26,7 @@ public sealed class LayoutCache(string path)
     }
 
     /// <summary>The names in the file: the root, an entry, its budget and its trials.</summary>
-    [GdMirror("res://addons/godot_rl/editor/launcher/layout_cache.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/editor/launcher/layout_cache.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Version = "version";

@@ -21,7 +21,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
     public const string Section = "progress";
 
     /// <summary>The keys of the <c>progress</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_progress.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_progress.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunProgress.Section, Steps = "steps", Budget = "budget", Updates = "updates",

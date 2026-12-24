@@ -6,7 +6,7 @@ extends RefCounted
 ## sources, metrics) are read from. Preloaded, no class_name.
 
 const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
-const GameStatic := preload("res://addons/godot_rl/runtime/io/game_static.gd")
+const RLGameStatic := preload("res://addons/godot_rl/runtime/io/game_static.gd")
 
 ## The plugin's own scripts (the agent and sensor leaves) declare nothing of the game.
 const PLUGIN_FOLDER := "res://addons/godot_rl/"
@@ -14,12 +14,12 @@ const PLUGIN_FOLDER := "res://addons/godot_rl/"
 
 ## The static values of `script`; the path of each script whose copy does not compile is added to `unread`.
 static func of(script: Script, unread: PackedStringArray) -> Array:
-	return entries_of(script, unread).map(func(entry: GameStatic) -> Variant: return entry.value)
+	return entries_of(script, unread).map(func(entry: RLGameStatic) -> Variant: return entry.value)
 
 
 ## The static values of `script` with the script that declares each and the variable's name, in the order of of().
-static func entries_of(script: Script, unread: PackedStringArray) -> Array[GameStatic]:
-	var entries: Array[GameStatic] = []
+static func entries_of(script: Script, unread: PackedStringArray) -> Array[RLGameStatic]:
+	var entries: Array[RLGameStatic] = []
 	for part in game_scripts(script):
 		var source := RunnableScripts.runnable(part)
 		if source == null:
@@ -31,7 +31,7 @@ static func entries_of(script: Script, unread: PackedStringArray) -> Array[GameS
 				continue
 			var value: Variant = source.get(property_name)
 			for entry: Variant in (value if value is Array else [value]):
-				entries.append(GameStatic.make(part, property_name, entry))
+				entries.append(RLGameStatic.make(part, property_name, entry))
 	return entries
 
 

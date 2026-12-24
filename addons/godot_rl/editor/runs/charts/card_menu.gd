@@ -7,12 +7,12 @@ extends MenuButton
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-enum Item { EDIT, MOVE, REMOVE, HIDE }
+enum RLItem { EDIT, MOVE, REMOVE, HIDE }
 
-signal chosen(item: Item)
-signal moved(group: RLMetric.MetricGroup)
+signal chosen(item: RLItem)
+signal moved(group: RLMetric.RLMetricGroup)
 
-const LABELS := {Item.EDIT: "Edit…", Item.MOVE: "Move to group", Item.REMOVE: "Remove", Item.HIDE: "Hide"}
+const LABELS := {RLItem.EDIT: "Edit…", RLItem.MOVE: "Move to group", RLItem.REMOVE: "Remove", RLItem.HIDE: "Hide"}
 const ICON := &"GuiTabMenuHl"
 const FALLBACK_TEXT := "⋯"
 const TOOLTIP := "Chart options"
@@ -22,17 +22,17 @@ var move_menu: PopupMenu
 
 
 ## A menu of `items`; Move to group leaves out `group`, the one the chart is in.
-func _init(items: Array[Item], group := RLMetric.MetricGroup.GAME) -> void:
+func _init(items: Array[RLItem], group := RLMetric.RLMetricGroup.GAME) -> void:
 	flat = true
 	tooltip_text = TOOLTIP
 	var popup := get_popup()
 	for item in items:
-		if item == Item.MOVE:
+		if item == RLItem.MOVE:
 			move_menu = _groups_but(group)
 			popup.add_submenu_node_item(LABELS[item], move_menu, item)
 		else:
 			popup.add_item(LABELS[item], item)
-	popup.id_pressed.connect(func(id: int) -> void: chosen.emit(id as Item))
+	popup.id_pressed.connect(func(id: int) -> void: chosen.emit(id as RLItem))
 
 
 ## The labels of the menu's items, in order.
@@ -44,12 +44,12 @@ func item_labels() -> PackedStringArray:
 	return found
 
 
-func _groups_but(current: RLMetric.MetricGroup) -> PopupMenu:
+func _groups_but(current: RLMetric.RLMetricGroup) -> PopupMenu:
 	var groups := PopupMenu.new()
-	for group: RLMetric.MetricGroup in RLMetric.MetricGroup.values():
+	for group: RLMetric.RLMetricGroup in RLMetric.RLMetricGroup.values():
 		if group != current:
 			groups.add_item(RunText.group_label(group), group)
-	groups.id_pressed.connect(func(id: int) -> void: moved.emit(id as RLMetric.MetricGroup))
+	groups.id_pressed.connect(func(id: int) -> void: moved.emit(id as RLMetric.RLMetricGroup))
 	return groups
 
 

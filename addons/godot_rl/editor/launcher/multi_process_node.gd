@@ -6,7 +6,7 @@ extends RefCounted
 ## training/ is left out of exports that have no .NET. Preloaded, no class_name.
 
 
-class Properties:
+class RLProperties:
 	const CLASS := &"RLMultiProcess"
 	const WORKERS := &"Workers"
 	const WORKER_COUNT := &"WorkerCount"
@@ -30,28 +30,28 @@ const ALREADY_FIXED_HINT := "The RLMultiProcess node already fixes both numbers:
 
 ## The worker count `node` fixes; 0 when its workers are Auto or there is no node.
 static func fixed_workers(node: Object) -> int:
-	return int(node.get(Properties.WORKER_COUNT)) if node != null and node.get(Properties.WORKERS) == LayoutChoice.FIXED else 0
+	return int(node.get(RLProperties.WORKER_COUNT)) if node != null and node.get(RLProperties.WORKERS) == LayoutChoice.FIXED else 0
 
 
 ## The copies per worker `node` fixes; 0 when its copies are Auto or there is no node.
 static func fixed_copies(node: Object) -> int:
-	return int(node.get(Properties.COPY_COUNT)) if node != null and node.get(Properties.COPIES_PER_WORKER) == LayoutChoice.FIXED else 0
+	return int(node.get(RLProperties.COPY_COUNT)) if node != null and node.get(RLProperties.COPIES_PER_WORKER) == LayoutChoice.FIXED else 0
 
 
 ## True when `node` fixes both numbers, so nothing of its layout is measured.
 static func is_fixed(node: Object) -> bool:
-	return node != null and node.get(Properties.WORKERS) == LayoutChoice.FIXED \
-			and node.get(Properties.COPIES_PER_WORKER) == LayoutChoice.FIXED
+	return node != null and node.get(RLProperties.WORKERS) == LayoutChoice.FIXED \
+			and node.get(RLProperties.COPIES_PER_WORKER) == LayoutChoice.FIXED
 
 
 ## Writes `workers` × `copies` into `node`: Workers Fixed with that Worker Count, Copies Per Worker Fixed with that Copy
 ## Count, as one step of the editor's undo history.
 static func fix_layout(context: RLEditorContext, node: Object, workers: int, copies: int) -> void:
 	PropertyEdit.set_values(context, node, {
-		Properties.WORKER_COUNT: workers,
-		Properties.WORKERS: LayoutChoice.FIXED,
-		Properties.COPY_COUNT: copies,
-		Properties.COPIES_PER_WORKER: LayoutChoice.FIXED,
+		RLProperties.WORKER_COUNT: workers,
+		RLProperties.WORKERS: LayoutChoice.FIXED,
+		RLProperties.COPY_COUNT: copies,
+		RLProperties.COPIES_PER_WORKER: LayoutChoice.FIXED,
 	}, "Fix the layout at %d × %d" % [workers, copies])
 
 

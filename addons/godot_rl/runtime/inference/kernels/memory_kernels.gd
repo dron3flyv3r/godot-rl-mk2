@@ -2,11 +2,11 @@ extends RefCounted
 ## The built-in memory kernels: lstm and gru. Twins of the C# LstmKernel and GruKernel: the same gate order and
 ## state layout, so a state row moves between runtimes unchanged.
 
-const MathKernels := preload("res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd")
+const RLMathKernels := preload("res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd")
 
 
 ## Gate pre-activations of one row.
-class Gates:
+class RLGates:
 	extends RefCounted
 
 
@@ -24,7 +24,7 @@ class Gates:
 
 
 ## Long short-term memory: gates x·W_input + h·W_state + b in the order i, f, g, o; state h then c (2·units).
-class LstmKernel:
+class RLLstmKernel:
 	extends RLRecurrentKernel
 
 	const W_INPUT := &"w_input"
@@ -82,15 +82,15 @@ class LstmKernel:
 			_next.resize(rows * 2 * u)
 		for r in rows:
 			var s0 := r * 2 * u
-			Gates.product(x, r * _inputs, _inputs, _w_input, _gates)
-			Gates.product(state, s0, u, _w_state, _from_state)
+			RLGates.product(x, r * _inputs, _inputs, _w_input, _gates)
+			RLGates.product(state, s0, u, _w_state, _from_state)
 			for j in 4 * u:
 				_gates[j] += _from_state[j] + _bias[j]
 			for j in u:
-				var i := MathKernels.MapFunction.sigmoid(_gates[j])
-				var f := MathKernels.MapFunction.sigmoid(_gates[u + j])
+				var i := RLMathKernels.RLMapFunction.sigmoid(_gates[j])
+				var f := RLMathKernels.RLMapFunction.sigmoid(_gates[u + j])
 				var g := tanh(_gates[2 * u + j])
-				var o := MathKernels.MapFunction.sigmoid(_gates[3 * u + j])
+				var o := RLMathKernels.RLMapFunction.sigmoid(_gates[3 * u + j])
 				var cell := f * state[s0 + u + j] + i * g
 				var h := o * tanh(cell)
 				_next[s0 + u + j] = cell
@@ -105,7 +105,7 @@ class LstmKernel:
 
 ## A gated recurrent unit (PyTorch's form): input gates x·W_input + b_input and state gates h·W_state + b_state,
 ## each r, z, n; h' = n + z·(h − n) with n = tanh(x_n + r·h_n). State and output: h (units).
-class GruKernel:
+class RLGruKernel:
 	extends RLRecurrentKernel
 
 	const W_INPUT := &"w_input"
@@ -166,14 +166,14 @@ class GruKernel:
 			_next.resize(rows * u)
 		for r in rows:
 			var s0 := r * u
-			Gates.product(x, r * _inputs, _inputs, _w_input, _from_input)
-			Gates.product(state, s0, u, _w_state, _from_state)
+			RLGates.product(x, r * _inputs, _inputs, _w_input, _from_input)
+			RLGates.product(state, s0, u, _w_state, _from_state)
 			for j in 3 * u:
 				_from_input[j] += _bias_input[j]
 				_from_state[j] += _bias_state[j]
 			for j in u:
-				var reset := MathKernels.MapFunction.sigmoid(_from_input[j] + _from_state[j])
-				var z := MathKernels.MapFunction.sigmoid(_from_input[u + j] + _from_state[u + j])
+				var reset := RLMathKernels.RLMapFunction.sigmoid(_from_input[j] + _from_state[j])
+				var z := RLMathKernels.RLMapFunction.sigmoid(_from_input[u + j] + _from_state[u + j])
 				var n := tanh(_from_input[2 * u + j] + reset * _from_state[2 * u + j])
 				var h := n + z * (state[s0 + j] - n)
 				_next[s0 + j] = h

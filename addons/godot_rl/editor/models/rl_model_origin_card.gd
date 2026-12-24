@@ -13,7 +13,7 @@ func title() -> String:
 	return "Origin"
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	var info := details.info
 	grid.set_value("Behavior", info.origin_behavior if not info.origin_behavior.is_empty() else NOT_RECORDED)
 	grid.set_value("Run", info.origin_run if not info.origin_run.is_empty() else NOT_RECORDED)
@@ -23,7 +23,7 @@ func show(details: ModelDetails) -> void:
 	grid.set_value("Lesson", details.lesson.label() if details.lesson != null else "no curriculum")
 
 
-func _saved_at(details: ModelDetails) -> String:
+func _saved_at(details: RLModelDetails) -> String:
 	if details.info.origin_steps == null:
 		return NOT_RECORDED
 	var text := "%s steps" % NumberText.grouped(int(details.info.origin_steps))

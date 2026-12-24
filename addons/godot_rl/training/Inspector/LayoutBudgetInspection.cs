@@ -23,7 +23,7 @@ namespace GodotRL;
 public partial class LayoutBudgetInspection : RefCounted
 {
     /// <summary>How the editor reaches this type: its script and its method.</summary>
-    [GdMirror("res://addons/godot_rl/editor/launcher/scene_layout.gd", Member = "Bridge")]
+    [GdMirror("res://addons/godot_rl/editor/launcher/scene_layout.gd", Member = "RLBridge")]
     public static class Bridge
     {
         public const string Script = "res://addons/godot_rl/training/Inspector/LayoutBudgetInspection.cs";

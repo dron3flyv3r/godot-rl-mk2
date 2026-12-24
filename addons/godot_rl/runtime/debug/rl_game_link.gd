@@ -11,10 +11,10 @@ extends Node
 const DebugMessages := preload("res://addons/godot_rl/runtime/debug/debug_messages.gd")
 const EngineDebuggerChannel := preload("res://addons/godot_rl/runtime/debug/engine_debugger_channel.gd")
 const AgentWatch := preload("res://addons/godot_rl/runtime/debug/agent_watch.gd")
-const SceneCheck := preload("res://addons/godot_rl/runtime/debug/scene_check.gd")
+const RLSceneCheck := preload("res://addons/godot_rl/runtime/debug/scene_check.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 const AcademyContract := preload("res://addons/godot_rl/runtime/training/academy_contract.gd")
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 ## The run ended (every session finished, or a stop without an Academy); the last reports were sent.
 ## `check` is the scene check of a preflight, else null.
@@ -31,7 +31,7 @@ var launch: RefCounted
 var watch := AgentWatch.new()
 ## The reward sources (names) whose reward in a step pauses the game; empty: none (RLPauseOnRewardCommand).
 var pause_sources := PackedStringArray()
-var check: SceneCheck
+var check: RLSceneCheck
 
 var _academy: RLAcademy
 ## The agents' version at the last search for an Academy; the tree is searched again only when agents changed.
@@ -75,7 +75,7 @@ func _ready() -> void:
 		_reports.append(script.new())
 	_due.resize(_reports.size())
 	if launch != null and launch.mode.is_check():
-		check = SceneCheck.new(launch.mode)
+		check = RLSceneCheck.new(launch.mode)
 		check.start()
 	_say_hello.call_deferred()
 
@@ -141,8 +141,8 @@ func inspect(path: NodePath) -> void:
 
 func end_episode(path: NodePath) -> void:
 	var agent := get_node_or_null(path)
-	if agent != null and agent.has_method(Contract.Agent.CORE):
-		agent.call(Contract.Agent.CORE).interrupt()
+	if agent != null and agent.has_method(RLContract.RLAgentContract.CORE):
+		agent.call(RLContract.RLAgentContract.CORE).interrupt()
 
 
 func set_paused(paused: bool) -> void:

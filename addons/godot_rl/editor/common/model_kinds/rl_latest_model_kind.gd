@@ -15,7 +15,7 @@ func label() -> String:
 
 
 func file_name() -> String:
-	return RunFolder.MODEL
+	return RLRunFolder.MODEL
 
 
 func order() -> int:
@@ -34,18 +34,18 @@ func short_name() -> String:
 	return "latest"
 
 
-func export_suffix(_model: RunModel) -> String:
+func export_suffix(_model: RLRunModel) -> String:
 	return "_latest"
 
 
-func list_detail(run: RunFolder, model: RunModel) -> String:
+func list_detail(run: RLRunFolder, model: RLRunModel) -> String:
 	return "%s · training" % short_name() if run.is_live() else super(run, model)
 
 
-func choice_detail(run: RunFolder) -> String:
+func choice_detail(run: RLRunFolder) -> String:
 	return "reward %s" % NumberText.reward((run.section(RLRunProgress) as RLRunProgress).reward)
 
 
-func choice_explanation(run: RunFolder) -> String:
+func choice_explanation(run: RLRunFolder) -> String:
 	var steps := NumberText.grouped((run.section(RLRunProgress) as RLRunProgress).steps)
 	return "So far, %s steps" % steps if run.is_live() else "End of training, %s steps" % steps

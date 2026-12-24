@@ -5,11 +5,11 @@ extends RLRunTab
 ## second of each worker over time, every worker in a full-width table), each in a CardFrame, one under the other by
 ## order(). Shown only while the run's game reports workers.
 
-const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
+const RLCardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 
 var cards: Array[RLWorkersCard] = []
-var frames: Array[CardFrame] = []
+var frames: Array[RLCardFrame] = []
 
 
 func title() -> String:
@@ -24,18 +24,18 @@ func icon_name() -> StringName:
 	return &"Groups"
 
 
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return entry != null and entry.is_trained_here() and (entry.section(RLRunWorkers) as RLRunWorkers).has_workers()
 
 
-func build(context: RLEditorContext, _runs: RunSet) -> Control:
+func build(context: RLEditorContext, _runs: RLRunSet) -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for view in ViewCatalog.create(RLWorkersCard, context):
 		var card: RLWorkersCard = view
-		var frame := CardFrame.new(card, context)
+		var frame := RLCardFrame.new(card, context)
 		column.add_child(frame)
 		cards.append(card)
 		frames.append(frame)
@@ -43,7 +43,7 @@ func build(context: RLEditorContext, _runs: RunSet) -> Control:
 	return scroll
 
 
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	if not is_relevant(entry):
 		return
 	for frame in frames:
@@ -59,6 +59,6 @@ func card_of(script: Script) -> RLWorkersCard:
 
 
 ## The frame of the card of class `script`, or null.
-func frame_of(script: Script) -> CardFrame:
+func frame_of(script: Script) -> RLCardFrame:
 	var card := card_of(script)
 	return frames[cards.find(card)] if card != null else null

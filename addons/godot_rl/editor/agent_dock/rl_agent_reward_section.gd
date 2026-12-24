@@ -7,10 +7,10 @@ extends RLInspectedAgentSection
 ## stops at a hit wall and not at the shaping paid every step.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
-const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const AgentFormat := preload("res://addons/godot_rl/editor/agent_dock/agent_format.gd")
 
 const TOTAL_CAPTION := "Total"
@@ -21,9 +21,9 @@ const MAX_POINTS := 2000
 
 var chart: RLChart
 ## The reward of each step of this episode; made with the first state (keys are not made while the plugin loads).
-var points: MetricSeries
+var points: RLMetricSeries
 
-var _graph: ChartSeries
+var _graph: RLChartSeries
 var _table: GridContainer
 var _head_labels: Array[Label] = []
 var _sources := PackedStringArray()
@@ -79,11 +79,11 @@ func row_captions() -> Array[String]:
 
 
 func step_text_of(caption: String) -> String:
-	return (_amounts[caption][0] as MonoLabel).text
+	return (_amounts[caption][0] as RLMonoLabel).text
 
 
 func episode_text_of(caption: String) -> String:
-	return (_amounts[caption][1] as MonoLabel).text
+	return (_amounts[caption][1] as RLMonoLabel).text
 
 
 ## The toggle that pauses the game after a step source `source_name` pays.
@@ -91,7 +91,7 @@ func pause_toggle_of(source_name: String) -> Button:
 	return _pause_toggles.get(source_name)
 
 
-func update(state: AgentState) -> void:
+func update(state: RLAgentState) -> void:
 	if points == null:
 		_start_graph()
 	if _captions.is_empty() or state.source_names != _sources:
@@ -114,9 +114,9 @@ func reset() -> void:
 
 
 func _start_graph() -> void:
-	points = MetricSeries.new(RLMetric.game(&"step_reward"))
-	_graph = ChartSeries.of("Step reward", Color(), points)
-	chart.set_series([_graph] as Array[ChartSeries])
+	points = RLMetricSeries.new(RLMetric.game(&"step_reward"))
+	_graph = RLChartSeries.of("Step reward", Color(), points)
+	chart.set_series([_graph] as Array[RLChartSeries])
 
 
 func _rebuild_rows(sources: PackedStringArray) -> void:
@@ -139,8 +139,8 @@ func _add_row(caption: String, total: bool) -> void:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_table.add_child(name_label)
-	var step_label := MonoLabel.new()
-	var episode_label := MonoLabel.new()
+	var step_label := RLMonoLabel.new()
+	var episode_label := RLMonoLabel.new()
 	_table.add_child(step_label)
 	_table.add_child(episode_label)
 	_table.add_child(Control.new() if total else _pause_toggle(caption))
@@ -191,7 +191,7 @@ static func _sorted(names: PackedStringArray) -> PackedStringArray:
 
 func _show_amounts(caption: String, step_amount: float, episode_amount: float) -> void:
 	var labels: Array = _amounts[caption]
-	var step_label: MonoLabel = labels[0]
+	var step_label: RLMonoLabel = labels[0]
 	step_label.show_text(AgentFormat.signed(step_amount))
 	if is_zero_approx(step_amount):
 		step_label.set_tone(RLTheme.dim_text(step_label))
@@ -199,7 +199,7 @@ func _show_amounts(caption: String, step_amount: float, episode_amount: float) -
 		step_label.set_tone(RLTheme.accent(step_label))
 	else:
 		step_label.set_tone(RLTheme.warning(step_label))
-	(labels[1] as MonoLabel).show_text(AgentFormat.signed(episode_amount))
+	(labels[1] as RLMonoLabel).show_text(AgentFormat.signed(episode_amount))
 
 
 func _style() -> void:
@@ -220,7 +220,7 @@ func _style() -> void:
 		chart.data_changed()
 
 
-func _follow_graph(state: AgentState) -> void:
+func _follow_graph(state: RLAgentState) -> void:
 	if state.episode != _episode:
 		points.clear()
 	_episode = state.episode

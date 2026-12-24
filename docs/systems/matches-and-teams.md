@@ -641,5 +641,5 @@ func is_locked_in() -> bool:
 
 ---
 
-**Next:** [Turn-based games](turn-based-games.md) · [Self-play](self-play.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
+**Next:** [Train two sides](../guides/train-two-sides.md) · [Turn-based games](turn-based-games.md) · [Self-play](self-play.md) · [Rewards](rewards.md) · [Academy and training](academy-and-training.md) ·
 [Multi-process training](multi-process.md)

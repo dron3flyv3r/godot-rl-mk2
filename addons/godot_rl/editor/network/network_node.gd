@@ -25,7 +25,7 @@ const FUNCTION_SETTING := "fn"
 const ACTIVATION_SETTING := "activation"
 const PATH_SEPARATOR := "."
 
-const ObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
+const RLObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
 
 var id := ""
 ## Its place in the document's graph order.
@@ -61,7 +61,7 @@ var state_size := 0
 ## The observation key an input reads.
 var input_name := ""
 ## Where an input's keys were declared (ObservationSource: an agent script's variable, a sensor), when a trace says.
-var sources: Array[ObservationSource] = []
+var sources: Array[RLObservationSource] = []
 
 
 func is_input() -> bool:

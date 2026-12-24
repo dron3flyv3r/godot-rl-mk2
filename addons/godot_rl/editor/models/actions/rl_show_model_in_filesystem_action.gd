@@ -17,15 +17,15 @@ func in_menu() -> bool:
 	return true
 
 
-func is_enabled(context: RLEditorContext, details: ModelDetails) -> bool:
+func is_enabled(context: RLEditorContext, details: RLModelDetails) -> bool:
 	return details.entry.is_in_project() and context.has_filesystem_dock()
 
 
-func tooltip(context: RLEditorContext, details: ModelDetails) -> String:
+func tooltip(context: RLEditorContext, details: RLModelDetails) -> String:
 	if not details.entry.is_in_project():
 		return "The model is not in the project."
 	return "" if context.has_filesystem_dock() else "This editor has no FileSystem dock."
 
 
-func activate(context: RLEditorContext, details: ModelDetails) -> void:
+func activate(context: RLEditorContext, details: RLModelDetails) -> void:
 	context.show_in_filesystem(details.entry.path)

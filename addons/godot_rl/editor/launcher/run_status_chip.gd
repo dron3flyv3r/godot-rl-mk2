@@ -11,9 +11,9 @@ extends Button
 ## Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 const RunStatusText := preload("res://addons/godot_rl/editor/launcher/run_status_text.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 
 ## How far the chip's fill moves from the editor's panel colour towards the state's colour.
 const TINT := 0.3
@@ -25,7 +25,7 @@ const FIGURES_TINT := 0.4
 
 var context: RLEditorContext
 ## A training run's figures, drawn in the room the chip's right margin keeps for them.
-var figures := MonoLabel.new(HORIZONTAL_ALIGNMENT_RIGHT)
+var figures := RLMonoLabel.new(HORIZONTAL_ALIGNMENT_RIGHT)
 var _applied_fill := Color.TRANSPARENT
 var _applied_room := 0.0
 var _restyling := false
@@ -53,7 +53,7 @@ func _init(context_: RLEditorContext) -> void:
 func refresh() -> void:
 	var launcher := context.hub.launcher
 	var head := RunStatusText.head(launcher)
-	visible = launcher.state != LauncherStatus.LauncherState.IDLE
+	visible = launcher.state != RLLauncherStatus.RLLauncherState.IDLE
 	if text != head:
 		text = head
 	figures.show_text(RunStatusText.figures(launcher))
@@ -104,14 +104,14 @@ func _on_message(message: RLDebugMessage) -> void:
 		refresh()
 
 
-func _fill_of(launcher: LauncherStatus) -> Color:
+func _fill_of(launcher: RLLauncherStatus) -> Color:
 	var panel := RLTheme.color(self, &"base_color")
-	if launcher.state == LauncherStatus.LauncherState.TRAINING and launcher.paused:
+	if launcher.state == RLLauncherStatus.RLLauncherState.TRAINING and launcher.paused:
 		return panel.lerp(RLTheme.warning(self), TINT)
 	match launcher.state:
-		LauncherStatus.LauncherState.CHECKING, LauncherStatus.LauncherState.TRAINING, LauncherStatus.LauncherState.PLAYING:
+		RLLauncherStatus.RLLauncherState.CHECKING, RLLauncherStatus.RLLauncherState.TRAINING, RLLauncherStatus.RLLauncherState.PLAYING:
 			return panel.lerp(RLTheme.accent(self), TINT)
-		LauncherStatus.LauncherState.PROBLEM:
+		RLLauncherStatus.RLLauncherState.PROBLEM:
 			return panel.lerp(RLTheme.warning(self), TINT)
 	return panel.lightened(TINT * 0.3)
 
@@ -147,13 +147,13 @@ func _restyle(again := false) -> void:
 
 func _update_icon() -> void:
 	var launcher := context.hub.launcher
-	if launcher.state == LauncherStatus.LauncherState.TRAINING and launcher.paused:
+	if launcher.state == RLLauncherStatus.RLLauncherState.TRAINING and launcher.paused:
 		icon = RLTheme.icon(self, &"Pause")
 		return
 	match launcher.state:
-		LauncherStatus.LauncherState.FINISHED:
+		RLLauncherStatus.RLLauncherState.FINISHED:
 			icon = RLTheme.icon(self, &"StatusSuccess")
-		LauncherStatus.LauncherState.PROBLEM:
+		RLLauncherStatus.RLLauncherState.PROBLEM:
 			icon = RLTheme.icon(self, &"StatusWarning")
 		_:
 			icon = RLTheme.icon(self, &"Play")

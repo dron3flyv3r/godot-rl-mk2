@@ -20,7 +20,7 @@ public sealed class RunWorkers(LearnerStatus status) : TrainingCallback, IRunSec
     public static readonly RunSectionKey SectionKey = new(Section);
 
     /// <summary>The keys of the <c>workers</c> section and of its rows.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_workers.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_workers.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunWorkers.Section, Workers = "workers", Copies = "copies", Agents = "agents", Origin = "origin",

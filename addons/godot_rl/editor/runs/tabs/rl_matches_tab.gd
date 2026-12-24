@@ -4,20 +4,20 @@ extends RLRunTab
 ## The Matches tab of a run: tiles on top, then every RLMatchesCard found, each in a card frame. It is there for every run; one
 ## without matches says what a match needs.
 
-const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
+const RLCardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const RunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
-const MatchTiles := preload("res://addons/godot_rl/editor/runs/matches/match_tiles.gd")
-const EmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
-const Width := RLMatchesCard.Width
+const RLRunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
+const RLMatchTiles := preload("res://addons/godot_rl/editor/runs/matches/match_tiles.gd")
+const RLEmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
+const RLWidth := RLMatchesCard.RLWidth
 const WIDE_TO_NARROW := 1.85
 
-var tiles: MatchTiles
-var empty: EmptyNote
+var tiles: RLMatchTiles
+var empty: RLEmptyNote
 var cards: Array[RLMatchesCard] = []
-var frames: Array[CardFrame] = []
+var frames: Array[RLCardFrame] = []
 
-var _runs: RunSet
+var _runs: RLRunSet
 var _content: VBoxContainer
 
 
@@ -33,26 +33,26 @@ func icon_name() -> StringName:
 	return &"Groups"
 
 
-func build(context: RLEditorContext, runs: RunSet) -> Control:
+func build(context: RLEditorContext, runs: RLRunSet) -> Control:
 	_runs = runs
-	tiles = MatchTiles.new()
-	empty = EmptyNote.new("This run has no matches", "A match needs an RLEnvironment with two sides that ends with end_match().")
+	tiles = RLMatchTiles.new()
+	empty = RLEmptyNote.new("This run has no matches", "A match needs an RLEnvironment with two sides that ends with end_match().")
 	_content = VBoxContainer.new()
 	_content.add_child(tiles)
 	var row: HBoxContainer = null
 	for view in ViewCatalog.create(RLMatchesCard, context):
 		var card: RLMatchesCard = view
-		var frame := CardFrame.new(card, context)
+		var frame := RLCardFrame.new(card, context)
 		cards.append(card)
 		frames.append(frame)
-		if card.width() == Width.FULL:
+		if card.width() == RLWidth.FULL:
 			row = null
 			_content.add_child(frame)
 			continue
 		if row == null:
 			row = HBoxContainer.new()
 			_content.add_child(row)
-		frame.size_flags_stretch_ratio = WIDE_TO_NARROW if card.width() == Width.WIDE else 1.0
+		frame.size_flags_stretch_ratio = WIDE_TO_NARROW if card.width() == RLWidth.WIDE else 1.0
 		row.add_child(frame)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,8 +64,8 @@ func build(context: RLEditorContext, runs: RunSet) -> Control:
 	return scroll
 
 
-func show(entry: RunEntry) -> void:
-	var sides := RunSides.new(entry, _runs)
+func show(entry: RLRunEntry) -> void:
+	var sides := RLRunSides.new(entry, _runs)
 	_content.visible = sides.has_matches()
 	empty.visible = not _content.visible
 	if empty.visible:

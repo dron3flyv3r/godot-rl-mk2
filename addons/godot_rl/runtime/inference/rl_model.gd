@@ -75,7 +75,7 @@ static func from_bytes(bytes: PackedByteArray, diagnostics: Array[RLDiagnostic] 
 static func load_file(path: String, diagnostics: Array[RLDiagnostic] = []) -> RLModel:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty():
-		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, UNREADABLE, path, "The file cannot be read."))
+		diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, UNREADABLE, path, "The file cannot be read."))
 		return null
 	return from_bytes(bytes, diagnostics)
 
@@ -98,5 +98,5 @@ func shared_policy(diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
 
 
 static func _fail(diagnostics: Array[RLDiagnostic], code: StringName, message: String, path := "") -> RLModel:
-	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, path, message))
 	return null

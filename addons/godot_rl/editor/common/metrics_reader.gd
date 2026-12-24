@@ -3,14 +3,14 @@ extends RefCounted
 ## Reads a run's metrics file (metrics.bin, written by the C# MetricsWriter) as it grows: poll() reads only the bytes
 ## added since the last call and keeps a record cut in half for the next. Each metric the file defines becomes an
 ## RLMetric (name, group, format, reduce, label) with a MetricSeries; look one up by its key (series(), with the
-## RLStd.Metrics names or a game's RLMetric). A file that shrank (a new run in the same place) is read again from
+## RLStd.RLMetrics names or a game's RLMetric). A file that shrank (a new run in the same place) is read again from
 ## the start. Preloaded, no class_name.
 ##
 ## Format: "GDRLMET2", then records. Define: u8 0, u16 id, u8 group, u8 format, u8 reduce, u16 name length, name,
 ## u16 label length, label (UTF-8). Value: u8 1, u16 id, i64 step, f64 wall seconds, f32 value. Little-endian.
 
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
-const LessonChange := preload("res://addons/godot_rl/editor/common/lesson_change.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLLessonChange := preload("res://addons/godot_rl/editor/common/lesson_change.gd")
 
 const MAGIC := "GDRLMET2"
 const DEFINE := 0
@@ -29,7 +29,7 @@ var _header_read := false
 var _pending := PackedByteArray()
 var _by_id := {}
 var _by_name := {}
-var _order: Array[MetricSeries] = []
+var _order: Array[RLMetricSeries] = []
 
 
 func _init(path_: String) -> void:
@@ -63,18 +63,18 @@ func metrics() -> Array[RLMetric]:
 	return found
 
 
-## The series of a metric by its name (an RLStd.Metrics key), or null when the file has none.
-func series(name: StringName) -> MetricSeries:
+## The series of a metric by its name (an RLStd.RLMetrics key), or null when the file has none.
+func series(name: StringName) -> RLMetricSeries:
 	return _by_name.get(name)
 
 
-func series_of(metric: RLMetric) -> MetricSeries:
+func series_of(metric: RLMetric) -> RLMetricSeries:
 	return series(metric.name)
 
 
-## Every series of a group (RLMetric.MetricGroup): REWARD gives the reward by source.
-func in_group(group: RLMetric.MetricGroup) -> Array[MetricSeries]:
-	var found: Array[MetricSeries] = []
+## Every series of a group (RLMetric.RLMetricGroup): REWARD gives the reward by source.
+func in_group(group: RLMetric.RLMetricGroup) -> Array[RLMetricSeries]:
+	var found: Array[RLMetricSeries] = []
 	for series_ in _order:
 		if series_.metric.group == group:
 			found.append(series_)
@@ -82,16 +82,16 @@ func in_group(group: RLMetric.MetricGroup) -> Array[MetricSeries]:
 
 
 ## Every lesson change, from the curriculum lesson series.
-func lesson_changes() -> Array[LessonChange]:
-	var changes: Array[LessonChange] = []
-	var lessons := series(RLStd.Metrics.LESSON)
+func lesson_changes() -> Array[RLLessonChange]:
+	var changes: Array[RLLessonChange] = []
+	var lessons := series(RLStd.RLMetrics.LESSON)
 	if lessons == null:
 		return changes
 	for i in range(1, lessons.size()):
 		var before := int(lessons.values[i - 1])
 		var now := int(lessons.values[i])
 		if now != before:
-			changes.append(LessonChange.new(lessons.steps[i], lessons.times[i], before, now))
+			changes.append(RLLessonChange.new(lessons.steps[i], lessons.times[i], before, now))
 	return changes
 
 
@@ -110,7 +110,7 @@ func _parse() -> int:
 		if _pending.size() < MAGIC.length():
 			return 0
 		if _pending.slice(0, MAGIC.length()).get_string_from_ascii() != MAGIC:
-			problem = RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_FILE, path, "Not a GodotRL metrics file (%s)." % MAGIC)
+			problem = RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BAD_FILE, path, "Not a GodotRL metrics file (%s)." % MAGIC)
 			return 0
 		_header_read = true
 		at = MAGIC.length()
@@ -142,7 +142,7 @@ func _record_at(reader: StreamPeerBuffer, at: int) -> int:
 		var step := reader.get_64()
 		var time := reader.get_double()
 		var value := reader.get_float()
-		var target: MetricSeries = _by_id.get(id)
+		var target: RLMetricSeries = _by_id.get(id)
 		if target != null:
 			target.append(step, time, value)
 		return VALUE_SIZE
@@ -160,7 +160,7 @@ func _record_at(reader: StreamPeerBuffer, at: int) -> int:
 		var name := StringName(_pending.slice(at + 8, at + 8 + name_length).get_string_from_utf8())
 		var label := _pending.slice(at + 10 + name_length, at + size).get_string_from_utf8()
 		var metric := RLMetric.new(name, _pending[at + 3], _pending[at + 4], _pending[at + 5], label)
-		var defined := MetricSeries.new(metric)
+		var defined := RLMetricSeries.new(metric)
 		if _by_name.has(name):
 			defined = _by_name[name]
 		else:
@@ -168,5 +168,5 @@ func _record_at(reader: StreamPeerBuffer, at: int) -> int:
 			_order.append(defined)
 		_by_id[id] = defined
 		return size
-	problem = RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_FILE, path, "Unknown record kind %d." % kind)
+	problem = RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BAD_FILE, path, "Unknown record kind %d." % kind)
 	return -1

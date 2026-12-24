@@ -5,7 +5,7 @@ extends RefCounted
 ## in snake case ("torso.layers.0"). Walked once per trace, depth-first in declaration order: each module is built
 ## before its own variables are read, so children a _build() makes are found. Preloaded, no class_name.
 
-const Source := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
+const RLSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
 
 
 ## Empties the network's module variables (null, or an empty list) so a trace never meets a module of an earlier one.

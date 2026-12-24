@@ -15,11 +15,11 @@ func order() -> int:
 	return 10
 
 
-func tooltip(_context: RLEditorContext, _details: ModelDetails) -> String:
+func tooltip(_context: RLEditorContext, _details: RLModelDetails) -> String:
 	return TOOLTIP
 
 
-func activate(context: RLEditorContext, details: ModelDetails) -> void:
+func activate(context: RLEditorContext, details: RLModelDetails) -> void:
 	var entry := details.entry
 	var dialog: RLUseModelDialog
 	if entry.is_in_project():

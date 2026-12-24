@@ -9,8 +9,8 @@ extends RLRunModelKind
 @abstract func file_name() -> String
 
 
-func models_in(folder: String) -> Array[RunModel]:
-	var found: Array[RunModel] = []
+func models_in(folder: String) -> Array[RLRunModel]:
+	var found: Array[RLRunModel] = []
 	if FileAccess.file_exists(folder.path_join(file_name())):
-		found.append(RunModel.new(self, folder.path_join(file_name())))
+		found.append(RLRunModel.new(self, folder.path_join(file_name())))
 	return found

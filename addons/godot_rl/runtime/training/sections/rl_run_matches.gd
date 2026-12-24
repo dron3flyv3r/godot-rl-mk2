@@ -6,7 +6,7 @@ extends RLRunSection
 ## without matches. Written in C# by GodotRL.Matches.RunMatches.
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "matches"
 	const COUNT := "count"
 	const MEAN_SECONDS := "mean_seconds"
@@ -20,7 +20,7 @@ class Keys:
 
 
 ## Who a side played against. Mirrors GodotRL.SelfPlay.CastKind.
-enum Opponent {
+enum RLOpponentKind {
 	## The newest version of the other side.
 	LIVE,
 	## A version saved earlier in the run.
@@ -31,7 +31,7 @@ enum Opponent {
 
 
 ## How many of the latest matches ended each way.
-class Results:
+class RLResults:
 	var won := 0
 	var draw := 0
 	var lost := 0
@@ -41,29 +41,29 @@ class Results:
 		return won + draw + lost
 
 
-class MatchSide:
+class RLMatchSide:
 	## Its behaviors, joined with " + ".
 	var name := ""
-	var results := Results.new()
+	var results := RLResults.new()
 	## By Opponent; only the kinds it met.
-	var against: Dictionary[Opponent, Results] = {}
+	var against: Dictionary[RLOpponentKind, RLResults] = {}
 
 
 var count := 0
 ## Game time; null before a match ended.
 var mean_seconds: Variant = null
-var sides: Array[MatchSide] = []
+var sides: Array[RLMatchSide] = []
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	count = int(data.get(Keys.COUNT, 0))
-	mean_seconds = number_or_null(data.get(Keys.MEAN_SECONDS))
+	count = int(data.get(RLKeys.COUNT, 0))
+	mean_seconds = number_or_null(data.get(RLKeys.MEAN_SECONDS))
 	sides.clear()
-	for entry: Variant in data.get(Keys.SIDES, []):
+	for entry: Variant in data.get(RLKeys.SIDES, []):
 		if entry is Dictionary:
 			sides.append(_side(entry))
 
@@ -73,27 +73,27 @@ func has_matches() -> bool:
 
 
 ## The side with this name, or null.
-func side(name: String) -> MatchSide:
+func side(name: String) -> RLMatchSide:
 	for known in sides:
 		if known.name == name:
 			return known
 	return null
 
 
-static func _side(data: Dictionary) -> MatchSide:
-	var side_ := MatchSide.new()
-	side_.name = text_of(data, Keys.NAME)
+static func _side(data: Dictionary) -> RLMatchSide:
+	var side_ := RLMatchSide.new()
+	side_.name = text_of(data, RLKeys.NAME)
 	side_.results = results_of(data)
-	for entry: Variant in data.get(Keys.AGAINST, []):
+	for entry: Variant in data.get(RLKeys.AGAINST, []):
 		if entry is Dictionary:
-			side_.against[Opponent.get(text_of(entry, Keys.KIND).to_upper(), Opponent.LIVE)] = results_of(entry)
+			side_.against[RLOpponentKind.get(text_of(entry, RLKeys.KIND).to_upper(), RLOpponentKind.LIVE)] = results_of(entry)
 	return side_
 
 
 ## The results written into `data`; all 0 when it holds none.
-static func results_of(data: Dictionary) -> Results:
-	var results := Results.new()
-	results.won = int(data.get(Keys.WON, 0))
-	results.draw = int(data.get(Keys.DRAW, 0))
-	results.lost = int(data.get(Keys.LOST, 0))
+static func results_of(data: Dictionary) -> RLResults:
+	var results := RLResults.new()
+	results.won = int(data.get(RLKeys.WON, 0))
+	results.draw = int(data.get(RLKeys.DRAW, 0))
+	results.lost = int(data.get(RLKeys.LOST, 0))
 	return results

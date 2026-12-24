@@ -4,8 +4,8 @@ extends VBoxContainer
 ## optional hint beside it; an optional ⋯ menu at its end) over a body as tall as `chart_lines` text lines. A metric's
 ## chart (ChartCard) and a chart of the project's layout (LayoutCard) are both one. Preloaded, no class_name.
 
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
-const CardMenu := preload("res://addons/godot_rl/editor/runs/charts/card_menu.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLCardMenu := preload("res://addons/godot_rl/editor/runs/charts/card_menu.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## A small chart's height in text lines.
@@ -13,14 +13,14 @@ const CHART_LINES := 9.0
 
 ## The body's height in text lines.
 var chart_lines := CHART_LINES
-var header: SectionHeader
+var header: RLSectionHeader
 ## The card's ⋯ menu, or null without one.
-var menu: CardMenu
+var menu: RLCardMenu
 var body: Control
 
 
 func _init(title_: String, hint := "") -> void:
-	header = SectionHeader.new()
+	header = RLSectionHeader.new()
 	header.hint = hint
 	var title_label := header.title_label()
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -44,7 +44,7 @@ func set_body(body_: Control) -> void:
 
 
 ## Gives the card its ⋯ menu.
-func set_menu(menu_: CardMenu) -> void:
+func set_menu(menu_: RLCardMenu) -> void:
 	menu = menu_
 	header.add_tool(menu)
 

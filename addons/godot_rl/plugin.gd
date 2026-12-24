@@ -8,13 +8,13 @@ extends EditorPlugin
 ## _has_main_screen() plugin in.
 
 const ModelImporter := preload("res://addons/godot_rl/editor/import/rl_model_importer.gd")
-const DebuggerPlugin := preload("res://addons/godot_rl/editor/common/rl_debugger_plugin.gd")
-const EditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
-const Screen := preload("res://addons/godot_rl/editor/shell/screen.gd")
+const RLDebuggerPlugin := preload("res://addons/godot_rl/editor/common/rl_debugger_plugin.gd")
+const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
+const RLScreen := preload("res://addons/godot_rl/editor/shell/screen.gd")
 const AgentDock := preload("res://addons/godot_rl/editor/shell/agent_dock.gd")
-const RunBar := preload("res://addons/godot_rl/editor/shell/run_bar.gd")
-const InspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
-const InspectorPlugin := preload("res://addons/godot_rl/editor/shell/inspector_plugin.gd")
+const RLRunBar := preload("res://addons/godot_rl/editor/shell/run_bar.gd")
+const RLInspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
+const RLInspectorPlugin := preload("res://addons/godot_rl/editor/shell/inspector_plugin.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 
 const PLUGIN_NAME := "GodotRL"
@@ -24,28 +24,28 @@ const ICON := &"GraphEdit"
 var _model_importer: EditorImportPlugin
 var _context: RLEditorContext
 var _port: RLEditorInterfacePort
-var _debugger: DebuggerPlugin
-var _screen: Screen
+var _debugger: RLDebuggerPlugin
+var _screen: RLScreen
 var _screen_dock: EditorDock
 var _dock: EditorDock
-var _run_bar: RunBar
-var _inspector: InspectorPlugin
+var _run_bar: RLRunBar
+var _inspector: RLInspectorPlugin
 var _actions: Array[RLEditorAction] = []
 
 
 func _enter_tree() -> void:
 	_model_importer = ModelImporter.new()
 	add_import_plugin(_model_importer)
-	var hub := EditorHub.new()
+	var hub := RLEditorHub.new()
 	add_child(hub)
 	_port = RLEditorInterfacePort.new()
 	scene_changed.connect(func(_root: Node) -> void: _port.edited_scene_changed.emit())
 	_context = RLEditorContext.new(hub, null, _port)
 	_context.page_requested.connect(func(_page: Script) -> void: _show_screen())
-	_debugger = DebuggerPlugin.new()
+	_debugger = RLDebuggerPlugin.new()
 	_debugger.session_started.connect(hub.attach)
 	add_debugger_plugin(_debugger)
-	_screen = Screen.new(_context)
+	_screen = RLScreen.new(_context)
 	_screen.visibility_changed.connect(func() -> void: _screen.set_active(_screen.is_visible_in_tree()))
 	_screen_dock = _make_dock(PLUGIN_NAME, &"GodotRLScreen", EditorDock.DOCK_SLOT_MAIN_SCREEN, _screen)
 	_screen_dock.available_layouts = EditorDock.DOCK_LAYOUT_MAIN_SCREEN
@@ -54,9 +54,9 @@ func _enter_tree() -> void:
 	_dock = _make_dock("Agent", &"GodotRLAgent", EditorDock.DOCK_SLOT_RIGHT_UL, AgentDock.new(_context))
 	add_dock(_dock)
 	_show_inspector.call_deferred()
-	_run_bar = RunBar.new(_context)
+	_run_bar = RLRunBar.new(_context)
 	add_control_to_container(CONTAINER_TOOLBAR, _run_bar)
-	_inspector = InspectorPlugin.new(InspectorHost.new(_context))
+	_inspector = RLInspectorPlugin.new(RLInspectorHost.new(_context))
 	add_inspector_plugin(_inspector)
 	for view in ViewCatalog.create(RLEditorAction, _context):
 		var action: RLEditorAction = view

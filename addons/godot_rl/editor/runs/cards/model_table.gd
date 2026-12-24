@@ -5,16 +5,16 @@ extends GridContainer
 ## path. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 
-enum Column { KIND, FILE, REWARD, ACTIONS }
+enum RLColumn { KIND, FILE, REWARD, ACTIONS }
 
-const HEADERS := {Column.KIND: "Kind", Column.FILE: "File", Column.REWARD: "Reward", Column.ACTIONS: ""}
+const HEADERS := {RLColumn.KIND: "Kind", RLColumn.FILE: "File", RLColumn.REWARD: "Reward", RLColumn.ACTIONS: ""}
 
 
 func _init() -> void:
-	columns = Column.size()
-	for column: Column in Column.values():
+	columns = RLColumn.size()
+	for column: RLColumn in RLColumn.values():
 		var label := Label.new()
 		label.text = HEADERS[column]
 		add_child(label)
@@ -33,7 +33,7 @@ func add_row(kind: String, file: String, file_tooltip: String, reward: String, a
 	file_label.clip_text = true
 	file_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(file_label)
-	var reward_label := MonoLabel.new()
+	var reward_label := RLMonoLabel.new()
 	reward_label.text = reward
 	add_child(reward_label)
 	actions.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -54,12 +54,12 @@ func row_count() -> int:
 
 
 ## The text of a cell (row 0 is the first row under the header).
-func cell(row: int, column: Column) -> String:
+func cell(row: int, column: RLColumn) -> String:
 	return (get_child((row + 1) * columns + column) as Label).text
 
 
 ## Changes the text of a cell of a row.
-func set_cell(row: int, column: Column, text: String) -> void:
+func set_cell(row: int, column: RLColumn, text: String) -> void:
 	var label := get_child((row + 1) * columns + column) as Label
 	if label.text != text:
 		label.text = text
@@ -68,7 +68,7 @@ func set_cell(row: int, column: Column, text: String) -> void:
 ## The buttons a row shows now, in order.
 func buttons_of(row: int) -> Array[Button]:
 	var found: Array[Button] = []
-	for child in get_child((row + 1) * columns + Column.ACTIONS).get_children():
+	for child in get_child((row + 1) * columns + RLColumn.ACTIONS).get_children():
 		if child is Button and child.visible:
 			found.append(child)
 	return found

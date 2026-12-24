@@ -4,7 +4,7 @@ extends RefCounted
 ## older one, so the log never holds more than one report per scene. Preloaded, no class_name.
 
 ## A check report and the unix time (seconds) it came in.
-class Entry:
+class RLEntry:
 	extends RefCounted
 	var report: RLSceneCheckReport
 	var seen_at := 0.0
@@ -20,7 +20,7 @@ var _latest := {}
 
 
 func record(report: RLSceneCheckReport) -> void:
-	var entry := Entry.new()
+	var entry := RLEntry.new()
 	entry.report = report
 	entry.seen_at = Time.get_unix_time_from_system()
 	_latest[report.scene] = entry
@@ -28,7 +28,7 @@ func record(report: RLSceneCheckReport) -> void:
 
 
 ## The newest check of `scene` (a res:// path), or null when it was not checked in this editor.
-func latest_of(scene: String) -> Entry:
+func latest_of(scene: String) -> RLEntry:
 	return _latest.get(scene)
 
 

@@ -4,7 +4,7 @@ extends RefCounted
 ## (the node itself or its nearest agent ancestor) and goes through its _rl_core(), so it works for
 ## agents of both languages. A node without an agent is ignored.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
 
 ## What a process of a training run does. LOCAL trains in one process. With workers, LEARNER trains and shows the game,
@@ -99,14 +99,14 @@ static func record(node: Node, metric: RLMetric, value: float) -> void:
 ## The node's agent: the node itself, the nearest agent above it, or the agent directly under it when the node is a
 ## physics body or area. Null when there is none.
 ##
-## An agent directly under a body names itself in the body's Contract.Meta.AGENT_OF_BODY.
+## An agent directly under a body names itself in the body's RLContract.RLMeta.AGENT_OF_BODY.
 static func agent_of(node: Node) -> Node:
 	var cursor := node
 	while cursor != null:
-		if cursor.has_method(Contract.Agent.CORE):
+		if cursor.has_method(RLContract.RLAgentContract.CORE):
 			return cursor
-		if cursor.has_meta(Contract.Meta.AGENT_OF_BODY):
-			return cursor.get_meta(Contract.Meta.AGENT_OF_BODY)
+		if cursor.has_meta(RLContract.RLMeta.AGENT_OF_BODY):
+			return cursor.get_meta(RLContract.RLMeta.AGENT_OF_BODY)
 		cursor = cursor.get_parent()
 	return null
 
@@ -134,7 +134,7 @@ static func _nearest_team(node: Node) -> Node:
 
 
 static func _is_team(node: Node) -> bool:
-	return node != null and node.has_method(Contract.Team.CORE)
+	return node != null and node.has_method(RLContract.RLTeamContract.CORE)
 
 
 ## The nearest RLEnvironment above the node. Null when there is none.
@@ -149,7 +149,7 @@ static func environment_of(node: Node) -> RLEnvironment:
 
 ## What this process does in a training run; NONE without an Academy, as when you just play the game.
 static func role() -> ProcessRole:
-	return Engine.get_meta(Contract.Meta.ROLE, ProcessRole.NONE)
+	return Engine.get_meta(RLContract.RLMeta.ROLE, ProcessRole.NONE)
 
 
 ## True in a process that only runs the game for a learner (a worker or an Auto trial). Use it to skip sounds and effects
@@ -164,11 +164,11 @@ static func is_worker() -> bool:
 ##
 ## The stream is node/<path> under the run's seed.
 static func rng_for(node: Node) -> RandomNumberGenerator:
-	if not Engine.has_meta(Contract.Meta.SEED):
+	if not Engine.has_meta(RLContract.RLMeta.SEED):
 		var generator := RandomNumberGenerator.new()
 		generator.randomize()
 		return generator
-	var run: RefCounted = SeedSequence.root(Engine.get_meta(Contract.Meta.SEED))
+	var run: RefCounted = SeedSequence.root(Engine.get_meta(RLContract.RLMeta.SEED))
 	return run.spawn("node/%s" % _stream_key(node)).rng()
 
 
@@ -192,4 +192,4 @@ static func _stream_key(node: Node) -> String:
 
 static func _core_of(node: Node) -> RefCounted:
 	var agent := agent_of(node)
-	return agent.call(Contract.Agent.CORE) if agent != null else null
+	return agent.call(RLContract.RLAgentContract.CORE) if agent != null else null

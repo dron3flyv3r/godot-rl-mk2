@@ -17,7 +17,7 @@ const WORKER_ARGS := &"worker_args"
 const LaunchModes := preload("res://addons/godot_rl/runtime/launch/launch_modes.gd")
 
 
-class Keys:
+class RLKeys:
 	const MODE := &"mode"
 	const BUILDS_SESSIONS := &"builds_sessions"
 	const WRITES_RUN := &"writes_run"
@@ -34,7 +34,7 @@ class Keys:
 	const SIDE_PLAYERS := &"side_players"
 
 
-class Args:
+class RLArgs:
 	## Every key travels as --rl-<key with dashes>=<value>.
 	const PREFIX := "--rl-"
 
@@ -113,29 +113,29 @@ static func play_sides(scene_: String, players: Array[RLSidePlayer]) -> RLLaunch
 ## overrides only when set.
 func to_dict() -> Dictionary:
 	var data := {
-		Keys.MODE: mode.id(),
-		Keys.BUILDS_SESSIONS: mode.builds_sessions(),
-		Keys.WRITES_RUN: mode.writes_run(),
-		Keys.SCENE: scene,
-		Keys.RESUME_FROM: resume_from,
-		Keys.RUN_NAME: run_name,
+		RLKeys.MODE: mode.id(),
+		RLKeys.BUILDS_SESSIONS: mode.builds_sessions(),
+		RLKeys.WRITES_RUN: mode.writes_run(),
+		RLKeys.SCENE: scene,
+		RLKeys.RESUME_FROM: resume_from,
+		RLKeys.RUN_NAME: run_name,
 	}
 	if mode.is_check():
-		data[Keys.PREFLIGHT_TICKS] = preflight_ticks
+		data[RLKeys.PREFLIGHT_TICKS] = preflight_ticks
 	if time_scale != null:
-		data[Keys.TIME_SCALE] = float(time_scale)
+		data[RLKeys.TIME_SCALE] = float(time_scale)
 	if total_steps != null:
-		data[Keys.TOTAL_STEPS] = int(total_steps)
+		data[RLKeys.TOTAL_STEPS] = int(total_steps)
 	if not runs_folder.is_empty():
-		data[Keys.RUNS_FOLDER] = runs_folder
+		data[RLKeys.RUNS_FOLDER] = runs_folder
 	if not worker.is_empty():
-		data[Keys.WORKER] = worker
+		data[RLKeys.WORKER] = worker
 	if workers != null:
-		data[Keys.WORKERS] = int(workers)
+		data[RLKeys.WORKERS] = int(workers)
 	if recalibrate:
-		data[Keys.RECALIBRATE] = true
+		data[RLKeys.RECALIBRATE] = true
 	if not side_players.is_empty():
-		data[Keys.SIDE_PLAYERS] = side_players.map(func(player: RLSidePlayer) -> Dictionary: return player.to_dict())
+		data[RLKeys.SIDE_PLAYERS] = side_players.map(func(player: RLSidePlayer) -> Dictionary: return player.to_dict())
 	return data
 
 
@@ -144,25 +144,25 @@ func to_dict() -> Dictionary:
 ## answers is reported (launch.unknown_mode) and the request trains too.
 static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	var request := RLLaunchRequest.new()
-	var mode_id := StringName(data.get(Keys.MODE, &""))
+	var mode_id := StringName(data.get(RLKeys.MODE, &""))
 	if not mode_id.is_empty():
 		var mode_: RLLaunchMode = LaunchModes.create(mode_id)
 		if mode_ != null:
 			request.mode = mode_
-	request.scene = String(data.get(Keys.SCENE, ""))
-	request.resume_from = String(data.get(Keys.RESUME_FROM, ""))
-	request.run_name = String(data.get(Keys.RUN_NAME, ""))
-	request.preflight_ticks = int(data.get(Keys.PREFLIGHT_TICKS, request.preflight_ticks))
-	if data.has(Keys.TIME_SCALE):
-		request.time_scale = float(data[Keys.TIME_SCALE])
-	if data.has(Keys.TOTAL_STEPS):
-		request.total_steps = int(data[Keys.TOTAL_STEPS])
-	request.runs_folder = String(data.get(Keys.RUNS_FOLDER, ""))
-	request.worker = String(data.get(Keys.WORKER, ""))
-	if data.has(Keys.WORKERS):
-		request.workers = int(data[Keys.WORKERS])
-	request.recalibrate = bool(data.get(Keys.RECALIBRATE, false))
-	for player: Dictionary in data.get(Keys.SIDE_PLAYERS, []):
+	request.scene = String(data.get(RLKeys.SCENE, ""))
+	request.resume_from = String(data.get(RLKeys.RESUME_FROM, ""))
+	request.run_name = String(data.get(RLKeys.RUN_NAME, ""))
+	request.preflight_ticks = int(data.get(RLKeys.PREFLIGHT_TICKS, request.preflight_ticks))
+	if data.has(RLKeys.TIME_SCALE):
+		request.time_scale = float(data[RLKeys.TIME_SCALE])
+	if data.has(RLKeys.TOTAL_STEPS):
+		request.total_steps = int(data[RLKeys.TOTAL_STEPS])
+	request.runs_folder = String(data.get(RLKeys.RUNS_FOLDER, ""))
+	request.worker = String(data.get(RLKeys.WORKER, ""))
+	if data.has(RLKeys.WORKERS):
+		request.workers = int(data[RLKeys.WORKERS])
+	request.recalibrate = bool(data.get(RLKeys.RECALIBRATE, false))
+	for player: Dictionary in data.get(RLKeys.SIDE_PLAYERS, []):
 		request.side_players.append(RLSidePlayer.from_dict(player))
 	return request
 
@@ -183,7 +183,7 @@ func to_args() -> PackedStringArray:
 	var args := PackedStringArray()
 	var data := to_dict()
 	for key in data:
-		args.append("%s%s=%s" % [Args.PREFIX, String(key).replace("_", "-"), var_to_str(data[key])])
+		args.append("%s%s=%s" % [RLArgs.PREFIX, String(key).replace("_", "-"), var_to_str(data[key])])
 	return args
 
 
@@ -193,16 +193,16 @@ func to_args() -> PackedStringArray:
 static func from_args(args: PackedStringArray) -> RLLaunchRequest:
 	var data := {}
 	var keys := {}
-	var key_names: Script = Keys
+	var key_names: Script = RLKeys
 	for key in key_names.get_script_constant_map().values():
 		keys[String(key).replace("_", "-")] = key
 	for arg in args:
-		if not arg.begins_with(Args.PREFIX) or not arg.contains("="):
+		if not arg.begins_with(RLArgs.PREFIX) or not arg.contains("="):
 			continue
-		var name := arg.substr(Args.PREFIX.length(), arg.find("=") - Args.PREFIX.length())
+		var name := arg.substr(RLArgs.PREFIX.length(), arg.find("=") - RLArgs.PREFIX.length())
 		if keys.has(name):
 			data[keys[name]] = str_to_var(arg.substr(arg.find("=") + 1))
-	if String(data.get(Keys.SCENE, "")).is_empty():
+	if String(data.get(RLKeys.SCENE, "")).is_empty():
 		return null
 	return from_dict(data)
 

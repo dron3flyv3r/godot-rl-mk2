@@ -17,7 +17,7 @@ const VERSION := 3
 
 
 ## The names in the file. Mirror GodotRL.Distributed.Calibration.LayoutCache.Keys.
-class Keys:
+class RLKeys:
 	const VERSION := "version"
 	const ENTRIES := "entries"
 	const SCENE := "scene"
@@ -48,18 +48,18 @@ class Keys:
 
 ## The update budget an entry must have been measured under, as far as the editor can tell: each part is null when it
 ## cannot (an Auto step floor is the algorithm's own number, known only once a run built its trainer).
-class Budget:
+class RLBudget:
 	var steps_per_update: Variant = null
 	var floor_per_agent: Variant = null
 	var allow_larger: Variant = null
 
 
-	## The parts named in `known` (under Keys.STEPS_PER_UPDATE, Keys.FLOOR, Keys.ALLOW_LARGER); a missing one stays unknown.
-	static func of(known: Dictionary) -> Budget:
-		var budget := Budget.new()
-		budget.steps_per_update = known.get(Keys.STEPS_PER_UPDATE)
-		budget.floor_per_agent = known.get(Keys.FLOOR)
-		budget.allow_larger = known.get(Keys.ALLOW_LARGER)
+	## The parts named in `known` (under RLKeys.STEPS_PER_UPDATE, RLKeys.FLOOR, RLKeys.ALLOW_LARGER); a missing one stays unknown.
+	static func of(known: Dictionary) -> RLBudget:
+		var budget := RLBudget.new()
+		budget.steps_per_update = known.get(RLKeys.STEPS_PER_UPDATE)
+		budget.floor_per_agent = known.get(RLKeys.FLOOR)
+		budget.allow_larger = known.get(RLKeys.ALLOW_LARGER)
 		return budget
 
 
@@ -67,8 +67,8 @@ class Budget:
 	func matches(stored: Variant) -> bool:
 		if not stored is Dictionary:
 			return false
-		return _agrees(steps_per_update, stored.get(Keys.STEPS_PER_UPDATE)) and _agrees(floor_per_agent, stored.get(Keys.FLOOR)) \
-				and (allow_larger == null or bool(stored.get(Keys.ALLOW_LARGER, false)) == bool(allow_larger))
+		return _agrees(steps_per_update, stored.get(RLKeys.STEPS_PER_UPDATE)) and _agrees(floor_per_agent, stored.get(RLKeys.FLOOR)) \
+				and (allow_larger == null or bool(stored.get(RLKeys.ALLOW_LARGER, false)) == bool(allow_larger))
 
 
 	static func _agrees(known: Variant, stored: Variant) -> bool:
@@ -76,7 +76,7 @@ class Budget:
 
 
 ## One scene's measured layout.
-class Entry:
+class RLEntry:
 	var workers := 0
 	var copies := 0
 	## The speed against one process.
@@ -111,30 +111,30 @@ class Entry:
 ## numbers were held as `fixed_workers` and `fixed_copies` (0 for a number left to calibration, as a node's Auto) and under
 ## `budget` (null: not compared), or null when there is none: a layout measured otherwise is not the one the next run
 ## would use.
-static func find(scene: String, fixed_workers := 0, fixed_copies := 0, budget: Budget = null, path := PATH,
-		cores := OS.get_processor_count(), plugin := PluginInfo.VERSION) -> Entry:
+static func find(scene: String, fixed_workers := 0, fixed_copies := 0, budget: RLBudget = null, path := PATH,
+		cores := OS.get_processor_count(), plugin := PluginInfo.VERSION) -> RLEntry:
 	if scene.is_empty() or not FileAccess.file_exists(path):
 		return null
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary or int(data.get(Keys.VERSION, 0)) != VERSION:
+	if not data is Dictionary or int(data.get(RLKeys.VERSION, 0)) != VERSION:
 		return null
-	for item: Variant in data.get(Keys.ENTRIES, []):
-		if not item is Dictionary or item.get(Keys.SCENE, "") != scene or int(item.get(Keys.CORES, 0)) != cores \
-				or str(item.get(Keys.PLUGIN, "")) != plugin:
+	for item: Variant in data.get(RLKeys.ENTRIES, []):
+		if not item is Dictionary or item.get(RLKeys.SCENE, "") != scene or int(item.get(RLKeys.CORES, 0)) != cores \
+				or str(item.get(RLKeys.PLUGIN, "")) != plugin:
 			continue
-		if int(item.get(Keys.FIXED_WORKERS, 0)) != fixed_workers or int(item.get(Keys.FIXED_COPIES, 0)) != fixed_copies:
+		if int(item.get(RLKeys.FIXED_WORKERS, 0)) != fixed_workers or int(item.get(RLKeys.FIXED_COPIES, 0)) != fixed_copies:
 			continue
-		if budget == null or budget.matches(item.get(Keys.BUDGET)):
+		if budget == null or budget.matches(item.get(RLKeys.BUDGET)):
 			return _entry(item)
 	return null
 
 
-static func _entry(data: Dictionary) -> Entry:
-	var entry := Entry.new()
-	entry.workers = int(data.get(Keys.WORKERS, 0))
-	entry.copies = int(data.get(Keys.COPIES, 0))
-	entry.speedup = float(data.get(Keys.SPEEDUP, 0.0))
-	entry.calibrated_at = int(data.get(Keys.CALIBRATED_AT, 0))
-	entry.isolation = RLRunWorkers.Isolation.get(str(data.get(Keys.ISOLATION, "unchecked")).to_upper(), RLRunWorkers.Isolation.UNCHECKED)
-	entry.isolation_reason = str(data.get(Keys.ISOLATION_REASON, ""))
+static func _entry(data: Dictionary) -> RLEntry:
+	var entry := RLEntry.new()
+	entry.workers = int(data.get(RLKeys.WORKERS, 0))
+	entry.copies = int(data.get(RLKeys.COPIES, 0))
+	entry.speedup = float(data.get(RLKeys.SPEEDUP, 0.0))
+	entry.calibrated_at = int(data.get(RLKeys.CALIBRATED_AT, 0))
+	entry.isolation = RLRunWorkers.Isolation.get(str(data.get(RLKeys.ISOLATION, "unchecked")).to_upper(), RLRunWorkers.Isolation.UNCHECKED)
+	entry.isolation_reason = str(data.get(RLKeys.ISOLATION_REASON, ""))
 	return entry

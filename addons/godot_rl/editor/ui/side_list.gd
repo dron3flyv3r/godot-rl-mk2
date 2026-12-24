@@ -9,17 +9,17 @@ extends VBoxContainer
 ## keeps it: collapsed_changed, set_collapsed()). The rows are made in set_groups() and only their text and state change in refresh_rows().
 ## Preloaded, no class_name.
 
-const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
-const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
-const SideListButton := preload("res://addons/godot_rl/editor/ui/side_list_button.gd")
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
-const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
+const RLSideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
+const RLSideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
+const RLSideListButton := preload("res://addons/godot_rl/editor/ui/side_list_button.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLIconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## A row was clicked (it is now the selected row).
-signal row_selected(row: SideListRow)
+signal row_selected(row: RLSideListRow)
 ## A row's colour square was clicked: `row.toggled` holds its new state.
-signal row_toggled(row: SideListRow)
+signal row_toggled(row: RLSideListRow)
 ## The collapse button was pressed.
 signal collapsed_changed(collapsed: bool)
 ## The list's theme changed and is in effect (Control.theme_changed comes before it is): owners whose rows take colours
@@ -37,20 +37,20 @@ const EXPAND_TEXT := "»"
 const RAIL_TOOLTIP := "%s · %s"
 
 var filter := LineEdit.new()
-var collapse_button := IconButton.new()
+var collapse_button := RLIconButton.new()
 ## Dim text under the rows ("4 runs · 3 in the charts", set_footer()), whole in its tooltip; hidden while empty and in
 ## the rail.
 var footer := Label.new()
 var collapse_tooltip := "Collapse the list"
 var expand_tooltip := "Open the list"
-var groups: Array[SideListGroup] = []
+var groups: Array[RLSideListGroup] = []
 ## Every row, in list order, and the control showing each.
-var rows: Array[SideListRow] = []
-var controls: Array[SideListButton] = []
-var headers: Array[SectionHeader] = []
+var rows: Array[RLSideListRow] = []
+var controls: Array[RLSideListButton] = []
+var headers: Array[RLSectionHeader] = []
 
 var _collapsed := false
-var _selected: SideListRow
+var _selected: RLSideListRow
 var _column := VBoxContainer.new()
 var _button_group := ButtonGroup.new()
 var _separators: Array[HSeparator] = []
@@ -82,7 +82,7 @@ func _init() -> void:
 
 
 ## Makes the rows again for `groups_`; the selected row is kept when its item is still listed.
-func set_groups(groups_: Array[SideListGroup]) -> void:
+func set_groups(groups_: Array[RLSideListGroup]) -> void:
 	var selected_item: Variant = _selected.item if _selected != null else null
 	for child in _column.get_children():
 		_column.remove_child(child)
@@ -122,18 +122,18 @@ func set_footer(text: String) -> void:
 	footer.visible = not _collapsed and not text.is_empty()
 
 
-func selected_row() -> SideListRow:
+func selected_row() -> RLSideListRow:
 	return _selected
 
 
-func row_of_item(item: Variant) -> SideListRow:
+func row_of_item(item: Variant) -> RLSideListRow:
 	for row in rows:
 		if is_same(row.item, item):
 			return row
 	return null
 
 
-func control_of(row: SideListRow) -> SideListButton:
+func control_of(row: RLSideListRow) -> RLSideListButton:
 	var index := rows.find(row)
 	return controls[index] if index >= 0 else null
 
@@ -155,11 +155,11 @@ func set_collapsed(collapsed: bool) -> void:
 	_apply_state()
 
 
-func _add_group(group: SideListGroup) -> void:
+func _add_group(group: RLSideListGroup) -> void:
 	var separator := HSeparator.new()
 	_column.add_child(separator)
 	_separators.append(separator)
-	var header := SectionHeader.new(group.title)
+	var header := RLSectionHeader.new(group.title)
 	header.hint = group.hint
 	_column.add_child(header)
 	headers.append(header)
@@ -170,8 +170,8 @@ func _add_group(group: SideListGroup) -> void:
 	_group_rows.append(indices)
 
 
-func _add_row(row: SideListRow) -> void:
-	var control := SideListButton.new()
+func _add_row(row: RLSideListRow) -> void:
+	var control := RLSideListButton.new()
 	control.button_group = _button_group
 	control.toggled.connect(func(on: bool) -> void:
 		if on:
@@ -202,11 +202,11 @@ func _show_row(index: int) -> void:
 
 
 ## An open row's tooltip: the row's own tooltip, then its text and detail whole (a narrow row elides them).
-func _open_tooltip(row: SideListRow) -> String:
+func _open_tooltip(row: RLSideListRow) -> String:
 	return _rail_tooltip(row) if row.tooltip.is_empty() else "%s\n%s" % [row.tooltip, _rail_tooltip(row)]
 
 
-func _rail_tooltip(row: SideListRow) -> String:
+func _rail_tooltip(row: RLSideListRow) -> String:
 	return RAIL_TOOLTIP % [row.text, row.detail] if not row.detail.is_empty() else row.text
 
 

@@ -12,7 +12,7 @@ const BASE := "res://addons/godot_rl/runtime/network/rl_network.gd"
 const TRACE := &"_rl_network_trace"
 ## The method a network overrides to define every head itself; then it is traced once, as the shared stream.
 const HEADS := &"_heads"
-## The network's property holding its RLNetwork.Sharing (which heads share a body).
+## The network's property holding its RLNetwork.RLSharing (which heads share a body).
 const SHARING := &"sharing"
 
 
@@ -23,7 +23,7 @@ const SHARING := &"sharing"
 ## Each node is canonical graph node JSON with its "info", as NetworkGraph writes it. features is null when heads (a
 ## {head name: node id} Dictionary) is given, and the other way round. expected_inputs holds the input shape each layer
 ## made with one (RLLayer.expected_input) expects, which C# checks once it knows the shapes (layer.bad_input).
-class Keys:
+class RLKeys:
 	const STREAM := "stream"
 	const HAS_ACTION := "has_action"
 	const INPUTS := "inputs"

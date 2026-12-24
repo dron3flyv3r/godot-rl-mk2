@@ -13,7 +13,7 @@ func label() -> String:
 
 
 func file_prefix() -> String:
-	return RunFolder.BEST_OF_STAGE_PREFIX
+	return RLRunFolder.BEST_OF_STAGE_PREFIX
 
 
 func order() -> int:
@@ -24,9 +24,9 @@ func export_order() -> int:
 	return 10
 
 
-func name_of(model: RunModel) -> String:
+func name_of(model: RLRunModel) -> String:
 	return "Best of lesson %d" % lesson_number(model)
 
 
-func choice_explanation(_run: RunFolder) -> String:
+func choice_explanation(_run: RLRunFolder) -> String:
 	return "The best model while each curriculum lesson was active"

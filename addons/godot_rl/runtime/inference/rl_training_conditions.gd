@@ -17,7 +17,7 @@ extends Resource
 
 # docs: internal
 ## From the header's "training" object; a problem fails the reader (BAD_HEADER).
-static func read(data: Dictionary, reader: RLModelHeader.JsonReader) -> RLTrainingConditions:
+static func read(data: Dictionary, reader: RLModelHeader.RLJsonReader) -> RLTrainingConditions:
 	var conditions := RLTrainingConditions.new()
 	conditions.decision_period = reader.whole(data, "decision_period", "training.decision_period")
 	conditions.physics_ticks_per_second = reader.whole(data, "physics_ticks_per_second", "training.physics_ticks_per_second")
@@ -44,7 +44,7 @@ func decisions_per_second() -> float:
 func mismatch_with(period: int, model_path: String, asked := false) -> RLDiagnostic:
 	if asked == on_request and (asked or period == decision_period):
 		return null
-	return RLDiagnostic.make(RLDiagnostic.Severity.WARNING, RLModel.DECISION_PERIOD_DIFFERS, model_path,
+	return RLDiagnostic.make(RLDiagnostic.RLSeverity.WARNING, RLModel.DECISION_PERIOD_DIFFERS, model_path,
 			"The model was trained deciding %s; this agent decides %s, so it may act poorly."
 			% [_rate(decision_period, on_request), _rate(period, asked)])
 

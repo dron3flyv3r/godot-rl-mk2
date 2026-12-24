@@ -25,7 +25,7 @@ internal static partial class RLContract
     /// <c>recalibrate</c> only when the Train menu's Workers pick replaces the <c>RLMultiProcess</c> node's own for this launch;
     /// <c>side_players</c> (a dictionary of model files by behavior for each side; empty: the heuristic) only for a launch that plays.
     /// </summary>
-    [GdMirror(Launch.Script, Member = "Keys")]
+    [GdMirror(Launch.Script, Member = "RLKeys")]
     public static class LaunchKeys
     {
         public static readonly StringName Mode = "mode", BuildsSessions = "builds_sessions", WritesRun = "writes_run",

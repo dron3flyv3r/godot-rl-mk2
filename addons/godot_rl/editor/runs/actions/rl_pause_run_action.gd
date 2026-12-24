@@ -2,7 +2,7 @@
 class_name RLPauseRunAction
 extends RLRunAction
 ## "Pause" / "Continue": pauses the game that trains the chosen run, or lets it go on. Shown while the game the editor
-## follows trains the run (RunEntry.is_trained_here(); a run trained elsewhere cannot be paused from here).
+## follows trains the run (RLRunEntry.is_trained_here(); a run trained elsewhere cannot be paused from here).
 
 const PAUSE := "Pause"
 const CONTINUE := "Continue"
@@ -16,23 +16,23 @@ func order() -> int:
 	return 40
 
 
-func is_shown(_context: RLEditorContext, entry: RunEntry) -> bool:
+func is_shown(_context: RLEditorContext, entry: RLRunEntry) -> bool:
 	return entry.is_trained_here()
 
 
-func title_for(_context: RLEditorContext, entry: RunEntry) -> String:
+func title_for(_context: RLEditorContext, entry: RLRunEntry) -> String:
 	return CONTINUE if entry.is_paused() else PAUSE
 
 
-func icon_for(_context: RLEditorContext, entry: RunEntry) -> StringName:
+func icon_for(_context: RLEditorContext, entry: RLRunEntry) -> StringName:
 	return &"Play" if entry.is_paused() else &"Pause"
 
 
-func tooltip(_context: RLEditorContext, entry: RunEntry) -> String:
+func tooltip(_context: RLEditorContext, entry: RLRunEntry) -> String:
 	return "Let the training go on." if entry.is_paused() else "Pause the game that trains this run."
 
 
-func activate(context: RLEditorContext, entry: RunEntry) -> void:
+func activate(context: RLEditorContext, entry: RLRunEntry) -> void:
 	var command := RLPauseCommand.new()
 	command.paused = not entry.is_paused()
 	context.hub.send(command)

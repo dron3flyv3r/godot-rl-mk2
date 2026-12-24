@@ -6,9 +6,9 @@ extends Node
 ## process's when the hub follows a process it started, else its own, built from what the followed game reports.
 ## Preloaded, no class_name.
 
-const DebugChannel := preload("res://addons/godot_rl/runtime/debug/debug_channel.gd")
-const TrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLDebugChannel := preload("res://addons/godot_rl/runtime/debug/debug_channel.gd")
+const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 ## A report or command reply from the running game.
 signal message_received(message: RLDebugMessage)
@@ -20,9 +20,9 @@ signal launch_failed(reason: String)
 const STILL_RUNNING := "A game of GodotRL is still running. Stop it before starting another."
 const COULD_NOT_START := "The game process could not be started. Check that the Godot executable can run and that the project builds."
 
-var channel: DebugChannel
-var process: TrainingProcess
-var launcher := LauncherStatus.new()
+var channel: RLDebugChannel
+var process: RLTrainingProcess
+var launcher := RLLauncherStatus.new()
 
 
 func _init() -> void:
@@ -33,13 +33,13 @@ func _init() -> void:
 
 ## Follows `channel_` from now on (a game the editor plays, a process the hub started, or a test's loopback end). A game
 ## that is not the hub's process gets a launcher state of its own.
-func attach(channel_: DebugChannel) -> void:
+func attach(channel_: RLDebugChannel) -> void:
 	if channel != null:
 		channel.received.disconnect(_on_received)
 		channel.closed.disconnect(_on_closed)
 	channel = channel_
 	if not _follows_process() and process != null and launcher == process.status:
-		_use_launcher(LauncherStatus.new())
+		_use_launcher(RLLauncherStatus.new())
 	if channel != null:
 		channel.received.connect(_on_received)
 		channel.closed.connect(_on_closed)
@@ -49,14 +49,14 @@ func attach(channel_: DebugChannel) -> void:
 ## Starts `request` in a process of its own and follows it: without a window (`headless`), or with the game's window.
 ## False when it could not start.
 func start(request: RLLaunchRequest, headless := true) -> bool:
-	var made := TrainingProcess.new()
+	var made := RLTrainingProcess.new()
 	made.headless = headless
 	return run(made, request)
 
 
 ## Starts `request` in `process_` (a TrainingProcess set up by the caller) and follows it. False (and launch_failed)
 ## when a process of the hub still runs, which a new launch never closes, or when the new one could not start.
-func run(process_: TrainingProcess, request: RLLaunchRequest) -> bool:
+func run(process_: RLTrainingProcess, request: RLLaunchRequest) -> bool:
 	if process != null and process.is_running():
 		launch_failed.emit(STILL_RUNNING)
 		return false
@@ -116,7 +116,7 @@ func _follows_process() -> bool:
 	return process != null and channel == process.channel
 
 
-func _use_launcher(next: LauncherStatus) -> void:
+func _use_launcher(next: RLLauncherStatus) -> void:
 	launcher.changed.disconnect(_on_launcher_changed)
 	launcher = next
 	launcher.changed.connect(_on_launcher_changed)

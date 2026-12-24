@@ -40,7 +40,7 @@ func generate() -> PackedStringArray:
 	var written := PackedStringArray(codegen.call(&"WriteStale", project_root))
 	_report(codegen)
 	if not written.is_empty():
-		RLLog.report(RLDiagnostic.make(RLDiagnostic.Severity.INFO, GENERATED, project_root,
+		RLLog.report(RLDiagnostic.make(RLDiagnostic.RLSeverity.INFO, GENERATED, project_root,
 				"Generated %d file(s): %s" % [written.size(), ", ".join(written)]))
 	return written
 
@@ -63,4 +63,4 @@ func before_run() -> void:
 
 func _report(codegen: RefCounted) -> void:
 	for problem in codegen.call(&"Problems"):
-		RLLog.report(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, PROBLEM, project_root, String(problem)))
+		RLLog.report(RLDiagnostic.make(RLDiagnostic.RLSeverity.WARNING, PROBLEM, project_root, String(problem)))

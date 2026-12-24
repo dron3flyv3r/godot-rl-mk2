@@ -4,10 +4,10 @@ extends RefCounted
 ## the step that closed and keeps each closed step's reward until the next report, and fills an AgentState on demand. Only the inspected agent's observation writer keeps
 ## its values as given (RLObservationWriter.inspect). Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
-const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLAgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
 const MatchWatch := preload("res://addons/godot_rl/runtime/debug/match_watch.gd")
-const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
+const RLObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 
 ## The most closed steps kept between two reports; past it the oldest are dropped.
 const RECENT_LIMIT := 1024
@@ -27,7 +27,7 @@ func inspect(next: Node) -> void:
 	if _core != null and is_instance_valid(agent):
 		_core.observation_writer().inspect = false
 	agent = next
-	_core = next.call(Contract.Agent.CORE) if next != null else null
+	_core = next.call(RLContract.RLAgentContract.CORE) if next != null else null
 	_before = {}
 	_step = {}
 	_episode = -1
@@ -78,10 +78,10 @@ func rewarded_by(source_names: PackedStringArray) -> bool:
 
 
 static func _name_of(source: RLRewardSource) -> String:
-	return String(source.name) if source != null else String(RLStd.Rewards.UNLABELED)
+	return String(source.name) if source != null else String(RLStd.RLRewards.UNLABELED)
 
 
-func fill(state: AgentState, link: Node) -> bool:
+func fill(state: RLAgentState, link: Node) -> bool:
 	if not is_watching():
 		return false
 	state.path = agent.get_path()
@@ -92,7 +92,7 @@ func fill(state: AgentState, link: Node) -> bool:
 	state.episode = _core.episode_count()
 	state.episode_step = _core.episode_steps()
 	state.max_steps = _core.settings.max_steps if _core.settings.max_steps > 0 else null
-	state.lesson = _core.draw_stage() if _core.draw_stage() != Contract.StageRef.NONE else null
+	state.lesson = _core.draw_stage() if _core.draw_stage() != RLContract.RLStageRef.NONE else null
 	state.episode_seconds = float(_episode_ticks) * Engine.time_scale / Engine.physics_ticks_per_second
 	state.step_reward = _core.close_reward
 	state.episode_reward = _core.episode_reward()
@@ -109,7 +109,7 @@ func fill(state: AgentState, link: Node) -> bool:
 	return true
 
 
-func _fill_sources(state: AgentState) -> void:
+func _fill_sources(state: RLAgentState) -> void:
 	var episode: Dictionary = _core.episode_reward_by_source()
 	var sources := episode.keys()
 	for source in _step:
@@ -125,7 +125,7 @@ func _fill_sources(state: AgentState) -> void:
 		state.source_episode[i] = episode.get(source, 0.0)
 
 
-func _fill_observation(state: AgentState) -> void:
+func _fill_observation(state: RLAgentState) -> void:
 	var writer: RLObservationWriter = _core.observation_writer()
 	var count := writer.raw_values.size()
 	state.observation_names = writer.names.slice(0, count)
@@ -139,7 +139,7 @@ func _fill_observation(state: AgentState) -> void:
 	var offset := count
 	for i in writer.tensor_keys.size():
 		var key: RLObservationKey = writer.tensor_keys[i]
-		var tensor := ObservedTensor.new()
+		var tensor := RLObservedTensor.new()
 		tensor.name = writer.tensor_names[i] if i < writer.tensor_names.size() else String(key.name)
 		tensor.shape = key.shape
 		tensor.low = key.low
@@ -150,7 +150,7 @@ func _fill_observation(state: AgentState) -> void:
 		offset += key.size
 
 
-func _fill_action(state: AgentState) -> void:
+func _fill_action(state: RLAgentState) -> void:
 	state.action_names.clear()
 	state.mask_names.clear()
 	var actions: RLActionSet = _core.action_set()

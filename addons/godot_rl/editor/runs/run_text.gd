@@ -43,5 +43,5 @@ static func size(bytes: int) -> String:
 
 
 ## A metric group's name ("Episode", "Learning") from its enum value.
-static func group_label(group: RLMetric.MetricGroup) -> String:
-	return String(RLMetric.MetricGroup.find_key(group)).capitalize()
+static func group_label(group: RLMetric.RLMetricGroup) -> String:
+	return String(RLMetric.RLMetricGroup.find_key(group)).capitalize()

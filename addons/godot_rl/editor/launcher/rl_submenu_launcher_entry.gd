@@ -8,7 +8,7 @@ extends RLLauncherEntry
 
 
 ## One item of the submenu.
-class Choice:
+class RLMenuChoice:
 	extends RefCounted
 	var label := ""
 	var detail := ""
@@ -17,14 +17,14 @@ class Choice:
 	var selected := false
 	var separator_before := false
 
-	static func radio(label_: String, selected_: bool, detail_ := "") -> Choice:
-		var choice := Choice.new()
+	static func radio(label_: String, selected_: bool, detail_ := "") -> RLMenuChoice:
+		var choice := RLMenuChoice.new()
 		choice.label = label_
 		choice.selected = selected_
 		choice.detail = detail_
 		return choice
 
-	static func flag(label_: String, selected_: bool) -> Choice:
+	static func flag(label_: String, selected_: bool) -> RLMenuChoice:
 		var choice := radio(label_, selected_)
 		choice.is_flag = true
 		choice.separator_before = true
@@ -36,7 +36,7 @@ func is_listed(_context: RLEditorContext) -> bool:
 	return true
 
 
-@abstract func choices(context: RLEditorContext) -> Array[Choice]
+@abstract func choices(context: RLEditorContext) -> Array[RLMenuChoice]
 
 
 ## The item at `index` of choices() was picked.

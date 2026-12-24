@@ -13,7 +13,7 @@ extends {{base}}
 ## plane) and RLArenaCopies3D (a grid on the floor, x and z) differ only in their base; both are generated from
 ## runtime/env/arena_copies_leaf.gd.template.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 ## The agent property the training behavior goes into (every agent leaf exports it).
 const AGENT_BEHAVIOR := &"behavior"
 
@@ -63,7 +63,7 @@ func _ready() -> void:
 		_copies.append(copy)
 
 
-## The arena copies protocol (Contract.ArenaCopies): C# finds copies nodes by this method and reaches them through
+## The arena copies protocol (RLContract.RLArenaCopiesContract): C# finds copies nodes by this method and reaches them through
 ## GodotRL.MultiProcess.ArenaCopiesNode.
 func _rl_arena_copies() -> void:
 	pass
@@ -118,7 +118,7 @@ static func agents_in(root: Node) -> Array[Node]:
 	var pending: Array[Node] = [root]
 	while not pending.is_empty():
 		var node: Node = pending.pop_back()
-		if node.has_method(Contract.Agent.CORE) and AGENT_BEHAVIOR in node:
+		if node.has_method(RLContract.RLAgentContract.CORE) and AGENT_BEHAVIOR in node:
 			found.append(node)
 		pending.append_array(node.get_children())
 	return found

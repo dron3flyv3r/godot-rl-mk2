@@ -9,7 +9,7 @@ const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 
 
 ## How C# reaches this script and reads its answer. Mirrors GodotRL.Bridge.DeclaredActions.Keys.
-class Keys:
+class RLKeys:
 	const SCRIPT := "res://addons/godot_rl/runtime/agents/action_declaration.gd"
 	const OF_AGENT := "of_agent"
 	## An agent whose actions could not be read: {code, path, message}.
@@ -19,7 +19,7 @@ class Keys:
 	const MESSAGE := "message"
 
 
-## {SpecKeys.ActionBranch.BRANCHES: the branches agent_runtime.action_spec() gives}, {Keys.PROBLEM: why the action set
+## {SpecKeys.RLActionBranchKeys.BRANCHES: the branches agent_runtime.action_spec() gives}, {RLKeys.PROBLEM: why the action set
 ## is wrong}, or {} when the agent's script does not compile.
 static func of_agent(agent: Node) -> Dictionary:
 	var live := RunnableScripts.live(agent)
@@ -37,10 +37,10 @@ static func _declared(agent: Node) -> Dictionary:
 	var actions: RLActionSet = agent.get(member.property)
 	var schema := actions.schema()
 	for diagnostic in schema.diagnostics:
-		if diagnostic.severity == RLDiagnostic.Severity.ERROR:
+		if diagnostic.severity == RLDiagnostic.RLSeverity.ERROR:
 			return _problem(diagnostic.code, diagnostic.path, diagnostic.message)
-	return {SpecKeys.ActionBranch.BRANCHES: schema.branches()}
+	return {SpecKeys.RLActionBranchKeys.BRANCHES: schema.branches()}
 
 
 static func _problem(code: StringName, path: String, message: String) -> Dictionary:
-	return {Keys.PROBLEM: {Keys.CODE: String(code), Keys.PATH: path, Keys.MESSAGE: message}}
+	return {RLKeys.PROBLEM: {RLKeys.CODE: String(code), RLKeys.PATH: path, RLKeys.MESSAGE: message}}

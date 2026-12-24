@@ -197,7 +197,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"network.data_branch": "Branch on the network's settings (its exported fields) only, never on what a layer computes.",
 	&"network.head_size": "Make the layer that gives the head as wide as the message says.",
 	&"network.layer_called_twice": "Make a second layer for the second call (weight sharing is not supported).",
-	&"network.missing_head": "Give every head the algorithm needs from heads() (RLStd.Heads / Std.Heads name them), or leave heads() out so the plugin adds them.",
+	&"network.missing_head": "Give every head the algorithm needs from heads() (RLStd.RLHeads / Std.Heads name them), or leave heads() out so the plugin adds them.",
 	&"network.no_action": "Read the action only where it exists (a Q critic's body); check HasAction first.",
 	&"network.no_call_stack": "Turn on debug/settings/gdscript/always_track_call_stacks in the Project Settings of the build that trains, or train from the editor or a debug export.",
 	&"network.not_a_network": "Pick a script that extends RLNetwork (GDScript) or RLCsNetwork (C#), or leave the field empty for the algorithm's default.",

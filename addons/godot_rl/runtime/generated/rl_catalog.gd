@@ -20,18 +20,18 @@ const HEAD_KERNEL_SCRIPTS := {
 const KERNELS := [&"binary", &"concat", &"constant", &"conv1d", &"conv2d", &"flatten", &"gru", &"layer_norm", &"linear", &"lstm", &"map", &"max_pool2d"]
 ## id -> [script path, inner class name or &"" for the script itself].
 const LAYER_KERNEL_SCRIPTS := {
-	&"binary": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"BinaryKernel"],
-	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConcatKernel"],
-	&"constant": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"ConstantKernel"],
-	&"conv1d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"Conv1DKernel"],
-	&"conv2d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"Conv2DKernel"],
-	&"flatten": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"FlattenKernel"],
-	&"gru": ["res://addons/godot_rl/runtime/inference/kernels/memory_kernels.gd", &"GruKernel"],
-	&"layer_norm": ["res://addons/godot_rl/runtime/inference/kernels/norm_kernels.gd", &"LayerNormKernel"],
-	&"linear": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"LinearKernel"],
-	&"lstm": ["res://addons/godot_rl/runtime/inference/kernels/memory_kernels.gd", &"LstmKernel"],
-	&"map": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"MapKernel"],
-	&"max_pool2d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"MaxPool2DKernel"],
+	&"binary": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"RLBinaryKernel"],
+	&"concat": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"RLConcatKernel"],
+	&"constant": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"RLConstantKernel"],
+	&"conv1d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"RLConv1DKernel"],
+	&"conv2d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"RLConv2DKernel"],
+	&"flatten": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"RLFlattenKernel"],
+	&"gru": ["res://addons/godot_rl/runtime/inference/kernels/memory_kernels.gd", &"RLGruKernel"],
+	&"layer_norm": ["res://addons/godot_rl/runtime/inference/kernels/norm_kernels.gd", &"RLLayerNormKernel"],
+	&"linear": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"RLLinearKernel"],
+	&"lstm": ["res://addons/godot_rl/runtime/inference/kernels/memory_kernels.gd", &"RLLstmKernel"],
+	&"map": ["res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd", &"RLMapKernel"],
+	&"max_pool2d": ["res://addons/godot_rl/runtime/inference/kernels/conv_kernels.gd", &"RLMaxPool2DKernel"],
 }
 const PARAM_DISTRIBUTIONS := [&"choice", &"constant", &"ramp", &"range"]
 const VALUE_KINDS := [&"bool", &"enum", &"float", &"int", &"vector2", &"vector3"]

@@ -3,12 +3,12 @@ extends EditorInspectorPlugin
 ## The editor's side of the Inspector sections: forwards every object the Inspector lists to the inspector host, and
 ## what the sections add to the Inspector: rows replaced, controls between the properties and controls under a row. Made only inside the editor. Preloaded, no class_name.
 
-const InspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
-const InspectorSink := preload("res://addons/godot_rl/editor/shell/inspector_sink.gd")
+const RLInspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
+const RLInspectorSink := preload("res://addons/godot_rl/editor/shell/inspector_sink.gd")
 const PropertyShell := preload("res://addons/godot_rl/editor/shell/property_shell.gd")
 
 
-class PluginSink:
+class RLPluginSink:
 	extends "res://addons/godot_rl/editor/shell/inspector_sink.gd"
 
 	var plugin: EditorInspectorPlugin
@@ -20,13 +20,13 @@ class PluginSink:
 		plugin.add_property_editor(property, editor if editor is EditorProperty else PropertyShell.new(property, editor))
 
 
-var host: InspectorHost
-var _sink := PluginSink.new()
+var host: RLInspectorHost
+var _sink := RLPluginSink.new()
 ## Set while Godot's own row of a property is made here: making it asks the inspector plugins again.
 var _making_row := false
 
 
-func _init(host_: InspectorHost) -> void:
+func _init(host_: RLInspectorHost) -> void:
 	host = host_
 	_sink.plugin = self
 

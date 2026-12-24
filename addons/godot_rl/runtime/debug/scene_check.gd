@@ -6,7 +6,7 @@ extends RefCounted
 ## problems, and the check makes the RLSceneCheckReport. A diagnostic the launch's mode causes on purpose
 ## (RLLaunchMode.expected_codes()) is left out. Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SceneCheckRules := preload("res://addons/godot_rl/runtime/debug/scene_check_rules.gd")
 
 ## Error: The scene check ran, but no agent took part.
@@ -44,7 +44,7 @@ func stop() -> void:
 func observe(agents: Array[Node]) -> void:
 	ticks += 1
 	for agent in agents:
-		var core: RefCounted = agent.call(Contract.Agent.CORE)
+		var core: RefCounted = agent.call(RLContract.RLAgentContract.CORE)
 		var writer: RLObservationWriter = core.observation_writer()
 		writer.inspect = true
 		_agents[agent.get_path()] = true
@@ -70,7 +70,7 @@ func finish(status: RefCounted, scene: String) -> RLSceneCheckReport:
 		for session in status.sessions:
 			report.behaviors.append(session.behavior)
 	if _agents.is_empty():
-		add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_AGENTS, scene, "No agent took part in the scene check."))
+		add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NO_AGENTS, scene, "No agent took part in the scene check."))
 	report.diagnostics = _diagnostics.duplicate()
 	report.passed = report.error_count() == 0
 	return report

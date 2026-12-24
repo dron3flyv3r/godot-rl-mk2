@@ -23,23 +23,23 @@ extends Resource
 ## SHARED is one set for both, SEPARATE one set each, PER_HEAD one for the actor and one for each critic output.
 ##
 ## Mirrors GodotRL.NN.Graphs.Sharing.
-enum Sharing { SHARED, SEPARATE, PER_HEAD }
+enum RLSharing { SHARED, SEPARATE, PER_HEAD }
 
-const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+const RLRecorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 const ErrorCatcher := preload("res://addons/godot_rl/runtime/network/trace/trace_error_catcher.gd")
 const TraceSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
 const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 
 ## Whether the actor and the critic have their own layers. A network with _heads() ignores it.
-@export var sharing: Sharing = Sharing.SEPARATE:
+@export var sharing: RLSharing = RLSharing.SEPARATE:
 	set(value):
 		sharing = value
 		emit_changed()
 
 ## Set while a trace runs: the network is the root of its module paths ("").
 var _rl_path := ""
-var _rl_recorder: Recorder
+var _rl_recorder: RLRecorder
 var _rl_inputs: RLInputs
 
 
@@ -76,10 +76,10 @@ func traced_inputs() -> RLInputs:
 ## The network contract (network_contract.gd TRACE): records this network for one stream. Builds the modules afresh,
 ## gives each its path, runs _heads() or else forward() on recording values, and returns the recorded nodes.
 func _rl_network_trace(request: Dictionary) -> Dictionary:
-	var recorder := Recorder.new(request)
+	var recorder := RLRecorder.new(request)
 	recorder.script_path = RunnableScripts.script_path(get_script())
 	if not TraceSource.tracks_calls():
-		recorder.fail(Recorder.NO_CALL_STACK, "", "This build tracks no script call stacks, which naming the network's ops needs.")
+		recorder.fail(RLRecorder.NO_CALL_STACK, "", "This build tracks no script call stacks, which naming the network's ops needs.")
 		return recorder.answer(null, null, [], {})
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)

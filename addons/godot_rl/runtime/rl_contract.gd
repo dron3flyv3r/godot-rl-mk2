@@ -5,12 +5,12 @@ extends RefCounted
 ## tests/godot/test_contract_parity.gd fails when the two differ.
 
 
-class Agent:
+class RLAgentContract:
 	const CORE := &"_rl_core"
 
 
 ## The protocol member of an RLTeam: its team_runtime.gd.
-class Team:
+class RLTeamContract:
 	const CORE := &"_rl_team"
 	## Max Size, on the object CORE returns.
 	const MAX_SIZE := &"max_size"
@@ -18,7 +18,7 @@ class Team:
 
 ## Methods of the object _rl_core() returns, called once per agent at registration or by the game
 ## facades (RL.add_reward, RL.record), never per tick from C#.
-class Core:
+class RLCore:
 	const SET_EXTERNAL := &"set_external"
 	const IS_EXTERNAL := &"is_external"
 	const ADD_REWARD := &"add_reward"
@@ -55,7 +55,7 @@ class Core:
 
 
 ## The GDScript stepper's batch methods: one call per phase per tick for all GDScript agents.
-class Stepper:
+class RLStepper:
 	const AGENTS := &"agents"
 	const VERSION := &"version"
 	const SET_DRIVEN_EXTERNALLY := &"set_driven_externally"
@@ -66,7 +66,7 @@ class Stepper:
 	const TAKE_RECORDS := &"take_records"
 
 
-class Behavior:
+class RLBehaviorContract:
 	const MODE := &"mode"
 	const MODEL := &"model"
 	const DETERMINISTIC := &"deterministic"
@@ -78,7 +78,7 @@ class Behavior:
 	const NETWORK := &"network"
 
 
-class Meta:
+class RLMeta:
 	const AGENT_OF_BODY := &"_rl_agent"
 	const ROLE := &"godot_rl_role"
 	## A Callable the Academy registers while a curriculum runs: (agent: Node, environment:
@@ -92,7 +92,7 @@ class Meta:
 
 
 ## Methods of an arena (RLEnvironment) C# calls.
-class Arena:
+class RLArena:
 	## How many times the arena has reset (agents beginning after one reset share it).
 	const RESET_INDEX := &"reset_index"
 	const END_MATCH := &"end_match"
@@ -101,7 +101,7 @@ class Arena:
 
 ## Members of the arena copies nodes (RLArenaCopies, RLArenaCopies3D, from runtime/env/arena_copies_leaf.gd.template)
 ## C# calls (GodotRL.MultiProcess.ArenaCopiesNode).
-class ArenaCopies:
+class RLArenaCopiesContract:
 	## The protocol method every copies node has; C# finds the nodes by it.
 	const PROTOCOL := &"_rl_arena_copies"
 	## The copy count _ready() builds (a worker sets its layout's count before).
@@ -116,7 +116,7 @@ class ArenaCopies:
 
 ## Keys of the Dictionary a param provider returns: a ParamDraw plus the values (field name -> the
 ## field's flat values, a PackedFloat32Array its value kind decodes).
-class ParamDraw:
+class RLParamDraw:
 	const STAGE := &"stage"
 	const TABLE_VERSION := &"table_version"
 	const LABEL := &"label"
@@ -124,14 +124,14 @@ class ParamDraw:
 	const VALUES := &"values"
 
 
-class Group:
+class RLGroup:
 	const AGENTS := &"_rl_agents"
 
 
 ## Global classes of the C# side that GDScript checks objects against by name, because a script that names them as
 ## identifiers does not load in an editor without .NET. tests/godot/editor/test_csharp_class_names.gd fails when one is not a
 ## global class of the project.
-class CSharpClasses:
+class RLCSharpClasses:
 	const ALGORITHM_CONFIG := &"RLAlgorithmConfig"
 	const OPTIMIZER_CONFIG := &"RLOptimizerConfig"
 	const ACADEMY_MODULE := &"RLAcademyModule"
@@ -139,20 +139,20 @@ class CSharpClasses:
 
 
 ## Properties of RLAcademyModule and RLCurriculumLearning, which are C#.
-class AcademyModule:
+class RLAcademyModuleContract:
 	const BEHAVIORS := &"Behaviors"
 
 
-class CurriculumLearning:
+class RLCurriculumLearningContract:
 	const CURRICULUM := &"Curriculum"
 
 
-class Scripts:
+class RLScripts:
 	const BEHAVIOR := "res://addons/godot_rl/runtime/rl_behavior.gd"
 	const ENVIRONMENT := "res://addons/godot_rl/runtime/env/rl_environment.gd"
 
 
-class DiagnosticCodes:
+class RLDiagnosticCodes:
 	const AGENT_UNKNOWN_MODE := &"agent.unknown_mode"
 	const CONTRACT_DECISION_LENGTH := &"contract.decision_length"
 	const BEHAVIOR_DUPLICATE_NAME := &"behavior.duplicate_name"
@@ -161,13 +161,13 @@ class DiagnosticCodes:
 
 
 ## GodotRL.Curriculum.StageRef.None.Index: no curriculum stage. Mirrors RLContract.StageRefWire.
-class StageRef:
+class RLStageRef:
 	const NONE := -1
 
 
 ## GodotRL.Curriculum.TableVersion.None.ToWire(): no curriculum table. Mirrors RLContract.TableVersionWire.
 ## GDScript carries the wire int as it came from the draw and never interprets it.
-class TableVersion:
+class RLTableVersion:
 	const NONE := 0
 
 

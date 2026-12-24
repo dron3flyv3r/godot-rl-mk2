@@ -2,7 +2,7 @@
 extends RefCounted
 ## How the Agent dock writes numbers and names. Preloaded, no class_name.
 
-const AgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
+const RLAgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
 const MINUS := "−"
 
 
@@ -32,7 +32,7 @@ static func step(episode_step: int, max_steps: Variant) -> String:
 
 
 ## The agent's mode as the chip shows it; an agent without a behavior plays its heuristic.
-static func mode_name(entry: AgentEntry) -> String:
+static func mode_name(entry: RLAgentEntry) -> String:
 	if entry == null:
 		return ""
 	var mode := entry.mode if entry.has_behavior else RLBehavior.BehaviorMode.HEURISTIC

@@ -4,18 +4,18 @@ extends RefCounted
 ## for none).
 ## Preloaded, no class_name.
 
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
-const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
-const ModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const RLModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
 
-var document: NetworkDocument
+var document: RLNetworkDocument
 var stream := ""
-var node: NetworkNode
+var node: RLNetworkNode
 ## The stream's modules, as the view groups them.
-var modules: ModuleGroup
+var modules: RLModuleGroup
 
 
-static func make(document_: NetworkDocument, stream_: String, node_: NetworkNode, modules_: ModuleGroup) -> RefCounted:
+static func make(document_: RLNetworkDocument, stream_: String, node_: RLNetworkNode, modules_: RLModuleGroup) -> RefCounted:
 	var selection: RefCounted = load("res://addons/godot_rl/editor/network/network_selection.gd").new()
 	selection.document = document_
 	selection.stream = stream_

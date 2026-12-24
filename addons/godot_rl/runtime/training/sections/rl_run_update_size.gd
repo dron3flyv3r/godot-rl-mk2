@@ -6,7 +6,7 @@ extends RLRunSection
 ## agents × floor is larger). Absent (every value null or zero) for a trainer without an update size.
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "update_size"
 	const STEPS_PER_UPDATE := "steps_per_update"
 	const FLOOR_MODE := "floor_mode"
@@ -27,15 +27,15 @@ var used_per_update: Variant = null
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	steps_per_update = whole_or_null(data.get(Keys.STEPS_PER_UPDATE))
-	floor_mode = FloorMode.get(text_of(data, Keys.FLOOR_MODE, "auto").to_upper(), FloorMode.AUTO)
-	floor_steps = int(data.get(Keys.FLOOR, 0))
-	agents = int(data.get(Keys.AGENTS, 0))
-	used_per_update = whole_or_null(data.get(Keys.USED_PER_UPDATE))
+	steps_per_update = whole_or_null(data.get(RLKeys.STEPS_PER_UPDATE))
+	floor_mode = FloorMode.get(text_of(data, RLKeys.FLOOR_MODE, "auto").to_upper(), FloorMode.AUTO)
+	floor_steps = int(data.get(RLKeys.FLOOR, 0))
+	agents = int(data.get(RLKeys.AGENTS, 0))
+	used_per_update = whole_or_null(data.get(RLKeys.USED_PER_UPDATE))
 
 
 ## True when the floor made the update bigger than Steps per update.

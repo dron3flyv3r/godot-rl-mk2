@@ -10,9 +10,9 @@ const SceneLayout := preload("res://addons/godot_rl/editor/launcher/scene_layout
 signal changed()
 
 ## What the pick says.
-enum Mode { AUTO, ONE_PROCESS, FIXED }
+enum RLMode { AUTO, ONE_PROCESS, FIXED }
 
-var mode := Mode.AUTO:
+var mode := RLMode.AUTO:
 	set(value):
 		if value != mode:
 			mode = value
@@ -42,9 +42,9 @@ func apply_to(request: RLLaunchRequest) -> bool:
 	if is_default() or not request.mode.writes_run() or request.mode.is_check():
 		return false
 	match mode:
-		Mode.ONE_PROCESS:
+		RLMode.ONE_PROCESS:
 			request.workers = 0
-		Mode.FIXED:
+		RLMode.FIXED:
 			request.workers = count
 	request.recalibrate = recalibrate
 	return true
@@ -52,27 +52,27 @@ func apply_to(request: RLLaunchRequest) -> bool:
 
 ## Back to the default: Auto, no recalibration.
 func reset() -> void:
-	pick(Mode.AUTO)
+	pick(RLMode.AUTO)
 	recalibrate = false
 
 
 ## Picks Auto, one process or a fixed count.
-func pick(mode_: Mode, count_ := 0) -> void:
+func pick(mode_: RLMode, count_ := 0) -> void:
 	mode = mode_
-	count = count_ if mode_ == Mode.FIXED else 0
+	count = count_ if mode_ == RLMode.FIXED else 0
 
 
 ## True when the pick is the default (nothing changes in the launch).
 func is_default() -> bool:
-	return mode == Mode.AUTO and not recalibrate
+	return mode == RLMode.AUTO and not recalibrate
 
 
 ## "Auto", "One process", "4 workers": the pick in words.
 func label() -> String:
 	match mode:
-		Mode.ONE_PROCESS:
+		RLMode.ONE_PROCESS:
 			return "One process"
-		Mode.FIXED:
+		RLMode.FIXED:
 			return "%d workers" % count
 	return "Auto"
 
@@ -83,9 +83,9 @@ func label() -> String:
 ## would use.
 func detail(scene := "", node: Object = null) -> String:
 	match mode:
-		Mode.ONE_PROCESS:
+		RLMode.ONE_PROCESS:
 			return "single process"
-		Mode.FIXED:
+		RLMode.FIXED:
 			return "%d workers" % count
 	var measured := SceneLayout.measured(scene, node)
 	return "Auto workers" if measured == null else "Auto " + measured.layout_text()

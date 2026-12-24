@@ -8,17 +8,17 @@ extends RLScreenPage
 ## (context.files_changed), and reads one model's file when it is selected, never every frame. context.show_model()
 ## selects a model, at a tab and a target of that tab.
 
-const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
-const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
-const ModelListing := preload("res://addons/godot_rl/editor/models/model_listing.gd")
-const ModelView := preload("res://addons/godot_rl/editor/models/model_view.gd")
-const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
-const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
-const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
-const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
-const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
+const RLModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
+const RLModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
+const RLModelListing := preload("res://addons/godot_rl/editor/models/model_listing.gd")
+const RLModelView := preload("res://addons/godot_rl/editor/models/model_view.gd")
+const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
+const RLProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
+const RLSideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const RLSideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
+const RLSideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
 const RefreshToolbar := preload("res://addons/godot_rl/editor/ui/refresh_toolbar.gd")
-const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
+const RLIconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const FILTER_PLACEHOLDER := "Filter models"
@@ -33,15 +33,15 @@ const REFRESH_TOOLTIP := "Scan the project and the runs for models again"
 ## Whether this user collapsed the model list to its rail.
 static var list_collapsed := RLUiStateKey.new(&"models/list_collapsed", false)
 
-var listing: ModelListing
-var details: ModelDetails
-var selected: ModelEntry
-var side_list: SideList
-var view: ModelView
-var refresh_button: IconButton
+var listing: RLModelListing
+var details: RLModelDetails
+var selected: RLModelEntry
+var side_list: RLSideList
+var view: RLModelView
+var refresh_button: RLIconButton
 
 var _context: RLEditorContext
-var _dependencies: ProjectDependencies
+var _dependencies: RLProjectDependencies
 var _is_shown := false
 
 
@@ -59,14 +59,14 @@ func icon_name() -> StringName:
 
 func build(context: RLEditorContext) -> Control:
 	_context = context
-	side_list = SideList.new()
+	side_list = RLSideList.new()
 	side_list.remember_collapsed(context.editor, list_collapsed)
 	side_list.filter.placeholder_text = FILTER_PLACEHOLDER
 	side_list.collapse_tooltip = COLLAPSE_TOOLTIP
 	side_list.expand_tooltip = EXPAND_TOOLTIP
-	side_list.row_selected.connect(func(row: SideListRow) -> void: select(row.item))
+	side_list.row_selected.connect(func(row: RLSideListRow) -> void: select(row.item))
 	side_list.theme_applied.connect(_update_rows)
-	view = ModelView.new(context)
+	view = RLModelView.new(context)
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	context.files_changed.connect(_on_files_changed)
 	context.model_requested.connect(show_model)
@@ -98,10 +98,10 @@ func hidden() -> void:
 ## Scans the project and the runs again (the page reads the runs folder itself, so it never changes the library
 ## other pages hold) and keeps the selection when its model is still there.
 func refresh() -> void:
-	var runs: RunLibrary = _context.runs.copy()
+	var runs: RLRunLibrary = _context.runs.copy()
 	runs.refresh()
-	_dependencies = ProjectDependencies.scan(_context.project_root)
-	listing = ModelListing.read(_context.project_root, runs, _dependencies)
+	_dependencies = RLProjectDependencies.scan(_context.project_root)
+	listing = RLModelListing.read(_context.project_root, runs, _dependencies)
 	var kept := selected.path if selected != null else ""
 	_rebuild_list()
 	var entry := listing.entry_at(kept)
@@ -111,12 +111,12 @@ func refresh() -> void:
 
 
 ## Shows the model at `entry` (null: none).
-func select(entry: ModelEntry) -> void:
+func select(entry: RLModelEntry) -> void:
 	selected = entry
 	details = null
 	var problems: Array[RLDiagnostic] = []
 	if entry != null:
-		details = ModelDetails.read(entry, _dependencies, problems)
+		details = RLModelDetails.read(entry, _dependencies, problems)
 	side_list.select_item(entry)
 	view.show_model(entry, details, problems)
 
@@ -134,29 +134,29 @@ func show_model(path: String, tab: Script = null, target: Variant = null) -> voi
 
 
 ## The row of `entry`, or null.
-func row_of(entry: ModelEntry) -> SideListRow:
+func row_of(entry: RLModelEntry) -> RLSideListRow:
 	return side_list.row_of_item(entry)
 
 
 func _rebuild_list() -> void:
-	var groups: Array[SideListGroup] = []
+	var groups: Array[RLSideListGroup] = []
 	if not listing.project.is_empty():
-		groups.append(_group(SideListGroup.new(PROJECT_TITLE), listing.project))
+		groups.append(_group(RLSideListGroup.new(PROJECT_TITLE), listing.project))
 	if not listing.from_runs.is_empty():
-		groups.append(_group(SideListGroup.new(RUNS_TITLE, RUNS_HINT), listing.from_runs))
+		groups.append(_group(RLSideListGroup.new(RUNS_TITLE, RUNS_HINT), listing.from_runs))
 	side_list.set_groups(groups)
 	side_list.set_footer(FROM_RUNS_HINT if not listing.from_runs.is_empty() else "")
 
 
-func _group(group: SideListGroup, entries: Array[ModelEntry]) -> SideListGroup:
+func _group(group: RLSideListGroup, entries: Array[RLModelEntry]) -> RLSideListGroup:
 	for entry in entries:
-		var row := SideListRow.new(entry)
+		var row := RLSideListRow.new(entry)
 		_fill(row, entry)
 		group.rows.append(row)
 	return group
 
 
-func _fill(row: SideListRow, entry: ModelEntry) -> void:
+func _fill(row: RLSideListRow, entry: RLModelEntry) -> void:
 	row.text = entry.list_title
 	row.detail = entry.detail
 	row.tooltip = entry.tooltip

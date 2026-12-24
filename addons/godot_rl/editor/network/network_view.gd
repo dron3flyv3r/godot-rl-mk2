@@ -9,18 +9,18 @@ extends VBoxContainer
 ## above the drawing; a network that cannot be built shows why there too, and the layer to blame is marked and selected. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
-const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
+const RLSegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
+const RLCardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
-const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
-const NetworkSelection := preload("res://addons/godot_rl/editor/network/network_selection.gd")
-const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
-const NetworkCanvas := preload("res://addons/godot_rl/editor/network/network_canvas.gd")
-const NetworkLayout := preload("res://addons/godot_rl/editor/network/network_layout.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const RLNetworkSelection := preload("res://addons/godot_rl/editor/network/network_selection.gd")
+const RLNetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
+const RLNetworkCanvas := preload("res://addons/godot_rl/editor/network/network_canvas.gd")
+const RLNetworkLayout := preload("res://addons/godot_rl/editor/network/network_layout.gd")
 const ModuleTree := preload("res://addons/godot_rl/editor/network/module_tree.gd")
-const ModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
-const ProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
+const RLModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
+const RLProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
 const WarningLine := preload("res://addons/godot_rl/editor/ui/warning_line.gd")
 
 const EXPAND_ALL := "Expand all"
@@ -35,8 +35,8 @@ const SIDE_EM := 24.0
 const STACK_BELOW_EM := 45.0
 const STACKED_SHARE := 0.45
 
-var canvas: NetworkCanvas
-var stream_switch: SegmentedControl
+var canvas: RLNetworkCanvas
+var stream_switch: RLSegmentedControl
 var title_label := Label.new()
 var detail_label := Label.new()
 var expand_button := Button.new()
@@ -45,18 +45,18 @@ var fit_button := Button.new()
 var open_script_button := Button.new()
 var note_label := Label.new()
 var warning_line := WarningLine.new(false)
-var problem_panel: ProblemPanel
+var problem_panel: RLProblemPanel
 ## The cards, the note and Open script, scrolling.
 var side_panel := ScrollContainer.new()
 var cards: Array[RLNetworkCard] = []
-var frames: Array[CardFrame] = []
+var frames: Array[RLCardFrame] = []
 
-var document: NetworkDocument
+var document: RLNetworkDocument
 var stream := ""
-var selected: NetworkNode
+var selected: RLNetworkNode
 ## The module paths drawn open.
 var open := {}
-var tree: ModuleGroup
+var tree: RLModuleGroup
 
 var _context: RLEditorContext
 var _toolbar := HFlowContainer.new()
@@ -69,12 +69,12 @@ func _init(context: RLEditorContext) -> void:
 	_context = context
 	_build_toolbar()
 	add_child(warning_line)
-	problem_panel = ProblemPanel.new(context)
+	problem_panel = RLProblemPanel.new(context)
 	problem_panel.visible = false
 	add_child(problem_panel)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_body)
-	canvas = NetworkCanvas.new()
+	canvas = RLNetworkCanvas.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas.node_clicked.connect(select)
@@ -86,7 +86,7 @@ func _init(context: RLEditorContext) -> void:
 
 
 ## Shows `next`: the first stream, every module closed, nothing selected; the layer a problem names marked and selected.
-func show_document(next: NetworkDocument) -> void:
+func show_document(next: RLNetworkDocument) -> void:
 	document = next
 	open.clear()
 	selected = null
@@ -105,7 +105,7 @@ func show_document(next: NetworkDocument) -> void:
 
 
 ## Selects `node` (null: none), opening the modules it is in.
-func select(node: NetworkNode) -> void:
+func select(node: RLNetworkNode) -> void:
 	selected = node
 	if node != null:
 		for path in node.module_paths():
@@ -120,7 +120,7 @@ func select_path(path: String) -> void:
 
 
 ## Opens a closed module, closes an open one.
-func toggle(group: ModuleGroup) -> void:
+func toggle(group: RLModuleGroup) -> void:
 	if open.has(group.path):
 		open.erase(group.path)
 	else:
@@ -131,7 +131,7 @@ func toggle(group: ModuleGroup) -> void:
 func expand_all() -> void:
 	if tree == null:
 		return
-	for group: ModuleGroup in tree.groups():
+	for group: RLModuleGroup in tree.groups():
 		open[group.path] = true
 	_relayout()
 
@@ -177,10 +177,10 @@ func _relayout() -> void:
 	for node in shown:
 		shown_ids[node.id] = true
 	canvas.selected = selected
-	canvas.show_layout(NetworkLayout.of(tree, shown_ids, open, canvas.metrics()), document)
+	canvas.show_layout(RLNetworkLayout.of(tree, shown_ids, open, canvas.metrics()), document)
 	detail_label.text = _detail()
 	detail_label.tooltip_text = detail_label.text
-	var selection: NetworkSelection = NetworkSelection.make(document, stream, selected, tree)
+	var selection: RLNetworkSelection = RLNetworkSelection.make(document, stream, selected, tree)
 	for frame in frames:
 		frame.show_subject(selection)
 
@@ -192,11 +192,11 @@ func _detail() -> String:
 	if not document.behavior.is_empty():
 		parts.append("behavior %s" % document.behavior)
 	var weights := document.weights_in(stream) if document.streams.size() > 1 else document.weights()
-	parts.append("%s weights" % NetworkWords.count(weights))
-	return NetworkWords.SEPARATOR.join(parts)
+	parts.append("%s weights" % RLNetworkWords.count(weights))
+	return RLNetworkWords.SEPARATOR.join(parts)
 
 
-func _problem_node() -> NetworkNode:
+func _problem_node() -> RLNetworkNode:
 	if document.problem == null or document.problem.path.is_empty():
 		return null
 	return document.node_at(document.problem.path, stream if not stream.is_empty() else "")
@@ -205,11 +205,11 @@ func _problem_node() -> NetworkNode:
 ## The Actor / Critic switch: one option per stream, hidden for a network of one stream. Made again only when the
 ## streams differ from the ones shown.
 func _show_streams() -> void:
-	var names := PackedStringArray(Array(document.streams).map(NetworkWords.stream))
+	var names := PackedStringArray(Array(document.streams).map(RLNetworkWords.stream))
 	if stream_switch != null and _options_of(stream_switch) == names:
 		stream_switch.select(0)
 	else:
-		var next := SegmentedControl.new()
+		var next := RLSegmentedControl.new()
 		for option in names:
 			next.add_option(option)
 		next.selected_changed.connect(func(index: int) -> void: show_stream(document.streams[index]))
@@ -222,7 +222,7 @@ func _show_streams() -> void:
 	stream_switch.visible = names.size() > 1
 
 
-static func _options_of(control: SegmentedControl) -> PackedStringArray:
+static func _options_of(control: RLSegmentedControl) -> PackedStringArray:
 	var names := PackedStringArray()
 	for i in control.option_count():
 		names.append(control.option_text(i))
@@ -252,7 +252,7 @@ func _build_side(context: RLEditorContext) -> Control:
 	side_panel.add_child(_side)
 	for view in ViewCatalog.create(RLNetworkCard, context):
 		var card: RLNetworkCard = view
-		var frame := CardFrame.new(card, context)
+		var frame := RLCardFrame.new(card, context)
 		frame.visible = false
 		_side.add_child(frame)
 		cards.append(card)

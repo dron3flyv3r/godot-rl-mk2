@@ -7,9 +7,9 @@ extends PanelContainer
 signal show_requested()
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
-const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
-const ProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
+const RLProblemPanel := preload("res://addons/godot_rl/editor/network/problem_panel.gd")
 const WarningLine := preload("res://addons/godot_rl/editor/ui/warning_line.gd")
 
 const SHOW_NETWORK := "Show network"
@@ -18,9 +18,9 @@ var description_label := Label.new()
 var facts_label := Label.new()
 var note_label := Label.new()
 var warning_line := WarningLine.new()
-var problem_panel: ProblemPanel
+var problem_panel: RLProblemPanel
 var show_button := Button.new()
-var document: NetworkDocument
+var document: RLNetworkDocument
 
 var _panel := StyleBoxFlat.new()
 
@@ -36,7 +36,7 @@ func _init(context: RLEditorContext) -> void:
 	facts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	facts_label.custom_minimum_size.x = 1.0
 	column.add_child(facts_label)
-	problem_panel = ProblemPanel.new(context)
+	problem_panel = RLProblemPanel.new(context)
 	problem_panel.visible = false
 	column.add_child(problem_panel)
 	show_button.text = SHOW_NETWORK
@@ -46,7 +46,7 @@ func _init(context: RLEditorContext) -> void:
 
 
 ## Shows `next`; null with `note` saying why there is nothing to show.
-func show_document(next: NetworkDocument, note := "") -> void:
+func show_document(next: RLNetworkDocument, note := "") -> void:
 	document = next
 	note_label.text = note
 	note_label.visible = next == null and not note.is_empty()
@@ -59,7 +59,7 @@ func show_document(next: NetworkDocument, note := "") -> void:
 		return
 	description_label.text = next.description
 	if next.has_nodes():
-		facts_label.text = NetworkWords.brief(next)
+		facts_label.text = RLNetworkWords.brief(next)
 
 
 func _notification(what: int) -> void:

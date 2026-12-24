@@ -5,25 +5,25 @@ extends VBoxContainer
 ## handed the model when another is chosen. A page without models says so, and a model whose file cannot be read shows
 ## why instead of its tabs. Preloaded, no class_name.
 
-const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
-const ModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
-const ModelHeader := preload("res://addons/godot_rl/editor/models/model_header.gd")
+const RLModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
+const RLModelEntry := preload("res://addons/godot_rl/editor/models/model_entry.gd")
+const RLModelHeaderBar := preload("res://addons/godot_rl/editor/models/model_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const ViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
+const RLViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
 
 const NOTHING_SELECTED := "No models yet. Train a behavior, or put a run's model in the project with Use Model… on the run."
 
-var header: ModelHeader
+var header: RLModelHeaderBar
 var empty_label := Label.new()
 var problem_label := Label.new()
 var tab_bar := TabBar.new()
-var tabs: ViewTabs
+var tabs: RLViewTabs
 
 var _body := VBoxContainer.new()
 
 
 func _init(context: RLEditorContext) -> void:
-	header = ModelHeader.new(context)
+	header = RLModelHeaderBar.new(context)
 	add_child(header)
 	empty_label.text = NOTHING_SELECTED
 	empty_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -36,7 +36,7 @@ func _init(context: RLEditorContext) -> void:
 	add_child(tab_bar)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_body)
-	tabs = ViewTabs.with_tab_bar(tab_bar)
+	tabs = RLViewTabs.with_tab_bar(tab_bar)
 	for view in ViewCatalog.create(RLModelTab, context):
 		var content := (view as RLModelTab).build(context)
 		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -46,7 +46,7 @@ func _init(context: RLEditorContext) -> void:
 
 
 ## Shows `entry` (null: none) with its `details` (null: its file could not be read; `problems` say why).
-func show_model(entry: ModelEntry, details: ModelDetails, problems: Array[RLDiagnostic]) -> void:
+func show_model(entry: RLModelEntry, details: RLModelDetails, problems: Array[RLDiagnostic]) -> void:
 	header.show_model(entry, details)
 	empty_label.visible = entry == null
 	problem_label.visible = entry != null and details == null

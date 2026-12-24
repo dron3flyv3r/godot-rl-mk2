@@ -2,11 +2,11 @@ extends RefCounted
 ## The built-in grid kernels: conv2d, conv1d, max_pool2d, flatten. Grids are channels last, one row per sample:
 ## [height, width, channels] (a conv1d sequence [length, channels] is a grid of height 1). Twins of the C# ConvKernels.
 
-const MathKernels := preload("res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd")
+const RLMathKernels := preload("res://addons/godot_rl/runtime/inference/kernels/math_kernels.gd")
 
 
 ## Where each window of a convolution or pool reads: TensorFlow's valid and same padding.
-class Geometry:
+class RLGeometry:
 	extends RefCounted
 
 	var in_h := 0
@@ -23,7 +23,7 @@ class Geometry:
 
 
 	## Null after failing the setup when a size is not positive or the window does not fit the input.
-	static func make(context: RLKernelSetup, grid: Vector3i, kernel: Vector2i, stride: Vector2i, padding: StringName) -> Geometry:
+	static func make(context: RLKernelSetup, grid: Vector3i, kernel: Vector2i, stride: Vector2i, padding: StringName) -> RLGeometry:
 		if grid.x <= 0 or grid.y <= 0 or grid.z <= 0 or kernel.x <= 0 or kernel.y <= 0 or stride.x <= 0 or stride.y <= 0:
 			context.fail("The input %s, window %s and stride %s must be positive." % [grid, kernel, stride])
 			return null
@@ -33,7 +33,7 @@ class Geometry:
 		if padding == &"valid" and (kernel.x > grid.x or kernel.y > grid.y):
 			context.fail("The window %d×%d is larger than the input %d×%d." % [kernel.x, kernel.y, grid.x, grid.y])
 			return null
-		var g := Geometry.new()
+		var g := RLGeometry.new()
 		g.in_h = grid.x
 		g.in_w = grid.y
 		g.channels = grid.z
@@ -69,30 +69,30 @@ class Geometry:
 
 ## A convolution's weights and loop, shared by conv2d and conv1d: each output cell sums every window cell inside
 ## the input (padding adds nothing), each channel times its row of filter weights ([kh, kw, C, F]), then the bias.
-class Convolution:
+class RLConvolution:
 	extends RefCounted
 
 	const WEIGHT := &"weight"
 	const BIAS := &"bias"
 
-	var geometry: Geometry
+	var geometry: RLGeometry
 	var filters := 0
 	var _weight := PackedFloat32Array()
 	var _bias := PackedFloat32Array()
-	var _activation: MathKernels.MapFunction.Kind = MathKernels.MapFunction.Kind.IDENTITY
+	var _activation: RLMathKernels.RLMapFunction.RLKind = RLMathKernels.RLMapFunction.RLKind.IDENTITY
 
 
 	## Null after failing the setup.
-	static func make(context: RLKernelSetup, grid: Vector3i, kernel: Vector2i, stride: Vector2i) -> Convolution:
-		var conv := Convolution.new()
+	static func make(context: RLKernelSetup, grid: Vector3i, kernel: Vector2i, stride: Vector2i) -> RLConvolution:
+		var conv := RLConvolution.new()
 		conv.filters = context.whole("filters")
 		if conv.filters <= 0:
 			context.fail("filters must be positive.")
 			return null
-		conv.geometry = Geometry.make(context, grid, kernel, stride, context.text("padding", "valid"))
+		conv.geometry = RLGeometry.make(context, grid, kernel, stride, context.text("padding", "valid"))
 		if conv.geometry == null:
 			return null
-		conv._activation = MathKernels.MapFunction.of(context, "activation", &"identity")
+		conv._activation = RLMathKernels.RLMapFunction.of(context, "activation", &"identity")
 		var g := conv.geometry
 		conv._weight = context.weights_of_size(WEIGHT, g.kernel_h * g.kernel_w * g.channels * conv.filters)
 		if context.has_weights(BIAS) or context.node.get("bias", true):
@@ -138,14 +138,14 @@ class Convolution:
 						for fi in f:
 							y[o + fi] += _bias[fi]
 					o += f
-		MathKernels.MapFunction.apply(_activation, y, y, 0, rows * output_size())
+		RLMathKernels.RLMapFunction.apply(_activation, y, y, 0, rows * output_size())
 
 
 ## y = act(conv(x, W) + b) over a [height, width, channels] grid -> [out_h, out_w, filters].
-class Conv2DKernel:
+class RLConv2DKernel:
 	extends RLLayerKernel
 
-	var _conv: Convolution
+	var _conv: RLConvolution
 
 
 	func id() -> StringName:
@@ -161,7 +161,7 @@ class Conv2DKernel:
 			return
 		var kernel := Vector2i(context.whole("kernel_height"), context.whole("kernel_width"))
 		var stride := Vector2i(context.whole("stride_height", 1), context.whole("stride_width", 1))
-		_conv = Convolution.make(context, Vector3i(x[0], x[1], x[2]), kernel, stride)
+		_conv = RLConvolution.make(context, Vector3i(x[0], x[1], x[2]), kernel, stride)
 		if _conv == null:
 			return
 		output_size = _conv.output_size()
@@ -175,10 +175,10 @@ class Conv2DKernel:
 
 
 ## y = act(conv(x, W) + b) along a [length, channels] sequence -> [out_length, filters]; W [kernel, C, F].
-class Conv1DKernel:
+class RLConv1DKernel:
 	extends RLLayerKernel
 
-	var _conv: Convolution
+	var _conv: RLConvolution
 
 
 	func id() -> StringName:
@@ -192,7 +192,7 @@ class Conv1DKernel:
 		if x.size() != 2:
 			context.fail("Takes a [length, channels] input, got %s." % x)
 			return
-		_conv = Convolution.make(context, Vector3i(1, x[0], x[1]), Vector2i(1, context.whole("kernel")), Vector2i(1, context.whole("stride", 1)))
+		_conv = RLConvolution.make(context, Vector3i(1, x[0], x[1]), Vector2i(1, context.whole("kernel")), Vector2i(1, context.whole("stride", 1)))
 		if _conv == null:
 			return
 		output_size = _conv.output_size()
@@ -206,10 +206,10 @@ class Conv1DKernel:
 
 
 ## The maximum of each window per channel (valid padding; a stride of 0 is the window's size).
-class MaxPool2DKernel:
+class RLMaxPool2DKernel:
 	extends RLLayerKernel
 
-	var _geometry: Geometry
+	var _geometry: RLGeometry
 
 
 	func id() -> StringName:
@@ -229,7 +229,7 @@ class MaxPool2DKernel:
 			stride.x = pool.x
 		if stride.y == 0:
 			stride.y = pool.y
-		_geometry = Geometry.make(context, Vector3i(x[0], x[1], x[2]), pool, stride, &"valid")
+		_geometry = RLGeometry.make(context, Vector3i(x[0], x[1], x[2]), pool, stride, &"valid")
 		if _geometry == null:
 			return
 		output_size = _geometry.out_h * _geometry.out_w * _geometry.channels
@@ -261,7 +261,7 @@ class MaxPool2DKernel:
 
 
 ## Any input as one flat row of its values.
-class FlattenKernel:
+class RLFlattenKernel:
 	extends RLLayerKernel
 
 

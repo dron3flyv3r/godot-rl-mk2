@@ -12,7 +12,7 @@ extends VBoxContainer
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
-const NumberField := preload("res://addons/godot_rl/editor/ui/number_field.gd")
+const RLNumberField := preload("res://addons/godot_rl/editor/ui/number_field.gd")
 
 ## A setting changed through its widget.
 signal changed(property: StringName)
@@ -201,7 +201,7 @@ func _number_widget(info: Dictionary, value: Variant) -> Control:
 	box.allow_greater = parts.has("or_greater")
 	box.allow_lesser = parts.has("or_less")
 	box.exp_edit = parts.has("exp")
-	box.set_value_no_signal(float(value) if whole else NumberField.shown_number(float(value)))
+	box.set_value_no_signal(float(value) if whole else RLNumberField.shown_number(float(value)))
 	box.value_changed.connect(func(number: float) -> void: _change(property, _number_value(number, whole)))
 	return box
 
@@ -221,8 +221,8 @@ static func _number_value(number: float, whole: bool) -> Variant:
 
 
 ## A field for a float with no step: shown in its shortest form, never rounded.
-func _free_number(value: float, on_change: Callable) -> NumberField:
-	var field := NumberField.new(value)
+func _free_number(value: float, on_change: Callable) -> RLNumberField:
+	var field := RLNumberField.new(value)
 	field.value_changed.connect(on_change)
 	return field
 
@@ -290,13 +290,13 @@ func _show_value(info: Dictionary, widget: Control, value: Variant) -> void:
 		TYPE_INT, TYPE_FLOAT:
 			if widget is OptionButton:
 				widget.select(widget.get_item_index(int(value)))
-			elif widget is NumberField:
-				(widget as NumberField).set_value_no_signal(float(value))
+			elif widget is RLNumberField:
+				(widget as RLNumberField).set_value_no_signal(float(value))
 			else:
-				(widget as SpinBox).set_value_no_signal(float(value) if info["type"] == TYPE_INT else NumberField.shown_number(float(value)))
+				(widget as SpinBox).set_value_no_signal(float(value) if info["type"] == TYPE_INT else RLNumberField.shown_number(float(value)))
 		TYPE_VECTOR2, TYPE_VECTOR3:
 			for axis in widget.get_child_count():
-				(widget.get_child(axis) as NumberField).set_value_no_signal(value[axis])
+				(widget.get_child(axis) as RLNumberField).set_value_no_signal(value[axis])
 		TYPE_STRING, TYPE_STRING_NAME:
 			_show_text(widget as LineEdit, String(value))
 		TYPE_OBJECT:

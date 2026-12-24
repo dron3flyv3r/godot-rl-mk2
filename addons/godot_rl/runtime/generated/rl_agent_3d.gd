@@ -30,7 +30,7 @@ var _runtime := AgentRuntime.new(self)
 		_runtime.settings.max_steps = value
 ## Taken from the reward at every decision, so the agent learns to hurry. It is counted apart from your own rewards.
 ##
-## Source RLStd.Rewards.STEP_PENALTY.
+## Source RLStd.RLRewards.STEP_PENALTY.
 @export_range(0.0, 1.0, 0.0001) var step_penalty := AgentSettings.DEFAULT_STEP_PENALTY:
 	set(value):
 		step_penalty = value

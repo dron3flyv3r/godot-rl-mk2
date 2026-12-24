@@ -78,7 +78,7 @@ func receive(message: RLDebugMessage) -> void:
 	_update_hint()
 
 
-func show_state(state: AgentState) -> void:
+func show_state(state: RLAgentState) -> void:
 	_has_state = true
 	_last_state_msec = Time.get_ticks_msec()
 	if state.path != _selected:

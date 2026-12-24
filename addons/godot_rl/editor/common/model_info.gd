@@ -6,11 +6,11 @@ extends RefCounted
 ## branches), how it was trained to be played (its decision period), its network (layers and weight count) and all of
 ## its metadata (what uses it: ProjectDependencies, ModelUsers). read() returns null with problems for a file that cannot be read. Preloaded, no class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const ModelLayer := preload("res://addons/godot_rl/editor/common/model_layer.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLModelLayer := preload("res://addons/godot_rl/editor/common/model_layer.gd")
 
 
-class OriginKeys:
+class RLOriginKeys:
 	const RUN := "origin_run"
 	const BEHAVIOR := "origin_behavior"
 	const SCENE := "origin_scene"
@@ -46,7 +46,7 @@ var on_request := false
 var observation_size := 0
 var observation_names := PackedStringArray()
 var actions: Array[RLActionBranch] = []
-var layers: Array[ModelLayer] = []
+var layers: Array[RLModelLayer] = []
 var weight_count := 0
 var metadata := {}
 
@@ -65,16 +65,16 @@ func _describe(model_: RLModel) -> void:
 	model = model_
 	var header := model.header
 	metadata = header.metadata
-	origin_run = String(metadata.get(OriginKeys.RUN, _run_folder_name()))
-	origin_behavior = String(metadata.get(OriginKeys.BEHAVIOR, ""))
-	origin_scene = String(metadata.get(OriginKeys.SCENE, ""))
-	if metadata.has(OriginKeys.STEPS):
-		origin_steps = int(metadata[OriginKeys.STEPS])
-	if metadata.has(OriginKeys.REWARD):
-		origin_reward = float(metadata[OriginKeys.REWARD])
-	if metadata.has(OriginKeys.RATING):
-		origin_rating = float(metadata[OriginKeys.RATING])
-	csharp_verified = metadata.get(OriginKeys.VERIFIED_BY, "") == OriginKeys.C_SHARP_RUNTIME
+	origin_run = String(metadata.get(RLOriginKeys.RUN, _run_folder_name()))
+	origin_behavior = String(metadata.get(RLOriginKeys.BEHAVIOR, ""))
+	origin_scene = String(metadata.get(RLOriginKeys.SCENE, ""))
+	if metadata.has(RLOriginKeys.STEPS):
+		origin_steps = int(metadata[RLOriginKeys.STEPS])
+	if metadata.has(RLOriginKeys.REWARD):
+		origin_reward = float(metadata[RLOriginKeys.REWARD])
+	if metadata.has(RLOriginKeys.RATING):
+		origin_rating = float(metadata[RLOriginKeys.RATING])
+	csharp_verified = metadata.get(RLOriginKeys.VERIFIED_BY, "") == RLOriginKeys.C_SHARP_RUNTIME
 	if header.training != null:
 		decision_period = header.training.decision_period
 		repeat_actions = header.training.repeat_actions
@@ -85,14 +85,14 @@ func _describe(model_: RLModel) -> void:
 	actions = header.branches()
 	weight_count = header.weight_count
 	for node in header.graph.get("nodes", []):
-		layers.append(ModelLayer.of(node))
+		layers.append(RLModelLayer.of(node))
 	gdscript_verified = _runs_in_gdscript()
 
 
 ## A run without a name is known by its folder: the run folder holding this model's behavior folder, when it is one.
 func _run_folder_name() -> String:
 	var behavior_folder := path.get_base_dir()
-	if not FileAccess.file_exists(behavior_folder.path_join(RunFolder.RUN_JSON)):
+	if not FileAccess.file_exists(behavior_folder.path_join(RLRunFolder.RUN_JSON)):
 		return ""
 	return behavior_folder.get_base_dir().get_file()
 

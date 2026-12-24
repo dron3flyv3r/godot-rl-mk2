@@ -3,11 +3,11 @@ extends RefCounted
 ## gone, the player moves to the new side that replaces it: one that was not there before, with the same behaviors.
 ## Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SideName := preload("res://addons/godot_rl/runtime/teams/side_name.gd")
 
 
-class Seat:
+class RLSeat:
 	var player: RLSidePlayer
 	## Null before the player found its side; may be freed.
 	var side: Node
@@ -21,7 +21,7 @@ class Seat:
 
 
 var _environment: RLEnvironment
-var _seats: Array[Seat] = []
+var _seats: Array[RLSeat] = []
 ## The ids of the sides that were there before now.
 var _known := {}
 ## The cores of the agents that are played, each with its player.
@@ -32,7 +32,7 @@ var _have_played := {}
 func _init(environment: RLEnvironment, players: Array[RLSidePlayer]) -> void:
 	_environment = environment
 	for player in players:
-		_seats.append(Seat.new(player))
+		_seats.append(RLSeat.new(player))
 
 
 func has_played(player: RLSidePlayer) -> bool:
@@ -53,7 +53,7 @@ func cast() -> void:
 		if not _is_there(seat, agents_of):
 			continue
 		for agent: Node in agents_of.get(seat.side, []):
-			_give(agent.call(Contract.Agent.CORE), seat.player, played)
+			_give(agent.call(RLContract.RLAgentContract.CORE), seat.player, played)
 	for core: RefCounted in _played:
 		if not played.has(core):
 			core.set_heuristic_override(false)
@@ -62,16 +62,16 @@ func cast() -> void:
 
 
 func _find_sides(agents_of: Dictionary) -> void:
-	var free: Array[Seat] = []
+	var free: Array[RLSeat] = []
 	for seat in _seats:
 		if not _is_there(seat, agents_of):
 			free.append(seat)
-	for seat: Seat in free.duplicate():
+	for seat: RLSeat in free.duplicate():
 		for side: Node in agents_of:
 			if SideName.of(side, _environment) == seat.player.side:
 				seat.side = side
 				free.erase(seat)
-	free.sort_custom(func(a: Seat, b: Seat) -> bool: return a.place < b.place)
+	free.sort_custom(func(a: RLSeat, b: RLSeat) -> bool: return a.place < b.place)
 	for side: Node in agents_of:
 		if _known.has(side.get_instance_id()) or _is_seated(side, free):
 			continue
@@ -91,15 +91,15 @@ func _find_sides(agents_of: Dictionary) -> void:
 		place += 1
 
 
-func _is_seated(side: Node, free: Array[Seat]) -> bool:
-	return _seats.any(func(seat: Seat) -> bool: return seat not in free and seat.side == side)
+func _is_seated(side: Node, free: Array[RLSeat]) -> bool:
+	return _seats.any(func(seat: RLSeat) -> bool: return seat not in free and seat.side == side)
 
 
 ## A team stays a side while it has no agents; an agent stops being one when it leaves or joins a team.
-func _is_there(seat: Seat, agents_of: Dictionary) -> bool:
+func _is_there(seat: RLSeat, agents_of: Dictionary) -> bool:
 	if not is_instance_valid(seat.side) or seat.side.is_queued_for_deletion():
 		return false
-	return agents_of.has(seat.side) or seat.side.has_method(Contract.Team.CORE) and _environment.is_ancestor_of(seat.side)
+	return agents_of.has(seat.side) or seat.side.has_method(RLContract.RLTeamContract.CORE) and _environment.is_ancestor_of(seat.side)
 
 
 ## A behavior the player has no model for keeps playing as it is set up (a scripted helper in the team).
@@ -117,7 +117,7 @@ func _give(core: RefCounted, player: RLSidePlayer, played: Dictionary) -> void:
 static func _behaviors_of(agents: Array) -> Array[RLBehavior]:
 	var found: Array[RLBehavior] = []
 	for agent: Node in agents:
-		var behavior: RLBehavior = agent.call(Contract.Agent.CORE).behavior()
+		var behavior: RLBehavior = agent.call(RLContract.RLAgentContract.CORE).behavior()
 		if behavior not in found:
 			found.append(behavior)
 	return found

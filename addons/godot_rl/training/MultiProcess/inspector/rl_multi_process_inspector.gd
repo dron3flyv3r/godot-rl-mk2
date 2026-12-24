@@ -7,12 +7,12 @@ extends RLInspectorSection
 ## Recalibrate, and Fix this layout once a layout was measured: it writes that layout into the node as Fixed numbers.
 
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
-const LayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
+const RLLayoutCache := preload("res://addons/godot_rl/editor/launcher/layout_cache.gd")
 const SceneLayout := preload("res://addons/godot_rl/editor/launcher/scene_layout.gd")
-const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
-const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLInfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
+const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
-const Properties := MultiProcessNode.Properties
+const RLProperties := MultiProcessNode.RLProperties
 const LayoutChoice := MultiProcessNode.LayoutChoice
 
 const TITLE := "Layout"
@@ -37,12 +37,12 @@ func order() -> int:
 
 
 func handles(object: Object) -> bool:
-	return ScriptFamily.includes(object, Properties.CLASS)
+	return ScriptFamily.includes(object, RLProperties.CLASS)
 
 
-func parse_end(object: Object, sink: InspectorSink) -> void:
+func parse_end(object: Object, sink: RLInspectorSink) -> void:
 	var measured := SceneLayout.measured(_scene_of(object), object)
-	var box := InfoBox.new(TITLE)
+	var box := RLInfoBox.new(TITLE)
 	box.set_lines(lines_of(object, measured))
 	var column := VBoxContainer.new()
 	column.add_child(box)
@@ -57,7 +57,7 @@ func parse_end(object: Object, sink: InspectorSink) -> void:
 
 ## A toggle on the editor's pick for the next launch (the one the Workers tab's Recalibrate sets).
 func _recalibrate_button() -> Button:
-	var choice := WorkersChoice.of(context)
+	var choice := RLWorkersChoice.of(context)
 	var button := Button.new()
 	button.text = RECALIBRATE
 	button.toggle_mode = true
@@ -72,7 +72,7 @@ func _recalibrate_button() -> Button:
 
 
 ## Fix this layout: writes the measured layout into `node` (undoable).
-func _fix_button(node: Object, measured: LayoutCache.Entry) -> Button:
+func _fix_button(node: Object, measured: RLLayoutCache.RLEntry) -> Button:
 	var button := Button.new()
 	button.text = MultiProcessNode.FIX_LAYOUT
 	button.tooltip_text = MultiProcessNode.FIX_LAYOUT_HINT
@@ -83,21 +83,21 @@ func _fix_button(node: Object, measured: LayoutCache.Entry) -> Button:
 
 ## Whether a number of the layout is left to Auto, so a measurement decides it.
 func _is_measured(node: Object) -> bool:
-	return node.get(Properties.WORKERS) != LayoutChoice.FIXED or node.get(Properties.COPIES_PER_WORKER) != LayoutChoice.FIXED
+	return node.get(RLProperties.WORKERS) != LayoutChoice.FIXED or node.get(RLProperties.COPIES_PER_WORKER) != LayoutChoice.FIXED
 
 
 ## The block's lines for `node`, from its settings and the layout this machine measured for them (`measured`, or null).
-func lines_of(node: Object, measured: LayoutCache.Entry = null) -> Array[InfoBox.Line]:
-	var lines: Array[InfoBox.Line] = [InfoBox.Line.of(_layout_text(node, measured), InfoBox.Tone.DIM)]
+func lines_of(node: Object, measured: RLLayoutCache.RLEntry = null) -> Array[RLInfoBox.RLLine]:
+	var lines: Array[RLInfoBox.RLLine] = [RLInfoBox.RLLine.of(_layout_text(node, measured), RLInfoBox.RLTone.DIM)]
 	if _is_measured(node):
-		lines.append(InfoBox.Line.of(AUTO_LAYOUT if measured == null else measured.measured_text(), InfoBox.Tone.DIM))
-	var sync: Object = node.get(Properties.SYNC)
+		lines.append(RLInfoBox.RLLine.of(AUTO_LAYOUT if measured == null else measured.measured_text(), RLInfoBox.RLTone.DIM))
+	var sync: Object = node.get(RLProperties.SYNC)
 	if sync == null:
-		lines.append(InfoBox.Line.of(EMPTY_SYNC, InfoBox.Tone.DIM))
-	elif sync.get(Properties.POLICY_LAG) == 1:
-		lines.append(InfoBox.Line.of(LAGGED, InfoBox.Tone.DIM))
-	if node.get(Properties.PREVIEW_DURING_UPDATE) == PreviewDuringUpdate.PAUSE:
-		lines.append(InfoBox.Line.of(PAUSES, InfoBox.Tone.DIM))
+		lines.append(RLInfoBox.RLLine.of(EMPTY_SYNC, RLInfoBox.RLTone.DIM))
+	elif sync.get(RLProperties.POLICY_LAG) == 1:
+		lines.append(RLInfoBox.RLLine.of(LAGGED, RLInfoBox.RLTone.DIM))
+	if node.get(RLProperties.PREVIEW_DURING_UPDATE) == PreviewDuringUpdate.PAUSE:
+		lines.append(RLInfoBox.RLLine.of(PAUSES, RLInfoBox.RLTone.DIM))
 	return lines
 
 
@@ -107,12 +107,12 @@ func _scene_of(node: Object) -> String:
 	return tree.edited_scene_root.scene_file_path if tree != null and tree.edited_scene_root != null else ""
 
 
-func _layout_text(node: Object, measured: LayoutCache.Entry) -> String:
-	var workers := _amount(node, Properties.WORKERS, Properties.WORKER_COUNT)
-	var copies := _amount(node, Properties.COPIES_PER_WORKER, Properties.COPY_COUNT)
+func _layout_text(node: Object, measured: RLLayoutCache.RLEntry) -> String:
+	var workers := _amount(node, RLProperties.WORKERS, RLProperties.WORKER_COUNT)
+	var copies := _amount(node, RLProperties.COPIES_PER_WORKER, RLProperties.COPY_COUNT)
 	if measured != null:
-		workers = str(measured.workers) if node.get(Properties.WORKERS) != LayoutChoice.FIXED else workers
-		copies = str(measured.copies) if node.get(Properties.COPIES_PER_WORKER) != LayoutChoice.FIXED else copies
+		workers = str(measured.workers) if node.get(RLProperties.WORKERS) != LayoutChoice.FIXED else workers
+		copies = str(measured.copies) if node.get(RLProperties.COPIES_PER_WORKER) != LayoutChoice.FIXED else copies
 	return "%s workers × %s copies." % [workers, copies]
 
 

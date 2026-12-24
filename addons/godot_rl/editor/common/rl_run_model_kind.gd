@@ -7,8 +7,8 @@ extends RefCounted
 ## export dialog read what a kind looks like and how to word it from these methods, never from which kind it is. A new
 ## kind (the best of an evaluation, say) is one new file.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 
 ## The kind's id: snake_case, unique.
@@ -20,7 +20,7 @@ const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 
 ## The models of this kind in a behavior's run folder.
-@abstract func models_in(folder: String) -> Array[RunModel]
+@abstract func models_in(folder: String) -> Array[RLRunModel]
 
 
 ## Where the kind comes among the files a run kept (lower first).
@@ -54,17 +54,17 @@ func short_name() -> String:
 
 
 ## What one model of this kind is called ("Best of lesson 2").
-func name_of(_model: RunModel) -> String:
+func name_of(_model: RLRunModel) -> String:
 	return label()
 
 
 ## The part of a project file name that tells this model from the run's other kinds ("_lesson_2"); empty for none.
-func export_suffix(_model: RunModel) -> String:
+func export_suffix(_model: RLRunModel) -> String:
 	return ""
 
 
 ## The model's line in the Models page's list ("best · 1.43").
-func list_detail(run: RunFolder, _model: RunModel) -> String:
+func list_detail(run: RLRunFolder, _model: RLRunModel) -> String:
 	var reward: Variant = reward_of(run.section(RLRunProgress))
 	return "%s · %s" % [short_name(), String.num(float(reward), 2)] if reward != null else short_name()
 
@@ -75,9 +75,9 @@ func reward_of(progress: RLRunProgress) -> Variant:
 
 
 ## What the export dialog adds to the choice's name ("reward 1.31"); empty for nothing.
-func choice_detail(_run: RunFolder) -> String:
+func choice_detail(_run: RLRunFolder) -> String:
 	return ""
 
 
 ## What the export dialog says under the choice.
-@abstract func choice_explanation(run: RunFolder) -> String
+@abstract func choice_explanation(run: RLRunFolder) -> String

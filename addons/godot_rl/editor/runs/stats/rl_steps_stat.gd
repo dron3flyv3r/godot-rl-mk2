@@ -10,7 +10,7 @@ func label() -> String:
 	return "Steps"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	return LiveText.steps(entry.progress())
 
 

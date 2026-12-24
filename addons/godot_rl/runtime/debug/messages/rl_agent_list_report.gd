@@ -3,9 +3,9 @@ class_name RLAgentListReport
 extends RLDebugReport
 ## Every agent of the game, sent when agents come or go and when the editor asks (RLListAgentsCommand).
 
-const AgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
+const RLAgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
 
-var agents: Array[AgentEntry] = []
+var agents: Array[RLAgentEntry] = []
 var _version := -1
 
 
@@ -28,4 +28,4 @@ func collect(link: RLGameLink) -> bool:
 func fill(link: RLGameLink) -> void:
 	agents.clear()
 	for agent in link.agents():
-		agents.append(AgentEntry.of(agent))
+		agents.append(RLAgentEntry.of(agent))

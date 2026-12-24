@@ -7,7 +7,7 @@ extends RefCounted
 ## shows them (short, and told apart over the whole library) and gives each run its colour, the same on every page that
 ## shows it: by the order the runs started, oldest first. Preloaded, no class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunNames := preload("res://addons/godot_rl/editor/common/run_names.gd")
 
 const USER_FOLDER := "user://"
@@ -17,7 +17,7 @@ var root := ""
 ## Every runs folder it reads, `root` first (absolute paths).
 var roots := PackedStringArray()
 ## Every behavior run found, newest run first.
-var runs: Array[RunFolder] = []
+var runs: Array[RLRunFolder] = []
 
 ## Behavior folder -> the run's colour index (RLTheme.run).
 var _color_indices: Dictionary[String, int] = {}
@@ -65,7 +65,7 @@ func refresh() -> void:
 		return a.get_file() > b.get_file() or (a.get_file() == b.get_file() and a > b))
 	for run_folder in run_folders:
 		for behavior in DirAccess.get_directories_at(run_folder):
-			var run: RunFolder = RunFolder.open(run_folder.path_join(behavior))
+			var run: RLRunFolder = RLRunFolder.open(run_folder.path_join(behavior))
 			if run != null:
 				runs.append(run)
 	_name_runs()
@@ -87,7 +87,7 @@ func catch_up(folders: PackedStringArray) -> bool:
 
 
 ## The run read from the behavior folder `folder` (absolute), or null.
-func run_at(folder: String) -> RunFolder:
+func run_at(folder: String) -> RLRunFolder:
 	for run in runs:
 		if run.path == folder:
 			return run
@@ -96,7 +96,7 @@ func run_at(folder: String) -> RunFolder:
 
 ## Which run colour (RLTheme.run) `run` has: its place among the runs by the order they started, oldest first, so a new
 ## run leaves the colours of the others as they are.
-func color_index_of(run: RunFolder) -> int:
+func color_index_of(run: RLRunFolder) -> int:
 	return color_index_of_folder(run.path)
 
 
@@ -117,7 +117,7 @@ func _name_runs() -> void:
 
 ## The run's folder as the runs folder it is in and the path below it ("user://runs/20261216_231843/behavior"); the
 ## whole path for a run outside every runs folder.
-func display_path(run: RunFolder) -> String:
+func display_path(run: RLRunFolder) -> String:
 	for folder in roots:
 		if run.path.begins_with(folder + "/"):
 			return _shown(folder).path_join(run.path.substr(folder.length() + 1))
@@ -132,7 +132,7 @@ static func _shown(folder: String) -> String:
 	return USER_FOLDER + folder.substr(user.length() + 1) if folder.begins_with(user + "/") else folder
 
 
-## scene -> behavior -> Array[RunFolder] (newest first).
+## scene -> behavior -> Array[RLRunFolder] (newest first).
 func grouped() -> Dictionary:
 	var groups := {}
 	for run in runs:
@@ -142,8 +142,8 @@ func grouped() -> Dictionary:
 	return groups
 
 
-func of_scene(scene: String) -> Array[RunFolder]:
-	var found: Array[RunFolder] = []
+func of_scene(scene: String) -> Array[RLRunFolder]:
+	var found: Array[RLRunFolder] = []
 	for run in runs:
 		if run.scene == scene:
 			found.append(run)

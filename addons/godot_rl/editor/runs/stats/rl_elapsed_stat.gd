@@ -10,7 +10,7 @@ func label() -> String:
 	return "Elapsed"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	return RunText.duration(entry.progress().elapsed_seconds)
 
 

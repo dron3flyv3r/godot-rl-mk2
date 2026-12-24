@@ -3,13 +3,13 @@ extends RefCounted
 ## The agents the running game listed (the last RLAgentListReport): their entries, how the dock names them and which
 ## of them a node of the editor's scene tree or of the remote tree stands for. Preloaded, no class_name.
 
-const AgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
+const RLAgentEntry := preload("res://addons/godot_rl/runtime/debug/records/agent_entry.gd")
 
 const ROOT_PREFIX := "/root/"
 ## A name keeps at least this many of its path's last nodes (the agent and its parent: "Arena/Player").
 const MIN_NAME_NODES := 2
 
-var entries: Array[AgentEntry] = []
+var entries: Array[RLAgentEntry] = []
 ## How many leading nodes every listed path shares (the tree's root, a launcher's wrapper, the scene root ...).
 var _shared_nodes := 0
 
@@ -35,7 +35,7 @@ func paths() -> Array[NodePath]:
 	return found
 
 
-func entry_of(path: NodePath) -> AgentEntry:
+func entry_of(path: NodePath) -> RLAgentEntry:
 	for entry in entries:
 		if entry.path == path:
 			return entry

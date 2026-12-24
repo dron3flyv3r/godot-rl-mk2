@@ -4,7 +4,7 @@ extends RefCounted
 ## average time of a few decisions of its policy on zeros, measured here, so it is a guide and not a benchmark; null
 ## when the policy cannot run in GDScript). Preloaded, no class_name.
 
-const ModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
+const RLModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
 
 ## The measuring stops after this many decisions, or after the time budget, whichever is first.
 const MAX_DECISIONS := 50
@@ -16,7 +16,7 @@ var size_bytes := 0
 var decision_milliseconds: Variant = null
 
 
-static func of(info: ModelInfo) -> RefCounted:
+static func of(info: RLModelInfo) -> RefCounted:
 	var facts: RefCounted = load("res://addons/godot_rl/editor/common/model_facts.gd").new()
 	facts.format_version = info.model.header.version
 	facts.size_bytes = _file_size(info.path)
@@ -49,7 +49,7 @@ static func _file_size(path: String) -> int:
 	return file.get_length() if file != null else 0
 
 
-static func _measure(info: ModelInfo) -> Variant:
+static func _measure(info: RLModelInfo) -> Variant:
 	var problems: Array[RLDiagnostic] = []
 	var policy := RLPolicy.from_model(info.model, problems)
 	if policy == null:

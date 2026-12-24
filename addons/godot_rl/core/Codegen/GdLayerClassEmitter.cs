@@ -155,9 +155,9 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
         b.Append("## Mirrors ").Append(type.FullName).Append(".\n");
         var members = Enum.GetNames(type).Select(name =>
             $"{GdText.Upper(name)} = {Convert.ToInt64(Enum.Parse(type, name), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}");
-        b.Append("enum ").Append(type.Name).Append(" { ").Append(string.Join(", ", members)).Append(" }\n");
+        b.Append("enum ").Append(GdField.EnumName(type)).Append(" { ").Append(string.Join(", ", members)).Append(" }\n");
         b.Append("const ").Append(GdField.KeysConst(type)).Append(" := {");
-        b.Append(string.Join(", ", Enum.GetNames(type).Select(name => $"{type.Name}.{GdText.Upper(name)}: \"{Module.SnakeCase(name)}\"")));
+        b.Append(string.Join(", ", Enum.GetNames(type).Select(name => $"{GdField.EnumName(type)}.{GdText.Upper(name)}: \"{Module.SnakeCase(name)}\"")));
         b.Append("}\n");
     }
 
@@ -172,6 +172,9 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
 
         public string Parameter => Field.Required ? $"{Name}_: {Type}" : $"{Name}_: {Type} = {Literal(Field.Default)}";
 
+        /// <summary>With the plugin's prefix: a script does not load when a game has a global class named like an enum in it.</summary>
+        public static string EnumName(Type enumType) => enumType.Name.StartsWith("RL", StringComparison.Ordinal) ? enumType.Name : "RL" + enumType.Name;
+
         public static string KeysConst(Type enumType) => "_" + GdText.Upper(enumType.Name) + "_KEYS";
 
         public static GdField? Of(SettingsField field, string name)
@@ -182,14 +185,14 @@ public sealed class GdLayerClassEmitter : CodegenEmitter
             if (type == typeof(bool)) return new(field, name, "bool", Kind.Plain, null);
             if (type == typeof(string)) return new(field, name, "String", Kind.Plain, null);
             if (type == typeof(OpKind)) return new(field, name, "RLOpKind", Kind.Op, null);
-            if (type.IsEnum) return new(field, name, type.Name, Kind.Enum, type);
+            if (type.IsEnum) return new(field, name, EnumName(type), Kind.Enum, type);
             return null;
         }
 
         string Literal(object? value) => Form switch
         {
             Kind.Op => value is OpKind op ? OpLiteral(op) : "null",
-            Kind.Enum => $"{Enum!.Name}.{GdText.Upper(value!.ToString()!)}",
+            Kind.Enum => $"{EnumName(Enum!)}.{GdText.Upper(value!.ToString()!)}",
             _ => value is null ? "\"\"" : GdText.Literal(value),
         };
 

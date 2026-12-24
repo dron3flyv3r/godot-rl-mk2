@@ -24,17 +24,17 @@ func order() -> int:
 	return 20
 
 
-func is_enabled(context: RLEditorContext, details: ModelDetails) -> bool:
+func is_enabled(context: RLEditorContext, details: RLModelDetails) -> bool:
 	return refusal(context, details).is_empty()
 
 
-func tooltip(context: RLEditorContext, details: ModelDetails) -> String:
+func tooltip(context: RLEditorContext, details: RLModelDetails) -> String:
 	var why := refusal(context, details)
 	return why if not why.is_empty() else HINT
 
 
 ## Why the model cannot be played now; empty when it can.
-func refusal(context: RLEditorContext, details: ModelDetails) -> String:
+func refusal(context: RLEditorContext, details: RLModelDetails) -> String:
 	if not EditorLaunches.is_available():
 		return NEEDS_LAUNCHER
 	if not details.entry.is_in_project():
@@ -49,5 +49,5 @@ func refusal(context: RLEditorContext, details: ModelDetails) -> String:
 	return ""
 
 
-func activate(context: RLEditorContext, _details: ModelDetails) -> void:
+func activate(context: RLEditorContext, _details: RLModelDetails) -> void:
 	EditorLaunches.preview(context, context.edited_scene_path())

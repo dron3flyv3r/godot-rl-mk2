@@ -7,7 +7,7 @@ extends HBoxContainer
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
 const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 var dot := ColorSwatch.new()
 var label := Label.new()
@@ -31,7 +31,7 @@ func _init(context: RLEditorContext) -> void:
 ## Shows the run as the launcher knows it now.
 func refresh() -> void:
 	var launcher := _context.hub.launcher
-	var trains := launcher.state == LauncherStatus.LauncherState.TRAINING and launcher.status != null
+	var trains := launcher.state == RLLauncherStatus.RLLauncherState.TRAINING and launcher.status != null
 	var line := LiveText.summary(launcher.status, launcher.paused) if trains else ""
 	visible = not line.is_empty()
 	if label.text != line:

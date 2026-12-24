@@ -46,7 +46,7 @@ func bind(model_: RLModel, actions: RLSchema, observation_size: int, determinist
 	if slots.size() != actions.fields.size():
 		return _refuse(diagnostics, BRANCH_COUNT, path, "The model has %d action branches; the agent has %d."
 				% [slots.size(), actions.fields.size()])
-	var by_name := slots.all(func(slot: RLActionLayout.Slot) -> bool: return not slot.branch.name.is_empty())
+	var by_name := slots.all(func(slot: RLActionLayout.RLSlot) -> bool: return not slot.branch.name.is_empty())
 	for i in slots.size():
 		var branch := slots[i].branch
 		var field := _field_named(actions, branch.name) if by_name else actions.fields[i]
@@ -95,11 +95,11 @@ static func _field_named(actions: RLSchema, name: StringName) -> RLField:
 
 
 static func _same_shape(branch: RLActionBranch, field: RLField) -> bool:
-	if (branch.kind == RLActionBranch.ActionBranchKind.DISCRETE) != field.space_discrete:
+	if (branch.kind == RLActionBranch.RLActionBranchKind.DISCRETE) != field.space_discrete:
 		return false
 	return branch.size == (field.choices if field.space_discrete else field.size)
 
 
 static func _refuse(diagnostics: Array[RLDiagnostic], code: StringName, path: String, message: String) -> bool:
-	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, path, message))
 	return false

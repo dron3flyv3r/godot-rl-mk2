@@ -13,7 +13,7 @@ func order() -> int:
 	return 15
 
 
-func observe_agent(_agent: Node, core: RefCounted, _writer: RLObservationWriter, check: SceneCheck) -> void:
+func observe_agent(_agent: Node, core: RefCounted, _writer: RLObservationWriter, check: RLSceneCheck) -> void:
 	var team: Node = core.team()
 	if team != null and RL.environment_of(team) == null:
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_ENVIRONMENT, str(team.get_path()), "The team is not under an RLEnvironment."))
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NO_ENVIRONMENT, str(team.get_path()), "The team is not under an RLEnvironment."))

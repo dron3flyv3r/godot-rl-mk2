@@ -6,7 +6,7 @@ extends RLRunSection
 ## settings that tell runs apart, each a caption and its value in words, in the order the algorithm declares them.
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "run"
 	const NAME := "name"
 	const BEHAVIOR := "behavior"
@@ -35,20 +35,20 @@ var algorithm_summary := {}
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	run_name = text_of(data, Keys.NAME)
-	behavior = text_of(data, Keys.BEHAVIOR)
-	scene = text_of(data, Keys.SCENE)
-	seed = whole_or_null(data.get(Keys.SEED))
-	started = text_of(data, Keys.STARTED)
-	algorithm = text_of(data, Keys.ALGORITHM)
-	algorithm_label = text_of(data, Keys.ALGORITHM_LABEL, algorithm)
-	var settings: Variant = data.get(Keys.ALGORITHM_SETTINGS)
+	run_name = text_of(data, RLKeys.NAME)
+	behavior = text_of(data, RLKeys.BEHAVIOR)
+	scene = text_of(data, RLKeys.SCENE)
+	seed = whole_or_null(data.get(RLKeys.SEED))
+	started = text_of(data, RLKeys.STARTED)
+	algorithm = text_of(data, RLKeys.ALGORITHM)
+	algorithm_label = text_of(data, RLKeys.ALGORITHM_LABEL, algorithm)
+	var settings: Variant = data.get(RLKeys.ALGORITHM_SETTINGS)
 	algorithm_settings = settings if settings is Dictionary else {}
-	var summary: Variant = data.get(Keys.ALGORITHM_SUMMARY)
+	var summary: Variant = data.get(RLKeys.ALGORITHM_SUMMARY)
 	algorithm_summary = {}
 	if summary is Dictionary:
 		for caption in summary:

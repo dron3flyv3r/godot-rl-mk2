@@ -6,7 +6,7 @@ extends VBoxContainer
 ## is picked, a number is bounded by the range its parameter declares. Preloaded, no class_name.
 
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
-const ResourceFields := preload("res://addons/godot_rl/editor/ui/resource_fields.gd")
+const RLResourceFields := preload("res://addons/godot_rl/editor/ui/resource_fields.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const ParamValueWidgets := preload("res://addons/godot_rl/training/Curriculum/inspector/param_value_widgets.gd")
 
@@ -108,7 +108,7 @@ func _kind_picker(param: StringName, value: RLParamValue) -> OptionButton:
 
 
 func _fields_for(value: RLParamValue, field: RLField) -> Control:
-	var fields := ResourceFields.new()
+	var fields := RLResourceFields.new()
 	fields.name = &"Fields"
 	fields.apply = func(target: Object, property: StringName, next: Variant) -> void: apply.call(target, property, next)
 	fields.accepts = func(info: Dictionary) -> bool: return ParamValueWidgets.applies(value, field, info)

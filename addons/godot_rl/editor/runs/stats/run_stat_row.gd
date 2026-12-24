@@ -7,21 +7,21 @@ extends HFlowContainer
 ## Tiles are made once and then only their text changes. Preloaded, no class_name.
 
 const RunStats := preload("res://addons/godot_rl/editor/runs/stats/run_stats.gd")
-const StatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLStatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 ## The width of a character the tiles are measured in.
 const SAMPLE_CHARACTER := "0"
 
 var stats: Array[RLRunStat] = RunStats.create_all()
 ## One tile per stat, in the same order.
-var tiles: Array[StatTile] = []
+var tiles: Array[RLStatTile] = []
 
 
 func _init() -> void:
 	visible = false
 	for stat in stats:
-		var tile := StatTile.new(stat.label())
+		var tile := RLStatTile.new(stat.label())
 		tile.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		for label: Label in [tile.value_label(), tile.caption_label()]:
 			label.clip_text = true
@@ -34,7 +34,7 @@ func _init() -> void:
 
 
 ## Shows what the game that trains `entry` here reports, or hides the row when none does (or `entry` is null).
-func show_entry(entry: RunEntry) -> void:
+func show_entry(entry: RLRunEntry) -> void:
 	visible = entry != null and entry.is_trained_here()
 	if not visible:
 		return
@@ -47,14 +47,14 @@ func show_entry(entry: RunEntry) -> void:
 
 
 ## The tile of the stat that is the class `script`; null when there is none.
-func tile_of(script: Script) -> StatTile:
+func tile_of(script: Script) -> RLStatTile:
 	for i in stats.size():
 		if stats[i].get_script() == script:
 			return tiles[i]
 	return null
 
 
-func _fit(tile: StatTile, stat: RLRunStat) -> void:
+func _fit(tile: RLStatTile, stat: RLRunStat) -> void:
 	var value := tile.value_label()
 	var width := stat.width_chars() * value.text_width(SAMPLE_CHARACTER) + tile.get_theme_stylebox(&"panel").get_minimum_size().x
 	if tile.custom_minimum_size.x != width:

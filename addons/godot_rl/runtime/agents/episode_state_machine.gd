@@ -7,16 +7,16 @@ extends RefCounted
 ## back while its episode is ending goes there once the episode has closed (_after_end).
 ## A step is due when the game asked for a decision, the decision period has passed, a pause is over or an end is pending.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 ## Mirrors GodotRL.Agents.AgentPhase.
-enum AgentPhase { UNBOUND, AWAITING_BEGIN, ACTING, SITTING_OUT, JOINING }
+enum RLAgentPhase { UNBOUND, AWAITING_BEGIN, ACTING, SITTING_OUT, JOINING }
 
 const NOT_PAUSED := 0
 const PAUSED_UNTIL_RESUMED := -1
 
-var phase: AgentPhase = AgentPhase.UNBOUND
-var pending: Contract.EndRequest = Contract.EndRequest.NONE
+var phase: RLAgentPhase = RLAgentPhase.UNBOUND
+var pending: RLContract.EndRequest = RLContract.EndRequest.NONE
 var pending_result: RL.EpisodeResult = RL.EpisodeResult.NONE
 ## Episodes begun.
 var count := 0
@@ -31,7 +31,7 @@ var in_begin := false
 var _is_asked := false
 
 ## Where the agent goes when the episode it is in has closed.
-var _after_end: AgentPhase = AgentPhase.AWAITING_BEGIN
+var _after_end: RLAgentPhase = RLAgentPhase.AWAITING_BEGIN
 var _paused_ticks := NOT_PAUSED
 var _pause_is_over := false
 ## The pause covers this tick, its last one too.
@@ -40,14 +40,14 @@ var _paused_this_tick := false
 
 ## END wins over INTERRUPT; a second request of the same kind keeps the first result unless that
 ## one was NONE.
-func request(end: Contract.EndRequest, result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
-	if end == Contract.EndRequest.NONE:
+func request(end: RLContract.EndRequest, result: RL.EpisodeResult = RL.EpisodeResult.NONE) -> void:
+	if end == RLContract.EndRequest.NONE:
 		return
 	if pending == end:
 		if pending_result == RL.EpisodeResult.NONE:
 			pending_result = result
 		return
-	if pending == Contract.EndRequest.END:
+	if pending == RLContract.EndRequest.END:
 		return
 	pending = end
 	pending_result = result
@@ -55,37 +55,37 @@ func request(end: Contract.EndRequest, result: RL.EpisodeResult = RL.EpisodeResu
 
 ## Registered: the first episode is due, unless the agent sits out.
 func bind() -> void:
-	if phase == AgentPhase.UNBOUND:
-		phase = AgentPhase.AWAITING_BEGIN
+	if phase == RLAgentPhase.UNBOUND:
+		phase = RLAgentPhase.AWAITING_BEGIN
 
 
 ## Out of the match. An episode in progress is interrupted first.
 func sit_out() -> void:
-	if phase != AgentPhase.ACTING:
-		phase = AgentPhase.SITTING_OUT
+	if phase != RLAgentPhase.ACTING:
+		phase = RLAgentPhase.SITTING_OUT
 		_is_asked = false
 		return
-	request(Contract.EndRequest.INTERRUPT)
-	_after_end = AgentPhase.SITTING_OUT
+	request(RLContract.EndRequest.INTERRUPT)
+	_after_end = RLAgentPhase.SITTING_OUT
 
 
 ## Into the running match with a new episode; nothing while an episode goes on.
 func join() -> void:
-	if phase != AgentPhase.ACTING:
-		phase = AgentPhase.JOINING
+	if phase != RLAgentPhase.ACTING:
+		phase = RLAgentPhase.JOINING
 	elif is_ending():
-		_after_end = AgentPhase.JOINING
+		_after_end = RLAgentPhase.JOINING
 
 
 ## A new match: the agent starts in it or sits out, whatever it did in the last one.
 func reset_for_match(starts_in_match: bool) -> void:
-	phase = AgentPhase.AWAITING_BEGIN if starts_in_match else AgentPhase.SITTING_OUT
+	phase = RLAgentPhase.AWAITING_BEGIN if starts_in_match else RLAgentPhase.SITTING_OUT
 	_is_asked = false
 
 
 ## The next decision is due now. Nothing for an agent outside the match.
 func ask() -> void:
-	_is_asked = phase != AgentPhase.SITTING_OUT
+	_is_asked = phase != RLAgentPhase.SITTING_OUT
 
 
 func is_asked() -> bool:
@@ -122,7 +122,7 @@ func may_repeat() -> bool:
 ## Counts an acting tick; true when a step closes now.
 func tick(decision_period: int, only_when_asked: bool) -> bool:
 	_paused_this_tick = false
-	if phase != AgentPhase.ACTING:
+	if phase != RLAgentPhase.ACTING:
 		return false
 	if is_ending():
 		return true
@@ -143,35 +143,35 @@ func count_paused_tick() -> void:
 
 
 ## Closes the open step; an end request ends the episode.
-func close_step() -> Contract.StepOutcome:
+func close_step() -> RLContract.StepOutcome:
 	if not is_ending():
-		return Contract.StepOutcome.CONTINUED
+		return RLContract.StepOutcome.CONTINUED
 	phase = _after_end
-	if phase == AgentPhase.SITTING_OUT or is_paused():
+	if phase == RLAgentPhase.SITTING_OUT or is_paused():
 		_is_asked = false
-	return Contract.StepOutcome.TERMINATED if pending == Contract.EndRequest.END else Contract.StepOutcome.TRUNCATED
+	return RLContract.StepOutcome.TERMINATED if pending == RLContract.EndRequest.END else RLContract.StepOutcome.TRUNCATED
 
 
 func is_acting() -> bool:
-	return phase == AgentPhase.ACTING
+	return phase == RLAgentPhase.ACTING
 
 
 ## The episode closes in the next close phase.
 func is_ending() -> bool:
-	return pending != Contract.EndRequest.NONE
+	return pending != RLContract.EndRequest.NONE
 
 
 func awaits_begin() -> bool:
-	return phase == AgentPhase.AWAITING_BEGIN
+	return phase == RLAgentPhase.AWAITING_BEGIN
 
 
 func is_joining() -> bool:
-	return phase == AgentPhase.JOINING
+	return phase == RLAgentPhase.JOINING
 
 
 ## Plays now and goes on, or is about to: what counts for a team that is asked whether anyone is left.
 func is_in_match() -> bool:
-	return is_joining() or (is_acting() and (not is_ending() or _after_end == AgentPhase.JOINING))
+	return is_joining() or (is_acting() and (not is_ending() or _after_end == RLAgentPhase.JOINING))
 
 
 ## In an episode that goes on.
@@ -180,20 +180,20 @@ func is_playing() -> bool:
 
 
 func is_sitting_out() -> bool:
-	return phase == AgentPhase.SITTING_OUT or (is_acting() and is_ending() and _after_end == AgentPhase.SITTING_OUT)
+	return phase == RLAgentPhase.SITTING_OUT or (is_acting() and is_ending() and _after_end == RLAgentPhase.SITTING_OUT)
 
 
 func begin() -> void:
 	count += 1
 	steps = 0
 	ticks_since_decision = 0
-	pending = Contract.EndRequest.NONE
+	pending = RLContract.EndRequest.NONE
 	pending_result = RL.EpisodeResult.NONE
-	_after_end = AgentPhase.AWAITING_BEGIN
+	_after_end = RLAgentPhase.AWAITING_BEGIN
 	_paused_ticks = NOT_PAUSED
 	_pause_is_over = false
 	_paused_this_tick = false
-	phase = AgentPhase.ACTING
+	phase = RLAgentPhase.ACTING
 
 
 ## Tick end: a decision counts a step and restarts the period.

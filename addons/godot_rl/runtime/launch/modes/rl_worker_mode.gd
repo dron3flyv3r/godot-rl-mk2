@@ -8,12 +8,12 @@ extends RLLaunchMode
 
 
 ## The mode's id. The learner writes a worker's request with RLLaunchRequest.worker_args(), so no C# copy of it exists.
-class Ids:
+class RLIds:
 	const WORKER := &"worker"
 
 
 func id() -> StringName:
-	return Ids.WORKER
+	return RLIds.WORKER
 
 
 func label() -> String:

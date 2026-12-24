@@ -5,7 +5,7 @@ extends RefCounted
 ## export without debug/settings/gdscript/always_track_call_stacks) cannot trace a network: tracks_calls() says so
 ## before a trace starts. Preloaded, no class_name.
 
-const Keys := preload("res://addons/godot_rl/runtime/network/network_contract.gd").Keys
+const RLKeys := preload("res://addons/godot_rl/runtime/network/network_contract.gd").RLKeys
 const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 
 ## The network API's own scripts: a place is the first frame outside them.
@@ -40,7 +40,7 @@ static func caller() -> Dictionary:
 	for frame: Dictionary in get_stack():
 		var file: String = frame["source"]
 		if not file.begins_with(API_FOLDER):
-			return {Keys.FILE: RunnableScripts.source_file(file), Keys.LINE: frame["line"]}
+			return {RLKeys.FILE: RunnableScripts.source_file(file), RLKeys.LINE: frame["line"]}
 		if frame["function"] == TRACE_ENTRY:
 			return {}
 	return {}
@@ -50,16 +50,16 @@ static func caller() -> Dictionary:
 ## "" for the network itself), "file"/"line" of the first frame outside the network API, and NOT_A_FIELD when that
 ## forward() is a module's the trace did not find.
 static func op_site(recorder: Object) -> Dictionary:
-	var site := {Keys.PATH: ""}
+	var site := {RLKeys.PATH: ""}
 	var scoped := false
 	for backtrace in Engine.capture_script_backtraces(true):
 		for frame in backtrace.get_frame_count():
-			if not site.has(Keys.FILE) and not backtrace.get_frame_file(frame).begins_with(API_FOLDER):
-				site[Keys.FILE] = RunnableScripts.source_file(backtrace.get_frame_file(frame))
-				site[Keys.LINE] = backtrace.get_frame_line(frame)
+			if not site.has(RLKeys.FILE) and not backtrace.get_frame_file(frame).begins_with(API_FOLDER):
+				site[RLKeys.FILE] = RunnableScripts.source_file(backtrace.get_frame_file(frame))
+				site[RLKeys.LINE] = backtrace.get_frame_line(frame)
 			if not scoped and backtrace.get_frame_function(frame) == SCOPE_METHOD:
 				scoped = _scope(backtrace, frame, recorder, site)
-			if scoped and site.has(Keys.FILE):
+			if scoped and site.has(RLKeys.FILE):
 				return site
 	return site
 
@@ -77,7 +77,7 @@ static func _scope(backtrace: ScriptBacktrace, frame: int, recorder: Object, sit
 	if path == null:
 		return false
 	if ours:
-		site[Keys.PATH] = path
+		site[RLKeys.PATH] = path
 	else:
 		site[NOT_A_FIELD] = true
 	return true

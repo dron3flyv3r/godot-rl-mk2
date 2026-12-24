@@ -9,7 +9,7 @@ const HeadKernels := preload("res://addons/godot_rl/runtime/inference/head_kerne
 ## The same code as GodotRL.Actions.ActionSpec.NoHead.
 const NO_HEAD := &"actions.no_head"
 
-class Slot:
+class RLSlot:
 	extends RefCounted
 	var branch: RLActionBranch
 	var kernel: RLHeadKernel
@@ -22,7 +22,7 @@ class Slot:
 	var preview := 0
 	var preview_size := 0
 
-var slots: Array[Slot] = []
+var slots: Array[RLSlot] = []
 var value_size := 0
 var mask_size := 0
 var parameter_size := 0
@@ -35,7 +35,7 @@ static func build(branches: Array[RLActionBranch], diagnostics: Array[RLDiagnost
 	for branch in branches:
 		var kernel := HeadKernels.create(branch.head, branch)
 		if kernel == null:
-			diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_HEAD, "actions.%s" % branch.name,
+			diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NO_HEAD, "actions.%s" % branch.name,
 					"No GDScript head kernel has the id '%s' (known: %s)." % [branch.head, ", ".join(HeadKernels.ids())]))
 			return null
 		layout._add(branch, kernel)
@@ -43,7 +43,7 @@ static func build(branches: Array[RLActionBranch], diagnostics: Array[RLDiagnost
 
 
 func _add(branch: RLActionBranch, kernel: RLHeadKernel) -> void:
-	var slot := Slot.new()
+	var slot := RLSlot.new()
 	slot.branch = branch
 	slot.kernel = kernel
 	slot.value = value_size

@@ -3,11 +3,11 @@ class_name RLMatchRatingCard
 extends RLMatchesCard
 ## The Rating card of the Matches tab: how strong each side became.
 
-const RatingChart := preload("res://addons/godot_rl/editor/runs/matches/rating_chart.gd")
-const EmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
+const RLRatingChart := preload("res://addons/godot_rl/editor/runs/matches/rating_chart.gd")
+const RLEmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
 
-var chart: RatingChart
-var empty: EmptyNote
+var chart: RLRatingChart
+var empty: RLEmptyNote
 
 
 func title() -> String:
@@ -22,14 +22,14 @@ func order() -> int:
 	return 10
 
 
-func width() -> Width:
-	return Width.WIDE
+func width() -> RLWidth:
+	return RLWidth.WIDE
 
 
 func build_body(_context: RLEditorContext) -> Control:
-	chart = RatingChart.new()
+	chart = RLRatingChart.new()
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	empty = EmptyNote.new("No rating in this run",
+	empty = RLEmptyNote.new("No rating in this run",
 			"Add an RLSelfPlay under the RLAcademy, and the agents play against older versions and get a rating.")
 	var body := VBoxContainer.new()
 	body.add_child(chart)
@@ -37,7 +37,7 @@ func build_body(_context: RLEditorContext) -> Control:
 	return body
 
 
-func show(sides: RunSides) -> void:
+func show(sides: RLRunSides) -> void:
 	chart.visible = sides.self_play.has_self_play()
 	empty.visible = not chart.visible
 	if chart.visible:

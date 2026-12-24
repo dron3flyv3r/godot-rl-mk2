@@ -5,17 +5,17 @@ extends VBoxContainer
 ## relevant to the subject and hands it the subject; the heading and the hint are read again after, for a card whose
 ## header follows what it shows; without a heading there is no header. Preloaded, no class_name.
 
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 
 var card: RLCard
-var header: SectionHeader
+var header: RLSectionHeader
 var body: Control
 
 
 func _init(card_: RLCard, context: RLEditorContext) -> void:
 	card = card_
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header = SectionHeader.new(card.heading())
+	header = RLSectionHeader.new(card.heading())
 	header.icon_name = card.icon_name()
 	header.hint = card.hint()
 	add_child(header)

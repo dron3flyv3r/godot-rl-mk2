@@ -14,7 +14,7 @@ public sealed class RunUpdateSize : TrainingCallback, IRunSection
     public const string Section = "update_size";
     public static readonly RunSectionKey SectionKey = new(Section);
 
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_update_size.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_update_size.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunUpdateSize.Section, StepsPerUpdate = "steps_per_update", FloorMode = "floor_mode",

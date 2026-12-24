@@ -3,18 +3,18 @@ class_name RLMatchVersionsCard
 extends RLMatchesCard
 ## The saved versions of the run, a table for each side that has them, to play against or export as opponents for the game.
 
-const VersionTable := preload("res://addons/godot_rl/editor/runs/matches/version_table.gd")
-const EmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
-const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
+const RLVersionTable := preload("res://addons/godot_rl/editor/runs/matches/version_table.gd")
+const RLEmptyNote := preload("res://addons/godot_rl/editor/runs/matches/empty_note.gd")
+const RLColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const MIN_TABLE_EM := 34.0
 
-var tables: Array[VersionTable] = []
-var empty: EmptyNote
+var tables: Array[RLVersionTable] = []
+var empty: RLEmptyNote
 
 var _context: RLEditorContext
-var _flow: ColumnFlow
-var _shown: RunSides
+var _flow: RLColumnFlow
+var _shown: RLRunSides
 
 
 func title() -> String:
@@ -32,17 +32,17 @@ func order() -> int:
 
 func build_body(context: RLEditorContext) -> Control:
 	_context = context
-	_flow = ColumnFlow.new()
+	_flow = RLColumnFlow.new()
 	_flow.min_column_em = MIN_TABLE_EM
 	_flow.max_columns = 2
-	empty = EmptyNote.new("No saved versions in this run", "They come with RLSelfPlay too.")
+	empty = RLEmptyNote.new("No saved versions in this run", "They come with RLSelfPlay too.")
 	var body := VBoxContainer.new()
 	body.add_child(_flow)
 	body.add_child(empty)
 	return body
 
 
-func show(sides: RunSides) -> void:
+func show(sides: RLRunSides) -> void:
 	_shown = sides
 	var with_versions := sides.with_versions()
 	empty.visible = with_versions.is_empty()
@@ -56,8 +56,8 @@ func show(sides: RunSides) -> void:
 
 func _add_table() -> void:
 	var index := tables.size()
-	var table := VersionTable.new()
-	table.play_requested.connect(func(opponent: VersionTable.Opponent) -> void:
+	var table := RLVersionTable.new()
+	table.play_requested.connect(func(opponent: RLVersionTable.RLOpponentCell) -> void:
 		RLPlayAgainstDialog.open_for(_context, _shown, _shown.with_versions()[index], opponent))
 	table.export_requested.connect(func() -> void:
 		RLExportOpponentsDialog.open_for(_context, _shown, _shown.with_versions()[index]))

@@ -4,8 +4,8 @@ extends AcceptDialog
 ## Its size follows the editor's font size, at most most of the editor's window. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const NetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
 
 ## In font sizes: 1300 x 900 px at the editor's default 14 px.
 const SIZE_EM := Vector2(93.0, 64.0)
@@ -13,18 +13,18 @@ const SIZE_EM := Vector2(93.0, 64.0)
 const MOST_OF_WINDOW := 0.9
 const TITLE := "Network"
 
-var view: NetworkView
+var view: RLNetworkView
 
 
 func _init(context: RLEditorContext) -> void:
 	title = TITLE
 	ok_button_text = "Close"
-	view = NetworkView.new(context)
+	view = RLNetworkView.new(context)
 	add_child(view)
 
 
 ## Opens the dialog on `document`, with the layer its problem names selected.
-static func open(context: RLEditorContext, document: NetworkDocument) -> AcceptDialog:
+static func open(context: RLEditorContext, document: RLNetworkDocument) -> AcceptDialog:
 	var dialog: AcceptDialog = load("res://addons/godot_rl/editor/network/network_dialog.gd").new(context)
 	if not document.behavior.is_empty():
 		dialog.title = "%s · %s" % [TITLE, document.behavior]

@@ -4,7 +4,7 @@ extends RefCounted
 ## the run began, across resumes) and the value. Preloaded, no class_name.
 
 ## The x of a point: the training step or the wall time.
-enum Axis { STEPS, TIME }
+enum RLAxis { STEPS, TIME }
 
 var metric: RLMetric
 var steps := PackedInt64Array()
@@ -25,8 +25,8 @@ func is_empty() -> bool:
 
 
 ## The x of point i on an axis.
-func x_at(i: int, axis: Axis) -> float:
-	return float(steps[i]) if axis == Axis.STEPS else times[i]
+func x_at(i: int, axis: RLAxis) -> float:
+	return float(steps[i]) if axis == RLAxis.STEPS else times[i]
 
 
 ## The newest value, or null before the first point.

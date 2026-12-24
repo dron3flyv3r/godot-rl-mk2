@@ -5,10 +5,10 @@ extends RefCounted
 ## runs. A game nobody launched (one the editor plays) is playing from its hello on, training from its first training
 ## status, and idle again when it ends. Preloaded, no class_name.
 
-const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
-const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+const RLSessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 
-enum LauncherState { IDLE, CHECKING, TRAINING, PLAYING, FINISHED, PROBLEM }
+enum RLLauncherState { IDLE, CHECKING, TRAINING, PLAYING, FINISHED, PROBLEM }
 
 ## Error: The training process ended before the run reported its end, usually because the game crashed or was closed.
 ## Fix: Read the process output (the Output panel) for the error that stopped it, fix it, and train again.
@@ -17,13 +17,13 @@ const ENDED_EARLY := &"launch.ended_early"
 ## Fix: Read the message and the Output panel of the training process, fix the cause, and train again.
 const SESSION_FAILED := &"session.failed"
 
-signal changed(state: LauncherState)
+signal changed(state: RLLauncherState)
 
-var state: LauncherState = LauncherState.IDLE
+var state: RLLauncherState = RLLauncherState.IDLE
 var request: RLLaunchRequest
 var hello: RLHelloReport
 ## The newest training status, or null.
-var status: AcademyStatus
+var status: RLAcademyStatus
 ## Whether the game is paused, as its last training report said.
 var paused := false
 ## The scene check of the last preflight (or of a launch that could not run), or null.
@@ -55,27 +55,27 @@ func on_message(message: RLDebugMessage) -> void:
 
 ## The process ended. Before it reported its end, that is a problem.
 func process_ended() -> void:
-	if state == LauncherState.IDLE or state == LauncherState.FINISHED or state == LauncherState.PROBLEM:
+	if state == RLLauncherState.IDLE or state == RLLauncherState.FINISHED or state == RLLauncherState.PROBLEM:
 		return
-	if state == LauncherState.PLAYING:
-		_enter(LauncherState.IDLE)
+	if state == RLLauncherState.PLAYING:
+		_enter(RLLauncherState.IDLE)
 		return
-	problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, ENDED_EARLY, request.scene if request != null else "",
+	problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, ENDED_EARLY, request.scene if request != null else "",
 			"The process ended before the run reported its end; see its output."))
-	_enter(LauncherState.PROBLEM)
+	_enter(RLLauncherState.PROBLEM)
 
 
 ## A game nobody launched ended (the editor stopped playing it): idle again, unless it reported its end.
 func game_ended() -> void:
 	if request == null and is_busy():
-		_enter(LauncherState.IDLE)
+		_enter(RLLauncherState.IDLE)
 
 
 ## The busy state a launch in `mode` shows: what the mode does, not which mode it is.
-static func state_of(mode: RLLaunchMode) -> LauncherState:
+static func state_of(mode: RLLaunchMode) -> RLLauncherState:
 	if mode.is_check():
-		return LauncherState.CHECKING
-	return LauncherState.TRAINING if mode.builds_sessions() else LauncherState.PLAYING
+		return RLLauncherState.CHECKING
+	return RLLauncherState.TRAINING if mode.builds_sessions() else RLLauncherState.PLAYING
 
 
 ## The run ended because the user stopped it (every session of the status was stopped by the user).
@@ -83,7 +83,7 @@ func was_stopped_by_user() -> bool:
 	if status == null or status.sessions.is_empty():
 		return false
 	for session in status.sessions:
-		if session.finish != SessionStatus.FinishKind.STOPPED_BY_USER:
+		if session.finish != RLSessionStatus.FinishKind.STOPPED_BY_USER:
 			return false
 	return true
 
@@ -96,30 +96,30 @@ func is_launch_failure(report: RLSceneCheckReport) -> bool:
 
 
 func is_busy() -> bool:
-	return state == LauncherState.CHECKING or state == LauncherState.TRAINING or state == LauncherState.PLAYING
+	return state == RLLauncherState.CHECKING or state == RLLauncherState.TRAINING or state == RLLauncherState.PLAYING
 
 
-func _on_status(next: AcademyStatus, paused_: bool) -> void:
+func _on_status(next: RLAcademyStatus, paused_: bool) -> void:
 	status = next
 	paused = paused_ and not next.finished
-	if request == null and state == LauncherState.PLAYING and not next.finished and not next.sessions.is_empty():
-		_enter(LauncherState.TRAINING)
-	if not next.finished or state == LauncherState.CHECKING:
+	if request == null and state == RLLauncherState.PLAYING and not next.finished and not next.sessions.is_empty():
+		_enter(RLLauncherState.TRAINING)
+	if not next.finished or state == RLLauncherState.CHECKING:
 		return
 	for session in next.sessions:
-		if session.state == SessionStatus.SessionState.FAILED or session.finish in [SessionStatus.FinishKind.FAILED, SessionStatus.FinishKind.DIVERGED]:
-			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, SESSION_FAILED, session.behavior, session.finish_detail))
-	problems.append_array(next.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
-	_enter(LauncherState.PROBLEM if not problems.is_empty() else LauncherState.FINISHED)
+		if session.state == RLSessionStatus.RLSessionState.FAILED or session.finish in [RLSessionStatus.FinishKind.FAILED, RLSessionStatus.FinishKind.DIVERGED]:
+			problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, SESSION_FAILED, session.behavior, session.finish_detail))
+	problems.append_array(next.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.RLSeverity.ERROR))
+	_enter(RLLauncherState.PROBLEM if not problems.is_empty() else RLLauncherState.FINISHED)
 
 
 func _on_check(report: RLSceneCheckReport) -> void:
 	check = report
 	if report.passed:
-		_enter(LauncherState.FINISHED)
+		_enter(RLLauncherState.FINISHED)
 		return
-	problems.append_array(report.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.Severity.ERROR))
-	_enter(LauncherState.PROBLEM)
+	problems.append_array(report.diagnostics.filter(func(d: RLDiagnostic) -> bool: return d.severity == RLDiagnostic.RLSeverity.ERROR))
+	_enter(RLLauncherState.PROBLEM)
 
 
 func _played(hello_: RLHelloReport) -> void:
@@ -128,10 +128,10 @@ func _played(hello_: RLHelloReport) -> void:
 	paused = false
 	check = null
 	problems.clear()
-	_enter(LauncherState.PLAYING)
+	_enter(RLLauncherState.PLAYING)
 
 
-func _enter(next: LauncherState) -> void:
+func _enter(next: RLLauncherState) -> void:
 	if next == state:
 		return
 	state = next

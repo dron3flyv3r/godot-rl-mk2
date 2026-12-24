@@ -5,7 +5,7 @@ extends RLPlan
 
 const ModelCopy := preload("res://addons/godot_rl/editor/models/model_copy.gd")
 const ProjectModel := preload("res://addons/godot_rl/editor/models/project_model.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 ## Error: An opponent's model could not be copied into the project.
 ## Fix: Check that the target folder can be written. A run that is still training may have replaced the version: export again.
@@ -17,12 +17,12 @@ const SET_EXTENSION := ".tres"
 
 
 ## A version to export, under the name the game shows.
-class Choice:
-	var version: RLRunSelfPlay.Version
+class RLExportChoice:
+	var version: RLRunSelfPlay.RLVersion
 	var label := ""
 
 
-	func _init(version_: RLRunSelfPlay.Version, label_: String) -> void:
+	func _init(version_: RLRunSelfPlay.RLVersion, label_: String) -> void:
 		version = version_
 		label = label_
 
@@ -30,7 +30,7 @@ class Choice:
 ## The folder the versions' folders are relative to.
 var run_path := ""
 var behaviors := PackedStringArray()
-var choices: Array[Choice] = []
+var choices: Array[RLExportChoice] = []
 ## Where the RLModelSet goes (res://...tres); its models go beside it.
 var target_path := ""
 
@@ -61,7 +61,7 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 		for behavior in behaviors:
 			var error := ModelCopy.copy(source_of(choice, behavior), target_of(choice, behavior))
 			if error != OK:
-				problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, COPY_FAILED, target_of(choice, behavior),
+				problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, COPY_FAILED, target_of(choice, behavior),
 						"Could not copy version %d: %s." % [choice.version.id, error_string(error)]))
 				return problems
 			copied.append(target_of(choice, behavior))
@@ -71,7 +71,7 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 		return problems
 	var saved := ResourceSaver.save(made, target_path)
 	if saved != OK:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NOT_SAVED, target_path, "Could not save the model set: %s." % error_string(saved)))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NOT_SAVED, target_path, "Could not save the model set: %s." % error_string(saved)))
 		return problems
 	made.take_over_path(target_path)
 	context.scan_files()
@@ -79,12 +79,12 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 	return problems
 
 
-func source_of(choice: Choice, behavior: String) -> String:
-	return run_path.path_join(choice.version.folder).path_join(behavior + RunFolder.MODEL_EXTENSION)
+func source_of(choice: RLExportChoice, behavior: String) -> String:
+	return run_path.path_join(choice.version.folder).path_join(behavior + RLRunFolder.MODEL_EXTENSION)
 
 
-func target_of(choice: Choice, behavior: String) -> String:
-	return target_path.get_base_dir().path_join("%s_%s%s" % [behavior, file_part(choice.label), RunFolder.MODEL_EXTENSION])
+func target_of(choice: RLExportChoice, behavior: String) -> String:
+	return target_path.get_base_dir().path_join("%s_%s%s" % [behavior, file_part(choice.label), RLRunFolder.MODEL_EXTENSION])
 
 
 ## The files the export would write over.
@@ -107,8 +107,8 @@ static func file_part(label: String) -> String:
 func _model_set(problems: Array[RLDiagnostic]) -> RLModelSet:
 	var made := RLModelSet.new()
 	var weakest_first := choices.duplicate()
-	weakest_first.sort_custom(func(a: Choice, b: Choice) -> bool: return a.version.rating < b.version.rating)
-	for choice: Choice in weakest_first:
+	weakest_first.sort_custom(func(a: RLExportChoice, b: RLExportChoice) -> bool: return a.version.rating < b.version.rating)
+	for choice: RLExportChoice in weakest_first:
 		var entry := RLModelSetEntry.new()
 		entry.label = choice.label.strip_edges()
 		entry.rating = roundf(choice.version.rating)

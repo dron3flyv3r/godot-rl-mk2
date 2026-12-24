@@ -5,16 +5,16 @@ extends RLModelTab
 ## cards with the same row() side by side as far as they fit at CARD_MIN_EM font sizes each (a ColumnFlow: one column
 ## when narrow), rows by their number, cards by order(). A new card is one new class_name file.
 
-const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
+const RLCardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
+const RLColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 
 ## The narrowest a card gets before the cards of a row go under each other, in font sizes.
 const CARD_MIN_EM := 16.0
 
 ## Every card, in the order they are shown.
 var cards: Array[RLModelCard] = []
-var frames: Array[CardFrame] = []
+var frames: Array[RLCardFrame] = []
 
 
 func title() -> String:
@@ -38,10 +38,10 @@ func build(context: RLEditorContext) -> Control:
 	var numbers := rows_of_cards.keys()
 	numbers.sort()
 	for number in numbers:
-		var line := ColumnFlow.new()
+		var line := RLColumnFlow.new()
 		line.min_column_em = CARD_MIN_EM
 		for card: RLModelCard in rows_of_cards[number]:
-			var frame := CardFrame.new(card, context)
+			var frame := RLCardFrame.new(card, context)
 			line.add_child(frame)
 			cards.append(card)
 			frames.append(frame)
@@ -50,7 +50,7 @@ func build(context: RLEditorContext) -> Control:
 	return scroll
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	for frame in frames:
 		frame.show_subject(details)
 

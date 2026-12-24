@@ -7,7 +7,7 @@ extends RLSubmenuLauncherEntry
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const SceneLayout := preload("res://addons/godot_rl/editor/launcher/scene_layout.gd")
-const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 
 const COUNTS: Array[int] = [2, 4, 8]
@@ -37,37 +37,37 @@ func is_listed(context: RLEditorContext) -> bool:
 
 
 func detail(context: RLEditorContext) -> String:
-	return WorkersChoice.of(context).label()
+	return RLWorkersChoice.of(context).label()
 
 
 func disabled_reason(context: RLEditorContext) -> String:
 	return RLSceneLaunchEntry.BUSY if context.hub.is_busy() else ""
 
 
-func choices(context: RLEditorContext) -> Array[RLSubmenuLauncherEntry.Choice]:
-	var choice: RefCounted = WorkersChoice.of(context)
+func choices(context: RLEditorContext) -> Array[RLSubmenuLauncherEntry.RLMenuChoice]:
+	var choice: RefCounted = RLWorkersChoice.of(context)
 	var node := WorkersScene.node_to_train(context)
 	var measured := SceneLayout.measured(context.scene_to_train(), node)
-	var items: Array[RLSubmenuLauncherEntry.Choice] = [
-		RLSubmenuLauncherEntry.Choice.radio("Auto", choice.mode == WorkersChoice.Mode.AUTO, "" if measured == null else measured.menu_text()),
-		RLSubmenuLauncherEntry.Choice.radio("One process", choice.mode == WorkersChoice.Mode.ONE_PROCESS, ONE_PROCESS_DETAIL),
+	var items: Array[RLSubmenuLauncherEntry.RLMenuChoice] = [
+		RLSubmenuLauncherEntry.RLMenuChoice.radio("Auto", choice.mode == RLWorkersChoice.RLMode.AUTO, "" if measured == null else measured.menu_text()),
+		RLSubmenuLauncherEntry.RLMenuChoice.radio("One process", choice.mode == RLWorkersChoice.RLMode.ONE_PROCESS, ONE_PROCESS_DETAIL),
 	]
 	for count in counts():
 		var detail_ := "cores − 1" if count == cores_minus_one() else ""
-		items.append(RLSubmenuLauncherEntry.Choice.radio("%d workers" % count, choice.mode == WorkersChoice.Mode.FIXED and choice.count == count, detail_))
-	items.append(RLSubmenuLauncherEntry.Choice.flag(RECALIBRATE, choice.recalibrate))
+		items.append(RLSubmenuLauncherEntry.RLMenuChoice.radio("%d workers" % count, choice.mode == RLWorkersChoice.RLMode.FIXED and choice.count == count, detail_))
+	items.append(RLSubmenuLauncherEntry.RLMenuChoice.flag(RECALIBRATE, choice.recalibrate))
 	return items
 
 
 func choose(context: RLEditorContext, index: int) -> void:
-	var choice: RefCounted = WorkersChoice.of(context)
+	var choice: RefCounted = RLWorkersChoice.of(context)
 	var counts_ := counts()
 	if index == 0:
-		choice.pick(WorkersChoice.Mode.AUTO)
+		choice.pick(RLWorkersChoice.RLMode.AUTO)
 	elif index == 1:
-		choice.pick(WorkersChoice.Mode.ONE_PROCESS)
+		choice.pick(RLWorkersChoice.RLMode.ONE_PROCESS)
 	elif index - 2 < counts_.size():
-		choice.pick(WorkersChoice.Mode.FIXED, counts_[index - 2])
+		choice.pick(RLWorkersChoice.RLMode.FIXED, counts_[index - 2])
 	else:
 		choice.recalibrate = not choice.recalibrate
 

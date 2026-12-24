@@ -20,7 +20,7 @@ enum Trigger {
 	PER_SECOND,
 }
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 ## The amount paid; negative for a penalty. With PER_SECOND it is the amount for one second.
 @export var reward := 1.0
@@ -84,7 +84,7 @@ func _pay_once(body: Node) -> void:
 	if agent == null:
 		return
 	if once_per_episode:
-		var episode: int = agent.call(Contract.Agent.CORE).call(Contract.Core.EPISODE_COUNT)
+		var episode: int = agent.call(RLContract.RLAgentContract.CORE).call(RLContract.RLCore.EPISODE_COUNT)
 		if _paid_in_episode.get(agent.get_instance_id(), -1) == episode:
 			return
 		_paid_in_episode[agent.get_instance_id()] = episode

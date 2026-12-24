@@ -7,7 +7,7 @@ extends RefCounted
 ## (rl_inherit_inspector.gd) replaces the row of every inherited setting of an owner with what is in force, whether the
 ## owner is a plugin class or a game's own subclass whose script the editor never runs.
 
-const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
+const RLInfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 
 
 ## True for the objects whose settings this rule describes.
@@ -24,8 +24,8 @@ const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 
 
 ## How the shown value is drawn (a missing value is a warning).
-func tone(_object: Object, _setting: StringName, _context: RLEditorContext) -> InfoBox.Tone:
-	return InfoBox.Tone.DIM
+func tone(_object: Object, _setting: StringName, _context: RLEditorContext) -> RLInfoBox.RLTone:
+	return RLInfoBox.RLTone.DIM
 
 
 ## True when `object` overrides `setting`.

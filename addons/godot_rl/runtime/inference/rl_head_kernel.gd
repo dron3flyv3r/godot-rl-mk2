@@ -30,7 +30,7 @@ var branch: RLActionBranch
 ##
 ## Same default as C# ActionHeadKind.MaskSize; RLActionLayout reads it for its offsets.
 func mask_size() -> int:
-	return branch.size if branch.kind == RLActionBranch.ActionBranchKind.DISCRETE else 0
+	return branch.size if branch.kind == RLActionBranch.RLActionBranchKind.DISCRETE else 0
 
 
 # docs: hook
@@ -39,7 +39,7 @@ func mask_size() -> int:
 ## Same default as C# ActionHeadKind.PreviewSize: probabilities of a discrete branch, mean and std of each continuous
 ## value.
 func preview_size() -> int:
-	return branch.size if branch.kind == RLActionBranch.ActionBranchKind.DISCRETE else 2 * branch.size
+	return branch.size if branch.kind == RLActionBranch.RLActionBranchKind.DISCRETE else 2 * branch.size
 
 
 ## Read `parameters` from `p_offset` and `mask` from `m_offset`, and write the action into `action` from

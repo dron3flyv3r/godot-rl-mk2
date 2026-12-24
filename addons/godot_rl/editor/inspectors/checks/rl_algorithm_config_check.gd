@@ -5,12 +5,12 @@ extends RLInspectionCheck
 ## the rollout, an empty slot. The core does the checking (C#); an editor without .NET has nothing to say.
 
 const ScriptFamily := preload("res://addons/godot_rl/editor/inspectors/support/script_family.gd")
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const ConfigChecks := preload("res://addons/godot_rl/editor/inspectors/support/config_checks.gd")
 
 
 func handles(object: Object) -> bool:
-	return object is Resource and (ScriptFamily.includes(object, Contract.CSharpClasses.ALGORITHM_CONFIG) or ScriptFamily.includes(object, Contract.CSharpClasses.OPTIMIZER_CONFIG))
+	return object is Resource and (ScriptFamily.includes(object, RLContract.RLCSharpClasses.ALGORITHM_CONFIG) or ScriptFamily.includes(object, RLContract.RLCSharpClasses.OPTIMIZER_CONFIG))
 
 
 func problems(object: Object, _context: RLEditorContext) -> Array[RLDiagnostic]:

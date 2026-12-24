@@ -26,7 +26,7 @@ func handles(object: Object) -> bool:
 	return _rules.any(func(rule: RLInheritRule) -> bool: return rule.handles(object))
 
 
-func parse_property(object: Object, property: StringName, sink: InspectorSink) -> bool:
+func parse_property(object: Object, property: StringName, sink: RLInspectorSink) -> bool:
 	for rule in _rules:
 		if not rule.handles(object) or not rule.settings(object).has(property) or RLInheritRule.overrides(object, property):
 			continue

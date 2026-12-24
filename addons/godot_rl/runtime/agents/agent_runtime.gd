@@ -10,18 +10,18 @@ extends RefCounted
 ## (_on_actions()).
 
 const SECONDS_UNASKED := 60.0
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const EpisodeStateMachine := preload("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")
 const RewardLedger := preload("res://addons/godot_rl/runtime/agents/reward_ledger.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 const ActionSource := preload("res://addons/godot_rl/runtime/agents/action_source.gd")
 const HeuristicSource := preload("res://addons/godot_rl/runtime/agents/heuristic_source.gd")
-const RandomSource := preload("res://addons/godot_rl/runtime/agents/random_source.gd")
-const InferenceSource := preload("res://addons/godot_rl/runtime/agents/inference_source.gd")
+const RLRandomSource := preload("res://addons/godot_rl/runtime/agents/random_source.gd")
+const RLInferenceSource := preload("res://addons/godot_rl/runtime/agents/inference_source.gd")
 const ExternalSource := preload("res://addons/godot_rl/runtime/agents/external_source.gd")
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const AgentSettings := preload("res://addons/godot_rl/runtime/agents/agent_settings.gd")
-const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
+const RLSensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 const TeamMembership := preload("res://addons/godot_rl/runtime/teams/team_membership.gd")
 
@@ -60,9 +60,9 @@ const NEVER_ASKED := &"agent.never_asked"
 ## play later.
 const BEHAVIOR_CHANGED := &"agent.behavior_changed"
 
-static var STEP_PENALTY := RLRewardSource.new(RLStd.Rewards.STEP_PENALTY)
+static var STEP_PENALTY := RLRewardSource.new(RLStd.RLRewards.STEP_PENALTY)
 
-## The agent leaf this core runs. Its parent, when a physics body, is the agent's body (Contract.Meta.AGENT_OF_BODY).
+## The agent leaf this core runs. Its parent, when a physics body, is the agent's body (RLContract.RLMeta.AGENT_OF_BODY).
 var _body: Node
 ## Written by the leaf's exports.
 var settings := AgentSettings.new()
@@ -70,10 +70,10 @@ var _behavior: RLBehavior
 var _episode := EpisodeStateMachine.new()
 var _ledger := RewardLedger.new()
 var _writer := RLObservationWriter.new()
-var _sensors: SensorCollector
+var _sensors: RLSensorCollector
 var _external := false
 var _model_override: RLModel
-## The current episode's draw: Contract.ParamDraw keys; empty without a curriculum.
+## The current episode's draw: RLContract.RLParamDraw keys; empty without a curriculum.
 var _param_draw := {}
 
 var _stepper: Node
@@ -92,8 +92,8 @@ var _final_observation := PackedFloat32Array()
 var _mask := PackedByteArray()
 
 var _heuristic := HeuristicSource.new()
-var _random: RandomSource
-var _inference: InferenceSource
+var _random: RLRandomSource
+var _inference: RLInferenceSource
 var _external_source := ExternalSource.new()
 ## The game's heuristic plays this agent whatever its behavior says: a self-play opponent, or a side you play yourself.
 var _plays_heuristic := false
@@ -112,14 +112,14 @@ var _has_acted := false
 ## Phase 1 results, read by the stepper right after tick_close().
 var closed_step := false
 var close_reward := 0.0
-var close_outcome: Contract.StepOutcome = Contract.StepOutcome.CONTINUED
+var close_outcome: RLContract.StepOutcome = RLContract.StepOutcome.CONTINUED
 ## The episode that ended in phase 1 of this tick; null otherwise.
 var ended_summary: RLEpisodeSummary
 
 
 func _init(body_: Node) -> void:
 	_body = body_
-	_sensors = SensorCollector.new(body_)
+	_sensors = RLSensorCollector.new(body_)
 
 
 func body() -> Node:
@@ -187,7 +187,7 @@ func entered_tree() -> void:
 	if _agent_named_by(_body.get_parent()) == null:
 		_claim_body()
 	_sensors.connect_tree(_body.get_tree())
-	if _episode.phase == EpisodeStateMachine.AgentPhase.UNBOUND and not settings.starts_in_match:
+	if _episode.phase == EpisodeStateMachine.RLAgentPhase.UNBOUND and not settings.starts_in_match:
 		_episode.sit_out()
 	_episode.bind()
 
@@ -210,12 +210,12 @@ func exited_tree() -> void:
 func _claim_body() -> void:
 	var parent := _body.get_parent()
 	if parent is CollisionObject2D or parent is CollisionObject3D:
-		parent.set_meta(Contract.Meta.AGENT_OF_BODY, _body)
+		parent.set_meta(RLContract.RLMeta.AGENT_OF_BODY, _body)
 
 
 func _take_over_body() -> void:
 	var named := _agent_named_by(_body.get_parent())
-	if named == null or not named.call(Contract.Agent.CORE).is_in_episode():
+	if named == null or not named.call(RLContract.RLAgentContract.CORE).is_in_episode():
 		_claim_body()
 
 
@@ -223,25 +223,25 @@ func _release_body() -> void:
 	var parent := _body.get_parent()
 	if _agent_named_by(parent) != _body:
 		return
-	parent.remove_meta(Contract.Meta.AGENT_OF_BODY)
+	parent.remove_meta(RLContract.RLMeta.AGENT_OF_BODY)
 	var heir := _sibling_agent(parent)
 	if heir != null:
-		parent.set_meta(Contract.Meta.AGENT_OF_BODY, heir)
+		parent.set_meta(RLContract.RLMeta.AGENT_OF_BODY, heir)
 
 
 func _agent_named_by(parent: Node) -> Node:
-	if parent == null or not parent.has_meta(Contract.Meta.AGENT_OF_BODY):
+	if parent == null or not parent.has_meta(RLContract.RLMeta.AGENT_OF_BODY):
 		return null
-	return parent.get_meta(Contract.Meta.AGENT_OF_BODY)
+	return parent.get_meta(RLContract.RLMeta.AGENT_OF_BODY)
 
 
 ## Another agent under `parent`: the one that plays, else any.
 func _sibling_agent(parent: Node) -> Node:
 	var found: Node = null
 	for child in parent.get_children():
-		if child == _body or not child.has_method(Contract.Agent.CORE) or not child.is_inside_tree():
+		if child == _body or not child.has_method(RLContract.RLAgentContract.CORE) or not child.is_inside_tree():
 			continue
-		if child.call(Contract.Agent.CORE).is_in_episode():
+		if child.call(RLContract.RLAgentContract.CORE).is_in_episode():
 			return child
 		found = child
 	return found
@@ -259,14 +259,14 @@ func tick_close() -> void:
 	if _decision_due:
 		return
 	if settings.max_steps > 0 and _episode.steps >= settings.max_steps:
-		_episode.request(Contract.EndRequest.INTERRUPT)
+		_episode.request(RLContract.EndRequest.INTERRUPT)
 	if not _is_step_charged:
 		_charge_step()
 	_is_step_charged = false
 	close_outcome = _episode.close_step()
 	close_reward = _ledger.take_step()
 	closed_step = true
-	if close_outcome == Contract.StepOutcome.CONTINUED:
+	if close_outcome == RLContract.StepOutcome.CONTINUED:
 		_decision_due = true
 		return
 	if _external:
@@ -285,7 +285,7 @@ func _charge_step() -> void:
 ## After every agent closed, before the steps are reported: another agent's end may have paused this one, or taken back the
 ## request it was to answer, when its step had already closed. The step goes on, so what comes still counts for its action.
 func reopen_when_held() -> void:
-	if not closed_step or close_outcome != Contract.StepOutcome.CONTINUED:
+	if not closed_step or close_outcome != RLContract.StepOutcome.CONTINUED:
 		return
 	if _episode.is_paused():
 		_episode.count_paused_tick()
@@ -365,7 +365,7 @@ func _begins_now() -> bool:
 
 func _has_room_in_team() -> bool:
 	var own_team := team()
-	if own_team == null or own_team.call(Contract.Team.CORE).has_room():
+	if own_team == null or own_team.call(RLContract.RLTeamContract.CORE).has_room():
 		return true
 	_episode.sit_out()
 	return false
@@ -523,10 +523,10 @@ func team() -> Node:
 	return _membership.team()
 
 
-## The team's instance id, or Contract.NO_TEAM. Without an environment there is no match a team could play, so none either.
+## The team's instance id, or RLContract.NO_TEAM. Without an environment there is no match a team could play, so none either.
 func team_id() -> int:
 	var own_team := team() if _environment != null else null
-	return own_team.get_instance_id() if own_team != null else Contract.NO_TEAM
+	return own_team.get_instance_id() if own_team != null else RLContract.NO_TEAM
 
 
 ## From RLTeam: this agent plays for `team` wherever it is in the tree; null makes it its own side.
@@ -543,11 +543,11 @@ func add_reward(amount: float, source: RLRewardSource = null) -> void:
 
 
 func end_episode(result: RL.EpisodeResult) -> void:
-	_episode.request(Contract.EndRequest.END, result)
+	_episode.request(RLContract.EndRequest.END, result)
 
 
 func interrupt() -> void:
-	_episode.request(Contract.EndRequest.INTERRUPT)
+	_episode.request(RLContract.EndRequest.INTERRUPT)
 
 
 ## A game metric, queued on the stepper with this episode's table version (RL.record lands here).
@@ -555,8 +555,8 @@ func record(metric: RLMetric, value: float) -> void:
 	record_by_name(metric.name, metric.reduce, metric.format, metric.label, value)
 
 
-## C# RL.Record lands here: the metric by name with its reduce and format (RLMetric.Reduce and
-## RLMetric.MetricFormat values) and label.
+## C# RL.Record lands here: the metric by name with its reduce and format (RLMetric.RLReduce and
+## RLMetric.RLMetricFormat values) and label.
 func record_by_name(name: StringName, reduce: int, format: int, label: String, value: float) -> void:
 	if is_instance_valid(_stepper):
 		_stepper.queue_record(_index, name, reduce, format, label, value, draw_table_version())
@@ -564,7 +564,7 @@ func record_by_name(name: StringName, reduce: int, format: int, label: String, v
 
 ## C# RL.AddReward lands here: the source by name, one RLRewardSource cached per name.
 func add_reward_by_name(amount: float, source_name: StringName) -> void:
-	var unlabeled := source_name.is_empty() or source_name == RLStd.Rewards.UNLABELED
+	var unlabeled := source_name.is_empty() or source_name == RLStd.RLRewards.UNLABELED
 	add_reward(amount, null if unlabeled else RewardLedger.source_named(source_name))
 
 
@@ -590,48 +590,48 @@ func observation_writer() -> RLObservationWriter:
 	return _writer
 
 
-## The agent's RLActionSet as branches (SpecKeys.ActionBranch); a branch names a head only when its
+## The agent's RLActionSet as branches (SpecKeys.RLActionBranchKeys); a branch names a head only when its
 ## field chose one through _rl_head_for().
 func action_spec() -> Dictionary:
-	return {SpecKeys.ActionBranch.BRANCHES: action_set().schema().branches() if action_set() != null else []}
+	return {SpecKeys.RLActionBranchKeys.BRANCHES: action_set().schema().branches() if action_set() != null else []}
 
 
-## SpecKeys.ObservationSpec, from the first collected row: the packed vector's size and value names, then
+## SpecKeys.RLObservationSpec, from the first collected row: the packed vector's size and value names, then
 ## each tensor key in name order (the row's). Collects a row when none was yet.
 func observation_spec() -> Dictionary:
 	if _observation_size < 0:
 		_collect_observation()
 	var names := _writer.names if not _writer.names.has("") else PackedStringArray()
 	return {
-		SpecKeys.ObservationSpec.SIZE: maxi(_observation_size, 0),
-		SpecKeys.ObservationSpec.NAMES: names,
-		SpecKeys.ObservationSpec.TENSORS: _tensor_layout,
+		SpecKeys.RLObservationSpec.SIZE: maxi(_observation_size, 0),
+		SpecKeys.RLObservationSpec.NAMES: names,
+		SpecKeys.RLObservationSpec.TENSORS: _tensor_layout,
 	}
 
 
-## The current episode's draw (Contract.ParamDraw keys); empty without a curriculum.
+## The current episode's draw (RLContract.RLParamDraw keys); empty without a curriculum.
 func param_draw() -> Dictionary:
 	return _param_draw
 
 
-## The draw's stage, or Contract.StageRef.NONE: what the decision columns and the episode summary carry.
+## The draw's stage, or RLContract.RLStageRef.NONE: what the decision columns and the episode summary carry.
 func draw_stage() -> int:
-	return _param_draw.get(Contract.ParamDraw.STAGE, Contract.StageRef.NONE)
+	return _param_draw.get(RLContract.RLParamDraw.STAGE, RLContract.RLStageRef.NONE)
 
 
-## The draw's table version (wire form), or Contract.TableVersion.NONE.
+## The draw's table version (wire form), or RLContract.RLTableVersion.NONE.
 func draw_table_version() -> int:
-	return _param_draw.get(Contract.ParamDraw.TABLE_VERSION, Contract.TableVersion.NONE)
+	return _param_draw.get(RLContract.RLParamDraw.TABLE_VERSION, RLContract.RLTableVersion.NONE)
 
 
 ## Curriculum seam: after the environment reset and before _on_episode_begin(), asks the provider the
-## Academy registered in Engine meta (Contract.Meta.PARAM_PROVIDER) for this episode's draw. The
+## Academy registered in Engine meta (RLContract.RLMeta.PARAM_PROVIDER) for this episode's draw. The
 ## provider gets the agent and its environment (null outside one), whose reset_index() tells which
 ## arena reset the episode begins after.
 func _draw_params() -> void:
 	_param_draw = {}
-	if Engine.has_meta(Contract.Meta.PARAM_PROVIDER):
-		var provider: Callable = Engine.get_meta(Contract.Meta.PARAM_PROVIDER)
+	if Engine.has_meta(RLContract.RLMeta.PARAM_PROVIDER):
+		var provider: Callable = Engine.get_meta(RLContract.RLMeta.PARAM_PROVIDER)
 		if provider.is_valid():
 			_param_draw = provider.call(_body, _environment)
 
@@ -719,8 +719,8 @@ func _lock_layout(size: int) -> void:
 	_writer.record_names = false
 	for i in _writer.tensor_order():
 		_tensor_layout.append({
-			SpecKeys.ObservationSpec.TENSOR_NAME: _writer.tensor_names[i],
-			SpecKeys.ObservationSpec.TENSOR_SHAPE: _writer.tensor_keys[i].shape,
+			SpecKeys.RLObservationSpec.TENSOR_NAME: _writer.tensor_names[i],
+			SpecKeys.RLObservationSpec.TENSOR_SHAPE: _writer.tensor_keys[i].shape,
 		})
 
 
@@ -765,7 +765,7 @@ func _source() -> RefCounted:
 			RLLog.warn_once(RANDOM_WITHOUT_TRAINING, "TRAIN mode without a running training session: acting randomly.",
 					_behavior.get_display_name())
 			if _random == null:
-				_random = RandomSource.new(RL.rng_for(_body))
+				_random = RLRandomSource.new(RL.rng_for(_body))
 			return _random
 
 
@@ -774,7 +774,7 @@ func _bound_inference(model: RLModel) -> RefCounted:
 		return _inference
 	if model == _failed_model:
 		return null
-	var source := InferenceSource.new()
+	var source := RLInferenceSource.new()
 	var diagnostics: Array[RLDiagnostic] = []
 	var deterministic := _behavior.deterministic if _behavior != null else true
 	if not source.bind(model, _actions.schema(), _observation_size, deterministic, RL.rng_for(_body).seed, diagnostics):

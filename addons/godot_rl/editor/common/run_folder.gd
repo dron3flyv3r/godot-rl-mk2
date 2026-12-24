@@ -4,12 +4,12 @@ extends RefCounted
 ## section(RLRunProgress) and the like), the models (latest, best, best and completed per lesson), the checkpoints
 ## and the metrics file. The file names and keys are the C# RunFolder's. open() returns null for a folder without
 ## run.json; reload() reads run.json again. A run whose run.json says it is running but has not been written for
-## Liveness.SILENCE_SECONDS died without saying so: it is interrupted, not live. Preloaded, no class_name.
+## RLLiveness.SILENCE_SECONDS died without saying so: it is interrupted, not live. Preloaded, no class_name.
 
-const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLSessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
-const RunSections := preload("res://addons/godot_rl/runtime/training/sections/run_sections.gd")
+const RLRunSections := preload("res://addons/godot_rl/runtime/training/sections/run_sections.gd")
 
 const MODEL := "model.rlmodel"
 const BEST := "best.rlmodel"
@@ -24,10 +24,10 @@ const STAGE_COMPLETE_SUFFIX := "_complete"
 const CHECKPOINT_PREFIX := "update_"
 const CHECKPOINT_EXTENSION := ".rlckpt"
 
-enum RunStatus { RUNNING, FINISHED, STOPPED, FAILED }
+enum RLRunStatus { RUNNING, FINISHED, STOPPED, FAILED }
 
 
-class StatusKeys:
+class RLStatusKeys:
 	const STATUS := "status"
 	const UPDATED := "updated"
 	const FINISH_REASON := "finish_reason"
@@ -38,15 +38,15 @@ class StatusKeys:
 
 ## How the editor tells a live run from one whose game died: a reading rule of the editor's own, not mirrored in C#
 ## (the C# RunFolder rewrites run.json after every update).
-class Liveness:
+class RLLiveness:
 	const SILENCE_SECONDS := 120.0
 
 
 var path := ""
-var status: RunStatus = RunStatus.RUNNING
+var status: RLRunStatus = RLRunStatus.RUNNING
 ## When run.json was last written (ISO 8601, UTC).
 var updated := ""
-## A SessionStatus.FinishKind once the run ended, else null.
+## A RLSessionStatus.FinishKind once the run ended, else null.
 var finish_reason: Variant = null
 var finished_by := ""
 var finished_detail := ""
@@ -63,7 +63,7 @@ var scene := ""
 var reads_changed := 0
 
 var _json := {}
-var _sections: RunSections
+var _sections: RLRunSections
 
 
 static func open(folder: String) -> RefCounted:
@@ -87,12 +87,12 @@ func reload() -> bool:
 	if data != _json:
 		reads_changed += 1
 	_json = data
-	status = _enum_of(RunStatus, _json.get(StatusKeys.STATUS, ""), RunStatus.RUNNING)
-	updated = _text(_json, StatusKeys.UPDATED, "")
-	finish_reason = _enum_of(SessionStatus.FinishKind, _json[StatusKeys.FINISH_REASON], null) if _json.has(StatusKeys.FINISH_REASON) else null
-	finished_by = _text(_json, StatusKeys.FINISHED_BY, "")
-	finished_detail = _text(_json, StatusKeys.FINISHED_DETAIL, "")
-	_sections = RunSections.new(_json)
+	status = _enum_of(RLRunStatus, _json.get(RLStatusKeys.STATUS, ""), RLRunStatus.RUNNING)
+	updated = _text(_json, RLStatusKeys.UPDATED, "")
+	finish_reason = _enum_of(RLSessionStatus.FinishKind, _json[RLStatusKeys.FINISH_REASON], null) if _json.has(RLStatusKeys.FINISH_REASON) else null
+	finished_by = _text(_json, RLStatusKeys.FINISHED_BY, "")
+	finished_detail = _text(_json, RLStatusKeys.FINISHED_DETAIL, "")
+	_sections = RLRunSections.new(_json)
 	var description: RLRunDescription = section(RLRunDescription)
 	run_name = description.run_name if not description.run_name.is_empty() else path.get_base_dir().get_file()
 	if short_name.is_empty():
@@ -110,12 +110,12 @@ func section(reader: Script) -> RLRunSection:
 
 ## What run.json says; a run that died without saying so says it too (see is_live).
 func is_running() -> bool:
-	return status == RunStatus.RUNNING
+	return status == RLRunStatus.RUNNING
 
 
-## Still training: run.json says so and was written within Liveness.SILENCE_SECONDS.
+## Still training: run.json says so and was written within RLLiveness.SILENCE_SECONDS.
 func is_live() -> bool:
-	return is_running() and seconds_since_update() < Liveness.SILENCE_SECONDS
+	return is_running() and seconds_since_update() < RLLiveness.SILENCE_SECONDS
 
 
 ## Says it is running but stopped writing: its game died without saying so.
@@ -131,8 +131,8 @@ func seconds_since_update() -> float:
 
 
 ## Every model file the run kept: each kind's models, the kinds in their order.
-func models() -> Array[RunModel]:
-	var found: Array[RunModel] = []
+func models() -> Array[RLRunModel]:
+	var found: Array[RLRunModel] = []
 	for kind in RunModelKinds.all():
 		found.append_array(kind.models_in(path))
 	return found

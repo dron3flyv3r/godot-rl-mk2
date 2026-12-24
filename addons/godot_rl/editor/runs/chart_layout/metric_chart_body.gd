@@ -5,9 +5,9 @@ extends RLChartView
 ## the card's title uses until the user gave one. Preloaded, no class_name.
 
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
-const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
-const ChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const RLChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const MISSING := "No shown run has %s"
@@ -22,7 +22,7 @@ var note := Label.new()
 var _labels := {}
 
 
-func _init(entry_: RLMetricChart, sync: ChartSync) -> void:
+func _init(entry_: RLMetricChart, sync: RLChartSync) -> void:
 	entry = entry_
 	chart.stacking = entry.stacking
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -39,8 +39,8 @@ func title() -> String:
 	return entry.custom_title if not entry.custom_title.is_empty() else entry.default_title(_labels)
 
 
-func show_runs(shown: Array[RunEntry]) -> void:
-	var next: Array[ChartSeries] = []
+func show_runs(shown: Array[RLRunEntry]) -> void:
+	var next: Array[RLChartSeries] = []
 	var found := {}
 	for run_index in shown.size():
 		for metric_name in entry.metrics:
@@ -58,11 +58,11 @@ func show_runs(shown: Array[RunEntry]) -> void:
 	_show_missing(missing)
 
 
-func _line(run: RunEntry, run_index: int, line_index: int, data: MetricSeries) -> ChartSeries:
+func _line(run: RLRunEntry, run_index: int, line_index: int, data: RLMetricSeries) -> RLChartSeries:
 	var several := entry.metrics.size() > 1
 	var label := LINE_LABEL % [run.name(), data.metric.label] if several else run.name()
 	var color := RLTheme.run(self, line_index if several else run.color_index)
-	return ChartSeries.of(label, color, data, ChartSeries.Line.SOLID, run_index)
+	return RLChartSeries.of(label, color, data, RLChartSeries.RLLine.SOLID, run_index)
 
 
 ## Names the metrics no shown run has (none: the note is hidden).

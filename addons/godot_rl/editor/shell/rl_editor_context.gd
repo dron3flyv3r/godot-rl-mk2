@@ -7,10 +7,10 @@ extends RefCounted
 ## port (RLEditorPort): each does nothing (or answers null) without an editor, as in headless tests, where the port may
 ## be a stand-in that extends it.
 
-const EditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
-const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
+const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
+const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const SceneCheckLog := preload("res://addons/godot_rl/editor/common/scene_check_log.gd")
-const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 
 ## A view asked to show the GodotRL screen, at the page of the RLScreenPage script `page` (null: as it is).
 signal page_requested(page: Script)
@@ -33,15 +33,15 @@ signal project_edited()
 const DEFAULT_RUNS := "user://runs"
 const DEFAULT_PROJECT_ROOT := "res://"
 
-var hub: EditorHub
-var runs: RunLibrary
+var hub: RLEditorHub
+var runs: RLRunLibrary
 ## The folder of the project the views read and write (behavior files, models, what uses them); tests point it at a
 ## project of their own.
 var project_root := DEFAULT_PROJECT_ROOT
 ## The newest scene check of every scene, from every check that ran in this editor.
 var checks := SceneCheckLog.new()
 ## The Train menu's Workers pick for the next training launch (WorkersChoice); EditorLaunches applies it once.
-var workers_choice := WorkersChoice.new()
+var workers_choice := RLWorkersChoice.new()
 ## The editor the views run in; the base RLEditorPort (answers nothing) without one.
 var editor: RLEditorPort:
 	set = _set_editor
@@ -66,9 +66,9 @@ var _dialogs: Array[Window] = []
 var _pending_imports := PackedStringArray()
 
 
-func _init(hub_: EditorHub = null, runs_: RunLibrary = null, editor_: RLEditorPort = null) -> void:
-	hub = hub_ if hub_ != null else EditorHub.new()
-	runs = runs_ if runs_ != null else RunLibrary.new(DEFAULT_RUNS)
+func _init(hub_: RLEditorHub = null, runs_: RLRunLibrary = null, editor_: RLEditorPort = null) -> void:
+	hub = hub_ if hub_ != null else RLEditorHub.new()
+	runs = runs_ if runs_ != null else RLRunLibrary.new(DEFAULT_RUNS)
 	editor = editor_
 	hub.message_received.connect(_on_message)
 

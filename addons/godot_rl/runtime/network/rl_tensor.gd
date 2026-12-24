@@ -14,12 +14,12 @@ extends RefCounted
 ## network.data_branch. GDScript cannot report a value used as a bare condition (if x:), which always comes out the
 ## same; do not write it. An error in a statement over several lines is reported at its first line.
 
-const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+const RLRecorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
 ## The id of the graph input or node that makes this value.
 @warning_ignore("unused_private_class_variable")
 var _node := ""
-var _recorder: Recorder
+var _recorder: RLRecorder
 
 
 ## Adds `other`, value by value.

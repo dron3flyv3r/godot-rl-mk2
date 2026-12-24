@@ -43,7 +43,7 @@ const ORIGIN_BEHAVIOR := "origin_behavior"
 # docs: internal
 ## From the header JSON (Godot reads JSON numbers as floats; ints are converted here, once).
 static func from_json(data: Dictionary, diagnostics: Array[RLDiagnostic] = []) -> RLModelHeader:
-	var reader := JsonReader.new(diagnostics)
+	var reader := RLJsonReader.new(diagnostics)
 	var header := RLModelHeader.new()
 	header.version = reader.whole(data, "format", "format")
 	header.level = StringName(reader.text(data, "level", "level", "final"))
@@ -87,11 +87,11 @@ func observation_offsets() -> Dictionary:
 	var offset := 0
 	for input in observation_inputs:
 		offsets[input["name"]] = offset
-		offset += JsonReader.product(input["shape"])
+		offset += RLJsonReader.product(input["shape"])
 	return offsets
 
 
-func _read_observation(data: Dictionary, reader: JsonReader) -> void:
+func _read_observation(data: Dictionary, reader: RLJsonReader) -> void:
 	observation_size = reader.whole(data, "size", "observation.size")
 	observation_names = PackedStringArray(reader.list(data, "names", "observation.names", false))
 	var inputs := reader.list(data, "inputs", "observation.inputs", false)
@@ -103,7 +103,7 @@ func _read_observation(data: Dictionary, reader: JsonReader) -> void:
 		var input := reader.entry(inputs[i], path)
 		var shape := reader.shape(input, "shape", path + ".shape")
 		observation_inputs.append({"name": StringName(reader.text(input, "name", path + ".name")), "shape": shape})
-		total += JsonReader.product(shape)
+		total += RLJsonReader.product(shape)
 	if not reader.failed and total != observation_size:
 		reader.fail("observation", "The inputs hold %d values but the size is %d." % [total, observation_size])
 	observation_inputs.sort_custom(_comes_first)
@@ -118,7 +118,7 @@ static func _comes_first(a: Dictionary, b: Dictionary) -> bool:
 	return String(a["name"]) < String(b["name"])
 
 
-func _read_actions(list: Array, reader: JsonReader) -> void:
+func _read_actions(list: Array, reader: RLJsonReader) -> void:
 	for i in list.size():
 		var path := "actions[%d]" % i
 		var action := reader.entry(list[i], path)
@@ -135,7 +135,7 @@ func _read_actions(list: Array, reader: JsonReader) -> void:
 		actions.append(parsed)
 
 
-func _read_settings(list: Array, reader: JsonReader) -> void:
+func _read_settings(list: Array, reader: RLJsonReader) -> void:
 	for i in list.size():
 		var path := "settings[%d]" % i
 		var setting := reader.entry(list[i], path)
@@ -143,7 +143,7 @@ func _read_settings(list: Array, reader: JsonReader) -> void:
 		settings.append(setting)
 
 
-func _read_graph(data: Dictionary, reader: JsonReader) -> void:
+func _read_graph(data: Dictionary, reader: RLJsonReader) -> void:
 	graph = data
 	var graph_version := reader.whole(data, "graph_version", "graph.graph_version")
 	if graph_version != RLCatalog.GRAPH_VERSION and not reader.failed:
@@ -169,7 +169,7 @@ func _read_graph(data: Dictionary, reader: JsonReader) -> void:
 		_check_blocks_cover_the_weights(blocks, reader)
 
 
-func _check_blocks_cover_the_weights(blocks: Array[Vector2i], reader: JsonReader) -> void:
+func _check_blocks_cover_the_weights(blocks: Array[Vector2i], reader: RLJsonReader) -> void:
 	blocks.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
 	var end := 0
 	for block in blocks:
@@ -185,7 +185,7 @@ func _check_blocks_cover_the_weights(blocks: Array[Vector2i], reader: JsonReader
 
 
 ## Typed reads from parsed JSON. Each problem is a BAD_HEADER diagnostic naming its path.
-class JsonReader:
+class RLJsonReader:
 	extends RefCounted
 
 	var diagnostics: Array[RLDiagnostic]
@@ -198,7 +198,7 @@ class JsonReader:
 
 	func fail(path: String, message: String) -> void:
 		failed = true
-		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, RLModel.BAD_HEADER, path, message))
+		diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, RLModel.BAD_HEADER, path, message))
 
 
 	func whole(data: Dictionary, key: String, path: String) -> int:

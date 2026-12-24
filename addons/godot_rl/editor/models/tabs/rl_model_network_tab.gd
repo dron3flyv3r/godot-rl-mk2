@@ -4,10 +4,10 @@ extends RLModelTab
 ## The Network tab of a model: the network the model file holds, in the shared network view. focus(path) selects the
 ## layer at that module path.
 
-const NetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
+const RLNetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
 const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
 
-var view: NetworkView
+var view: RLNetworkView
 
 
 func title() -> String:
@@ -19,11 +19,11 @@ func order() -> int:
 
 
 func build(context: RLEditorContext) -> Control:
-	view = NetworkView.new(context)
+	view = RLNetworkView.new(context)
 	return view
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	var document := NetworkReader.of_model_file(details.entry.path)
 	if document != null and document != view.document:
 		view.show_document(document)

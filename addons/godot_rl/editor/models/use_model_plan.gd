@@ -5,11 +5,11 @@ extends RLPlan
 ## undoable edit of the behavior resource that is saved afterwards. perform() returns the problems; none means
 ## everything was done. Preloaded, no class_name.
 
-const BehaviorSave := preload("res://addons/godot_rl/editor/models/behavior_save.gd")
+const RLBehaviorSave := preload("res://addons/godot_rl/editor/models/behavior_save.gd")
 const ModelCopy := preload("res://addons/godot_rl/editor/models/model_copy.gd")
 const ProjectModel := preload("res://addons/godot_rl/editor/models/project_model.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
 ## Error: The model could not be copied into the project.
 ## Fix: Check that the target folder exists and can be written, then try again.
@@ -32,9 +32,9 @@ var behavior_path := ""
 
 ## Where a run's model is copied for a behavior: next to the models the behavior plays now, else in a models folder
 ## beside the behavior file. The file is named after the run and the kind of model.
-static func default_target(behavior_path_: String, run: RunFolder, model: RunModel) -> String:
+static func default_target(behavior_path_: String, run: RLRunFolder, model: RLRunModel) -> String:
 	var name := run.run_name.validate_filename() if not run.run_name.is_empty() else "model"
-	return models_folder_of(behavior_path_).path_join(name + model.kind.export_suffix(model) + RunFolder.MODEL_EXTENSION)
+	return models_folder_of(behavior_path_).path_join(name + model.kind.export_suffix(model) + RLRunFolder.MODEL_EXTENSION)
 
 
 static func models_folder_of(behavior_path_: String) -> String:
@@ -52,8 +52,8 @@ func copies_the_model() -> bool:
 func problem() -> String:
 	if behavior_path.is_empty():
 		return "Choose a behavior to use the model for."
-	if not target_path.begins_with("res://") or not target_path.ends_with(RunFolder.MODEL_EXTENSION):
-		return "The model goes to a res:// path ending in %s." % RunFolder.MODEL_EXTENSION
+	if not target_path.begins_with("res://") or not target_path.ends_with(RLRunFolder.MODEL_EXTENSION):
+		return "The model goes to a res:// path ending in %s." % RLRunFolder.MODEL_EXTENSION
 	return ""
 
 
@@ -62,7 +62,7 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 	if copies_the_model():
 		var error := ModelCopy.copy(model_path, target_path)
 		if error != OK:
-			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, COPY_FAILED, target_path, "Could not copy the model: %s." % error_string(error)))
+			problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, COPY_FAILED, target_path, "Could not copy the model: %s." % error_string(error)))
 			return problems
 		context.import_files(PackedStringArray([target_path]))
 	var model := ProjectModel.at(target_path, problems)
@@ -74,18 +74,18 @@ func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 func _use_for_behavior(context: RLEditorContext, model: RLModel, problems: Array[RLDiagnostic]) -> void:
 	var behavior := ResourceLoader.load(behavior_path) as RLBehavior if ResourceLoader.exists(behavior_path) else null
 	if behavior == null:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BEHAVIOR_UNREADABLE, behavior_path, "The behavior cannot be loaded."))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BEHAVIOR_UNREADABLE, behavior_path, "The behavior cannot be loaded."))
 		return
 	var saved := _assign(context, behavior, model)
 	if saved.error != OK:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BEHAVIOR_NOT_SAVED, behavior_path, "The behavior was changed but not saved: %s." % error_string(saved.error)))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BEHAVIOR_NOT_SAVED, behavior_path, "The behavior was changed but not saved: %s." % error_string(saved.error)))
 	context.inspect(behavior)
 
 
 ## Sets the behavior's model and mode and saves the file: one undo step of the editor's history when there is an editor,
 ## and undoing or redoing it saves the file again, so the disk follows the history. Returns the save.
-func _assign(context: RLEditorContext, behavior: RLBehavior, model: RLModel) -> BehaviorSave:
-	var saved := BehaviorSave.new(behavior)
+func _assign(context: RLEditorContext, behavior: RLBehavior, model: RLModel) -> RLBehaviorSave:
+	var saved := RLBehaviorSave.new(behavior)
 	var undo_redo := context.undo_redo()
 	if undo_redo == null:
 		behavior.model = model

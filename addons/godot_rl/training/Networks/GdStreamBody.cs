@@ -35,7 +35,7 @@ internal sealed class GdStreamBody(Resource network) : IStreamBody
         {
             var value = Network.Get(RLContract.Network.Sharing);
             if (value.VariantType == Variant.Type.Int && Enum.IsDefined((Sharing)value.AsInt32())) return (Sharing)value.AsInt32();
-            throw DiagnosticException.Of(TraceFailed, ScriptPath, $"The network's '{RLContract.Network.Sharing}' is {value}, not one of RLNetwork.Sharing.");
+            throw DiagnosticException.Of(TraceFailed, ScriptPath, $"The network's '{RLContract.Network.Sharing}' is {value}, not one of RLNetwork.RLSharing.");
         }
     }
 

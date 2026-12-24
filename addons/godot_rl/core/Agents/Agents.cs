@@ -7,7 +7,7 @@ namespace GodotRL.Agents;
 /// Where an agent is in its episode lifecycle. Mirrored as the <c>AgentPhase</c> enum of
 /// <c>episode_state_machine.gd</c> (same names and values).
 /// </summary>
-[GdMirror("res://addons/godot_rl/runtime/agents/episode_state_machine.gd")]
+[GdMirror("res://addons/godot_rl/runtime/agents/episode_state_machine.gd", Member = "RLAgentPhase")]
 public enum AgentPhase : byte { Unbound = 0, AwaitingBegin = 1, Acting = 2, SittingOut = 3, Joining = 4 }
 
 /// <summary>

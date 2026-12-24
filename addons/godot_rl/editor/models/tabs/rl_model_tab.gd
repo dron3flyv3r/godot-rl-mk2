@@ -7,16 +7,16 @@ extends RLTabView
 ## while is_relevant() holds, and hands it the model (show) whenever another is selected. context.show_model(path, tab,
 ## target) opens a tab at a target of its own (focus).
 
-const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
+const RLModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 
 
 @abstract func build(context: RLEditorContext) -> Control
 
 
 ## False while the tab has nothing to show for `details`: its tab is hidden.
-func is_relevant(_details: ModelDetails) -> bool:
+func is_relevant(_details: RLModelDetails) -> bool:
 	return true
 
 
 ## Another model was selected: show `details`.
-@abstract func show(details: ModelDetails) -> void
+@abstract func show(details: RLModelDetails) -> void

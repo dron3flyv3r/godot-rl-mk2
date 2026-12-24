@@ -2,17 +2,17 @@
 extends RefCounted
 ## Fills a MatchState for the inspected agent, only when a report is made. Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
-const MatchState := preload("res://addons/godot_rl/runtime/debug/records/match_state.gd")
-const MatchSideState := preload("res://addons/godot_rl/runtime/debug/records/match_side_state.gd")
-const SidePlayerState := preload("res://addons/godot_rl/runtime/debug/records/side_player_state.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLMatchState := preload("res://addons/godot_rl/runtime/debug/records/match_state.gd")
+const RLMatchSideState := preload("res://addons/godot_rl/runtime/debug/records/match_side_state.gd")
+const RLSidePlayerState := preload("res://addons/godot_rl/runtime/debug/records/side_player_state.gd")
 const SideName := preload("res://addons/godot_rl/runtime/teams/side_name.gd")
-const Status := MatchSideState.Status
+const RLStatus := RLMatchSideState.RLStatus
 ## An agent of a side with a status earlier in this list speaks for the side.
-const MOST_ACTIVE_FIRST: Array[Status] = [Status.PLAYING, Status.WAITS_FOR_TURN, Status.PAUSED, Status.JOINING, Status.DONE, Status.SITS_OUT]
+const MOST_ACTIVE_FIRST: Array[RLStatus] = [RLStatus.PLAYING, RLStatus.WAITS_FOR_TURN, RLStatus.PAUSED, RLStatus.JOINING, RLStatus.DONE, RLStatus.SITS_OUT]
 
 
-static func fill(state: MatchState, agent: Node, academy: RLAcademy) -> void:
+static func fill(state: RLMatchState, agent: Node, academy: RLAcademy) -> void:
 	state.exists = false
 	state.turn = ""
 	state.others.clear()
@@ -33,8 +33,8 @@ static func fill(state: MatchState, agent: Node, academy: RLAcademy) -> void:
 	state.turn = _turn(environment)
 
 
-static func _side(side: Node, agents: Array, environment: RLEnvironment, academy: RLAcademy) -> MatchSideState:
-	var made := MatchSideState.new()
+static func _side(side: Node, agents: Array, environment: RLEnvironment, academy: RLAcademy) -> RLMatchSideState:
+	var made := RLMatchSideState.new()
 	made.name = SideName.of(side, environment)
 	var speaker: Node = agents[0]
 	for agent: Node in agents:
@@ -45,20 +45,20 @@ static func _side(side: Node, agents: Array, environment: RLEnvironment, academy
 	return made
 
 
-static func _status(agent: Node) -> Status:
+static func _status(agent: Node) -> RLStatus:
 	var core := _core_of(agent)
 	if core.is_sitting_out():
-		return Status.SITS_OUT
+		return RLStatus.SITS_OUT
 	if core.is_joining():
-		return Status.JOINING
+		return RLStatus.JOINING
 	if core.awaits_begin():
-		return Status.DONE
+		return RLStatus.DONE
 	if core.is_paused():
-		return Status.PAUSED
-	return Status.WAITS_FOR_TURN if core.decides_on_request() and not core.is_asked() else Status.PLAYING
+		return RLStatus.PAUSED
+	return RLStatus.WAITS_FOR_TURN if core.decides_on_request() and not core.is_asked() else RLStatus.PLAYING
 
 
-static func _fill_player(player: SidePlayerState, agent: Node, side: Node, academy: RLAcademy) -> void:
+static func _fill_player(player: RLSidePlayerState, agent: Node, side: Node, academy: RLAcademy) -> void:
 	var core := _core_of(agent)
 	if core.is_external() and academy != null:
 		player.read(academy.player_of(side))
@@ -66,19 +66,19 @@ static func _fill_player(player: SidePlayerState, agent: Node, side: Node, acade
 	var behavior: RLBehavior = core.behavior()
 	var model: RLModel = core.model_override()
 	if core.plays_heuristic():
-		player.kind = SidePlayerState.Kind.HEURISTIC
+		player.kind = RLSidePlayerState.RLKind.HEURISTIC
 	elif model != null:
 		_plays_model(player, model)
 	elif behavior == null or behavior.mode == RLBehavior.BehaviorMode.HEURISTIC:
-		player.kind = SidePlayerState.Kind.HEURISTIC
+		player.kind = RLSidePlayerState.RLKind.HEURISTIC
 	elif behavior.mode == RLBehavior.BehaviorMode.INFERENCE:
 		_plays_model(player, behavior.model)
 	else:
-		player.kind = SidePlayerState.Kind.RANDOM
+		player.kind = RLSidePlayerState.RLKind.RANDOM
 
 
-static func _plays_model(player: SidePlayerState, model: RLModel) -> void:
-	player.kind = SidePlayerState.Kind.MODEL
+static func _plays_model(player: RLSidePlayerState, model: RLModel) -> void:
+	player.kind = RLSidePlayerState.RLKind.MODEL
 	if model != null:
 		player.name = model.resource_path.get_file()
 
@@ -92,4 +92,4 @@ static func _turn(environment: RLEnvironment) -> String:
 
 
 static func _core_of(agent: Node) -> RefCounted:
-	return agent.call(Contract.Agent.CORE)
+	return agent.call(RLContract.RLAgentContract.CORE)

@@ -6,7 +6,7 @@ extends RLRunSection
 ## rate (null when the agents differed or the run had no engine).
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "shape"
 	const OBSERVATION_SIZE := "observation_size"
 	const ACTION_BRANCHES := "action_branches"
@@ -28,18 +28,18 @@ var on_request := false
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	observation_size = int(data.get(Keys.OBSERVATION_SIZE, 0))
-	action_branches = int(data.get(Keys.ACTION_BRANCHES, 0))
-	action_sizes = PackedInt32Array(data.get(Keys.ACTION_SIZES, []))
-	decision_period = whole_or_null(data.get(Keys.DECISION_PERIOD))
-	var repeat: Variant = data.get(Keys.REPEAT_ACTIONS)
+	observation_size = int(data.get(RLKeys.OBSERVATION_SIZE, 0))
+	action_branches = int(data.get(RLKeys.ACTION_BRANCHES, 0))
+	action_sizes = PackedInt32Array(data.get(RLKeys.ACTION_SIZES, []))
+	decision_period = whole_or_null(data.get(RLKeys.DECISION_PERIOD))
+	var repeat: Variant = data.get(RLKeys.REPEAT_ACTIONS)
 	repeat_actions = repeat if repeat is bool else null
-	physics_ticks_per_second = whole_or_null(data.get(Keys.PHYSICS_TICKS_PER_SECOND))
-	on_request = data.get(Keys.ON_REQUEST, false) == true
+	physics_ticks_per_second = whole_or_null(data.get(RLKeys.PHYSICS_TICKS_PER_SECOND))
+	on_request = data.get(RLKeys.ON_REQUEST, false) == true
 
 
 ## Decisions per second ("15 decisions/s"); null when the conditions are unknown or the game asked.

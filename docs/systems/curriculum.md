@@ -173,7 +173,7 @@ Give every lesson but the last a goal. In the Inspector it is **Add goal**; in c
 <!-- snippet: curriculum.goal -->
 ```gdscript
 static func eight_of_ten_succeed() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
+	return RLLessonGoal.of(RLLessonGoal.RLMeasure.SUCCESS_RATE, 0.8, RLLessonGoal.RLCompare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 
@@ -286,7 +286,7 @@ Then make the lesson's goal read it. This one is met when episodes end within 40
 <!-- snippet: curriculum.metric_goal -->
 ```gdscript
 var close_enough := RLLessonGoal.for_metric(
-		MeasuredFlagAgent.DISTANCE_LEFT, 40.0, RLLessonGoal.Compare.AT_MOST, 3)
+		MeasuredFlagAgent.DISTANCE_LEFT, 40.0, RLLessonGoal.RLCompare.AT_MOST, 3)
 var near := RLLesson.named("near", close_enough)
 ```
 <!-- /snippet -->
@@ -535,17 +535,17 @@ to change that. See [academy and training](academy-and-training.md).
 **Functions you call**
 
 - `for_metric(metric: RLMetric, threshold: float, compare := AT_LEAST, window := 10) -> RLLessonGoal`: A goal on a number your game records: the mean of `metric` over the last `window` updates.
-- `of(measure: Measure, threshold: float, compare := AT_LEAST, window := 100) -> RLLessonGoal`: A goal on episodes: `measure` over the last `window` episodes.
+- `of(measure: RLMeasure, threshold: float, compare := AT_LEAST, window := 100) -> RLLessonGoal`: A goal on episodes: `measure` over the last `window` episodes.
 
 **Enums**
 
-- `Measure`: What a goal measures.
+- `RLMeasure`: What a goal measures.
   - `SUCCESS_RATE`: Share of the window's episodes that ended with RL.EpisodeResult.SUCCESS.
   - `REWARD`: Mean episode reward over the window.
   - `EPISODE_LENGTH`: Mean episode length over the window.
   - `STEPS`: Steps in the lesson (a schedule: no window).
   - `METRIC`: Mean of a game metric over the last `window` updates that recorded it.
-- `Compare`: Which side of the threshold passes: `AT_LEAST` or `AT_MOST`.
+- `RLCompare`: Which side of the threshold passes: `AT_LEAST` or `AT_MOST`.
   - `AT_LEAST`
   - `AT_MOST`
 <!-- /api -->
@@ -701,7 +701,7 @@ static func build() -> RLCurriculum:
 
 
 static func eight_of_ten_succeed() -> RLLessonGoal:
-	return RLLessonGoal.of(RLLessonGoal.Measure.SUCCESS_RATE, 0.8, RLLessonGoal.Compare.AT_LEAST, 100)
+	return RLLessonGoal.of(RLLessonGoal.RLMeasure.SUCCESS_RATE, 0.8, RLLessonGoal.RLCompare.AT_LEAST, 100)
 ```
 <!-- /snippet -->
 

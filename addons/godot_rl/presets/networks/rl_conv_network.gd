@@ -43,7 +43,7 @@ func _conv_stack() -> RLSequential:
 	var layers: Array[RLModule] = []
 	for channels in conv_channels:
 		layers.append(RLConv2D.new(channels, conv_kernel, conv_kernel, conv_stride, conv_stride,
-			RLConv2D.ConvPadding.VALID, RLOp.of(conv_activation)))
+			RLConv2D.RLConvPadding.VALID, RLOp.of(conv_activation)))
 	layers.append(RLFlatten.new())
 	return RLSequential.new(layers)
 

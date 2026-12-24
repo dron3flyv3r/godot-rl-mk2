@@ -11,7 +11,7 @@ namespace GodotRL.Bridge;
 internal static class RunnableScripts
 {
     /// <summary>The script and the method C# calls.</summary>
-    [GdMirror(Bridge.Script)]
+    [GdMirror(Bridge.Script, Member = "RLBridge")]
     public static class Bridge
     {
         public const string Script = "res://addons/godot_rl/runtime/io/runnable_scripts.gd";

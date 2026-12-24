@@ -8,7 +8,7 @@ extends Resource
 ## The parameter script is read by RLSchema.of_params(). C# reads this resource through
 ## _rl_curriculum_data() (see curriculum_contract.gd).
 
-const Contract := preload("res://addons/godot_rl/training/Curriculum/curriculum_contract.gd")
+const RLContract := preload("res://addons/godot_rl/training/Curriculum/curriculum_contract.gd")
 ## Error: The curriculum names no parameter script.
 ## Fix: Set the curriculum's Param Set to the script whose fields the lessons set.
 const PARAM_SET := &"curriculum.param_set"
@@ -30,44 +30,44 @@ const PARAM_SET := &"curriculum.param_set"
 func _rl_curriculum_data() -> Dictionary:
 	var problems: Array[RLDiagnostic] = []
 	var data := {
-		Contract.FIELDS: [],
-		Contract.DECLARED: PackedFloat32Array(),
-		Contract.BASE: {},
-		Contract.LESSONS: [],
-		Contract.REVISIT_SHARE: revisit_share,
-		Contract.SAVE_AT_COMPLETION: save_at_completion,
-		Contract.PROBLEMS: [],
+		RLContract.FIELDS: [],
+		RLContract.DECLARED: PackedFloat32Array(),
+		RLContract.BASE: {},
+		RLContract.LESSONS: [],
+		RLContract.REVISIT_SHARE: revisit_share,
+		RLContract.SAVE_AT_COMPLETION: save_at_completion,
+		RLContract.PROBLEMS: [],
 	}
 	if param_set == null:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, PARAM_SET, "param_set", "The curriculum names no parameter script."))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, PARAM_SET, "param_set", "The curriculum names no parameter script."))
 	else:
 		var schema := RLSchema.of_params(param_set)
 		problems.append_array(schema.diagnostics)
-		data[Contract.FIELDS] = schema.fields.map(_field_data)
-		data[Contract.DECLARED] = _declared(schema)
-		data[Contract.BASE] = _lesson_data(base, schema, "base", problems)
+		data[RLContract.FIELDS] = schema.fields.map(_field_data)
+		data[RLContract.DECLARED] = _declared(schema)
+		data[RLContract.BASE] = _lesson_data(base, schema, "base", problems)
 		var described := []
 		for i in lessons.size():
 			described.append(_lesson_data(lessons[i], schema, "lessons.%d" % i, problems))
-		data[Contract.LESSONS] = described
-	data[Contract.PROBLEMS] = problems.map(func(d: RLDiagnostic) -> Dictionary: return {
-		Contract.ProblemKeys.SEVERITY: d.severity, Contract.ProblemKeys.CODE: d.code,
-		Contract.ProblemKeys.PATH: d.path, Contract.ProblemKeys.MESSAGE: d.message})
+		data[RLContract.LESSONS] = described
+	data[RLContract.PROBLEMS] = problems.map(func(d: RLDiagnostic) -> Dictionary: return {
+		RLContract.RLProblemKeys.SEVERITY: d.severity, RLContract.RLProblemKeys.CODE: d.code,
+		RLContract.RLProblemKeys.PATH: d.path, RLContract.RLProblemKeys.MESSAGE: d.message})
 	return data
 
 
 static func _field_data(field: RLField) -> Dictionary:
 	return {
-		Contract.FieldKeys.NAME: field.name,
-		Contract.FieldKeys.LABEL: field.label,
-		Contract.FieldKeys.KIND: field.kind.id,
-		Contract.FieldKeys.DISCRETE: field.space_discrete,
-		Contract.FieldKeys.CHOICES: field.choices,
-		Contract.FieldKeys.LOW: field.low,
-		Contract.FieldKeys.HIGH: field.high,
-		Contract.FieldKeys.SIZE: field.size,
-		Contract.FieldKeys.LABELS: field.labels,
-		Contract.FieldKeys.CHOICE_VALUES: field.choice_values,
+		RLContract.RLFieldKeys.NAME: field.name,
+		RLContract.RLFieldKeys.LABEL: field.label,
+		RLContract.RLFieldKeys.KIND: field.kind.id,
+		RLContract.RLFieldKeys.DISCRETE: field.space_discrete,
+		RLContract.RLFieldKeys.CHOICES: field.choices,
+		RLContract.RLFieldKeys.LOW: field.low,
+		RLContract.RLFieldKeys.HIGH: field.high,
+		RLContract.RLFieldKeys.SIZE: field.size,
+		RLContract.RLFieldKeys.LABELS: field.labels,
+		RLContract.RLFieldKeys.CHOICE_VALUES: field.choice_values,
 	}
 
 
@@ -81,29 +81,29 @@ static func _declared(schema: RLSchema) -> PackedFloat32Array:
 
 static func _lesson_data(lesson: RLLesson, schema: RLSchema, path: String, problems: Array[RLDiagnostic]) -> Dictionary:
 	if lesson == null:
-		return {Contract.LessonKeys.NAME: "", Contract.LessonKeys.VALUES: []}
+		return {RLContract.RLLessonKeys.NAME: "", RLContract.RLLessonKeys.VALUES: []}
 	var values := []
 	for param: StringName in lesson.values:
 		var value: RLParamValue = lesson.values[param]
 		var field := schema.find(param)
 		if field == null or value == null:
 			# C# reports the unknown name or the missing value with its path.
-			values.append({Contract.ValueKeys.FIELD: param, Contract.ValueKeys.KIND: value.kind() if value != null else &"", Contract.ValueKeys.ARGS: {}})
+			values.append({RLContract.RLValueKeys.FIELD: param, RLContract.RLValueKeys.KIND: value.kind() if value != null else &"", RLContract.RLValueKeys.ARGS: {}})
 			continue
 		var found: Array[RLDiagnostic] = []
 		var args := value.args(field, found)
 		for d in found:
 			d.path = "%s.%s" % [path, d.path]
 		problems.append_array(found)
-		values.append({Contract.ValueKeys.FIELD: param, Contract.ValueKeys.KIND: value.kind(), Contract.ValueKeys.ARGS: args})
-	var described := {Contract.LessonKeys.NAME: lesson.name, Contract.LessonKeys.VALUES: values}
+		values.append({RLContract.RLValueKeys.FIELD: param, RLContract.RLValueKeys.KIND: value.kind(), RLContract.RLValueKeys.ARGS: args})
+	var described := {RLContract.RLLessonKeys.NAME: lesson.name, RLContract.RLLessonKeys.VALUES: values}
 	if lesson.goal != null:
-		described[Contract.LessonKeys.GOAL] = {
-			Contract.GoalKeys.MEASURE: lesson.goal.measure,
-			Contract.GoalKeys.THRESHOLD: lesson.goal.threshold,
-			Contract.GoalKeys.COMPARE: lesson.goal.compare,
-			Contract.GoalKeys.WINDOW: lesson.goal.window,
-			Contract.GoalKeys.MIN_STEPS: lesson.goal.min_steps,
-			Contract.GoalKeys.METRIC: lesson.goal.metric,
+		described[RLContract.RLLessonKeys.GOAL] = {
+			RLContract.RLGoalKeys.MEASURE: lesson.goal.measure,
+			RLContract.RLGoalKeys.THRESHOLD: lesson.goal.threshold,
+			RLContract.RLGoalKeys.COMPARE: lesson.goal.compare,
+			RLContract.RLGoalKeys.WINDOW: lesson.goal.window,
+			RLContract.RLGoalKeys.MIN_STEPS: lesson.goal.min_steps,
+			RLContract.RLGoalKeys.METRIC: lesson.goal.metric,
 		}
 	return described

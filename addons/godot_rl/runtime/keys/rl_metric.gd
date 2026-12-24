@@ -11,16 +11,16 @@ extends RefCounted
 ## The group a chart is shown in; game metrics are in GAME.
 ##
 ## Mirrors GodotRL.Keys.MetricGroup.
-enum MetricGroup { EPISODE, EVALUATION, LEARNING, REWARD, CURRICULUM, PERFORMANCE, GAME }
+enum RLMetricGroup { EPISODE, EVALUATION, LEARNING, REWARD, CURRICULUM, PERFORMANCE, GAME }
 ## How the value is shown: NUMBER, PERCENT, DURATION or COUNT.
 ##
 ## Mirrors GodotRL.Keys.MetricFormat.
-enum MetricFormat { NUMBER, PERCENT, DURATION, COUNT }
+enum RLMetricFormat { NUMBER, PERCENT, DURATION, COUNT }
 ## How the values recorded between two training updates become one point of the chart: their MEAN, SUM, LAST,
 ## MIN or MAX.
 ##
 ## Mirrors GodotRL.Keys.Reduce.
-enum Reduce { MEAN, SUM, LAST, MIN, MAX }
+enum RLReduce { MEAN, SUM, LAST, MIN, MAX }
 
 ## Same code as C# KeyIndex.InvalidName.
 const INVALID_NAME := &"key.invalid_name"
@@ -31,14 +31,14 @@ var name: StringName
 ## The name in words.
 var label: String
 ## Where its chart is shown.
-var group: MetricGroup
+var group: RLMetricGroup
 ## How its value is shown.
-var format: MetricFormat
+var format: RLMetricFormat
 ## How several recorded values become one.
-var reduce: Reduce
+var reduce: RLReduce
 
 
-func _init(name_: StringName, group_ := MetricGroup.GAME, format_ := MetricFormat.NUMBER, reduce_ := Reduce.MEAN, label_ := "") -> void:
+func _init(name_: StringName, group_ := RLMetricGroup.GAME, format_ := RLMetricFormat.NUMBER, reduce_ := RLReduce.MEAN, label_ := "") -> void:
 	if not is_valid_name(name_):
 		RLLog.error_once(INVALID_NAME, "Key name '%s' is not lowercase snake_case segments split by '/'." % name_, String(name_))
 	name = name_
@@ -49,8 +49,8 @@ func _init(name_: StringName, group_ := MetricGroup.GAME, format_ := MetricForma
 
 
 ## A metric of your game, named game/<name>. An empty label_ becomes the name in words.
-static func game(name_: StringName, format_ := MetricFormat.NUMBER, reduce_ := Reduce.MEAN, label_ := "") -> RLMetric:
-	return RLMetric.new(StringName(GAME_PREFIX + name_), MetricGroup.GAME, format_, reduce_, label_)
+static func game(name_: StringName, format_ := RLMetricFormat.NUMBER, reduce_ := RLReduce.MEAN, label_ := "") -> RLMetric:
+	return RLMetric.new(StringName(GAME_PREFIX + name_), RLMetricGroup.GAME, format_, reduce_, label_)
 
 
 # docs: internal

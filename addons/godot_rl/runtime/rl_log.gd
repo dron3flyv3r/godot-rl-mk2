@@ -33,9 +33,9 @@ static func error(message: String) -> void:
 static func report(diagnostic: RLDiagnostic) -> void:
 	deliver(diagnostic)
 	match diagnostic.severity:
-		RLDiagnostic.Severity.ERROR:
+		RLDiagnostic.RLSeverity.ERROR:
 			error(diagnostic.format())
-		RLDiagnostic.Severity.WARNING:
+		RLDiagnostic.RLSeverity.WARNING:
 			warn(diagnostic.format())
 		_:
 			info(diagnostic.format())
@@ -44,13 +44,13 @@ static func report(diagnostic: RLDiagnostic) -> void:
 ## Reports a warning the first time this code is seen at this path, and stays quiet after that.
 static func warn_once(code: StringName, message: String, path := "") -> void:
 	if is_new(code, path):
-		report(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, code, path, message))
+		report(RLDiagnostic.make(RLDiagnostic.RLSeverity.WARNING, code, path, message))
 
 
 ## Like warn_once(), for an error.
 static func error_once(code: StringName, message: String, path := "") -> void:
 	if is_new(code, path):
-		report(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+		report(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, path, message))
 
 
 ## True the first time this code and path are asked about, and records them: warn_once() and error_once() then stay

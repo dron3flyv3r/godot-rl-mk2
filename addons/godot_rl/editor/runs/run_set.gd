@@ -3,20 +3,20 @@ extends RefCounted
 ## The runs the Runs page works with and what is chosen among them: every run of the run library as a RunEntry (kept
 ## from one refresh to the next, so a run keeps its colour, its shown flag and its metrics reader), the selected run,
 ## and the group (scene and behavior) the charts compare. Once it follows the editor's hub (follow()) it also knows the
-## runs the game the editor follows trains: each gets that game's report (RunEntry.take_report), cleared when the game
+## runs the game the editor follows trains: each gets that game's report (RLRunEntry.take_report), cleared when the game
 ## stops or the session ends, and a run folder the game reports that is not known yet is read at once. live_updated says
-## that some run moved (its RunEntry.revision grew); nothing is said when nothing moved. A run that starts
+## that some run moved (its RLRunEntry.revision grew); nothing is said when nothing moved. A run that starts
 ## training is chosen unless the user chose another; the run of a training launch from the editor is chosen as soon as
 ## it reports its folder (launched_run_chosen). Controls listen to its signals and change only what changed. Preloaded,
 ## no class_name.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
-const RunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
-const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
-const EditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
+const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
+const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+const RLLiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 
 ## Runs were added or removed, or one started or stopped training.
 signal list_changed()
@@ -25,20 +25,20 @@ signal selection_changed()
 signal shown_changed()
 ## Metric points arrived for a shown run.
 signal points_arrived()
-## A run moved (its RunEntry.revision grew): its run.json changed, metric points arrived, its game reported, or the runs
+## A run moved (its RLRunEntry.revision grew): its run.json changed, metric points arrived, its game reported, or the runs
 ## were refreshed.
 signal live_updated()
 ## The run of a training launch from the editor reported its folder and is chosen now: its page comes forward.
 signal launched_run_chosen()
 
-var entries: Array[RunEntry] = []
-var selected: RunEntry
+var entries: Array[RLRunEntry] = []
+var selected: RLRunEntry
 ## The group the charts compare; null before any run was chosen.
-var focus: RunGroup
+var focus: RLRunGroup
 
 var _by_key := {}
-var _hub: EditorHub
-var _library: RunLibrary
+var _hub: RLEditorHub
+var _library: RLRunLibrary
 ## True while the selected run is the one the user chose: a run that starts training does not take its place.
 var _chosen_by_user := false
 ## The training launch from the editor whose run is to be chosen once it reports its folder; null for none.
@@ -49,7 +49,7 @@ var _seen_launch: RLLaunchRequest
 
 ## Follows the game `hub` follows from now on: its training reports and its launches. A launch already going is not
 ## awaited. `library` is read again when the game reports a run folder this set does not know.
-func follow(hub: EditorHub, library: RunLibrary) -> void:
+func follow(hub: RLEditorHub, library: RLRunLibrary) -> void:
 	_hub = hub
 	_library = library
 	_seen_launch = hub.launcher.request
@@ -59,7 +59,7 @@ func follow(hub: EditorHub, library: RunLibrary) -> void:
 
 ## Reads the run library again (the folder is scanned); runs that were there keep their entry. Every run is shown again
 ## (what is on disk may have changed: its models, what uses them).
-func refresh(library: RunLibrary) -> void:
+func refresh(library: RLRunLibrary) -> void:
 	_library = library
 	_sync(true, true)
 
@@ -70,35 +70,35 @@ func rescan() -> void:
 		_sync(true)
 
 
-func shown_entries() -> Array[RunEntry]:
-	var found: Array[RunEntry] = []
+func shown_entries() -> Array[RLRunEntry]:
+	var found: Array[RLRunEntry] = []
 	for entry in entries:
 		if entry.shown:
 			found.append(entry)
 	return found
 
 
-## The runs that train now (RunEntry.is_live()), as the run list pins them under Training now.
-func live_entries() -> Array[RunEntry]:
-	var found: Array[RunEntry] = []
+## The runs that train now (RLRunEntry.is_live()), as the run list pins them under Training now.
+func live_entries() -> Array[RLRunEntry]:
+	var found: Array[RLRunEntry] = []
 	for entry in entries:
 		if entry.is_live():
 			found.append(entry)
 	return found
 
 
-func entry_of(path: String) -> RunEntry:
+func entry_of(path: String) -> RLRunEntry:
 	return _by_key.get(path)
 
 
 ## The user chooses a run (null: none). Another group than the charts compare moves the charts to it: its runs are
 ## shown, the others hidden. The run stays chosen when another starts training.
-func select(entry: RunEntry) -> void:
+func select(entry: RLRunEntry) -> void:
 	_chosen_by_user = entry != null
 	_choose(entry)
 
 
-func set_shown(entry: RunEntry, shown: bool) -> void:
+func set_shown(entry: RLRunEntry, shown: bool) -> void:
 	if entry.shown == shown:
 		return
 	entry.shown = shown
@@ -106,14 +106,14 @@ func set_shown(entry: RunEntry, shown: bool) -> void:
 
 
 ## The charts compare the group of `entry`: its runs are shown, every other run hidden.
-func focus_on(entry: RunEntry) -> void:
+func focus_on(entry: RLRunEntry) -> void:
 	focus = entry.group()
 	for each in entries:
 		each.shown = _is_in_focus(each)
 	shown_changed.emit()
 
 
-## Reads what the runs that can still change (RunEntry.needs_polling) wrote since the last poll.
+## Reads what the runs that can still change (RLRunEntry.needs_polling) wrote since the last poll.
 func poll() -> void:
 	var before := _live_keys()
 	var revisions := _revision_total()
@@ -151,15 +151,15 @@ func _sync(scan_folder: bool, reread := false) -> void:
 
 
 ## Reads the library again into entries; true when the runs or their order changed.
-func _read(library: RunLibrary) -> bool:
+func _read(library: RLRunLibrary) -> bool:
 	library.refresh()
 	var kept := {}
-	var next: Array[RunEntry] = []
+	var next: Array[RLRunEntry] = []
 	for run in library.runs:
-		var entry: RunEntry = _by_key.get(run.path)
+		var entry: RLRunEntry = _by_key.get(run.path)
 		var color_index := library.color_index_of(run)
 		if entry == null:
-			entry = RunEntry.new(run, color_index)
+			entry = RLRunEntry.new(run, color_index)
 			entry.shown = _is_in_focus(entry) if focus != null else true
 		else:
 			entry.adopt(run)
@@ -175,7 +175,7 @@ func _read(library: RunLibrary) -> bool:
 	return changed
 
 
-## Gives every entry what the followed game reports about it now (RunEntry.take_report).
+## Gives every entry what the followed game reports about it now (RLRunEntry.take_report).
 func _take_reports() -> void:
 	var reports := _reports()
 	for entry in entries:
@@ -188,18 +188,18 @@ func _reports() -> Dictionary:
 	if _hub == null:
 		return found
 	var launcher := _hub.launcher
-	if launcher.state != LauncherStatus.LauncherState.TRAINING or launcher.status == null:
+	if launcher.state != RLLauncherStatus.RLLauncherState.TRAINING or launcher.status == null:
 		return found
 	for session in launcher.status.sessions:
 		if session.is_active() and not session.folder.is_empty():
-			var report := LiveRun.new(session, launcher.status, launcher.paused)
+			var report := RLLiveRun.new(session, launcher.status, launcher.paused)
 			found[report.folder()] = report
 	return found
 
 
 ## True when the game reports an active session whose run folder is unknown here or was read as not running (a run
 ## resumed): the runs folder is read again.
-func _needs_scan(status: AcademyStatus) -> bool:
+func _needs_scan(status: RLAcademyStatus) -> bool:
 	for session in status.sessions:
 		if not session.is_active() or session.folder.is_empty():
 			continue
@@ -209,7 +209,7 @@ func _needs_scan(status: AcademyStatus) -> bool:
 	return false
 
 
-func _choose(entry: RunEntry) -> void:
+func _choose(entry: RLRunEntry) -> void:
 	if entry == selected:
 		return
 	selected = entry
@@ -220,7 +220,7 @@ func _choose(entry: RunEntry) -> void:
 
 func _choose_initial() -> void:
 	var live := live_entries()
-	var choice: RunEntry = live[0] if not live.is_empty() else (entries[0] if not entries.is_empty() else null)
+	var choice: RLRunEntry = live[0] if not live.is_empty() else (entries[0] if not entries.is_empty() else null)
 	selected = null
 	_chosen_by_user = false
 	if choice != null:
@@ -256,7 +256,7 @@ func _choose_launched() -> void:
 			return
 
 
-func _is_in_focus(entry: RunEntry) -> bool:
+func _is_in_focus(entry: RLRunEntry) -> bool:
 	return focus != null and focus.has(entry.run)
 
 
@@ -284,6 +284,6 @@ func _on_launch_changed() -> void:
 	var request := _hub.launcher.request
 	if request != _seen_launch:
 		_seen_launch = request
-		var trains := request != null and LauncherStatus.state_of(request.mode) == LauncherStatus.LauncherState.TRAINING
+		var trains := request != null and RLLauncherStatus.state_of(request.mode) == RLLauncherStatus.RLLauncherState.TRAINING
 		_awaited_launch = request if trains else null
 	_sync(false)

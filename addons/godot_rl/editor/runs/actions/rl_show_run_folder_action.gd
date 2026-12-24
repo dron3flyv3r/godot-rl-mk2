@@ -16,5 +16,5 @@ func in_menu() -> bool:
 	return true
 
 
-func activate(context: RLEditorContext, entry: RunEntry) -> void:
+func activate(context: RLEditorContext, entry: RLRunEntry) -> void:
 	context.show_in_file_manager(entry.run.path)

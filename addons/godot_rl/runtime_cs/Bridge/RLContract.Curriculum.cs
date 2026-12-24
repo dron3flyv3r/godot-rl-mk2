@@ -21,6 +21,7 @@ internal static partial class RLContract
             RevisitShare = "revisit_share", SaveAtCompletion = "save_at_completion", Problems = "problems";
 
         /// <summary>One parameter field (an <c>RLField</c>).</summary>
+        [GdMirror(CurriculumData.Script, Member = "RLFieldKeys")]
         public static class FieldKeys
         {
             public static readonly StringName Name = "name", Label = "label", Kind = "kind", Discrete = "discrete",
@@ -28,18 +29,21 @@ internal static partial class RLContract
         }
 
         /// <summary>The base or one lesson.</summary>
+        [GdMirror(CurriculumData.Script, Member = "RLLessonKeys")]
         public static class LessonKeys
         {
             public static readonly StringName Name = "name", Values = "values", Goal = "goal";
         }
 
         /// <summary>One value of a lesson: the field, the distribution kind id, and that kind's arguments by key.</summary>
+        [GdMirror(CurriculumData.Script, Member = "RLValueKeys")]
         public static class ValueKeys
         {
             public static readonly StringName Field = "field", Kind = "kind", Args = "args";
         }
 
         /// <summary>A lesson's goal (<c>RLLessonGoal</c>); the metric is a metric name, empty for none.</summary>
+        [GdMirror(CurriculumData.Script, Member = "RLGoalKeys")]
         public static class GoalKeys
         {
             public static readonly StringName Measure = "measure", Threshold = "threshold", Compare = "compare",
@@ -47,6 +51,7 @@ internal static partial class RLContract
         }
 
         /// <summary>One problem the resource found while describing itself (an <c>RLDiagnostic</c>).</summary>
+        [GdMirror(CurriculumData.Script, Member = "RLProblemKeys")]
         public static class ProblemKeys
         {
             public static readonly StringName Severity = "severity", Code = "code", Path = "path", Message = "message";

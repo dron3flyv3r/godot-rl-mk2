@@ -3,15 +3,15 @@ extends OptionButton
 ## The models a run kept (best, latest, the best of each lesson, ...) as a drop-down, in the order of the kinds'
 ## export_order(). What each is called and says about itself comes from its RLRunModelKind. Preloaded, no class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelKinds := preload("res://addons/godot_rl/editor/common/run_model_kinds.gd")
 
-var _models: Array[RunModel] = []
+var _models: Array[RLRunModel] = []
 
 
 ## Lists the run's models and chooses `initial`; without one the first kind the Models page lists, else the first model.
-func show_run(run: RunFolder, initial: RunModel = null) -> void:
+func show_run(run: RLRunFolder, initial: RLRunModel = null) -> void:
 	clear()
 	_models.clear()
 	for kind in RunModelKinds.for_export():
@@ -26,15 +26,15 @@ func show_run(run: RunFolder, initial: RunModel = null) -> void:
 
 
 ## The chosen model; null when the run kept none.
-func selected_model() -> RunModel:
+func selected_model() -> RLRunModel:
 	return _models[selected] if selected >= 0 and selected < _models.size() else null
 
 
-func models() -> Array[RunModel]:
+func models() -> Array[RLRunModel]:
 	return _models
 
 
-func _index_of(model: RunModel) -> int:
+func _index_of(model: RLRunModel) -> int:
 	for i in _models.size():
 		if _models[i].path == model.path:
 			return i

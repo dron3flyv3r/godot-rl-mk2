@@ -10,7 +10,7 @@ extends RLSceneCheckRule
 const SUMMARY := &"scene_check.behavior"
 
 
-func finish(status: RefCounted, check: SceneCheck) -> void:
+func finish(status: RefCounted, check: RLSceneCheck) -> void:
 	if status == null:
 		return
 	for session in status.sessions:
@@ -20,4 +20,4 @@ func finish(status: RefCounted, check: SceneCheck) -> void:
 		var line := "%s: %s, %d observations, %d action branch%s (%s)" % [session.behavior,
 				description.algorithm_label if not description.algorithm_label.is_empty() else "no algorithm",
 				shape.observation_size, shape.action_branches, "" if shape.action_branches == 1 else "es", sizes]
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.INFO, SUMMARY, session.behavior, line))
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.INFO, SUMMARY, session.behavior, line))

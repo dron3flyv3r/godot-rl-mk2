@@ -9,7 +9,7 @@ internal enum SidePlayerKind { Newest = 0, Saved = 1, Listed = 2 }
 /// <summary>Who plays one side of a match in training, as GDScript reads it.</summary>
 internal readonly record struct SidePlayerInfo(SidePlayerKind Kind, string Name = "", int Version = 0, long Step = 0, float? Rating = null)
 {
-    [GdMirror("res://addons/godot_rl/runtime/debug/records/side_player_state.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/debug/records/side_player_state.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Kind = "kind", Name = "name", Version = "version", Step = "step", Rating = "rating";

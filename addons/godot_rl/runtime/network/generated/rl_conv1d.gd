@@ -10,8 +10,8 @@ extends RLLayer
 ## The choices of ConvPadding.
 ##
 ## Mirrors GodotRL.Tensors.ConvPadding.
-enum ConvPadding { VALID = 0, SAME = 1 }
-const _CONV_PADDING_KEYS := {ConvPadding.VALID: "valid", ConvPadding.SAME: "same"}
+enum RLConvPadding { VALID = 0, SAME = 1 }
+const _CONV_PADDING_KEYS := {RLConvPadding.VALID: "valid", RLConvPadding.SAME: "same"}
 
 ## Output channels.
 var filters: int
@@ -20,7 +20,7 @@ var kernel: int
 ## Steps between windows.
 var stride: int
 ## Valid: windows inside the sequence. Same: zero ends, ceil(length / stride) outputs.
-var padding: ConvPadding
+var padding: RLConvPadding
 ## The function applied to the output, an elementwise op of RLOp; null for none.
 var activation: RLOpKind
 ## Add a learned offset per filter.
@@ -28,7 +28,7 @@ var bias: bool
 
 
 ## Makes the layer; call it in _build().
-func _init(filters_: int, kernel_: int, stride_: int = 1, padding_: ConvPadding = ConvPadding.VALID, activation_: RLOpKind = null, bias_: bool = true) -> void:
+func _init(filters_: int, kernel_: int, stride_: int = 1, padding_: RLConvPadding = RLConvPadding.VALID, activation_: RLOpKind = null, bias_: bool = true) -> void:
 	filters = filters_
 	kernel = kernel_
 	stride = stride_
@@ -47,7 +47,7 @@ func _rl_settings() -> Dictionary:
 	fields["kernel"] = kernel
 	if stride != 1:
 		fields["stride"] = stride
-	if padding != ConvPadding.VALID:
+	if padding != RLConvPadding.VALID:
 		fields["padding"] = _CONV_PADDING_KEYS[padding]
 	if RLOpKind.id_of(activation) != &"":
 		fields["activation"] = String(activation.id)

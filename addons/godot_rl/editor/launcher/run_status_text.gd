@@ -7,8 +7,8 @@ extends RefCounted
 ## since the chip's icon and fill already say it trains. tooltip() holds the whole story, in words ("Training ·
 ## reach_discrete", "model saved"). Preloaded, no class_name.
 
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
-const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLSessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
@@ -25,22 +25,22 @@ const CALIBRATING := "Calibrating"
 
 
 ## The whole line: the head, then the figures.
-static func text(launcher: LauncherStatus) -> String:
+static func text(launcher: RLLauncherStatus) -> String:
 	return _joined(head(launcher), figures(launcher))
 
 
 ## What runs, or how it ended.
-static func head(launcher: LauncherStatus) -> String:
+static func head(launcher: RLLauncherStatus) -> String:
 	match launcher.state:
-		LauncherStatus.LauncherState.CHECKING:
+		RLLauncherStatus.RLLauncherState.CHECKING:
 			return _joined("Checking scene", _scene_of(launcher))
-		LauncherStatus.LauncherState.TRAINING:
+		RLLauncherStatus.RLLauncherState.TRAINING:
 			return _training_head(launcher)
-		LauncherStatus.LauncherState.PLAYING:
+		RLLauncherStatus.RLLauncherState.PLAYING:
 			return _joined("Playing", _scene_of(launcher))
-		LauncherStatus.LauncherState.FINISHED:
+		RLLauncherStatus.RLLauncherState.FINISHED:
 			return _finished(launcher)
-		LauncherStatus.LauncherState.PROBLEM:
+		RLLauncherStatus.RLLauncherState.PROBLEM:
 			return _problem(launcher)
 	return ""
 
@@ -48,10 +48,10 @@ static func head(launcher: LauncherStatus) -> String:
 ## How far a training run got (lesson, the last evaluation's reward once it evaluated: "eval 1.84", steps per second while
 ## it is not paused, share done, its workers: "6 workers", "5/6 workers" while one restarts); while it calibrates, the
 ## trial it is on ("5 / 7"); empty in the other states.
-static func figures(launcher: LauncherStatus) -> String:
-	if launcher.state != LauncherStatus.LauncherState.TRAINING or _sessions(launcher).is_empty():
+static func figures(launcher: RLLauncherStatus) -> String:
+	if launcher.state != RLLauncherStatus.RLLauncherState.TRAINING or _sessions(launcher).is_empty():
 		return ""
-	var first: SessionStatus = _sessions(launcher)[0]
+	var first: RLSessionStatus = _sessions(launcher)[0]
 	var workers: RLRunWorkers = first.section(RLRunWorkers)
 	if workers.calibrating:
 		return WorkerWords.chip(workers)
@@ -72,7 +72,7 @@ static func figures(launcher: LauncherStatus) -> String:
 
 ## The chip's whole line in words first (the chip itself may end its head in an ellipsis), then the launch and what went
 ## wrong.
-static func tooltip(launcher: LauncherStatus) -> String:
+static func tooltip(launcher: RLLauncherStatus) -> String:
 	var lines := PackedStringArray()
 	var line := _joined(_spelled_out_head(launcher), figures(launcher))
 	if not line.is_empty():
@@ -85,7 +85,7 @@ static func tooltip(launcher: LauncherStatus) -> String:
 		lines.append("Behavior: %s" % session.behavior)
 	for problem in launcher.problems:
 		lines.append(problem.format())
-	if launcher.state == LauncherStatus.LauncherState.FINISHED or launcher.state == LauncherStatus.LauncherState.PROBLEM:
+	if launcher.state == RLLauncherStatus.RLLauncherState.FINISHED or launcher.state == RLLauncherStatus.RLLauncherState.PROBLEM:
 		lines.append("Click to open the GodotRL screen.")
 	elif launcher.is_busy():
 		lines.append("Click to open the GodotRL screen. Stop ends the run and saves it.")
@@ -93,7 +93,7 @@ static func tooltip(launcher: LauncherStatus) -> String:
 
 
 ## The launched scene, or for a game the editor plays the main scene its hello names; empty when neither is known.
-static func _scene_of(launcher: LauncherStatus) -> String:
+static func _scene_of(launcher: RLLauncherStatus) -> String:
 	if launcher.request != null:
 		return LaunchLabels.scene_name(launcher.request.scene)
 	return LaunchLabels.scene_name(launcher.hello.scene) if launcher.hello != null else ""
@@ -103,25 +103,25 @@ static func _joined(head_: String, detail: String) -> String:
 	return head_ if detail.is_empty() else head_ + SEPARATOR + detail
 
 
-static func _sessions(launcher: LauncherStatus) -> Array:
+static func _sessions(launcher: RLLauncherStatus) -> Array:
 	return launcher.status.sessions if launcher.status != null else []
 
 
 ## The head with every word the chip leaves to its icon: "Training · reach_discrete", "Finished · best 1.31 · model saved".
-static func _spelled_out_head(launcher: LauncherStatus) -> String:
+static func _spelled_out_head(launcher: RLLauncherStatus) -> String:
 	match launcher.state:
-		LauncherStatus.LauncherState.TRAINING:
+		RLLauncherStatus.RLLauncherState.TRAINING:
 			if not _sessions(launcher).is_empty() and _is_calibrating(launcher):
 				return _joined(CALIBRATING, _behaviors(launcher))
 			return _joined(ActiveWords.of(launcher.paused), _behaviors(launcher))
-		LauncherStatus.LauncherState.FINISHED:
+		RLLauncherStatus.RLLauncherState.FINISHED:
 			return _joined(_finished(launcher), MODEL_SAVED if _saved_a_model(launcher) else "")
 	return head(launcher)
 
 
 ## The behavior that trains ("reach_discrete +1" with others); "Paused · " before it while the game is paused;
 ## "Calibrating · " before it while the workers' layout is measured.
-static func _training_head(launcher: LauncherStatus) -> String:
+static func _training_head(launcher: RLLauncherStatus) -> String:
 	if _sessions(launcher).is_empty():
 		return STARTING
 	if _is_calibrating(launcher):
@@ -129,23 +129,23 @@ static func _training_head(launcher: LauncherStatus) -> String:
 	return _joined(ActiveWords.PAUSED, _behaviors(launcher)) if launcher.paused else _behaviors(launcher)
 
 
-static func _is_calibrating(launcher: LauncherStatus) -> bool:
-	return (_sessions(launcher)[0] as SessionStatus).section(RLRunWorkers).calibrating
+static func _is_calibrating(launcher: RLLauncherStatus) -> bool:
+	return (_sessions(launcher)[0] as RLSessionStatus).section(RLRunWorkers).calibrating
 
 
-static func _behaviors(launcher: LauncherStatus) -> String:
+static func _behaviors(launcher: RLLauncherStatus) -> String:
 	var sessions := _sessions(launcher)
 	if sessions.is_empty():
 		return STARTING.to_lower()
-	var first: SessionStatus = sessions[0]
+	var first: RLSessionStatus = sessions[0]
 	return first.behavior if sessions.size() == 1 else "%s +%d" % [first.behavior, sessions.size() - 1]
 
 
-static func _saved_a_model(launcher: LauncherStatus) -> bool:
+static func _saved_a_model(launcher: RLLauncherStatus) -> bool:
 	return launcher.request != null and launcher.request.mode.writes_run() and not launcher.request.mode.is_check()
 
 
-static func _finished(launcher: LauncherStatus) -> String:
+static func _finished(launcher: RLLauncherStatus) -> String:
 	if launcher.request != null and launcher.request.mode.is_check():
 		return "Scene check passed" + _warnings(launcher)
 	var parts := PackedStringArray([FinishWords.of_launch(launcher)])
@@ -155,14 +155,14 @@ static func _finished(launcher: LauncherStatus) -> String:
 	return SEPARATOR.join(parts)
 
 
-static func _warnings(launcher: LauncherStatus) -> String:
+static func _warnings(launcher: RLLauncherStatus) -> String:
 	if launcher.check == null or launcher.check.warning_count() == 0:
 		return ""
 	var count := launcher.check.warning_count()
 	return SEPARATOR + "%d warning%s" % [count, "" if count == 1 else "s"]
 
 
-static func _best_reward(launcher: LauncherStatus) -> Variant:
+static func _best_reward(launcher: RLLauncherStatus) -> Variant:
 	var best: Variant = null
 	if launcher.status == null:
 		return best
@@ -173,7 +173,7 @@ static func _best_reward(launcher: LauncherStatus) -> Variant:
 	return best
 
 
-static func _problem(launcher: LauncherStatus) -> String:
+static func _problem(launcher: RLLauncherStatus) -> String:
 	if launcher.request != null and launcher.request.mode.is_check() and launcher.check != null:
 		var count := launcher.check.error_count()
 		return "Scene check found %d problem%s" % [count, "" if count == 1 else "s"]

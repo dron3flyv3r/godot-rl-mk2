@@ -4,8 +4,8 @@ extends RefCounted
 ## (the vector part of the row, its sensors' values included); tensors holds each tensor input; the source arrays
 ## line up source by source; mask_names name each mask entry ("field/choice"). Preloaded, no class_name.
 
-const MatchState := preload("res://addons/godot_rl/runtime/debug/records/match_state.gd")
-const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
+const RLMatchState := preload("res://addons/godot_rl/runtime/debug/records/match_state.gd")
+const RLObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 
 var path := NodePath()
 var behavior := ""
@@ -37,14 +37,14 @@ var observation_raw := PackedFloat32Array()
 var observation_low := PackedFloat32Array()
 var observation_high := PackedFloat32Array()
 var observation_scaled := PackedFloat32Array()
-var tensors: Array[ObservedTensor] = []
+var tensors: Array[RLObservedTensor] = []
 var action_names := PackedStringArray()
 var action_values := PackedFloat32Array()
 var mask_names := PackedStringArray()
 ## 1 where a choice is allowed.
 var mask := PackedByteArray()
 ## The match the agent is in, with who plays the other sides.
-var match_ := MatchState.new()
+var match_ := RLMatchState.new()
 var paused := false
 ## The reward sources whose reward pauses the game (RLGameLink.pause_sources).
 var pause_sources := PackedStringArray()

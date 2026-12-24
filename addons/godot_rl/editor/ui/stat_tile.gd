@@ -4,10 +4,10 @@ extends PanelContainer
 ## fields. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 
 var _caption: Label
-var _value: MonoLabel
+var _value: RLMonoLabel
 
 
 func _init(caption_ := "") -> void:
@@ -17,7 +17,7 @@ func _init(caption_ := "") -> void:
 	_caption = Label.new()
 	_caption.text = caption_
 	column.add_child(_caption)
-	_value = MonoLabel.new(HORIZONTAL_ALIGNMENT_LEFT)
+	_value = RLMonoLabel.new(HORIZONTAL_ALIGNMENT_LEFT)
 	column.add_child(_value)
 
 
@@ -33,7 +33,7 @@ func caption() -> String:
 	return _caption.text
 
 
-func value_label() -> MonoLabel:
+func value_label() -> RLMonoLabel:
 	return _value
 
 

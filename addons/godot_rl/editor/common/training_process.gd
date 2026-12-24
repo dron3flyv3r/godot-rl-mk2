@@ -7,7 +7,7 @@ extends RefCounted
 ## and quit; kill() ends the process at once. Preloaded, no class_name.
 
 const DebugServerChannel := preload("res://addons/godot_rl/editor/common/debug_server_channel.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 signal message_received(message: RLDebugMessage)
 signal output_received(text: String)
@@ -23,7 +23,7 @@ var request: RLLaunchRequest
 ## False opens the game's window (to watch a run or play a model); true runs without one, as fast as the machine allows.
 var headless := true
 var channel := DebugServerChannel.new()
-var status := LauncherStatus.new()
+var status := RLLauncherStatus.new()
 var pid := -1
 ## The Godot binary the process runs (this one by default) and the project it opens.
 var executable := OS.get_executable_path()

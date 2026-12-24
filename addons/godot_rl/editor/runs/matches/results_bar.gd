@@ -8,7 +8,7 @@ const HEIGHT_LINES := 1.0
 const MIN_WIDTH_LINES := 6.0
 const PART_ALPHA := 0.55
 
-var results := RLRunMatches.Results.new()
+var results := RLRunMatches.RLResults.new()
 
 
 func _init() -> void:
@@ -16,7 +16,7 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
-func show_results(next: RLRunMatches.Results) -> void:
+func show_results(next: RLRunMatches.RLResults) -> void:
 	results = next
 	tooltip_text = "Won %d, draw %d, lost %d" % [next.won, next.draw, next.lost] if next.total() > 0 else "No matches yet"
 	queue_redraw()

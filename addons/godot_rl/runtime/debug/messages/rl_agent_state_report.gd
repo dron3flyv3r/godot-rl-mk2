@@ -5,9 +5,9 @@ extends RLDebugReport
 ## the episode by source, its observation (each value as given, its declared range and what the policy got), its
 ## chosen action and its mask. Ten times a second while an agent is inspected.
 
-const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+const RLAgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
 
-var state := AgentState.new()
+var state := RLAgentState.new()
 
 
 func id() -> StringName:

@@ -8,28 +8,28 @@ extends RLAction
 ## RunEntry: its folder, whether it trains and where). An action that changes what is on disk emits files_changed(), and
 ## every page reads again.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 
-func is_shown(_context: RLEditorContext, _entry: RunEntry) -> bool:
+func is_shown(_context: RLEditorContext, _entry: RLRunEntry) -> bool:
 	return true
 
 
-func title_for(_context: RLEditorContext, _entry: RunEntry) -> String:
+func title_for(_context: RLEditorContext, _entry: RLRunEntry) -> String:
 	return title()
 
 
-func icon_for(_context: RLEditorContext, _entry: RunEntry) -> StringName:
+func icon_for(_context: RLEditorContext, _entry: RLRunEntry) -> StringName:
 	return icon_name()
 
 
-func is_enabled(_context: RLEditorContext, _entry: RunEntry) -> bool:
+func is_enabled(_context: RLEditorContext, _entry: RLRunEntry) -> bool:
 	return true
 
 
-func tooltip(_context: RLEditorContext, _entry: RunEntry) -> String:
+func tooltip(_context: RLEditorContext, _entry: RLRunEntry) -> String:
 	return ""
 
 
-@abstract func activate(context: RLEditorContext, entry: RunEntry) -> void
+@abstract func activate(context: RLEditorContext, entry: RLRunEntry) -> void

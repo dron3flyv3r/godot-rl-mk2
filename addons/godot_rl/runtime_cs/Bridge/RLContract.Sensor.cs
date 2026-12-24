@@ -25,6 +25,7 @@ internal static partial class RLContract
         /// Members of the GDScript <c>RLObservationWriter</c> a C# sensor uses to hand over its values, scaled to -1..1:
         /// with their names while <see cref="RecordNames"/>, and each value as given with its range while <see cref="Inspect"/>.
         /// </summary>
+        [GdMirror(Script, Member = "RLWriter")]
         public static class Writer
         {
             public static readonly StringName AddScaled = "add_scaled", AddScaledTensor = "add_scaled_tensor", RecordNames = "record_names",
@@ -36,6 +37,7 @@ internal static partial class RLContract
         /// value, and tensors with their shapes), the script C# reads an agent's declaration through, the agent property naming its behavior, and the keys its
         /// <see cref="ToSpec"/> adds to the <see cref="ObservationSpecKeys"/> form.
         /// </summary>
+        [GdMirror(Sensor.Script, Member = "RLDeclaration")]
         public static class Declaration
         {
             public const string Script = "res://addons/godot_rl/runtime/io/rl_observation_declaration.gd";

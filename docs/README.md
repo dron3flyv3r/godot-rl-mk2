@@ -38,6 +38,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Your first agent](guides/first-agent.md): from an empty scene to a trained agent.
 - [Design the rewards of a game](guides/design-the-rewards.md): reward areas, penalties and what the agent makes of them.
 - [Teach in lessons](guides/teach-in-lessons.md): a task that is too hard at first.
+- [Train two sides](guides/train-two-sides.md): hiders against a seeker, and then you play against it.
 - [Train faster](guides/train-faster.md): more copies, more cores, and a fair test of the result.
 - [When it does not learn](guides/when-it-does-not-learn.md): find out what is wrong and fix it.
 - [Design a network](guides/design-a-network.md): images, memory and modules of your own.

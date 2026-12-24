@@ -119,7 +119,7 @@ To give them one set, change **Sharing** in the Inspector, or in code:
 <!-- snippet: networks_layers.share -->
 ```gdscript
 var network := CoinNetwork.new()
-network.sharing = RLNetwork.Sharing.SHARED
+network.sharing = RLNetwork.RLSharing.SHARED
 ```
 <!-- /snippet -->
 
@@ -246,7 +246,7 @@ func _heads(obs: RLInputs) -> RLHeadMap:
 	var body := forward(obs)
 	var policy := choose.forward(body)
 	var value := judge.forward(body)
-	return RLHeadMap.new().set_head(RLStd.Heads.POLICY, policy).set_head(RLStd.Heads.VALUE, value)
+	return RLHeadMap.new().set_head(RLStd.RLHeads.POLICY, policy).set_head(RLStd.RLHeads.VALUE, value)
 ```
 <!-- /snippet -->
 
@@ -258,7 +258,7 @@ Here `torso` is shared, `choose` belongs to the policy and `judge` to the value.
   (off and on) and two for each range value (its middle and its spread). A choice of 5 and one range need 7.
 - The value and Q heads give one number each.
 
-`RLStd.Heads` holds the four heads as typed keys (`POLICY`, `VALUE`, `Q`, `Q2`).
+`RLStd.RLHeads` holds the four heads as typed keys (`POLICY`, `VALUE`, `Q`, `Q2`).
 
 <details>
 <summary><b>Read more:</b> what heads of your own change</summary>
@@ -966,7 +966,7 @@ func _build() -> void:
 
 **Enums**
 
-- `Sharing`: Whether the actor (picks the actions) and the critic (judges them, only while training) have their own layers: SHARED is one set for both, SEPARATE one set each, `PER_HEAD` one for the actor and one for each critic output.
+- `RLSharing`: Whether the actor (picks the actions) and the critic (judges them, only while training) have their own layers: SHARED is one set for both, SEPARATE one set each, `PER_HEAD` one for the actor and one for each critic output.
   - `SHARED`
   - `SEPARATE`
   - `PER_HEAD`
@@ -1067,7 +1067,7 @@ func _build() -> void:
 <!-- api: RLConv1D -->
 **Create**
 
-- `new(filters: int, kernel: int, stride: int = 1, padding: ConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
+- `new(filters: int, kernel: int, stride: int = 1, padding: RLConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -1080,7 +1080,7 @@ func _build() -> void:
 
 **Enums**
 
-- `ConvPadding`: The choices of ConvPadding.
+- `RLConvPadding`: The choices of ConvPadding.
   - `VALID`
   - `SAME`
 <!-- /api -->
@@ -1090,7 +1090,7 @@ func _build() -> void:
 <!-- api: RLConv2D -->
 **Create**
 
-- `new(filters: int, kernel_height: int, kernel_width: int, stride_height: int = 1, stride_width: int = 1, padding: ConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
+- `new(filters: int, kernel_height: int, kernel_width: int, stride_height: int = 1, stride_width: int = 1, padding: RLConvPadding = VALID, activation: RLOpKind = null, bias: bool = true)`: Makes the layer; call it in `_build()`.
 
 **Properties**
 
@@ -1105,7 +1105,7 @@ func _build() -> void:
 
 **Enums**
 
-- `ConvPadding`: The choices of ConvPadding.
+- `RLConvPadding`: The choices of ConvPadding.
   - `VALID`
   - `SAME`
 <!-- /api -->
@@ -1335,7 +1335,7 @@ func _build() -> void:
 <!-- api: RLSetting -->
 **Create**
 
-- `new(name: StringName, default_value: float, min_value := -INF, max_value := INF, kind: ScalarKind = FLOAT)`: Makes a setting. The plugin declares them; see `RLStd.Settings`.
+- `new(name: StringName, default_value: float, min_value := -INF, max_value := INF, kind: RLScalarKind = FLOAT)`: Makes a setting. The plugin declares them; see `RLStd.RLSettings`.
 
 **Properties**
 
@@ -1351,7 +1351,7 @@ func _build() -> void:
 
 **Enums**
 
-- `ScalarKind`: The kind of number a setting holds.
+- `RLScalarKind`: The kind of number a setting holds.
   - `FLOAT`
   - `INT`
   - `BOOL`

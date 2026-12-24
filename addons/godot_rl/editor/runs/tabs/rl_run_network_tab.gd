@@ -5,10 +5,10 @@ extends RLRunTab
 ## start, or for a run from before graphs were stored once it saved a model. focus(path) selects the layer at that
 ## module path.
 
-const NetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
+const RLNetworkView := preload("res://addons/godot_rl/editor/network/network_view.gd")
 const RunNetworks := preload("res://addons/godot_rl/editor/runs/run_networks.gd")
 
-var view: NetworkView
+var view: RLNetworkView
 
 
 func title() -> String:
@@ -19,17 +19,17 @@ func order() -> int:
 	return 35
 
 
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return RunNetworks.has_network(entry)
 
 
-func build(context: RLEditorContext, _runs: RunSet) -> Control:
-	view = NetworkView.new(context)
+func build(context: RLEditorContext, _runs: RLRunSet) -> Control:
+	view = RLNetworkView.new(context)
 	return view
 
 
 ## A model saved again while the run trains has the same network: the view keeps what the user opened and selected.
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	var document := RunNetworks.of(entry)
 	if document == null or document == view.document:
 		return

@@ -15,7 +15,7 @@ extends RefCounted
 ##         var params: Params = RLParams.of(self, Params)
 ##         build_walls(params.walls, params.gap)
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const CACHE := &"_rl_params"
 const ENVIRONMENT_DRAW := &"_rl_params_draw"
 ## Error: A curriculum drew a value with the wrong number of values for a parameter; the parameter keeps its declared
@@ -28,7 +28,7 @@ const BAD_DRAW := &"params.bad_draw"
 ## (in an RLEnvironment: in _on_reset()) or later.
 static func of(node: Node, param_set: Script) -> Object:
 	var draw := _draw_of(node)
-	var values: Dictionary = draw.get(Contract.ParamDraw.VALUES, {})
+	var values: Dictionary = draw.get(RLContract.RLParamDraw.VALUES, {})
 	var holder: Object = _holder_of(node)
 	var cache: Dictionary = holder.get_meta(CACHE, {})
 	var entry: Array = cache.get(param_set, [])
@@ -44,7 +44,7 @@ static func of(node: Node, param_set: Script) -> Object:
 
 ## The lesson `node`'s current episode was drawn from, counting from 0; -1 without lessons.
 static func lesson_of(node: Node) -> int:
-	return _draw_of(node).get(Contract.ParamDraw.STAGE, Contract.StageRef.NONE)
+	return _draw_of(node).get(RLContract.RLParamDraw.STAGE, RLContract.RLStageRef.NONE)
 
 
 ## Each field from its flat values in the draw (decoded by the field's value kind); a field the draw lacks,
@@ -65,14 +65,14 @@ static func _fill(instance: Object, param_set: Script, values: Dictionary) -> vo
 static func _draw_of(node: Node) -> Dictionary:
 	var agent := RL.agent_of(node)
 	if agent != null:
-		return agent.call(Contract.Agent.CORE).param_draw()
+		return agent.call(RLContract.RLAgentContract.CORE).param_draw()
 	var environment: RLEnvironment = node if node is RLEnvironment else RL.environment_of(node)
-	if environment == null or environment.agents().is_empty() or not Engine.has_meta(Contract.Meta.PARAM_PROVIDER):
+	if environment == null or environment.agents().is_empty() or not Engine.has_meta(RLContract.RLMeta.PARAM_PROVIDER):
 		return {}
 	var cached: Array = environment.get_meta(ENVIRONMENT_DRAW, [])
 	if not cached.is_empty() and cached[0] == environment.reset_index():
 		return cached[1]
-	var provider: Callable = Engine.get_meta(Contract.Meta.PARAM_PROVIDER)
+	var provider: Callable = Engine.get_meta(RLContract.RLMeta.PARAM_PROVIDER)
 	var draw: Dictionary = provider.call(environment.agents()[0], environment) if provider.is_valid() else {}
 	environment.set_meta(ENVIRONMENT_DRAW, [environment.reset_index(), draw])
 	return draw

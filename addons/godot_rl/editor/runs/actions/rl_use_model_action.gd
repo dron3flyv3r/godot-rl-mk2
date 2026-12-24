@@ -13,14 +13,14 @@ func order() -> int:
 	return 10
 
 
-func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+func is_enabled(_context: RLEditorContext, entry: RLRunEntry) -> bool:
 	return not entry.run.models().is_empty()
 
 
-func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+func tooltip(context: RLEditorContext, entry: RLRunEntry) -> String:
 	return "Put a model in the project and set it on a behavior." if is_enabled(context, entry) else "The run has saved no model yet."
 
 
-func activate(context: RLEditorContext, entry: RunEntry) -> void:
+func activate(context: RLEditorContext, entry: RLRunEntry) -> void:
 	var dialog := RLUseModelDialog.open_for_run(context, entry.run, null, context.project_root)
 	dialog.performed.connect(func(_plan: RefCounted) -> void: files_changed.emit())

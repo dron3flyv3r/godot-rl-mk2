@@ -5,7 +5,7 @@ extends RefCounted
 
 
 ## observation_spec(): the packed vector's size and value names, then each tensor key in name order.
-class ObservationSpec:
+class RLObservationSpec:
 	const SIZE := "size"
 	const NAMES := "names"
 	const TENSORS := "tensors"
@@ -15,7 +15,7 @@ class ObservationSpec:
 
 
 ## action_spec(): {BRANCHES: [branch]}, each branch an RLField.to_branch() in the model header's form.
-class ActionBranch:
+class RLActionBranchKeys:
 	const BRANCHES := "branches"
 	const NAME := "name"
 	const KIND := "kind"

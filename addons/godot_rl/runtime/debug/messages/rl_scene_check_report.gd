@@ -20,14 +20,14 @@ func id() -> StringName:
 
 
 func error_count() -> int:
-	return count_of(RLDiagnostic.Severity.ERROR)
+	return count_of(RLDiagnostic.RLSeverity.ERROR)
 
 
 func warning_count() -> int:
-	return count_of(RLDiagnostic.Severity.WARNING)
+	return count_of(RLDiagnostic.RLSeverity.WARNING)
 
 
-func count_of(severity: RLDiagnostic.Severity) -> int:
+func count_of(severity: RLDiagnostic.RLSeverity) -> int:
 	var count := 0
 	for diagnostic in diagnostics:
 		if diagnostic.severity == severity:

@@ -10,7 +10,7 @@ func label() -> String:
 	return "Updates"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	return RunText.count(entry.progress().updates)
 
 

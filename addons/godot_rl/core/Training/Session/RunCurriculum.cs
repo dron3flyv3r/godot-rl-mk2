@@ -16,7 +16,7 @@ public sealed class RunCurriculum : TrainingCallback, IRunSection
     public const string Section = "curriculum";
 
     /// <summary>The keys of the <c>curriculum</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_curriculum.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_curriculum.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunCurriculum.Section, StepsInLesson = "steps_in_lesson", RampsDone = "ramps_done", Goal = "goal",

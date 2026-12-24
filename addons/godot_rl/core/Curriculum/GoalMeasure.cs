@@ -2,8 +2,8 @@ using GodotRL.Discovery;
 
 namespace GodotRL.Curriculum;
 
-/// <summary>What a lesson goal measures. Mirrored by <c>RLLessonGoal.Measure</c>.</summary>
-[GdMirror(LessonGoal.Script, Member = "Measure")]
+/// <summary>What a lesson goal measures. Mirrored by <c>RLLessonGoal.RLMeasure</c>.</summary>
+[GdMirror(LessonGoal.Script, Member = "RLMeasure")]
 public enum GoalMeasure
 {
     /// <summary>Share of the window's episodes that ended with <c>EpisodeResult.Success</c>.</summary>

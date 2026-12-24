@@ -7,8 +7,8 @@ extends RefCounted
 ## of the scripts it reads (RunnableScripts.version_of): the Inspector asks again whenever it is shown. Preloaded, no
 ## class_name.
 
-const AgentSends := preload("res://addons/godot_rl/editor/inspectors/agents/agent_sends.gd")
-const SentObservation := preload("res://addons/godot_rl/editor/inspectors/agents/sent_observation.gd")
+const RLAgentSends := preload("res://addons/godot_rl/editor/inspectors/agents/agent_sends.gd")
+const RLSentObservation := preload("res://addons/godot_rl/editor/inspectors/agents/sent_observation.gd")
 const GameStatics := preload("res://addons/godot_rl/runtime/io/game_statics.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
@@ -22,19 +22,19 @@ static var _cache := {}
 
 
 ## What the agents of `script` send. `agent` (a node of that script in a scene) adds its sensors.
-static func read(script: Script, agent: Node = null) -> AgentSends:
-	return _cached(script).with_sensors(_sensors_of(agent)) as AgentSends
+static func read(script: Script, agent: Node = null) -> RLAgentSends:
+	return _cached(script).with_sensors(_sensors_of(agent)) as RLAgentSends
 
 
-static func _cached(script: Script) -> AgentSends:
+static func _cached(script: Script) -> RLAgentSends:
 	var key := "%s:%s" % [script.resource_path, RunnableScripts.version_of(script)]
 	if not _cache.has(key):
 		_cache[key] = _read(script)
 	return _cache[key]
 
 
-static func _read(script: Script) -> AgentSends:
-	var sends := AgentSends.new()
+static func _read(script: Script) -> RLAgentSends:
+	var sends := RLAgentSends.new()
 	sends.script_name = script.resource_path.get_file()
 	var declaration := RLObservationDeclaration.new()
 	for key in declaration.static_keys_of(script):
@@ -52,8 +52,8 @@ static func _read(script: Script) -> AgentSends:
 	return sends
 
 
-static func _observation_of(key: RLObservationKey) -> SentObservation:
-	var observation := SentObservation.new()
+static func _observation_of(key: RLObservationKey) -> RLSentObservation:
+	var observation := RLSentObservation.new()
 	observation.name = String(key.name)
 	observation.size = key.size
 	observation.shape = key.shape
@@ -63,7 +63,7 @@ static func _observation_of(key: RLObservationKey) -> SentObservation:
 	return observation
 
 
-static func _read_actions(sends: AgentSends, script: Script) -> void:
+static func _read_actions(sends: RLAgentSends, script: Script) -> void:
 	if not script is GDScript:
 		return
 	var copy: Object = script.new()

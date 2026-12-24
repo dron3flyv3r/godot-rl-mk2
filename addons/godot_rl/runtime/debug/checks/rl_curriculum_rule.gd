@@ -16,11 +16,11 @@ func order() -> int:
 	return 40
 
 
-func finish(status: RefCounted, check: SceneCheck) -> void:
+func finish(status: RefCounted, check: RLSceneCheck) -> void:
 	if status == null:
 		return
 	for session in status.sessions:
 		var lessons: int = (session.section(RLRunProgress) as RLRunProgress).lessons
 		if lessons > 0:
-			check.add(RLDiagnostic.make(RLDiagnostic.Severity.INFO, SUMMARY, session.behavior,
+			check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.INFO, SUMMARY, session.behavior,
 					"%s: curriculum with %d lesson%s, parameters match the parameter script" % [session.behavior, lessons, "" if lessons == 1 else "s"]))

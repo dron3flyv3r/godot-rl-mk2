@@ -30,7 +30,7 @@ func build_body(_context: RLEditorContext) -> Control:
 	return flow
 
 
-func update(state: AgentState) -> void:
+func update(state: RLAgentState) -> void:
 	var entry := roster.entry_of(state.path)
 	mode_label.visible = entry != null
 	_show(mode_label, AgentFormat.mode_name(entry), RLTheme.accent(mode_label))

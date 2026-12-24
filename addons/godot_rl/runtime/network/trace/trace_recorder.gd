@@ -5,9 +5,9 @@ extends RefCounted
 ## first problem makes the answer an "error"; recording goes on with stand-in values so the script runs to its end.
 ## Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/network/network_contract.gd")
-const Keys := Contract.Keys
-const Source := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/network/network_contract.gd")
+const RLKeys := RLContract.RLKeys
+const RLSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
 const ModuleTree := preload("res://addons/godot_rl/runtime/network/trace/module_tree.gd")
 
 ## The codes below are described where C# declares them (TraceCodes, NetworkGraph); this recorder reports them too.
@@ -53,12 +53,12 @@ var _closed := false
 
 
 func _init(request: Dictionary) -> void:
-	stream = String(request.get(Keys.STREAM, ""))
+	stream = String(request.get(RLKeys.STREAM, ""))
 	branch = _branch_of(stream)
-	for entry: Dictionary in request.get(Keys.INPUTS, []):
+	for entry: Dictionary in request.get(RLKeys.INPUTS, []):
 		_inputs.append(entry)
-	if request.get(Keys.HAS_ACTION, false) and not has_input(RLInputs.ACTION):
-		_inputs.append({Keys.ID: String(RLInputs.ACTION)})
+	if request.get(RLKeys.HAS_ACTION, false) and not has_input(RLInputs.ACTION):
+		_inputs.append({RLKeys.ID: String(RLInputs.ACTION)})
 
 
 ## The streams the plugin names: "shared" is the shared group's, "actor" the actor's, any other a critic's.
@@ -67,39 +67,39 @@ static func _branch_of(name: String) -> String:
 
 
 func has_input(id: StringName) -> bool:
-	return _inputs.any(func(entry: Dictionary) -> bool: return StringName(entry[Keys.ID]) == id)
+	return _inputs.any(func(entry: Dictionary) -> bool: return StringName(entry[RLKeys.ID]) == id)
 
 
 ## Every observation input (the vector first, then each tensor in name order), not the action.
 func observation_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for entry in _inputs:
-		if StringName(entry[Keys.ID]) != RLInputs.ACTION:
-			ids.append(StringName(entry[Keys.ID]))
+		if StringName(entry[RLKeys.ID]) != RLInputs.ACTION:
+			ids.append(StringName(entry[RLKeys.ID]))
 	return ids
 
 
 ## The shape of the input `id` in this stream, without reading it.
 func input_shape(id: StringName) -> PackedInt32Array:
 	for entry in _inputs:
-		if StringName(entry[Keys.ID]) == id:
-			return PackedInt32Array(entry.get(Keys.SHAPE, []))
+		if StringName(entry[RLKeys.ID]) == id:
+			return PackedInt32Array(entry.get(RLKeys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The shape a graph input has in this stream; empty for a recorded node (GDScript records, C# works out shapes).
 func shape_of(value: RLTensor) -> PackedInt32Array:
 	for entry in _inputs:
-		if owns(value) and String(entry[Keys.ID]) == value._node:
-			return PackedInt32Array(entry.get(Keys.SHAPE, []))
+		if owns(value) and String(entry[RLKeys.ID]) == value._node:
+			return PackedInt32Array(entry.get(RLKeys.SHAPE, []))
 	return PackedInt32Array()
 
 
 ## The value of a graph input; reading it lists it in the answer's "inputs_read".
 func input(id: StringName, missing_code: StringName = BAD_NODE) -> RLTensor:
 	if not has_input(id):
-		var known := _inputs.map(func(entry: Dictionary) -> String: return String(entry[Keys.ID]))
-		fail(missing_code, "", "The %s stream has no input '%s' (it has %s)." % [stream, id, ", ".join(known)], Source.caller())
+		var known := _inputs.map(func(entry: Dictionary) -> String: return String(entry[RLKeys.ID]))
+		fail(missing_code, "", "The %s stream has no input '%s' (it has %s)." % [stream, id, ", ".join(known)], RLSource.caller())
 		return stand_in()
 	_read[id] = true
 	return _tensor(String(id))
@@ -111,13 +111,13 @@ func input_of_key(key: StringName) -> RLTensor:
 	var written := observation_ids().filter(func(id: StringName) -> bool: return id == key or String(id).ends_with("/" + key))
 	if written.size() <= 1 or written.has(key):
 		return input(written[0] if written.size() == 1 else key)
-	fail(BAD_NODE, "", "Several sensors write the tensor '%s' (%s): read them with observations(), or name their keys apart." % [key, ", ".join(PackedStringArray(written))], Source.caller())
+	fail(BAD_NODE, "", "Several sensors write the tensor '%s' (%s): read them with observations(), or name their keys apart." % [key, ", ".join(PackedStringArray(written))], RLSource.caller())
 	return stand_in()
 
 
 ## One node of `layer` reading `x`, at the layer's path.
 func layer(module: RLLayer, x: RLTensor) -> RLTensor:
-	var source := Source.caller()
+	var source := RLSource.caller()
 	if not is_same(module._rl_recorder, self) or _closed:
 		fail(NOT_TRACED, module._rl_path, "A layer was used that the trace did not find: make layers in _build() and keep them in variables.", source)
 		return stand_in()
@@ -166,7 +166,7 @@ func owns(value: RLTensor) -> bool:
 func fail(code: StringName, path: String, message: String, source := {}) -> void:
 	if not _error.is_empty():
 		return
-	_error = {Keys.CODE: String(code), Keys.PATH: path, Keys.MESSAGE: message, Keys.FILE: script_path, Keys.LINE: 0}
+	_error = {RLKeys.CODE: String(code), RLKeys.PATH: path, RLKeys.MESSAGE: message, RLKeys.FILE: script_path, RLKeys.LINE: 0}
 	_error.merge(source, true)
 
 
@@ -185,7 +185,7 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		var message := "%s (in %s)" % [text, script_error["function"]]
 		if text.contains(NUMBER_FUNCTION_ERROR):
 			message += " " + NUMBER_FUNCTION_HINT
-		fail(code, "", message, {Keys.FILE: script_error["file"], Keys.LINE: script_error["line"]})
+		fail(code, "", message, {RLKeys.FILE: script_error["file"], RLKeys.LINE: script_error["line"]})
 	var head_ids: Variant = null
 	if heads != null:
 		head_ids = {}
@@ -202,19 +202,19 @@ func answer(features: RLTensor, heads: RLHeadMap, renames: Array[RLRename], scri
 		if rename == null or rename.module == null or not is_same(rename.module._rl_recorder, self):
 			fail(NOT_TRACED, "", "A rename from '%s' names a module the trace did not find." % (rename.old_path if rename else ""))
 		else:
-			moves.append({Keys.FROM: rename.old_path, Keys.TO: rename.module._rl_path})
+			moves.append({RLKeys.FROM: rename.old_path, RLKeys.TO: rename.module._rl_path})
 	if not _error.is_empty():
-		return {Keys.ERROR: _error}
+		return {RLKeys.ERROR: _error}
 	var features_id: Variant = null
 	if heads == null:
 		features_id = features._node
 	return {
-		Keys.INPUTS_READ: _inputs_read(),
-		Keys.NODES: _nodes,
-		Keys.FEATURES: features_id,
-		Keys.HEADS: head_ids,
-		Keys.RENAMES: moves,
-		Keys.EXPECTED_INPUTS: _expected_inputs,
+		RLKeys.INPUTS_READ: _inputs_read(),
+		RLKeys.NODES: _nodes,
+		RLKeys.FEATURES: features_id,
+		RLKeys.HEADS: head_ids,
+		RLKeys.RENAMES: moves,
+		RLKeys.EXPECTED_INPUTS: _expected_inputs,
 	}
 
 
@@ -233,15 +233,15 @@ func id_of(path: String) -> String:
 
 
 func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> RLTensor:
-	var site := Source.op_site(self)
-	if site.has(Source.NOT_A_FIELD):
-		fail(NOT_TRACED, site[Keys.PATH], "A module whose forward() recorded the %s op was called but is no variable of the network (or of its modules): make it in _build() and keep it in a variable." % name, _location(site))
+	var site := RLSource.op_site(self)
+	if site.has(RLSource.NOT_A_FIELD):
+		fail(NOT_TRACED, site[RLKeys.PATH], "A module whose forward() recorded the %s op was called but is no variable of the network (or of its modules): make it in _build() and keep it in a variable." % name, _location(site))
 		return stand_in()
 	for part: RLTensor in parts:
 		if not owns(part) or _closed:
-			fail(NOT_TRACED, site[Keys.PATH], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))
+			fail(NOT_TRACED, site[RLKeys.PATH], "The %s op got a value that is not from this trace (null, or made elsewhere)." % name, _location(site))
 			return stand_in()
-	var scope: String = site[Keys.PATH]
+	var scope: String = site[RLKeys.PATH]
 	var counter := scope + "|" + name
 	var k: int = _op_counts.get(counter, 0)
 	_op_counts[counter] = k + 1
@@ -249,7 +249,7 @@ func _op(name: StringName, op: StringName, fields: Dictionary, parts: Array) -> 
 
 
 func _record(path: String, op: StringName, fields: Dictionary, parts: Array, source: Dictionary) -> RLTensor:
-	var node := {Keys.ID: id_of(path), "op": String(op)}
+	var node := {RLKeys.ID: id_of(path), "op": String(op)}
 	node.merge(fields)
 	if not parts.is_empty():
 		node["inputs"] = parts.map(func(part: RLTensor) -> String: return part._node)
@@ -257,7 +257,7 @@ func _record(path: String, op: StringName, fields: Dictionary, parts: Array, sou
 	info.merge(source)
 	node["info"] = info
 	_nodes.append(node)
-	return _tensor(node[Keys.ID])
+	return _tensor(node[RLKeys.ID])
 
 
 func _tensor(node: String) -> RLTensor:
@@ -270,10 +270,10 @@ func _tensor(node: String) -> RLTensor:
 func _inputs_read() -> Array[String]:
 	var ids: Array[String] = []
 	for entry in _inputs:
-		if _read.has(StringName(entry[Keys.ID])):
-			ids.append(String(entry[Keys.ID]))
+		if _read.has(StringName(entry[RLKeys.ID])):
+			ids.append(String(entry[RLKeys.ID]))
 	return ids
 
 
 static func _location(site: Dictionary) -> Dictionary:
-	return {Keys.FILE: site[Keys.FILE], Keys.LINE: site[Keys.LINE]} if site.has(Keys.FILE) else {}
+	return {RLKeys.FILE: site[RLKeys.FILE], RLKeys.LINE: site[RLKeys.LINE]} if site.has(RLKeys.FILE) else {}

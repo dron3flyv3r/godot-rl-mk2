@@ -15,5 +15,5 @@ extends RefCounted
 @abstract func problems(object: Object, context: RLEditorContext) -> Array[RLDiagnostic]
 
 
-static func problem(severity: RLDiagnostic.Severity, code: StringName, path: String, message: String) -> RLDiagnostic:
+static func problem(severity: RLDiagnostic.RLSeverity, code: StringName, path: String, message: String) -> RLDiagnostic:
 	return RLDiagnostic.make(severity, code, path, message)

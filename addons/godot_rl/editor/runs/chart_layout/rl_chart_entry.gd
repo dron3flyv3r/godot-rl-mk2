@@ -10,14 +10,14 @@ extends Resource
 ## Adding or editing one opens a dialog that hosts build_editor()'s form over the entry (a copy, when editing) with a
 ## Group choice under it; OK is enabled while problem() is empty.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const ChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
 
 ## Names the entry in the layout file: edits find their entry by it, however the layout was read again meanwhile. Made
 ## by the layout when the entry is added.
 @export var id := ""
 ## The group of the Charts tab the chart is shown in.
-@export var group := RLMetric.MetricGroup.GAME
+@export var group := RLMetric.RLMetricGroup.GAME
 
 
 ## The menu item of + Chart that adds a chart of this kind ("Chart of metrics…").
@@ -31,7 +31,7 @@ func is_available(_context: RLEditorContext) -> bool:
 
 ## The form that fills in this entry (which metrics, which analysis and its options), offering what `runs` has. It
 ## changes the entry as the user edits and emits the entry's `changed` signal after each change.
-@abstract func build_editor(context: RLEditorContext, runs: RunSet) -> Control
+@abstract func build_editor(context: RLEditorContext, runs: RLRunSet) -> Control
 
 
 ## What keeps the entry from being added as it is ("Choose one or more metrics."); empty when nothing does.
@@ -41,4 +41,4 @@ func problem() -> String:
 
 ## The chart card's body. Every line chart in it follows `sync` (sync.follow(chart)), so it shares the tab's axis,
 ## smoothing, raw values and zoom. Each call makes a new view; the tab keeps it and tells it the shown runs.
-@abstract func build(context: RLEditorContext, runs: RunSet, sync: ChartSync) -> RLChartView
+@abstract func build(context: RLEditorContext, runs: RLRunSet, sync: RLChartSync) -> RLChartView

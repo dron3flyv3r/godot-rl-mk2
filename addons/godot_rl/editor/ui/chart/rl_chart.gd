@@ -6,17 +6,17 @@ extends Control
 ## when they would overlap. The smoothing reaches a share of the view, not a number of points, so a run with thousands
 ## of episodes is as smooth as one with a few; the lines are thinned to the plot's pixel columns before they are drawn.
 ## Drag across it to zoom into that stretch (the lines run on to the view's edges), double-click to see everything
-## again; in the STACKED mode the series of one stack (ChartSeries.stack) add up (each line sits on the one before it
+## again; in the STACKED mode the series of one stack (RLChartSeries.stack) add up (each line sits on the one before it
 ## in its stack and the space between them is filled, for a total made of parts), every stack from zero. Hovering draws a tooltip inside the chart: the x, then each shown series' colour,
 ## label and smoothed value there, then the markers under the pointer. Everything it draws is computed when the data,
 ## the view or the size changes (data_changed(), set_view(), ...), not per frame (a DOTTED series' dots too); colours
 ## and fonts come from the editor theme. Preloaded, no class_name.
 
-const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
-const ChartMarker := preload("res://addons/godot_rl/editor/ui/chart/chart_marker.gd")
+const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const RLChartMarker := preload("res://addons/godot_rl/editor/ui/chart/chart_marker.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
-const ChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## The visible x range changed by a drag or a reset; `zoomed` is false when it shows everything again.
@@ -47,7 +47,7 @@ const DOT_GAP := 3.0
 const SWATCH_LINES := 0.6
 const TOOLTIP_GAP_LINES := 0.5
 
-var axis := MetricSeries.Axis.STEPS:
+var axis := RLMetricSeries.RLAxis.STEPS:
 	set(value):
 		axis = value
 		_zoomed = false
@@ -68,8 +68,8 @@ var stacking := Stacking.LINES:
 ## Times the drawing was recomputed (tests: the chart does no work while nothing changes).
 var rebuilds := 0
 
-var _series: Array[ChartSeries] = []
-var _markers: Array[ChartMarker] = []
+var _series: Array[RLChartSeries] = []
+var _markers: Array[RLChartMarker] = []
 var _zoomed := false
 var _view := Vector2.ZERO
 var _dirty := true
@@ -105,7 +105,7 @@ func _init() -> void:
 	clip_contents = true
 
 
-func set_series(shown: Array[ChartSeries]) -> void:
+func set_series(shown: Array[RLChartSeries]) -> void:
 	_series = shown.duplicate()
 	_hover_values.resize(_series.size())
 	data_changed()
@@ -116,15 +116,15 @@ func is_hovering() -> bool:
 	return _hovering
 
 
-func set_markers(markers: Array[ChartMarker]) -> void:
+func set_markers(markers: Array[RLChartMarker]) -> void:
 	_markers = markers.duplicate()
 	data_changed()
 
 
-## Draws `next`: when they are the lines drawn already (ChartSeries.same_as), only their points grew and the chart reads
+## Draws `next`: when they are the lines drawn already (RLChartSeries.same_as), only their points grew and the chart reads
 ## them again, keeping the lines it has (a run hidden by its colour square stays hidden); else they replace the lines.
-func show_series(next: Array[ChartSeries]) -> void:
-	if ChartSeries.all_same(_series, next):
+func show_series(next: Array[RLChartSeries]) -> void:
+	if RLChartSeries.all_same(_series, next):
 		data_changed()
 	else:
 		set_series(next)
@@ -137,7 +137,7 @@ func data_changed() -> void:
 
 
 ## The lines drawn now.
-func series() -> Array[ChartSeries]:
+func series() -> Array[RLChartSeries]:
 	return _series.duplicate()
 
 
@@ -146,7 +146,7 @@ func series_count() -> int:
 
 
 func shown_count() -> int:
-	return _series.filter(func(s: ChartSeries) -> bool: return s.shown).size()
+	return _series.filter(func(s: RLChartSeries) -> bool: return s.shown).size()
 
 
 func marker_count() -> int:
@@ -282,10 +282,10 @@ func _draw() -> void:
 		var color := _series[i].color
 		if (show_raw or is_stacked()) and _raw_bands[i].size() > 3:
 			draw_mesh(_raw_meshes[i], null, Transform2D.IDENTITY, Color(color, color.a * (STACK_ALPHA if is_stacked() else RAW_ALPHA)))
-		if _series[i].line == ChartSeries.Line.DOTTED:
+		if _series[i].line == RLChartSeries.RLLine.DOTTED:
 			if _dots[i].size() > 1:
 				draw_multiline(_dots[i], color, 2.0, true)
-		elif _series[i].line == ChartSeries.Line.POINTS:
+		elif _series[i].line == RLChartSeries.RLLine.POINTS:
 			for point in _smooth_points[i]:
 				draw_circle(point, POINT_RADIUS, color)
 		elif _smooth_points[i].size() > 1:
@@ -358,24 +358,24 @@ static func _text_width(font: Font, size_: int, text: String) -> float:
 
 ## The tooltip's first line while hovering: the x under the pointer ("104k steps", "12:05").
 func hover_title() -> String:
-	return ChartMath.steps_label(_hover_x) + " steps" if axis == MetricSeries.Axis.STEPS else ChartMath.time_label(_hover_x)
+	return ChartMath.steps_label(_hover_x) + " steps" if axis == RLMetricSeries.RLAxis.STEPS else ChartMath.time_label(_hover_x)
 
 
 ## The tooltip's rows while hovering: each shown series with a value there (its colour, label and smoothed value), then
 ## the markers at the pointer (a label the chart had no room to draw is still read here).
-func hover_rows() -> Array[ChartHoverRow]:
-	var rows: Array[ChartHoverRow] = []
+func hover_rows() -> Array[RLChartHoverRow]:
+	var rows: Array[RLChartHoverRow] = []
 	for i in _series.size():
 		if _series[i].shown and not is_nan(_hover_values[i]):
-			rows.append(ChartHoverRow.of(_series[i].color, _series[i].label, ChartMath.value_label(_hover_values[i])))
+			rows.append(RLChartHoverRow.of(_series[i].color, _series[i].label, ChartMath.value_label(_hover_values[i])))
 	for marker in _markers_at_hover():
-		rows.append(ChartHoverRow.of(RLTheme.lesson(self), marker.label))
+		rows.append(RLChartHoverRow.of(RLTheme.lesson(self), marker.label))
 	return rows
 
 
 ## The markers within MARKER_HOVER_REACH pixels of the pointer.
-func _markers_at_hover() -> Array[ChartMarker]:
-	var found: Array[ChartMarker] = []
+func _markers_at_hover() -> Array[RLChartMarker]:
+	var found: Array[RLChartMarker] = []
 	for marker in _markers:
 		if absf(_marker_x(marker) - _to_x(_hover_x)) <= MARKER_HOVER_REACH:
 			found.append(marker)
@@ -411,7 +411,7 @@ func _layout() -> void:
 	_x_range = _view if _zoomed else _full_x_range()
 	var tau := ChartMath.time_constant(smoothing, _x_range.y - _x_range.x)
 	for i in _series.size():
-		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau if _series[i].line != ChartSeries.Line.POINTS else 0.0)
+		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau if _series[i].line != RLChartSeries.RLLine.POINTS else 0.0)
 	if is_stacked():
 		_stack()
 	_y_range = _visible_y_range()
@@ -431,12 +431,12 @@ func _layout() -> void:
 			_raw_bands[i] = _stack_fill(i)
 		else:
 			var smooth := _points(_xs[i], _smoothed[i])
-			_smooth_points[i] = ChartMath.column_means(smooth) if _series[i].line != ChartSeries.Line.POINTS \
+			_smooth_points[i] = ChartMath.column_means(smooth) if _series[i].line != RLChartSeries.RLLine.POINTS \
 					else _in_plot(ChartMath.points_between(_xs[i], _smoothed[i], _x_range.x, _x_range.y))
 			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i])), smooth, _plot.position.x, _plot.end.x) \
 					if show_raw else PackedVector2Array()
 		_fill_mesh(_raw_meshes[i], _raw_bands[i])
-		var dotted := _series[i].line == ChartSeries.Line.DOTTED
+		var dotted := _series[i].line == RLChartSeries.RLLine.DOTTED
 		_dots[i] = ChartMath.dashes(_smooth_points[i], DOT, DOT_GAP) if dotted else PackedVector2Array()
 	_place_marker_labels(font, size_)
 
@@ -481,7 +481,7 @@ func _label_y_axis() -> void:
 
 ## About `count` ticks of the x axis and their labels, all of one format.
 func _label_x_axis(count: int) -> void:
-	if axis == MetricSeries.Axis.TIME:
+	if axis == RLMetricSeries.RLAxis.TIME:
 		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, ChartMath.time_step(_x_range.x, _x_range.y, count))
 		_x_labels = PackedStringArray()
 		for tick in _x_ticks:
@@ -565,19 +565,19 @@ static func _touches(rect: Rect2, others: Array[Rect2]) -> bool:
 	return false
 
 
-func _marker_x(marker: ChartMarker) -> float:
-	return _to_x(float(marker.step) if axis == MetricSeries.Axis.STEPS else marker.time)
+func _marker_x(marker: RLChartMarker) -> float:
+	return _to_x(float(marker.step) if axis == RLMetricSeries.RLAxis.STEPS else marker.time)
 
 
-static func _values_of(one: ChartSeries) -> PackedFloat32Array:
+static func _values_of(one: RLChartSeries) -> PackedFloat32Array:
 	return one.data.values if one.data != null else PackedFloat32Array()
 
 
-func _x_values(data: MetricSeries) -> PackedFloat64Array:
+func _x_values(data: RLMetricSeries) -> PackedFloat64Array:
 	var xs := PackedFloat64Array()
 	if data == null:
 		return xs
-	if axis == MetricSeries.Axis.TIME:
+	if axis == RLMetricSeries.RLAxis.TIME:
 		return data.times
 	xs.resize(data.steps.size())
 	for i in data.steps.size():

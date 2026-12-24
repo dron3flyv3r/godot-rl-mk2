@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Twin of GodotRL.Training.EpisodeSummary.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 # docs: internal
 ## The agent's stepper index.
@@ -16,11 +16,11 @@ var length := 0
 ## How the episode ended; NONE when nobody said.
 var result: RL.EpisodeResult = RL.EpisodeResult.NONE
 # docs: internal
-## Curriculum stage of the episode's draw; Contract.StageRef.NONE without one.
-var stage: int = Contract.StageRef.NONE
+## Curriculum stage of the episode's draw; RLContract.RLStageRef.NONE without one.
+var stage: int = RLContract.RLStageRef.NONE
 # docs: internal
-## Table version of the draw (wire form, carried as is); Contract.TableVersion.NONE without one.
-var table_version: int = Contract.TableVersion.NONE
+## Table version of the draw (wire form, carried as is); RLContract.RLTableVersion.NONE without one.
+var table_version: int = RLContract.RLTableVersion.NONE
 ## What each reward source paid, by RLRewardSource; rewards without a source are under null.
 var sources := {}
 
@@ -31,18 +31,18 @@ func total_of(source: RLRewardSource) -> float:
 
 
 # docs: internal
-## The wire form (Contract.EpisodeSlot), sources by name (unlabeled as RLStd.Rewards.UNLABELED).
+## The wire form (RLContract.EpisodeSlot), sources by name (unlabeled as RLStd.RLRewards.UNLABELED).
 func to_slots() -> Array:
 	var totals := {}
 	for source: RLRewardSource in sources:
-		totals[source.name if source != null else RLStd.Rewards.UNLABELED] = sources[source]
+		totals[source.name if source != null else RLStd.RLRewards.UNLABELED] = sources[source]
 	var slots := []
-	slots.resize(Contract.EpisodeSlot.COUNT)
-	slots[Contract.EpisodeSlot.AGENT] = agent
-	slots[Contract.EpisodeSlot.REWARD] = reward
-	slots[Contract.EpisodeSlot.LENGTH] = length
-	slots[Contract.EpisodeSlot.RESULT] = result
-	slots[Contract.EpisodeSlot.STAGE] = stage
-	slots[Contract.EpisodeSlot.TABLE_VERSION] = table_version
-	slots[Contract.EpisodeSlot.SOURCES] = totals
+	slots.resize(RLContract.EpisodeSlot.COUNT)
+	slots[RLContract.EpisodeSlot.AGENT] = agent
+	slots[RLContract.EpisodeSlot.REWARD] = reward
+	slots[RLContract.EpisodeSlot.LENGTH] = length
+	slots[RLContract.EpisodeSlot.RESULT] = result
+	slots[RLContract.EpisodeSlot.STAGE] = stage
+	slots[RLContract.EpisodeSlot.TABLE_VERSION] = table_version
+	slots[RLContract.EpisodeSlot.SOURCES] = totals
 	return slots

@@ -49,7 +49,7 @@ func build_body(context: RLEditorContext) -> Control:
 	return flow
 
 
-func update(state: AgentState) -> void:
+func update(state: RLAgentState) -> void:
 	if continue_button.disabled == state.paused:
 		continue_button.disabled = not state.paused
 	if paused_label.visible != state.paused:

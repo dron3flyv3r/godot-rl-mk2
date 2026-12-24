@@ -6,18 +6,18 @@ extends VBoxContainer
 ## page and its toolbar shown together, shown()/hidden() while the screen is the editor's main screen).
 ## context.show_page() switches to a page. Preloaded, no class_name.
 
-const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
+const RLSegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const ViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
-const LiveStatusLine := preload("res://addons/godot_rl/editor/runs/live/live_status_line.gd")
+const RLViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
+const RLLiveStatusLine := preload("res://addons/godot_rl/editor/runs/live/live_status_line.gd")
 
 var context: RLEditorContext
 ## Every page, in the screen's order.
 var pages: Array[RLScreenPage] = []
-var segments := SegmentedControl.new()
+var segments := RLSegmentedControl.new()
 var top_bar := HBoxContainer.new()
-var status_line: LiveStatusLine
-var tabs: ViewTabs
+var status_line: RLLiveStatusLine
+var tabs: RLViewTabs
 
 
 func _init(context_: RLEditorContext) -> void:
@@ -26,9 +26,9 @@ func _init(context_: RLEditorContext) -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(segments)
 	add_child(top_bar)
-	status_line = LiveStatusLine.new(context)
+	status_line = RLLiveStatusLine.new(context)
 	add_child(status_line)
-	tabs = ViewTabs.with_segments(segments)
+	tabs = RLViewTabs.with_segments(segments)
 	tabs.needs_subject = false
 	tabs.shows_icons = false
 	for view in ViewCatalog.create(RLScreenPage, context):

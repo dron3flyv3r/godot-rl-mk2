@@ -25,8 +25,8 @@ func inherited_text(_object: Object, _setting: StringName, context: RLEditorCont
 	return "<Academy default: %s>" % (label if not label.is_empty() else inherited.get_script().get_global_name())
 
 
-func tone(_object: Object, _setting: StringName, context: RLEditorContext) -> InfoBox.Tone:
-	return InfoBox.Tone.WARNING if _academy_default(context) == null else InfoBox.Tone.DIM
+func tone(_object: Object, _setting: StringName, context: RLEditorContext) -> RLInfoBox.RLTone:
+	return RLInfoBox.RLTone.WARNING if _academy_default(context) == null else RLInfoBox.RLTone.DIM
 
 
 func _academy_default(context: RLEditorContext) -> Resource:

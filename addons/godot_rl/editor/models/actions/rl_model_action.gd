@@ -8,27 +8,27 @@ extends RLAction
 ## list entry, what its file says, what the project held). An action that changes what is on disk emits
 ## files_changed(), and every page reads again.
 
-const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
+const RLModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 
 
-func is_shown(_context: RLEditorContext, _details: ModelDetails) -> bool:
+func is_shown(_context: RLEditorContext, _details: RLModelDetails) -> bool:
 	return true
 
 
-func title_for(_context: RLEditorContext, _details: ModelDetails) -> String:
+func title_for(_context: RLEditorContext, _details: RLModelDetails) -> String:
 	return title()
 
 
-func icon_for(_context: RLEditorContext, _details: ModelDetails) -> StringName:
+func icon_for(_context: RLEditorContext, _details: RLModelDetails) -> StringName:
 	return icon_name()
 
 
-func is_enabled(_context: RLEditorContext, _details: ModelDetails) -> bool:
+func is_enabled(_context: RLEditorContext, _details: RLModelDetails) -> bool:
 	return true
 
 
-func tooltip(_context: RLEditorContext, _details: ModelDetails) -> String:
+func tooltip(_context: RLEditorContext, _details: RLModelDetails) -> String:
 	return ""
 
 
-@abstract func activate(context: RLEditorContext, details: ModelDetails) -> void
+@abstract func activate(context: RLEditorContext, details: RLModelDetails) -> void

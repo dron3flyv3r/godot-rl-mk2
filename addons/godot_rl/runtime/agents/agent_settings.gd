@@ -16,7 +16,7 @@ const DEFAULT_STARTS_IN_MATCH := true
 
 ## Truncate the episode after this many steps; 0 = no limit.
 var max_steps := DEFAULT_MAX_STEPS
-## Subtracted every step (source RLStd.Rewards.STEP_PENALTY).
+## Subtracted every step (source RLStd.RLRewards.STEP_PENALTY).
 var step_penalty := DEFAULT_STEP_PENALTY
 var override_decision_mode := DEFAULT_OVERRIDE
 ## When it decides (this agent's own value, used when override_decision_mode is on).

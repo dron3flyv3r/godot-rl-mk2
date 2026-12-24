@@ -16,7 +16,7 @@ extends RefCounted
 ## script it names by class name changes. Limit: a global class the copy only names (not extends) is the original, so
 ## its static vars stay empty in the editor (its constants are read); preload it to have it copied.
 
-const ScriptSource := preload("res://addons/godot_rl/runtime/io/script_source.gd")
+const RLScriptSource := preload("res://addons/godot_rl/runtime/io/script_source.gd")
 
 ## Where the copies are written: the project's cache folder, which the editor does not scan.
 const COPIES_FOLDER := "res://.godot/godot_rl/runnable_scripts/"
@@ -24,7 +24,7 @@ const COPIES_FOLDER := "res://.godot/godot_rl/runnable_scripts/"
 const PLUGIN_FOLDER := "res://addons/godot_rl/"
 
 ## How C# reaches this script (a behavior's network in the editor's trace). Mirrors GodotRL.Bridge.RunnableScripts.Bridge.
-class Bridge:
+class RLBridge:
 	const SCRIPT := "res://addons/godot_rl/runtime/io/runnable_scripts.gd"
 	const LIVE_RESOURCE := "live_resource"
 	const SCRIPT_PATH := "script_path"
@@ -183,16 +183,16 @@ static func _reads(script: Script) -> Array[Script]:
 	if script.get_base_script() != null:
 		reads.append(script.get_base_script())
 	for path in _source(script).paths:
-		var read := ScriptSource.script_at(path)
+		var read := RLScriptSource.script_at(path)
 		if read != null and not reads.has(read):
 			reads.append(read)
 	return reads
 
 
-static func _source(script: Script) -> ScriptSource:
+static func _source(script: Script) -> RLScriptSource:
 	var key := [_key_of(script), script.source_code.hash()]
 	if not _sources.has(key):
-		_sources[key] = ScriptSource.of(script)
+		_sources[key] = RLScriptSource.of(script)
 	return _sources[key]
 
 
@@ -223,11 +223,11 @@ static func _copy(script: GDScript, version: String) -> GDScript:
 		var file := FileAccess.open(files[member], FileAccess.WRITE)
 		if file == null:
 			return null
-		file.store_string(ScriptSource.copy_text(member, files))
+		file.store_string(RLScriptSource.copy_text(member, files))
 		file.close()
 		_origins[files[member]] = member.resource_path
 	var copy := GDScript.new()
-	copy.source_code = ScriptSource.copy_text(script, files)
+	copy.source_code = RLScriptSource.copy_text(script, files)
 	copy.set_path_cache(files[script])
 	if copy.reload() != OK:
 		return null

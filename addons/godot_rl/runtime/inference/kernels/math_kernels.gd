@@ -5,13 +5,13 @@ extends RefCounted
 
 
 ## The elementwise functions a map node or a linear activation names, by op id.
-class MapFunction:
-	enum Kind { IDENTITY, RELU, TANH, SIGMOID, GELU, SILU, EXP, LOG, SQRT, SQUARE, ABS, AFFINE, POW, CLAMP }
+class RLMapFunction:
+	enum RLKind { IDENTITY, RELU, TANH, SIGMOID, GELU, SILU, EXP, LOG, SQRT, SQUARE, ABS, AFFINE, POW, CLAMP }
 
 	const BY_ID := {
-		&"identity": Kind.IDENTITY, &"relu": Kind.RELU, &"tanh": Kind.TANH, &"sigmoid": Kind.SIGMOID,
-		&"gelu": Kind.GELU, &"silu": Kind.SILU, &"exp": Kind.EXP, &"log": Kind.LOG, &"sqrt": Kind.SQRT,
-		&"square": Kind.SQUARE, &"abs": Kind.ABS, &"affine": Kind.AFFINE, &"pow": Kind.POW, &"clamp": Kind.CLAMP,
+		&"identity": RLKind.IDENTITY, &"relu": RLKind.RELU, &"tanh": RLKind.TANH, &"sigmoid": RLKind.SIGMOID,
+		&"gelu": RLKind.GELU, &"silu": RLKind.SILU, &"exp": RLKind.EXP, &"log": RLKind.LOG, &"sqrt": RLKind.SQRT,
+		&"square": RLKind.SQUARE, &"abs": RLKind.ABS, &"affine": RLKind.AFFINE, &"pow": RLKind.POW, &"clamp": RLKind.CLAMP,
 	}
 	const GELU_C := 0.7978845608
 	const GELU_K := 0.044715
@@ -19,50 +19,50 @@ class MapFunction:
 
 	## y[from, to) = f(x[from, to)); x and y may be the same array. Each function reads only its own
 	## arguments: clamp low and high, affine scale and shift, pow exponent.
-	static func apply(kind: Kind, x: PackedFloat64Array, y: PackedFloat64Array, from: int, to: int,
+	static func apply(kind: RLKind, x: PackedFloat64Array, y: PackedFloat64Array, from: int, to: int,
 			low := -INF, high := INF, scale := 1.0, shift := 0.0, exponent := 1.0) -> void:
 		match kind:
-			Kind.IDENTITY:
+			RLKind.IDENTITY:
 				for i in range(from, to):
 					y[i] = x[i]
-			Kind.RELU:
+			RLKind.RELU:
 				for i in range(from, to):
 					y[i] = maxf(x[i], 0.0)
-			Kind.TANH:
+			RLKind.TANH:
 				for i in range(from, to):
 					y[i] = tanh(x[i])
-			Kind.SIGMOID:
+			RLKind.SIGMOID:
 				for i in range(from, to):
 					y[i] = sigmoid(x[i])
-			Kind.GELU:
+			RLKind.GELU:
 				for i in range(from, to):
 					var v := x[i]
 					y[i] = 0.5 * v * (1.0 + tanh(GELU_C * (v + GELU_K * v * v * v)))
-			Kind.SILU:
+			RLKind.SILU:
 				for i in range(from, to):
 					y[i] = x[i] * sigmoid(x[i])
-			Kind.EXP:
+			RLKind.EXP:
 				for i in range(from, to):
 					y[i] = exp(x[i])
-			Kind.LOG:
+			RLKind.LOG:
 				for i in range(from, to):
 					y[i] = log(x[i])
-			Kind.SQRT:
+			RLKind.SQRT:
 				for i in range(from, to):
 					y[i] = sqrt(x[i])
-			Kind.SQUARE:
+			RLKind.SQUARE:
 				for i in range(from, to):
 					y[i] = x[i] * x[i]
-			Kind.ABS:
+			RLKind.ABS:
 				for i in range(from, to):
 					y[i] = absf(x[i])
-			Kind.AFFINE:
+			RLKind.AFFINE:
 				for i in range(from, to):
 					y[i] = x[i] * scale + shift
-			Kind.POW:
+			RLKind.POW:
 				for i in range(from, to):
 					y[i] = pow(x[i], exponent)
-			Kind.CLAMP:
+			RLKind.CLAMP:
 				for i in range(from, to):
 					y[i] = clampf(x[i], low, high)
 
@@ -76,16 +76,16 @@ class MapFunction:
 
 
 	## The function a node names under `key`, or fails the setup.
-	static func of(context: RLKernelSetup, key: String, fallback: StringName) -> Kind:
+	static func of(context: RLKernelSetup, key: String, fallback: StringName) -> RLKind:
 		var name := context.text(key, fallback)
 		if not BY_ID.has(name):
 			context.fail("The function '%s' has no GDScript kernel (known: %s)." % [name, ", ".join(BY_ID.keys())])
-			return Kind.IDENTITY
+			return RLKind.IDENTITY
 		return BY_ID[name]
 
 
 ## y = act(x·W + b), W [in, out] row-major.
-class LinearKernel:
+class RLLinearKernel:
 	extends RLLayerKernel
 
 	const WEIGHT := &"weight"
@@ -94,7 +94,7 @@ class LinearKernel:
 	var _inputs := 0
 	var _weight := PackedFloat32Array()
 	var _bias := PackedFloat32Array()
-	var _activation: MapFunction.Kind = MapFunction.Kind.IDENTITY
+	var _activation: RLMapFunction.RLKind = RLMapFunction.RLKind.IDENTITY
 
 
 	func id() -> StringName:
@@ -106,7 +106,7 @@ class LinearKernel:
 			return
 		_inputs = context.input_sizes[0]
 		output_size = context.whole("units")
-		_activation = MapFunction.of(context, "activation", &"identity")
+		_activation = RLMapFunction.of(context, "activation", &"identity")
 		_weight = context.weights_of_size(WEIGHT, _inputs * output_size)
 		if context.has_weights(BIAS) or context.node.get("bias", true):
 			_bias = context.weights_of_size(BIAS, output_size)
@@ -127,15 +127,15 @@ class LinearKernel:
 				var w_row := i * units
 				for o in units:
 					y[y_row + o] += xi * _weight[w_row + o]
-		MapFunction.apply(_activation, y, y, 0, rows * units)
+		RLMapFunction.apply(_activation, y, y, 0, rows * units)
 		return y
 
 
 ## An elementwise function: an activation, clamp to [low, high], x · scale + shift (affine) or x ^ exponent (pow).
-class MapKernel:
+class RLMapKernel:
 	extends RLLayerKernel
 
-	var _function: MapFunction.Kind = MapFunction.Kind.IDENTITY
+	var _function: RLMapFunction.RLKind = RLMapFunction.RLKind.IDENTITY
 	var _low := -INF
 	var _high := INF
 	var _scale := 1.0
@@ -152,7 +152,7 @@ class MapKernel:
 			return
 		output_size = context.input_sizes[0]
 		output_shape = context.input_shapes[0]
-		_function = MapFunction.of(context, "fn", &"identity")
+		_function = RLMapFunction.of(context, "fn", &"identity")
 		_low = context.number("low", -INF)
 		_high = context.number("high", INF)
 		_scale = context.number("scale", 1.0)
@@ -162,22 +162,22 @@ class MapKernel:
 
 	func run(inputs: Array[PackedFloat64Array], rows: int) -> PackedFloat64Array:
 		var y := output_rows(rows)
-		MapFunction.apply(_function, inputs[0], y, 0, rows * output_size, _low, _high, _scale, _shift, _exponent)
+		RLMapFunction.apply(_function, inputs[0], y, 0, rows * output_size, _low, _high, _scale, _shift, _exponent)
 		return y
 
 
 ## Two inputs element by element; an input of width 1 is repeated across the other's width.
-class BinaryKernel:
+class RLBinaryKernel:
 	extends RLLayerKernel
 
-	enum Function { ADD, SUB, MUL, DIV, MINIMUM, MAXIMUM }
+	enum RLFunction { ADD, SUB, MUL, DIV, MINIMUM, MAXIMUM }
 
 	const BY_ID := {
-		&"add": Function.ADD, &"sub": Function.SUB, &"mul": Function.MUL, &"div": Function.DIV,
-		&"minimum": Function.MINIMUM, &"maximum": Function.MAXIMUM,
+		&"add": RLFunction.ADD, &"sub": RLFunction.SUB, &"mul": RLFunction.MUL, &"div": RLFunction.DIV,
+		&"minimum": RLFunction.MINIMUM, &"maximum": RLFunction.MAXIMUM,
 	}
 
-	var _function: Function = Function.ADD
+	var _function: RLFunction = RLFunction.ADD
 	var _a_width := 0
 	var _b_width := 0
 
@@ -221,22 +221,22 @@ class BinaryKernel:
 
 	func _combine(a: float, b: float) -> float:
 		match _function:
-			Function.ADD:
+			RLFunction.ADD:
 				return a + b
-			Function.SUB:
+			RLFunction.SUB:
 				return a - b
-			Function.MUL:
+			RLFunction.MUL:
 				return a * b
-			Function.DIV:
+			RLFunction.DIV:
 				return a / b
-			Function.MINIMUM:
+			RLFunction.MINIMUM:
 				return minf(a, b)
 			_:
 				return maxf(a, b)
 
 
 ## A stored row (normalizer statistics, a learned log std), repeated for every row.
-class ConstantKernel:
+class RLConstantKernel:
 	extends RLLayerKernel
 
 	const VALUE := &"value"
@@ -267,7 +267,7 @@ class ConstantKernel:
 
 
 ## Joins its inputs along the last axis.
-class ConcatKernel:
+class RLConcatKernel:
 	extends RLLayerKernel
 
 	var _widths := PackedInt32Array()

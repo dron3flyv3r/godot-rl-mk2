@@ -49,9 +49,9 @@ func show_report(report_: RLSceneCheckReport) -> void:
 	if report.agents > 0:
 		_add_line(&"StatusSuccess", "%d agent%s · %d behavior%s" % [report.agents, _plural(report.agents), report.behaviors.size(), _plural(report.behaviors.size())])
 	for diagnostic in report.diagnostics:
-		if diagnostic.severity == RLDiagnostic.Severity.INFO:
+		if diagnostic.severity == RLDiagnostic.RLSeverity.INFO:
 			_add_line(&"StatusSuccess", diagnostic.message)
-	for severity in [RLDiagnostic.Severity.ERROR, RLDiagnostic.Severity.WARNING]:
+	for severity in [RLDiagnostic.RLSeverity.ERROR, RLDiagnostic.RLSeverity.WARNING]:
 		for diagnostic in report.diagnostics:
 			if diagnostic.severity == severity:
 				_add_problem(diagnostic)
@@ -70,7 +70,7 @@ func _fit_height() -> void:
 
 
 func _add_problem(diagnostic: RLDiagnostic) -> void:
-	var icon_name := &"StatusError" if diagnostic.severity == RLDiagnostic.Severity.ERROR else &"StatusWarning"
+	var icon_name := &"StatusError" if diagnostic.severity == RLDiagnostic.RLSeverity.ERROR else &"StatusWarning"
 	var body := _add_line(icon_name, diagnostic.message)
 	_add_note(body, "From: %s [%s]" % [DiagnosticOrigin.describe(diagnostic), diagnostic.code])
 	var fix := CheckAdvice.for_diagnostic(diagnostic)
@@ -116,7 +116,7 @@ func _add_note(body: VBoxContainer, note: String) -> void:
 
 
 static func _is_problem(diagnostic: RLDiagnostic) -> bool:
-	return diagnostic.severity != RLDiagnostic.Severity.INFO
+	return diagnostic.severity != RLDiagnostic.RLSeverity.INFO
 
 
 static func _plural(count: int) -> String:

@@ -6,12 +6,12 @@ extends RefCounted
 ## there from the run's status. Every open scene is saved first, as the editor's Play does (its Save Before Running
 ## setting), so a launch runs the scenes as they are edited. Preloaded, no class_name.
 
-const TrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
+const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 
 
 ## Whether this editor can start a launch: the launcher scene runs the Academy, which trains in C#.
 static func is_available() -> bool:
-	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(TrainingProcess.LAUNCHER_SCENE)
+	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(RLTrainingProcess.LAUNCHER_SCENE)
 
 
 ## Trains `scene`: in a game window to watch it, or `headless` as fast as the machine allows.

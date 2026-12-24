@@ -7,7 +7,7 @@ extends RefCounted
 ## One listener on the tree serves every agent: a node entering or leaving the tree that has the sensor protocol marks
 ## the collector of its nearest agent stale, so spawning a thousand nodes costs a check per node, not one per agent.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 
 ## Agent instance id -> its collector, for every agent in the tree.
@@ -66,7 +66,7 @@ static func sensors_below(agent: Node) -> Array[Node]:
 
 static func _find_below(node: Node, found: Array[Node]) -> void:
 	for child in node.get_children():
-		if child.has_method(Contract.Agent.CORE):
+		if child.has_method(RLContract.RLAgentContract.CORE):
 			continue
 		if child.has_method(SensorContract.WRITE):
 			found.append(child)

@@ -9,7 +9,7 @@ extends RLSensor2D
 ## side. RLTeamSensor2D and RLTeamSensor3D differ only in their space; both are generated from
 ## runtime/sensors/team_sensor_leaf.gd.template.
 
-const OthersView := preload("res://addons/godot_rl/runtime/sensors/others_view.gd")
+const RLOthersView := preload("res://addons/godot_rl/runtime/sensors/others_view.gd")
 const TEAMMATE := &"teammate"
 const OPPONENT := &"opponent"
 const AXES := 2
@@ -24,8 +24,8 @@ const AXES := 2
 ## The speed in pixels per second that counts as 1.
 @export_range(0.01, 10000.0, 0.01, "or_greater") var top_speed := 300.0
 
-var _teammates := OthersView.new()
-var _opponents := OthersView.new()
+var _teammates := RLOthersView.new()
+var _opponents := RLOthersView.new()
 
 
 func _write(obs: RLObservationWriter) -> void:
@@ -42,8 +42,8 @@ func _write(obs: RLObservationWriter) -> void:
 
 
 func _declare(declaration: RLObservationDeclaration) -> void:
-	OthersView.declare(declaration, TEAMMATE, max_teammates, AXES)
-	OthersView.declare(declaration, OPPONENT, max_opponents, AXES)
+	RLOthersView.declare(declaration, TEAMMATE, max_teammates, AXES)
+	RLOthersView.declare(declaration, OPPONENT, max_opponents, AXES)
 
 
 func _offer_teammates() -> void:
@@ -65,7 +65,7 @@ func _offer_opponents() -> void:
 			_opponents.offer(other, _offset_of(other).length())
 
 
-func _fill(view: OthersView) -> void:
+func _fill(view: RLOthersView) -> void:
 	view.clear_places()
 	var others := view.agents()
 	for place in others.size():

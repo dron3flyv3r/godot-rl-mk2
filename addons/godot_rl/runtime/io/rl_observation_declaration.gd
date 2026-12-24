@@ -17,12 +17,12 @@ extends RefCounted
 ## [/codeblock]
 
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
-const SensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
+const RLSensorCollector := preload("res://addons/godot_rl/runtime/sensors/sensor_collector.gd")
 const SpecKeys := preload("res://addons/godot_rl/runtime/agents/spec_keys.gd")
 const RunnableScripts := preload("res://addons/godot_rl/runtime/io/runnable_scripts.gd")
 const GameStatics := preload("res://addons/godot_rl/runtime/io/game_statics.gd")
-const GameStatic := preload("res://addons/godot_rl/runtime/io/game_static.gd")
-const ObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
+const RLGameStatic := preload("res://addons/godot_rl/runtime/io/game_static.gd")
+const RLObservationSource := preload("res://addons/godot_rl/runtime/io/observation_source.gd")
 const ScriptName := preload("res://addons/godot_rl/runtime/io/script_name.gd")
 
 ## One name for each number the agent will write into the packed vector, such as `rays/distance/3`.
@@ -38,19 +38,19 @@ var unread_scripts := PackedStringArray()
 # docs: internal
 ## Where the keys come from: one source per agent key (in declaration order), one per sensor and network input it
 ## writes. A key added outside a sensor and outside add_static_keys has none.
-var sources: Array[ObservationSource] = []
+var sources: Array[RLObservationSource] = []
 
 var _prefix := ""
 ## The sensor being declared (add_sensor), whose keys are its own; null outside a sensor.
 var _sensor: Node
 ## The agent's static variable being declared (add_static_keys), outside a sensor.
-var _static: GameStatic
+var _static: RLGameStatic
 
 
 ## What an agent will write, read without running it: its sensors' declarations in tree order, then its static keys.
 static func of_agent(agent: Node) -> RLObservationDeclaration:
 	var declaration := RLObservationDeclaration.new()
-	for sensor in SensorCollector.sensors_below(agent):
+	for sensor in RLSensorCollector.sensors_below(agent):
 		declaration.add_sensor(sensor)
 	declaration.add_static_keys(agent.get_script())
 	return declaration
@@ -100,7 +100,7 @@ func add_sensor(sensor: Node) -> void:
 
 
 # docs: internal
-## Value names a C# sensor declares (SensorContract.Declaration.ADD_VALUES), one per value.
+## Value names a C# sensor declares (SensorContract.RLDeclaration.ADD_VALUES), one per value.
 func add_declared(value_names: PackedStringArray) -> void:
 	for value_name in value_names:
 		names.append(_prefix + value_name)
@@ -108,7 +108,7 @@ func add_declared(value_names: PackedStringArray) -> void:
 
 
 # docs: internal
-## A tensor a C# sensor declares (SensorContract.Declaration.ADD_TENSOR).
+## A tensor a C# sensor declares (SensorContract.RLDeclaration.ADD_TENSOR).
 func add_declared_tensor(tensor_name: String, shape: PackedInt32Array) -> void:
 	if not RLKeyName.is_valid_path(StringName(_prefix + tensor_name)):
 		return
@@ -134,22 +134,22 @@ func size() -> int:
 
 
 # docs: internal
-## The declaration in the agent core's observation_spec() form (SpecKeys.ObservationSpec), which C# reads, with the
-## sensors and scripts it could not read (SensorContract.Declaration).
+## The declaration in the agent core's observation_spec() form (SpecKeys.RLObservationSpec), which C# reads, with the
+## sensors and scripts it could not read (SensorContract.RLDeclaration).
 func to_spec() -> Dictionary:
 	var tensors := []
 	for i in tensor_names.size():
 		tensors.append({
-			SpecKeys.ObservationSpec.TENSOR_NAME: tensor_names[i],
-			SpecKeys.ObservationSpec.TENSOR_SHAPE: tensor_shapes[i],
+			SpecKeys.RLObservationSpec.TENSOR_NAME: tensor_names[i],
+			SpecKeys.RLObservationSpec.TENSOR_SHAPE: tensor_shapes[i],
 		})
 	return {
-		SpecKeys.ObservationSpec.SIZE: size(),
-		SpecKeys.ObservationSpec.NAMES: names,
-		SpecKeys.ObservationSpec.TENSORS: tensors,
-		SensorContract.Declaration.UNDECLARED_SENSORS: undeclared_sensors,
-		SensorContract.Declaration.UNREAD_SCRIPTS: unread_scripts,
-		SensorContract.Declaration.SOURCES: sources.map(func(source: ObservationSource) -> Dictionary: return source.to_dict()),
+		SpecKeys.RLObservationSpec.SIZE: size(),
+		SpecKeys.RLObservationSpec.NAMES: names,
+		SpecKeys.RLObservationSpec.TENSORS: tensors,
+		SensorContract.RLDeclaration.UNDECLARED_SENSORS: undeclared_sensors,
+		SensorContract.RLDeclaration.UNREAD_SCRIPTS: unread_scripts,
+		SensorContract.RLDeclaration.SOURCES: sources.map(func(source: RLObservationSource) -> Dictionary: return source.to_dict()),
 	}
 
 
@@ -167,13 +167,13 @@ func static_keys_of(script: Script) -> Array[RLObservationKey]:
 
 ## The source of a key just added to `input`: the sensor being declared (once per input), else the agent's variable.
 func _add_source(input: String) -> void:
-	var source: ObservationSource
+	var source: RLObservationSource
 	if _sensor != null:
-		source = ObservationSource.sensor(input, ScriptName.of(_sensor.get_script()), String(_sensor.name))
-		if sources.any(func(known: ObservationSource) -> bool: return known.equals(source)):
+		source = RLObservationSource.sensor(input, ScriptName.of(_sensor.get_script()), String(_sensor.name))
+		if sources.any(func(known: RLObservationSource) -> bool: return known.equals(source)):
 			return
 	elif _static != null:
-		source = ObservationSource.agent_key(input, ScriptName.of(_static.declared_by), _static.name)
+		source = RLObservationSource.agent_key(input, ScriptName.of(_static.declared_by), _static.name)
 	else:
 		return
 	sources.append(source)

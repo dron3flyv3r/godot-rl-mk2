@@ -87,5 +87,5 @@ func require_inputs(count: int) -> bool:
 ## Stops the load: `message` is reported with the layer's name, and the model gets no policy.
 func fail(message: String) -> void:
 	failed = true
-	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, RLModel.BAD_HEADER,
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, RLModel.BAD_HEADER,
 			"graph.nodes.%s" % node_id(), message))

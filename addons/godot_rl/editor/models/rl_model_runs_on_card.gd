@@ -4,7 +4,7 @@ extends RLModelCard
 ## Which runtimes can play the model (GDScript, which is also the web runtime, and C#), its file format and what a
 ## decision costs in GDScript. A model GDScript cannot run is marked as a warning.
 
-const ModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
+const RLModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
 
 const GDSCRIPT := "GDScript / Web"
 const CSHARP := "C#"
@@ -21,7 +21,7 @@ func order() -> int:
 	return 10
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	var info := details.info
 	if info.gdscript_verified:
 		grid.set_value(GDSCRIPT, "verified, no .NET needed")
@@ -33,5 +33,5 @@ func show(details: ModelDetails) -> void:
 	grid.set_value(DECISION_COST, details.facts.decision_label())
 
 
-func _first_problem(info: ModelInfo) -> String:
+func _first_problem(info: RLModelInfo) -> String:
 	return info.gdscript_problems[0].message if not info.gdscript_problems.is_empty() else CANNOT_RUN

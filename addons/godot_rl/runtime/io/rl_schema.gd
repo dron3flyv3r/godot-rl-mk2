@@ -41,7 +41,7 @@ const MAX_CHOICES := 65536
 const VECTOR_ACTION_LOW := -1.0
 const VECTOR_ACTION_HIGH := 1.0
 
-enum Mode { ACTIONS, PARAMETERS }
+enum RLMode { ACTIONS, PARAMETERS }
 
 
 ## Result of find_member(): the property that holds a member of the asked type, or a diagnostic.
@@ -65,7 +65,7 @@ static func of(script: Script) -> RLSchema:
 	if _cache.has(script):
 		return _cache[script]
 	var schema := RLSchema.new()
-	schema._read(script, Mode.ACTIONS)
+	schema._read(script, RLMode.ACTIONS)
 	_cache[script] = schema
 	return schema
 
@@ -75,7 +75,7 @@ static func of_params(script: Script) -> RLSchema:
 	if _param_cache.has(script):
 		return _param_cache[script]
 	var schema := RLSchema.new()
-	schema._read(script, Mode.PARAMETERS)
+	schema._read(script, RLMode.PARAMETERS)
 	_param_cache[script] = schema
 	return schema
 
@@ -103,7 +103,7 @@ func mask_size() -> int:
 
 func has_errors() -> bool:
 	for diagnostic in diagnostics:
-		if diagnostic.severity == RLDiagnostic.Severity.ERROR:
+		if diagnostic.severity == RLDiagnostic.RLSeverity.ERROR:
 			return true
 	return false
 
@@ -129,10 +129,10 @@ static func find_member(owner: Object, base: Script) -> RLMember:
 	if found.size() == 1:
 		member.property = found[0]
 	elif found.is_empty():
-		member.diagnostic = RLDiagnostic.make(RLDiagnostic.Severity.ERROR, MISSING_MEMBER, path,
+		member.diagnostic = RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, MISSING_MEMBER, path,
 				"No member holds a %s. Declare one, e.g. var act := MyActions.new()." % base_name)
 	else:
-		member.diagnostic = RLDiagnostic.make(RLDiagnostic.Severity.ERROR, AMBIGUOUS_MEMBER, path,
+		member.diagnostic = RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, AMBIGUOUS_MEMBER, path,
 				"Members %s all hold a %s; keep one." % [", ".join(found), base_name])
 	return member
 
@@ -175,7 +175,7 @@ static func _name_of(script: Script) -> String:
 	return String(global) if not global.is_empty() else script.resource_path.get_file()
 
 
-func _read(script: Script, mode: Mode) -> void:
+func _read(script: Script, mode: RLMode) -> void:
 	var sample: Object = script.new() if _can_sample(script) else null
 	var path := _name_of(script)
 	for property in script.get_script_property_list():
@@ -184,7 +184,7 @@ func _read(script: Script, mode: Mode) -> void:
 			continue
 		var value: Variant = sample.get(name) if sample != null else null
 		var field_path := "%s.%s" % [path, name]
-		var field := _field_of(property, value, field_path) if mode == Mode.ACTIONS else _param_field_of(property, value, field_path)
+		var field := _field_of(property, value, field_path) if mode == RLMode.ACTIONS else _param_field_of(property, value, field_path)
 		if field == null:
 			continue
 		if sample is RLActionSet:
@@ -241,11 +241,11 @@ static func _describe(handle: RLActionHandle, field: RLField, path: String) -> R
 	if problem != null:
 		return problem
 	if field.kind == null:
-		return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, INCOMPLETE_HANDLE, path,
+		return RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, INCOMPLETE_HANDLE, path,
 				"_rl_describe() gave the field no value kind of the catalog.")
 	var mask_bytes := handle._rl_mask().size()
 	if field.maskable and mask_bytes != field.mask_size():
-		return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, INCOMPLETE_HANDLE, path,
+		return RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, INCOMPLETE_HANDLE, path,
 				"_rl_mask() gives %d bytes for a maskable field of %d choices." % [mask_bytes, field.mask_size()])
 	return null
 
@@ -336,5 +336,5 @@ static func _enum(field: RLField, hint: String) -> void:
 
 
 func _refuse(code: StringName, path: String, message: String) -> RLField:
-	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, path, message))
 	return null

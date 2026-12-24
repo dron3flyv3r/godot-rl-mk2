@@ -5,7 +5,7 @@ extends RefCounted
 ## a curriculum. Preloaded, no class_name.
 
 
-class Keys:
+class RLKeys:
 	const LESSON := "curriculum_lesson"
 	const LESSON_NAME := "curriculum_lesson_name"
 	const LESSON_COUNT := "curriculum_lessons"
@@ -17,12 +17,12 @@ var count := 0
 
 
 static func read(metadata: Dictionary) -> RefCounted:
-	if not metadata.has(Keys.LESSON):
+	if not metadata.has(RLKeys.LESSON):
 		return null
 	var lesson: RefCounted = load("res://addons/godot_rl/editor/common/model_lesson.gd").new()
-	lesson.index = int(metadata[Keys.LESSON])
-	lesson.lesson_name = String(metadata.get(Keys.LESSON_NAME, ""))
-	lesson.count = int(metadata.get(Keys.LESSON_COUNT, 0))
+	lesson.index = int(metadata[RLKeys.LESSON])
+	lesson.lesson_name = String(metadata.get(RLKeys.LESSON_NAME, ""))
+	lesson.count = int(metadata.get(RLKeys.LESSON_COUNT, 0))
 	return lesson
 
 

@@ -18,7 +18,7 @@ const DECLARE := &"_rl_sensor_declare"
 
 ## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while
 ## RECORD_NAMES, and each value as given with its range while INSPECT.
-class Writer:
+class RLWriter:
 	const ADD_SCALED := &"add_scaled"
 	const ADD_SCALED_TENSOR := &"add_scaled_tensor"
 	const RECORD_NAMES := &"record_names"
@@ -27,8 +27,8 @@ class Writer:
 
 ## Members of RLObservationDeclaration a C# sensor uses to declare its keys (value names, one per value, and tensors
 ## with their shapes), the script C# reads an agent's declaration through, the agent property naming its behavior, and
-## the keys its to_spec() adds to the SpecKeys.ObservationSpec form.
-class Declaration:
+## the keys its to_spec() adds to the SpecKeys.RLObservationSpec form.
+class RLDeclaration:
 	const SCRIPT := "res://addons/godot_rl/runtime/io/rl_observation_declaration.gd"
 	const OF_AGENT := &"of_agent"
 	const TO_SPEC := &"to_spec"

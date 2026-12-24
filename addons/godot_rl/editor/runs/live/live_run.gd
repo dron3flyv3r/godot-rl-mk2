@@ -5,15 +5,15 @@ extends RefCounted
 ## and stat tiles read it through its RunEntry, with the typed section readers (progress(), description(), or any
 ## RLRunSection through section()). Preloaded, no class_name.
 
-const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
-const SessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
+const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+const RLSessionStatus := preload("res://addons/godot_rl/runtime/training/session_status.gd")
 
-var session: SessionStatus
-var status: AcademyStatus
+var session: RLSessionStatus
+var status: RLAcademyStatus
 var paused := false
 
 
-func _init(session_: SessionStatus, status_: AcademyStatus, paused_ := false) -> void:
+func _init(session_: RLSessionStatus, status_: RLAcademyStatus, paused_ := false) -> void:
 	session = session_
 	status = status_
 	paused = paused_

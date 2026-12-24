@@ -8,18 +8,18 @@ extends RLTabView
 ## context.show_run(path, tab, target) opens a tab at a target of its own (focus). A tab builds its controls once and
 ## changes them only where a value differs.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 
 ## The tab's content. `runs` is the Runs page's run set: the chosen run, the runs shown in the charts, their signals.
-@abstract func build(context: RLEditorContext, runs: RunSet) -> Control
+@abstract func build(context: RLEditorContext, runs: RLRunSet) -> Control
 
 
 ## False while the tab has nothing to show for `entry` (Workers on a run without workers): its tab is hidden.
-func is_relevant(_entry: RunEntry) -> bool:
+func is_relevant(_entry: RLRunEntry) -> bool:
 	return true
 
 
 ## Another run was chosen, or the chosen run moved: show `entry`.
-@abstract func show(entry: RunEntry) -> void
+@abstract func show(entry: RLRunEntry) -> void

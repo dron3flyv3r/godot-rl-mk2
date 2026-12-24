@@ -1,13 +1,13 @@
 extends Node
 ## Ticks every GDScript agent in two phases per physics tick (close all, then begin/decide/end), after
-## all game code. Created lazily by the first agent (ensure()) and found under Contract.Meta.GD_STEPPER.
+## all game code. Created lazily by the first agent (ensure()) and found under RLContract.RLMeta.GD_STEPPER.
 ## Without .NET it ticks itself; when training, the C# stepper takes over and calls the batch methods
 ## once per phase per tick. Packed results are reused between ticks. Preloaded, no class_name.
 ##
 ## An agent's stepper index is its slot in agents(). A released slot is null until the next claim takes
 ## it, so an index names one agent for as long as version() stays the same.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const PRIORITY := 1_000_000_000
 const SCRIPT_PATH := "res://addons/godot_rl/runtime/agents/agent_stepper.gd"
 
@@ -60,21 +60,21 @@ const FORMATS := 16
 
 func _init() -> void:
 	process_physics_priority = PRIORITY
-	_closed.resize(Contract.CloseSlot.COUNT)
-	_closed[Contract.CloseSlot.AGENTS] = _closed_agents
-	_closed[Contract.CloseSlot.REWARDS] = _closed_rewards
-	_closed[Contract.CloseSlot.OUTCOMES] = _closed_outcomes
-	_closed[Contract.CloseSlot.FINAL_OBSERVATIONS] = _closed_final_observations
-	_closed[Contract.CloseSlot.EPISODES] = _closed_episodes
-	_closed[Contract.CloseSlot.PAID_TEAMS] = _closed_paid_teams
-	_closed[Contract.CloseSlot.PAID_AMOUNTS] = _closed_paid_amounts
-	_decisions.resize(Contract.DecisionSlot.COUNT)
-	_decisions[Contract.DecisionSlot.AGENTS] = _decision_agents
-	_decisions[Contract.DecisionSlot.OBSERVATIONS] = _decision_observations
-	_decisions[Contract.DecisionSlot.MASKS] = _decision_masks
-	_decisions[Contract.DecisionSlot.TEAMS] = _decision_teams
-	_decisions[Contract.DecisionSlot.OVER_TEAMS] = _decision_over_teams
-	_decisions[Contract.DecisionSlot.MATCHES] = _decision_matches
+	_closed.resize(RLContract.CloseSlot.COUNT)
+	_closed[RLContract.CloseSlot.AGENTS] = _closed_agents
+	_closed[RLContract.CloseSlot.REWARDS] = _closed_rewards
+	_closed[RLContract.CloseSlot.OUTCOMES] = _closed_outcomes
+	_closed[RLContract.CloseSlot.FINAL_OBSERVATIONS] = _closed_final_observations
+	_closed[RLContract.CloseSlot.EPISODES] = _closed_episodes
+	_closed[RLContract.CloseSlot.PAID_TEAMS] = _closed_paid_teams
+	_closed[RLContract.CloseSlot.PAID_AMOUNTS] = _closed_paid_amounts
+	_decisions.resize(RLContract.DecisionSlot.COUNT)
+	_decisions[RLContract.DecisionSlot.AGENTS] = _decision_agents
+	_decisions[RLContract.DecisionSlot.OBSERVATIONS] = _decision_observations
+	_decisions[RLContract.DecisionSlot.MASKS] = _decision_masks
+	_decisions[RLContract.DecisionSlot.TEAMS] = _decision_teams
+	_decisions[RLContract.DecisionSlot.OVER_TEAMS] = _decision_over_teams
+	_decisions[RLContract.DecisionSlot.MATCHES] = _decision_matches
 
 
 ## The stepper of this process. The first call creates it; it joins the tree root on the next physics
@@ -85,16 +85,16 @@ static func ensure(tree: SceneTree) -> Node:
 		return stepper
 	stepper = load(SCRIPT_PATH).new()
 	stepper.name = "RLAgentStepper"
-	Engine.set_meta(Contract.Meta.GD_STEPPER, stepper)
+	Engine.set_meta(RLContract.RLMeta.GD_STEPPER, stepper)
 	tree.physics_frame.connect(stepper._join.bind(tree.root), CONNECT_ONE_SHOT)
 	return stepper
 
 
 ## The stepper of this process; null before the first agent.
 static func current() -> Node:
-	if not Engine.has_meta(Contract.Meta.GD_STEPPER):
+	if not Engine.has_meta(RLContract.RLMeta.GD_STEPPER):
 		return null
-	var stepper: Variant = Engine.get_meta(Contract.Meta.GD_STEPPER)
+	var stepper: Variant = Engine.get_meta(RLContract.RLMeta.GD_STEPPER)
 	return stepper if is_instance_valid(stepper) else null
 
 
@@ -106,7 +106,7 @@ func _join(root: Window) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and current() == self:
-		Engine.remove_meta(Contract.Meta.GD_STEPPER)
+		Engine.remove_meta(RLContract.RLMeta.GD_STEPPER)
 
 
 ## The agent's slot: a released one when there is one, else a new one at the end.
@@ -116,12 +116,12 @@ func claim(agent: Node) -> int:
 	var index := _agents.size()
 	if _free.is_empty():
 		_agents.append(agent)
-		_cores.append(agent.call(Contract.Agent.CORE))
+		_cores.append(agent.call(RLContract.RLAgentContract.CORE))
 	else:
 		index = _free[_free.size() - 1]
 		_free.resize(_free.size() - 1)
 		_agents[index] = agent
-		_cores[index] = agent.call(Contract.Agent.CORE)
+		_cores[index] = agent.call(RLContract.RLAgentContract.CORE)
 	_index_of[agent] = index
 	_version += 1
 	return index
@@ -167,7 +167,7 @@ func is_driven_externally() -> bool:
 	return _driven_externally
 
 
-## Phase 1 for every agent. Columns: Contract.CloseSlot, for the external agents' closed steps.
+## Phase 1 for every agent. Columns: RLContract.CloseSlot, for the external agents' closed steps.
 func close_all() -> Array:
 	ticks += 1
 	_closed_agents.resize(0)
@@ -189,14 +189,14 @@ func close_all() -> Array:
 		_closed_agents.append(i)
 		_closed_rewards.append(core.close_reward)
 		_closed_outcomes.append(core.close_outcome)
-		if core.close_outcome != Contract.StepOutcome.CONTINUED:
+		if core.close_outcome != RLContract.StepOutcome.CONTINUED:
 			_closed_final_observations.append_array(core.final_observation())
 		if core.ended_summary != null:
 			_closed_episodes.append(core.ended_summary.to_slots())
 	return _closed
 
 
-## Phase 2a: begins and observes every agent; locally decided agents act. Columns: Contract.DecisionSlot,
+## Phase 2a: begins and observes every agent; locally decided agents act. Columns: RLContract.DecisionSlot,
 ## for the externally decided agents only.
 func begin_all() -> Array:
 	_decision_agents.resize(0)
@@ -239,7 +239,7 @@ func apply_actions(values: PackedFloat32Array, count: int) -> void:
 	for size in _decision_sizes:
 		expected += size
 	if count != expected:
-		RLLog.error_once(Contract.DiagnosticCodes.CONTRACT_DECISION_LENGTH,
+		RLLog.error_once(RLContract.RLDiagnosticCodes.CONTRACT_DECISION_LENGTH,
 				"Got %d action values for agents that take %d." % [count, expected])
 
 
@@ -287,7 +287,7 @@ func queue_match(environment: Node, result: RLMatchResult, was_decided: bool) ->
 
 
 static func _starts(agent: Node) -> bool:
-	var core: RefCounted = agent.call(Contract.Agent.CORE)
+	var core: RefCounted = agent.call(RLContract.RLAgentContract.CORE)
 	return core.awaits_begin() or core.is_joining()
 
 
@@ -300,7 +300,7 @@ func _take_paid() -> void:
 	_paid_amounts.resize(0)
 
 
-## Game metrics since the last call. Columns: Contract.RecordSlot. Valid until the next call.
+## Game metrics since the last call. Columns: RLContract.RecordSlot. Valid until the next call.
 func take_records() -> Array:
 	var handed: Array = _records[_filling]
 	_filling = 1 - _filling
@@ -309,7 +309,7 @@ func take_records() -> Array:
 
 
 ## A game metric of agent `index`; kept only while the C# stepper drives (it reads them per tick). The metric's
-## reduce, format and label go with the first record of its name (RLMetric.Reduce and RLMetric.MetricFormat
+## reduce, format and label go with the first record of its name (RLMetric.RLReduce and RLMetric.RLMetricFormat
 ## values), which also gives the name its id; RecordSlot.METRICS carries ids.
 func queue_record(index: int, metric: StringName, reduce: int, format: int, label: String, value: float,
 		table_version: int) -> void:
@@ -322,14 +322,14 @@ func queue_record(index: int, metric: StringName, reduce: int, format: int, labe
 		declared = [metadata, _next_metric_id]
 		_next_metric_id += 1
 		_declared[metric] = declared
-		records[Contract.RecordSlot.DECLARED_METRICS].append(metric)
-		records[Contract.RecordSlot.DECLARED_REDUCES].append(reduce)
-		records[Contract.RecordSlot.DECLARED_FORMATS].append(format)
-		records[Contract.RecordSlot.DECLARED_LABELS].append(label)
-	records[Contract.RecordSlot.AGENTS].append(index)
-	records[Contract.RecordSlot.METRICS].append(declared[1])
-	records[Contract.RecordSlot.VALUES].append(value)
-	records[Contract.RecordSlot.TABLE_VERSIONS].append(table_version)
+		records[RLContract.RecordSlot.DECLARED_METRICS].append(metric)
+		records[RLContract.RecordSlot.DECLARED_REDUCES].append(reduce)
+		records[RLContract.RecordSlot.DECLARED_FORMATS].append(format)
+		records[RLContract.RecordSlot.DECLARED_LABELS].append(label)
+	records[RLContract.RecordSlot.AGENTS].append(index)
+	records[RLContract.RecordSlot.METRICS].append(declared[1])
+	records[RLContract.RecordSlot.VALUES].append(value)
+	records[RLContract.RecordSlot.TABLE_VERSIONS].append(table_version)
 
 
 ## The self-driven tick (no C# stepper): close_all, begin_all, end_all.
@@ -346,15 +346,15 @@ func _physics_process(_delta: float) -> void:
 
 static func _new_records() -> Array:
 	var records := []
-	records.resize(Contract.RecordSlot.COUNT)
-	records[Contract.RecordSlot.AGENTS] = PackedInt32Array()
-	records[Contract.RecordSlot.METRICS] = PackedInt32Array()
-	records[Contract.RecordSlot.VALUES] = PackedFloat32Array()
-	records[Contract.RecordSlot.TABLE_VERSIONS] = PackedInt32Array()
-	records[Contract.RecordSlot.DECLARED_METRICS] = PackedStringArray()
-	records[Contract.RecordSlot.DECLARED_REDUCES] = PackedInt32Array()
-	records[Contract.RecordSlot.DECLARED_FORMATS] = PackedInt32Array()
-	records[Contract.RecordSlot.DECLARED_LABELS] = PackedStringArray()
+	records.resize(RLContract.RecordSlot.COUNT)
+	records[RLContract.RecordSlot.AGENTS] = PackedInt32Array()
+	records[RLContract.RecordSlot.METRICS] = PackedInt32Array()
+	records[RLContract.RecordSlot.VALUES] = PackedFloat32Array()
+	records[RLContract.RecordSlot.TABLE_VERSIONS] = PackedInt32Array()
+	records[RLContract.RecordSlot.DECLARED_METRICS] = PackedStringArray()
+	records[RLContract.RecordSlot.DECLARED_REDUCES] = PackedInt32Array()
+	records[RLContract.RecordSlot.DECLARED_FORMATS] = PackedInt32Array()
+	records[RLContract.RecordSlot.DECLARED_LABELS] = PackedStringArray()
 	return records
 
 

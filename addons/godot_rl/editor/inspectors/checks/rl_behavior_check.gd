@@ -23,15 +23,15 @@ func problems(object: Object, context: RLEditorContext) -> Array[RLDiagnostic]:
 	var behavior := object as RLBehavior
 	var found: Array[RLDiagnostic] = []
 	if behavior.algorithm_ignored():
-		found.append(problem(RLDiagnostic.Severity.WARNING, &"behavior.algorithm_ignored", "algorithm",
+		found.append(problem(RLDiagnostic.RLSeverity.WARNING, &"behavior.algorithm_ignored", "algorithm",
 				"An algorithm is set but Override Algorithm is off, so the Academy's default is used."))
 	if behavior.override_algorithm and behavior.algorithm == null:
-		found.append(problem(RLDiagnostic.Severity.ERROR, OVERRIDE_WITHOUT_ALGORITHM, "algorithm",
+		found.append(problem(RLDiagnostic.RLSeverity.ERROR, OVERRIDE_WITHOUT_ALGORITHM, "algorithm",
 				"Override Algorithm is on but no algorithm is set."))
 	var academy := EditedScene.academy_for(context)
 	if academy != null and behavior.mode == RLBehavior.BehaviorMode.TRAIN and not behavior.override_algorithm and academy.default_algorithm == null:
-		found.append(problem(RLDiagnostic.Severity.WARNING, NO_ALGORITHM, "algorithm",
+		found.append(problem(RLDiagnostic.RLSeverity.WARNING, NO_ALGORITHM, "algorithm",
 				"Nothing to train with: set the Academy's Default Algorithm or override the algorithm here."))
 	if behavior.mode == RLBehavior.BehaviorMode.INFERENCE and behavior.model == null:
-		found.append(problem(RLDiagnostic.Severity.WARNING, NO_MODEL, "model", "Mode is INFERENCE but no model is set."))
+		found.append(problem(RLDiagnostic.RLSeverity.WARNING, NO_MODEL, "model", "Mode is INFERENCE but no model is set."))
 	return found

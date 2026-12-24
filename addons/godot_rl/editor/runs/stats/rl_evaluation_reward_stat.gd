@@ -11,7 +11,7 @@ func label() -> String:
 	return "Evaluation reward"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	return LiveText.reward(entry.progress().evaluation_reward)
 
 
@@ -19,7 +19,7 @@ func width_chars() -> int:
 	return 16
 
 
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return entry.progress().evaluation_reward != null
 
 

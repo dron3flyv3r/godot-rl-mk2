@@ -6,7 +6,7 @@ extends VBoxContainer
 ## left empty). Every change is written into the chart at once and announced with its `changed` signal. Preloaded, no
 ## class_name.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
@@ -29,7 +29,7 @@ var _labels := {}
 
 
 ## The form over `chart_`, offering the metrics `shown` has.
-func _init(chart_: RLMetricChart, shown: Array[RunEntry]) -> void:
+func _init(chart_: RLMetricChart, shown: Array[RLRunEntry]) -> void:
 	chart = chart_
 	filter.placeholder_text = FILTER_HINT
 	filter.clear_button_enabled = true
@@ -69,7 +69,7 @@ func item_of(metric_name: StringName) -> TreeItem:
 
 
 ## Every metric of the shown runs with points, by group, then label; then the chart's metrics none of them has.
-func _fill_list(shown: Array[RunEntry]) -> void:
+func _fill_list(shown: Array[RLRunEntry]) -> void:
 	var offered := {}
 	for entry in shown:
 		var reader := entry.metrics()

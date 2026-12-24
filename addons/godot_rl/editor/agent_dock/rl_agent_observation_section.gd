@@ -6,9 +6,9 @@ extends RLInspectedAgentSection
 ## clamped. A tensor input is one row with the lowest and highest value it holds.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
-const RangeBar := preload("res://addons/godot_rl/editor/ui/range_bar.gd")
-const ObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLRangeBar := preload("res://addons/godot_rl/editor/ui/range_bar.gd")
+const RLObservedTensor := preload("res://addons/godot_rl/runtime/debug/records/observed_tensor.gd")
 const AgentFormat := preload("res://addons/godot_rl/editor/agent_dock/agent_format.gd")
 
 const COLUMNS := 3
@@ -18,8 +18,8 @@ const NAMES_IN_NOTE := 3
 var _grid: GridContainer
 var _note: Label
 var _signature := PackedStringArray()
-var _values: Array[MonoLabel] = []
-var _bars: Array[RangeBar] = []
+var _values: Array[RLMonoLabel] = []
+var _bars: Array[RLRangeBar] = []
 var _captions: Array[Label] = []
 
 
@@ -52,7 +52,7 @@ func value_text_of(row: int) -> String:
 	return _values[row].text
 
 
-func bar_of(row: int) -> RangeBar:
+func bar_of(row: int) -> RLRangeBar:
 	return _bars[row]
 
 
@@ -60,7 +60,7 @@ func note_text() -> String:
 	return _note.text if _note.visible else ""
 
 
-func update(state: AgentState) -> void:
+func update(state: RLAgentState) -> void:
 	var names := _row_names_of(state)
 	if names != _signature:
 		_rebuild(names)
@@ -80,7 +80,7 @@ func update(state: AgentState) -> void:
 	_style()
 
 
-func _show_tensor(row: int, tensor: ObservedTensor, outside: PackedStringArray, ranges: PackedStringArray) -> void:
+func _show_tensor(row: int, tensor: RLObservedTensor, outside: PackedStringArray, ranges: PackedStringArray) -> void:
 	if tensor.raw.is_empty():
 		_values[row].show_text("")
 		_bars[row].set_fill(tensor.low, tensor.low, tensor.low, tensor.high)
@@ -100,7 +100,7 @@ func reset() -> void:
 	_rebuild(_signature)
 
 
-func _row_names_of(state: AgentState) -> PackedStringArray:
+func _row_names_of(state: RLAgentState) -> PackedStringArray:
 	var names := state.observation_labels.slice(0, mini(state.observation_labels.size(), state.observation_raw.size()))
 	for tensor in state.tensors:
 		names.append("%s %s" % [tensor.name, _shape_text(tensor.shape)])
@@ -126,10 +126,10 @@ func _rebuild(names: PackedStringArray) -> void:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_captions.append(label)
 		_grid.add_child(label)
-		var value := MonoLabel.new()
+		var value := RLMonoLabel.new()
 		_values.append(value)
 		_grid.add_child(value)
-		var bar := RangeBar.new()
+		var bar := RLRangeBar.new()
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_bars.append(bar)
 		_grid.add_child(bar)

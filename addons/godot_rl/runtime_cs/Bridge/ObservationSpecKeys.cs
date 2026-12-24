@@ -3,7 +3,7 @@ using GodotRL.Discovery;
 namespace GodotRL.Bridge;
 
 /// <summary>Keys of the Dictionary an agent core's <c>observation_spec()</c> returns.</summary>
-[GdMirror("res://addons/godot_rl/runtime/agents/spec_keys.gd", Member = "ObservationSpec")]
+[GdMirror("res://addons/godot_rl/runtime/agents/spec_keys.gd", Member = "RLObservationSpec")]
 internal static class ObservationSpecKeys
 {
     public const string Size = "size", Names = "names", Tensors = "tensors";

@@ -18,7 +18,7 @@ const PROBLEMS := &"problems"
 
 
 ## One parameter field (an RLField).
-class FieldKeys:
+class RLFieldKeys:
 	const NAME := &"name"
 	const LABEL := &"label"
 	const KIND := &"kind"
@@ -32,21 +32,21 @@ class FieldKeys:
 
 
 ## The base or one lesson.
-class LessonKeys:
+class RLLessonKeys:
 	const NAME := &"name"
 	const VALUES := &"values"
 	const GOAL := &"goal"
 
 
 ## One value of a lesson: the field, the distribution kind id, and that kind's arguments by key.
-class ValueKeys:
+class RLValueKeys:
 	const FIELD := &"field"
 	const KIND := &"kind"
 	const ARGS := &"args"
 
 
 ## A lesson's goal (RLLessonGoal); the metric is a metric name, empty for none.
-class GoalKeys:
+class RLGoalKeys:
 	const MEASURE := &"measure"
 	const THRESHOLD := &"threshold"
 	const COMPARE := &"compare"
@@ -56,7 +56,7 @@ class GoalKeys:
 
 
 ## One problem the resource found while describing itself (an RLDiagnostic).
-class ProblemKeys:
+class RLProblemKeys:
 	const SEVERITY := &"severity"
 	const CODE := &"code"
 	const PATH := &"path"

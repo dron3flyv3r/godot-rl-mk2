@@ -3,12 +3,12 @@ extends RefCounted
 ## One model the Models page lists: a file in the project, or a model a run kept (not in the project). Preloaded, no
 ## class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
-enum Source { PROJECT, RUN }
+enum RLSource { PROJECT, RUN }
 
-var source: Source = Source.PROJECT
+var source: RLSource = RLSource.PROJECT
 var path := ""
 ## The model's full name, the details' heading ("reach_long.rlmodel", "baseline · best").
 var title := ""
@@ -21,11 +21,11 @@ var location := ""
 ## The dim text beside it, never cut: what tells two models of a run apart ("in use", "best · 1.43").
 var detail := ""
 ## The run that kept the model (a run entry), else null.
-var run: RunFolder
+var run: RLRunFolder
 ## The run's colour (RLTheme.run(control, color_index)), as the run library gives it.
 var color_index := 0
-var run_model: RunModel
+var run_model: RLRunModel
 
 
 func is_in_project() -> bool:
-	return source == Source.PROJECT
+	return source == RLSource.PROJECT

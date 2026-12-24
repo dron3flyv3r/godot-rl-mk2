@@ -4,27 +4,27 @@ extends RefCounted
 ## (`checkpoint`, the file, and `update`, the update it was saved at), of the run as the Runs page tracks it (`entry`,
 ## so whether it trains is read now, not when the row was made). Preloaded, no class_name.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 
-var entry: RunEntry
+var entry: RLRunEntry
 ## The model file; null for a checkpoint row.
-var model: RunModel
+var model: RLRunModel
 ## The checkpoint file; empty for a model row.
 var checkpoint := ""
 ## The update the checkpoint was saved at; -1 for a model row.
 var update := -1
 
 
-static func of_model(entry_: RunEntry, model_: RunModel) -> RefCounted:
+static func of_model(entry_: RLRunEntry, model_: RLRunModel) -> RefCounted:
 	var row := new()
 	row.entry = entry_
 	row.model = model_
 	return row
 
 
-static func of_checkpoint(entry_: RunEntry, path_: String, update_: int) -> RefCounted:
+static func of_checkpoint(entry_: RLRunEntry, path_: String, update_: int) -> RefCounted:
 	var row := new()
 	row.entry = entry_
 	row.checkpoint = path_
@@ -33,7 +33,7 @@ static func of_checkpoint(entry_: RunEntry, path_: String, update_: int) -> RefC
 
 
 ## The run folder as it reads now.
-func run() -> RunFolder:
+func run() -> RLRunFolder:
 	return entry.run
 
 

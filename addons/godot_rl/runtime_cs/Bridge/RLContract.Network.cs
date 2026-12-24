@@ -24,7 +24,7 @@ internal static partial class RLContract
         public static readonly StringName Trace = "_rl_network_trace";
         /// <summary>The method a network overrides to define every head itself; then it is traced once, as the shared stream.</summary>
         public static readonly StringName Heads = "_heads";
-        /// <summary>The network's property holding its <c>RLNetwork.Sharing</c> (which heads share a body).</summary>
+        /// <summary>The network's property holding its <c>RLNetwork.RLSharing</c> (which heads share a body).</summary>
         public static readonly StringName Sharing = "sharing";
 
         /// <summary>
@@ -34,7 +34,7 @@ internal static partial class RLContract
         /// <c>{error: {code, path, message, file, line}}</c>. Each node is canonical graph node JSON with its <c>info</c>, as
         /// <c>NetworkGraph</c> writes it; <c>expected_inputs</c> is the input shape each layer made with one expects.
         /// </summary>
-        [GdMirror(Script, Member = "Keys")]
+        [GdMirror(Script, Member = "RLKeys")]
         public static class Keys
         {
             public const string Stream = "stream", HasAction = "has_action", Inputs = "inputs", Id = "id", Shape = "shape",

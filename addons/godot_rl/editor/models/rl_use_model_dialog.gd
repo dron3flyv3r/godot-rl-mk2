@@ -8,17 +8,17 @@ extends RLPlanDialog
 ## Open it with open_for_run() (Use Model on the Runs page, Use... on a model row) or open_for_project_model() (the
 ## Models page).
 
-const UseModelPlan := preload("res://addons/godot_rl/editor/models/use_model_plan.gd")
+const RLUseModelPlan := preload("res://addons/godot_rl/editor/models/use_model_plan.gd")
 const BehaviorFiles := preload("res://addons/godot_rl/editor/common/behavior_files.gd")
-const ModelUser := preload("res://addons/godot_rl/editor/common/model_user.gd")
+const RLModelUser := preload("res://addons/godot_rl/editor/common/model_user.gd")
 const ModelUsers := preload("res://addons/godot_rl/editor/common/model_users.gd")
-const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
+const RLProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunModel := preload("res://addons/godot_rl/editor/common/run_model.gd")
 const RunModelPicker := preload("res://addons/godot_rl/editor/models/run_model_picker.gd")
 
 ## The run whose model is used; null to use a model of the project.
-var run: RunFolder
+var run: RLRunFolder
 ## The model of the project to use (without a run).
 var project_model := ""
 var project_root := "res://"
@@ -37,7 +37,7 @@ var _target_caption: Label
 
 
 ## The dialog for a run's models; `initial` is the model to preselect (null: the best, else the first).
-static func open_for_run(context_: RLEditorContext, run_: RunFolder, initial: RunModel = null, root := "res://") -> RLUseModelDialog:
+static func open_for_run(context_: RLEditorContext, run_: RLRunFolder, initial: RLRunModel = null, root := "res://") -> RLUseModelDialog:
 	var dialog := RLUseModelDialog.new(context_)
 	dialog.project_root = root
 	dialog.run = run_
@@ -74,7 +74,7 @@ func _init(context_: RLEditorContext = null) -> void:
 
 ## The plan the dialog's choices make.
 func plan() -> RLPlan:
-	var made := UseModelPlan.new()
+	var made := RLUseModelPlan.new()
 	if _behavior_index() >= 0:
 		made.behavior_path = _behavior_paths[_behavior_index()]
 	var model := chosen_run_model()
@@ -84,7 +84,7 @@ func plan() -> RLPlan:
 
 
 ## The run's model the picker has chosen; null for a model of the project.
-func chosen_run_model() -> RunModel:
+func chosen_run_model() -> RLRunModel:
 	return model_picker.selected_model() if run != null else null
 
 
@@ -116,8 +116,8 @@ func _fill_behaviors() -> void:
 func _behaviors_playing_the_model() -> PackedStringArray:
 	var playing := PackedStringArray()
 	if run == null:
-		for user in ModelUsers.of(project_model, ProjectDependencies.scan(project_root)):
-			if user.kind == ModelUser.Kind.BEHAVIOR_FILE:
+		for user in ModelUsers.of(project_model, RLProjectDependencies.scan(project_root)):
+			if user.kind == RLModelUser.RLKind.BEHAVIOR_FILE:
 				playing.append(user.path)
 	return playing
 
@@ -126,14 +126,14 @@ func _behavior_index() -> int:
 	return behavior_picker.selected if behavior_picker.item_count > 0 else -1
 
 
-func _target_path(behavior_path: String, model: RunModel) -> String:
+func _target_path(behavior_path: String, model: RLRunModel) -> String:
 	if run == null:
 		return project_model
-	return UseModelPlan.default_target(behavior_path, run, model) if model != null and not behavior_path.is_empty() else ""
+	return RLUseModelPlan.default_target(behavior_path, run, model) if model != null and not behavior_path.is_empty() else ""
 
 
 func _changed() -> void:
-	var made: UseModelPlan = plan()
+	var made: RLUseModelPlan = plan()
 	_target_caption.text = "Copied to" if made.copies_the_model() else "Used from"
 	target_label.text = made.target_path
 	target_label.tooltip_text = made.target_path
@@ -141,7 +141,7 @@ func _changed() -> void:
 	refresh()
 
 
-func _note(made: UseModelPlan) -> String:
+func _note(made: RLUseModelPlan) -> String:
 	if made.behavior_path.is_empty():
 		return ""
 	var behavior := ResourceLoader.load(made.behavior_path) as RLBehavior

@@ -4,10 +4,10 @@ extends RLPlanDialog
 ## The Export opponents dialog of a run's Matches tab: choose saved versions, name them, and save them as an RLModelSet for the
 ## game. Confirming performs its ExportOpponentsPlan. Open it with open_for().
 
-const ExportOpponentsPlan := preload("res://addons/godot_rl/editor/models/export_opponents_plan.gd")
+const RLExportOpponentsPlan := preload("res://addons/godot_rl/editor/models/export_opponents_plan.gd")
 const OpponentLevels := preload("res://addons/godot_rl/editor/models/opponent_levels.gd")
-const RunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLRunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 
@@ -20,8 +20,8 @@ const INTRO := "Choose the versions players can meet in your game. Each keeps it
 
 
 ## A version, and whether it is exported under which label.
-class Row:
-	var version: RLRunSelfPlay.Version
+class RLRow:
+	var version: RLRunSelfPlay.RLVersion
 	var check := CheckBox.new()
 	var label_edit := LineEdit.new()
 
@@ -32,7 +32,7 @@ var chosen_label := Label.new()
 var target_edit := LineEdit.new()
 var target_button := Button.new()
 ## Newest first.
-var rows: Array[Row] = []
+var rows: Array[RLRow] = []
 
 var _run_path := ""
 var _behaviors := PackedStringArray()
@@ -41,11 +41,11 @@ var _scroll := ScrollContainer.new()
 var _file_dialog := FileDialog.new()
 
 
-static func open_for(context_: RLEditorContext, sides: RunSides, side: RunSides.RunSide) -> RLExportOpponentsDialog:
+static func open_for(context_: RLEditorContext, sides: RLRunSides, side: RLRunSides.RLRunSide) -> RLExportOpponentsDialog:
 	var dialog := RLExportOpponentsDialog.new(context_)
 	dialog._run_path = sides.run_path()
 	dialog._behaviors = side.line_up.behaviors
-	dialog.target_edit.text = FOLDER.path_join("%s_levels.tres" % ExportOpponentsPlan.file_part("_".join(side.line_up.behaviors)))
+	dialog.target_edit.text = FOLDER.path_join("%s_levels.tres" % RLExportOpponentsPlan.file_part("_".join(side.line_up.behaviors)))
 	for i in range(side.line_up.versions.size() - 1, -1, -1):
 		dialog._add_version(side.line_up.versions[i])
 	dialog.levels_box.max_value = dialog.rows.size()
@@ -105,19 +105,19 @@ func _init(context_: RLEditorContext = null) -> void:
 
 
 func plan() -> RLPlan:
-	var made := ExportOpponentsPlan.new()
+	var made := RLExportOpponentsPlan.new()
 	made.run_path = _run_path
 	made.behaviors = _behaviors
 	made.target_path = target_edit.text
 	for i in range(rows.size() - 1, -1, -1):
 		if rows[i].check.button_pressed:
-			made.choices.append(ExportOpponentsPlan.Choice.new(rows[i].version, rows[i].label_edit.text))
+			made.choices.append(RLExportOpponentsPlan.RLExportChoice.new(rows[i].version, rows[i].label_edit.text))
 	return made
 
 
 ## Chooses as many versions as levels_box says, clearly different in strength, and names them weakest first.
 func pick() -> void:
-	var versions: Array[RLRunSelfPlay.Version] = []
+	var versions: Array[RLRunSelfPlay.RLVersion] = []
 	for row in rows:
 		versions.append(row.version)
 	var picked := OpponentLevels.pick(versions, int(levels_box.value))
@@ -129,8 +129,8 @@ func pick() -> void:
 	_changed()
 
 
-func _add_version(version: RLRunSelfPlay.Version) -> void:
-	var row := Row.new()
+func _add_version(version: RLRunSelfPlay.RLVersion) -> void:
+	var row := RLRow.new()
 	row.version = version
 	row.check.text = "v%d" % version.id
 	row.check.toggled.connect(func(on: bool) -> void:
@@ -140,9 +140,9 @@ func _add_version(version: RLRunSelfPlay.Version) -> void:
 		_changed())
 	row.label_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.label_edit.text_changed.connect(func(_text: String) -> void: _changed())
-	var saved_at := MonoLabel.new()
+	var saved_at := RLMonoLabel.new()
 	saved_at.text = ChartMath.steps_label(version.step)
-	var rating := MonoLabel.new()
+	var rating := RLMonoLabel.new()
 	rating.text = RunText.count(roundi(version.rating))
 	rows.append(row)
 	for control: Control in [row.check, saved_at, rating, row.label_edit]:
@@ -150,7 +150,7 @@ func _add_version(version: RLRunSelfPlay.Version) -> void:
 
 
 func _changed() -> void:
-	var made := plan() as ExportOpponentsPlan
+	var made := plan() as RLExportOpponentsPlan
 	chosen_label.text = "%d of %d chosen" % [made.choices.size(), rows.size()]
 	var models := made.choices.size() * _behaviors.size()
 	var writes := "Writes one RLModelSet and %d model %s beside it. Works in web exports and without .NET." % [models, "file" if models == 1 else "files"]

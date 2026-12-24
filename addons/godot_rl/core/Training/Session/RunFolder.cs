@@ -33,6 +33,7 @@ public sealed class RunFolder
     public const string CheckpointExtension = ".rlckpt";
 
     /// <summary>The keys of run.json's status, beside the sections.</summary>
+    [GdMirror("res://addons/godot_rl/editor/common/run_folder.gd", Member = "RLStatusKeys")]
     public static class StatusKeys
     {
         public const string Status = "status", Updated = "updated", FinishReason = "finish_reason", FinishedBy = "finished_by",

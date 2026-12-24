@@ -15,7 +15,7 @@ func label() -> String:
 
 
 func file_name() -> String:
-	return RunFolder.BEST
+	return RLRunFolder.BEST
 
 
 func order() -> int:
@@ -38,10 +38,10 @@ func reward_of(progress: RLRunProgress) -> Variant:
 	return progress.best_reward
 
 
-func choice_detail(run: RunFolder) -> String:
+func choice_detail(run: RLRunFolder) -> String:
 	return "reward %s" % NumberText.reward((run.section(RLRunProgress) as RLRunProgress).best_reward)
 
 
-func choice_explanation(run: RunFolder) -> String:
+func choice_explanation(run: RLRunFolder) -> String:
 	var step: Variant = (run.section(RLRunProgress) as RLRunProgress).best_step
 	return "Saved at %s steps (highest mean reward over recent episodes)" % NumberText.grouped(int(step if step != null else 0))

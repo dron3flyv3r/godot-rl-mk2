@@ -5,7 +5,7 @@ script:
 
 <!-- snippet: editor_views.card_show -->
 ```gdscript
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	var plateau := entry.section(PlateauSection) as PlateauSection
 	var best := "-" if plateau.best_reward == null else "%.2f" % plateau.best_reward
 	grid.set_value(BEST, best, "The best mean reward the watch has seen")
@@ -111,7 +111,7 @@ func build_body(_context: RLEditorContext) -> Control:
 	return grid
 
 
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return (entry.section(PlateauSection) as PlateauSection).present
 ```
 <!-- /snippet -->
@@ -152,11 +152,11 @@ func build_body(_context: RLEditorContext) -> Control:
 	return grid
 
 
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return (entry.section(PlateauSection) as PlateauSection).present
 
 
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	var plateau := entry.section(PlateauSection) as PlateauSection
 	var best := "-" if plateau.best_reward == null else "%.2f" % plateau.best_reward
 	grid.set_value(BEST, best, "The best mean reward the watch has seen")
@@ -194,7 +194,7 @@ every agent. A rule extends `RLSceneCheckRule`:
 
 <!-- snippet: editor_views.rule_observe -->
 ```gdscript
-func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: SceneCheck) -> void:
+func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
 	if agent is LineAgent and agent.max_steps > 0 and absf(agent.target) > agent.max_steps:
 		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_steps]
 ```
@@ -205,10 +205,10 @@ what you found:
 
 <!-- snippet: editor_views.rule_finish -->
 ```gdscript
-func finish(_status: RefCounted, check: SceneCheck) -> void:
+func finish(_status: RefCounted, check: RLSceneCheck) -> void:
 	for path in _unreachable:
 		var found: Array = _unreachable[path]
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, UNREACHABLE, str(path),
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, UNREACHABLE, str(path),
 				"The target is %s away and the agent has %d decisions per episode: it can never reach it." % found))
 ```
 <!-- /snippet -->
@@ -228,15 +228,15 @@ const UNREACHABLE := &"line_chase.unreachable"
 var _unreachable := {}
 
 
-func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: SceneCheck) -> void:
+func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
 	if agent is LineAgent and agent.max_steps > 0 and absf(agent.target) > agent.max_steps:
 		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_steps]
 
 
-func finish(_status: RefCounted, check: SceneCheck) -> void:
+func finish(_status: RefCounted, check: RLSceneCheck) -> void:
 	for path in _unreachable:
 		var found: Array = _unreachable[path]
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, UNREACHABLE, str(path),
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, UNREACHABLE, str(path),
 				"The target is %s away and the agent has %d decisions per episode: it can never reach it." % found))
 ```
 <!-- /snippet -->

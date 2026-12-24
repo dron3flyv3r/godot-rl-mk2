@@ -6,7 +6,7 @@ extends RLRunSection
 ## when the run had no graph policy.
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "network"
 	const HASH := "hash"
 	const GRAPH := "graph"
@@ -17,12 +17,12 @@ var graph := {}
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	network_hash = text_of(data, Keys.HASH)
-	var value: Variant = data.get(Keys.GRAPH)
+	network_hash = text_of(data, RLKeys.HASH)
+	var value: Variant = data.get(RLKeys.GRAPH)
 	graph = value if value is Dictionary else {}
 
 

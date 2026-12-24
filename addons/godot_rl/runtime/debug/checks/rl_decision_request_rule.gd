@@ -17,7 +17,7 @@ func order() -> int:
 	return 16
 
 
-func observe_agent(agent: Node, core: RefCounted, _writer: RLObservationWriter, _check: SceneCheck) -> void:
+func observe_agent(agent: Node, core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
 	if not core.is_external() or not core.decides_on_request():
 		return
 	var environment := RL.environment_of(agent)
@@ -28,8 +28,8 @@ func observe_agent(agent: Node, core: RefCounted, _writer: RLObservationWriter, 
 		_unasked[group] = str(agent.get_path())
 
 
-func finish(_status: RefCounted, check: SceneCheck) -> void:
+func finish(_status: RefCounted, check: RLSceneCheck) -> void:
 	var matches := _unasked.keys().filter(func(group: int) -> bool: return not _asked.has(group))
 	if not matches.is_empty():
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, AgentRuntime.NEVER_ASKED, _unasked[matches[0]],
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.WARNING, AgentRuntime.NEVER_ASKED, _unasked[matches[0]],
 				"Nobody asked an agent to decide during the check, in %d of the matches." % matches.size()))

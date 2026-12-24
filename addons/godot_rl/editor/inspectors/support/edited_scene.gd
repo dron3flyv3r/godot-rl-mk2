@@ -3,7 +3,7 @@ extends RefCounted
 ## The scene the editor shows, as the Inspector sections read it: its root, and the nodes of a kind below it.
 ## Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 
 ## The root of the scene being edited, or null.
@@ -29,7 +29,7 @@ static func agents(from: Node) -> Array[Node]:
 
 
 static func is_agent(node: Node) -> bool:
-	return node.has_method(Contract.Agent.CORE)
+	return node.has_method(RLContract.RLAgentContract.CORE)
 
 
 ## The Academy below `from`, or null.

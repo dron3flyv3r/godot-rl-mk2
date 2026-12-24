@@ -5,13 +5,13 @@ extends RLRunCard
 ## A card of caption and value rows (Results, Setup, Scene, Files, ...). Its grid is made in build_body(); rows are
 ## added the first time a caption is given and later only change their text.
 
-const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
+const RLValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
 
-var grid: ValueGrid
+var grid: RLValueGrid
 
 
 func build_body(_context: RLEditorContext) -> Control:
-	grid = ValueGrid.new()
+	grid = RLValueGrid.new()
 	return grid
 
 

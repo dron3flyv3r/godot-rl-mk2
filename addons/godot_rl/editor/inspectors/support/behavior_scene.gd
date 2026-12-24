@@ -6,7 +6,7 @@ extends RefCounted
 ## outside the tree until release(). An agent plays a behavior it holds, or one of the same name. The C# trace
 ## (GodotRL.Bridge.BehaviorScene) finds the same agents below the root this gives. Preloaded, no class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SensorContract := preload("res://addons/godot_rl/runtime/sensors/sensor_contract.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 
@@ -23,11 +23,11 @@ static func of(edited: Node, behavior_: RLBehavior) -> RefCounted:
 	scene.root = edited
 	if edited == null or not scene.agents().is_empty():
 		return scene
-	for copies in EditedScene.nodes_where(edited, func(node: Node) -> bool: return node.has_method(Contract.ArenaCopies.PROTOCOL)):
-		var play: PackedScene = copies.get(Contract.ArenaCopies.SCENE)
+	for copies in EditedScene.nodes_where(edited, func(node: Node) -> bool: return node.has_method(RLContract.RLArenaCopiesContract.PROTOCOL)):
+		var play: PackedScene = copies.get(RLContract.RLArenaCopiesContract.SCENE)
 		if play == null:
 			continue
-		if copies.call(Contract.ArenaCopies.TRAINED_BEHAVIORS).any(func(trained: RLBehavior) -> bool: return plays(trained, behavior_)):
+		if copies.call(RLContract.RLArenaCopiesContract.TRAINED_BEHAVIORS).any(func(trained: RLBehavior) -> bool: return plays(trained, behavior_)):
 			scene._instantiated = play.instantiate()
 			scene.root = scene._instantiated
 			break
@@ -37,7 +37,7 @@ static func of(edited: Node, behavior_: RLBehavior) -> RefCounted:
 ## The agents below root that play the behavior, in tree order.
 func agents() -> Array[Node]:
 	return EditedScene.nodes_where(root, func(node: Node) -> bool:
-		return EditedScene.is_agent(node) and plays(node.get(SensorContract.Declaration.AGENT_BEHAVIOR), behavior))
+		return EditedScene.is_agent(node) and plays(node.get(SensorContract.RLDeclaration.AGENT_BEHAVIOR), behavior))
 
 
 ## Frees the play scene made for the behavior; root is null after.

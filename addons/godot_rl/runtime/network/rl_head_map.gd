@@ -1,7 +1,7 @@
 @tool
 class_name RLHeadMap
 extends RefCounted
-## The last layers _heads() makes, one value for each head (RLStd.Heads.POLICY, ...).
+## The last layers _heads() makes, one value for each head (RLStd.RLHeads.POLICY, ...).
 ##
 ## A head the algorithm needs and the map lacks is network.missing_head.
 

@@ -6,16 +6,16 @@ extends RefCounted
 ##
 ## Only what forward() reads becomes a graph input.
 
-const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+const RLRecorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
 ## The graph input names (C#: ObservationKey.Vector and .Action), checked against the C# keys by the std-keys golden.
 const VECTOR := &"vector"
 const ACTION := &"action"
 
-var _recorder: Recorder
+var _recorder: RLRecorder
 
 
-static func _of(recorder: Recorder) -> RLInputs:
+static func _of(recorder: RLRecorder) -> RLInputs:
 	var inputs := RLInputs.new()
 	inputs._recorder = recorder
 	return inputs
@@ -56,4 +56,4 @@ func has_action() -> bool:
 
 ## The action. Check has_action() first, or the network stops with network.no_action.
 func action() -> RLTensor:
-	return _recorder.input(ACTION, Recorder.NO_ACTION)
+	return _recorder.input(ACTION, RLRecorder.NO_ACTION)

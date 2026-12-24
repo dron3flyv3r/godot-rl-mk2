@@ -62,7 +62,7 @@ func set_action_range(kind_id: StringName, low_: float, high_: float, path: Stri
 	set_continuous(kind_id, low_, high_)
 	if is_finite(low_) and is_finite(high_) and low_ < high_:
 		return null
-	return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_RANGE, path,
+	return RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BAD_RANGE, path,
 			"An action's range needs two finite ends with low < high; this one is %s to %s." % [low_, high_])
 
 
@@ -78,19 +78,19 @@ func index_of_choice(value: int) -> int:
 	return choice_values.find(value)
 
 
-## The action-spec branch (SpecKeys.ActionBranch keys): name, kind, size, then labels (discrete) or
+## The action-spec branch (SpecKeys.RLActionBranchKeys keys): name, kind, size, then labels (discrete) or
 ## low and high (continuous); the head only when the field chose one.
 func to_branch() -> Dictionary:
-	var branch := {SpecKeys.ActionBranch.NAME: String(name)}
+	var branch := {SpecKeys.RLActionBranchKeys.NAME: String(name)}
 	if space_discrete:
-		branch[SpecKeys.ActionBranch.KIND] = SpecKeys.ActionBranch.DISCRETE
-		branch[SpecKeys.ActionBranch.SIZE] = choices
-		branch[SpecKeys.ActionBranch.LABELS] = labels
+		branch[SpecKeys.RLActionBranchKeys.KIND] = SpecKeys.RLActionBranchKeys.DISCRETE
+		branch[SpecKeys.RLActionBranchKeys.SIZE] = choices
+		branch[SpecKeys.RLActionBranchKeys.LABELS] = labels
 	else:
-		branch[SpecKeys.ActionBranch.KIND] = SpecKeys.ActionBranch.CONTINUOUS
-		branch[SpecKeys.ActionBranch.SIZE] = size
-		branch[SpecKeys.ActionBranch.LOW] = low
-		branch[SpecKeys.ActionBranch.HIGH] = high
+		branch[SpecKeys.RLActionBranchKeys.KIND] = SpecKeys.RLActionBranchKeys.CONTINUOUS
+		branch[SpecKeys.RLActionBranchKeys.SIZE] = size
+		branch[SpecKeys.RLActionBranchKeys.LOW] = low
+		branch[SpecKeys.RLActionBranchKeys.HIGH] = high
 	if not head.is_empty():
-		branch[SpecKeys.ActionBranch.HEAD] = String(head)
+		branch[SpecKeys.RLActionBranchKeys.HEAD] = String(head)
 	return branch

@@ -5,10 +5,10 @@ extends PanelContainer
 ## over that line's code, and the problem's code. Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const NetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
-const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
+const RLNetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
+const RLNetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
 const SourceText := preload("res://addons/godot_rl/editor/network/source_text.gd")
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
 
 const TITLE := "The network cannot be built"
 ## How dark the panel is next to the error colour, and its border.
@@ -20,7 +20,7 @@ var message_label := Label.new()
 var source_link := LinkButton.new()
 var code_line_label := Label.new()
 var code_label := Label.new()
-var problem: NetworkProblem
+var problem: RLNetworkProblem
 
 var _context: RLEditorContext
 var _panel := StyleBoxFlat.new()
@@ -49,7 +49,7 @@ func _init(context: RLEditorContext) -> void:
 
 
 ## Shows the problem of `document` (none: hidden).
-func show_problem(document: NetworkDocument) -> void:
+func show_problem(document: RLNetworkDocument) -> void:
 	problem = document.problem if document != null else null
 	visible = problem != null
 	if problem == null:
@@ -61,7 +61,7 @@ func show_problem(document: NetworkDocument) -> void:
 	message_label.text = where + problem.message
 	source_link.get_parent().visible = problem.has_source()
 	if problem.has_source():
-		source_link.text = NetworkWords.source(problem.file, problem.line)
+		source_link.text = RLNetworkWords.source(problem.file, problem.line)
 		source_link.tooltip_text = problem.file
 		code_line_label.text = SourceText.line_of(problem.file, problem.line)
 		code_line_label.tooltip_text = code_line_label.text

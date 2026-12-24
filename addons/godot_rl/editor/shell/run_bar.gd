@@ -8,17 +8,17 @@ extends HBoxContainer
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const LauncherEntries := preload("res://addons/godot_rl/editor/shell/launcher_entries.gd")
-const RunStatusChip := preload("res://addons/godot_rl/editor/launcher/run_status_chip.gd")
-const CheckResultDialog := preload("res://addons/godot_rl/editor/launcher/check/check_result_dialog.gd")
-const LaunchProblemDialog := preload("res://addons/godot_rl/editor/launcher/launch_problem_dialog.gd")
+const RLRunStatusChip := preload("res://addons/godot_rl/editor/launcher/run_status_chip.gd")
+const RLCheckResultDialog := preload("res://addons/godot_rl/editor/launcher/check/check_result_dialog.gd")
+const RLLaunchProblemDialog := preload("res://addons/godot_rl/editor/launcher/launch_problem_dialog.gd")
 
 const NO_TRAIN_ENTRY := "No entry of the Train menu trains."
 
 var context: RLEditorContext
 var entries: Array[RLLauncherEntry] = []
-var status: RunStatusChip
-var check_dialog: CheckResultDialog
-var problem_dialog: LaunchProblemDialog
+var status: RLRunStatusChip
+var check_dialog: RLCheckResultDialog
+var problem_dialog: RLLaunchProblemDialog
 var menu := MenuButton.new()
 var train := Button.new()
 var stop := Button.new()
@@ -30,12 +30,12 @@ func _init(context_: RLEditorContext) -> void:
 	context = context_
 	name = &"GodotRLRunBar"
 	entries = LauncherEntries.all(context)
-	status = RunStatusChip.new(context)
+	status = RLRunStatusChip.new(context)
 	add_child(status)
-	check_dialog = CheckResultDialog.new(context)
+	check_dialog = RLCheckResultDialog.new(context)
 	check_dialog.train_requested.connect(run_default)
 	add_child(check_dialog)
-	problem_dialog = LaunchProblemDialog.new()
+	problem_dialog = RLLaunchProblemDialog.new()
 	add_child(problem_dialog)
 	context.hub.message_received.connect(_on_message)
 	context.hub.launch_failed.connect(problem_dialog.show_reason)

@@ -14,7 +14,7 @@ namespace GodotRL.SelfPlay;
 public sealed class RunSelfPlay(LeagueDriver driver, SelfPlayRules rules, MatchTally matches) : TrainingCallback, IRunSection
 {
     /// <summary>The keys of the <c>self_play</c> section; a run without self-play has none.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_self_play.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_self_play.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = "self_play", PoolSize = "pool_size", LineUps = "line_ups", Name = "name", Behaviors = "behaviors",

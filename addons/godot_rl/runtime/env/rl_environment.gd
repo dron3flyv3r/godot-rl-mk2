@@ -10,7 +10,7 @@ signal match_started
 ## The match is over, before the reset. A match in which nobody called one of the `end_match` functions is a draw.
 signal match_ended(result: RLMatchResult)
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 
@@ -243,4 +243,4 @@ func _agent_episode_ended(agent: Node, summary: RLEpisodeSummary) -> void:
 
 
 static func _core_of(agent: Node) -> RefCounted:
-	return agent.call(Contract.Agent.CORE)
+	return agent.call(RLContract.RLAgentContract.CORE)

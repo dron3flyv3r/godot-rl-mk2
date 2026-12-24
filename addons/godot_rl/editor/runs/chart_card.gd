@@ -4,7 +4,7 @@ extends "res://addons/godot_rl/editor/runs/charts/chart_frame.gd"
 ## a companion metric beside it, dotted, one more series per run that has it (the big Episode reward chart draws the
 ## evaluation reward). The big chart and every small chart are the same card. Preloaded, no class_name.
 
-const ChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
+const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 
 ## The metric the chart shows.
@@ -12,12 +12,12 @@ var metric: RLMetric
 ## A second metric drawn dotted on the same chart, or null.
 var companion: RLMetric
 var chart := RLChart.new()
-## The metric's group (RLMetric.MetricGroup), the Charts tab group the card is shown in.
-var group: RLMetric.MetricGroup:
+## The metric's group (RLMetric.RLMetricGroup), the Charts tab group the card is shown in.
+var group: RLMetric.RLMetricGroup:
 	get:
 		return metric.group
 ## The lines drawn now, one per shown run.
-var series: Array[ChartSeries]:
+var series: Array[RLChartSeries]:
 	get:
 		return chart.series()
 

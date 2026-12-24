@@ -5,7 +5,7 @@ extends RefCounted
 ## no class_name.
 
 const ProjectFiles := preload("res://addons/godot_rl/editor/common/project_files.gd")
-const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
+const RLProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 
 const SCENE_EXTENSIONS: PackedStringArray = [".tscn", ".scn"]
 const SCRIPT_EXTENSION := ".gd"
@@ -17,7 +17,7 @@ static func find(root := "res://") -> PackedStringArray:
 	var found := PackedStringArray()
 	for scene in ProjectFiles.ending_with(root, SCENE_EXTENSIONS):
 		for dependency in ResourceLoader.get_dependencies(scene):
-			if _is_academy_script(ProjectDependencies.path_of(dependency), academy_of):
+			if _is_academy_script(RLProjectDependencies.path_of(dependency), academy_of):
 				found.append(scene)
 				break
 	return found

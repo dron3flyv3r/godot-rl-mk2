@@ -5,9 +5,9 @@ extends RefCounted
 ## (empty: the algorithm's default network) traced with the observations the scene's agents declare. The editor uses
 ## TracedNetworkPreviews; tests give a source of their own. Preloaded, no class_name.
 
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
 
 
 ## The traced network, or a document whose problem says why the trace failed; null when the network cannot be traced in
 ## this editor at all.
-@abstract func preview(behavior: RLBehavior, context: RLEditorContext) -> NetworkDocument
+@abstract func preview(behavior: RLBehavior, context: RLEditorContext) -> RLNetworkDocument

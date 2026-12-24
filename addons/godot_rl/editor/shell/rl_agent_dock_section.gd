@@ -7,7 +7,7 @@ extends RLEditorView
 ## section (receive()); by default an agent state report reaches show_state(). A section updates its controls only
 ## when a value changed.
 
-const AgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
+const RLAgentState := preload("res://addons/godot_rl/runtime/debug/records/agent_state.gd")
 
 
 @abstract func build(context: RLEditorContext) -> Control
@@ -19,7 +19,7 @@ func receive(message: RLDebugMessage) -> void:
 		show_state(message.state)
 
 
-func show_state(_state: AgentState) -> void:
+func show_state(_state: RLAgentState) -> void:
 	pass
 
 

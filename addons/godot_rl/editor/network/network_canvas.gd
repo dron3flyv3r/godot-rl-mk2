@@ -7,21 +7,21 @@ extends Control
 ## all of it. A legend sits at the bottom. The
 ## texts are shaped once per layout or theme, so drawing makes nothing new. Preloaded, no class_name.
 
-signal node_clicked(node: NetworkNode)
+signal node_clicked(node: RLNetworkNode)
 ## A closed module was clicked (open it) or an open module's header (close it).
-signal group_clicked(group: ModuleGroup)
+signal group_clicked(group: RLModuleGroup)
 ## The editor's font size changed: a layout made before has the old sizes.
 signal metrics_changed()
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
-const NetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
-const ModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
-const NetworkLayout := preload("res://addons/godot_rl/editor/network/network_layout.gd")
-const LayoutBox := preload("res://addons/godot_rl/editor/network/layout_box.gd")
-const LayoutFrame := preload("res://addons/godot_rl/editor/network/layout_frame.gd")
-const LayoutMetrics := preload("res://addons/godot_rl/editor/network/layout_metrics.gd")
-const NetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
+const RLNetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const RLNetworkDocument := preload("res://addons/godot_rl/editor/network/network_document.gd")
+const RLModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
+const RLNetworkLayout := preload("res://addons/godot_rl/editor/network/network_layout.gd")
+const RLLayoutBox := preload("res://addons/godot_rl/editor/network/layout_box.gd")
+const RLLayoutFrame := preload("res://addons/godot_rl/editor/network/layout_frame.gd")
+const RLLayoutMetrics := preload("res://addons/godot_rl/editor/network/layout_metrics.gd")
+const RLNetworkWords := preload("res://addons/godot_rl/editor/network/network_words.gd")
 
 const ZOOM_MIN := 0.2
 const ZOOM_MAX := 2.0
@@ -42,15 +42,15 @@ const DIM_LINE_DARKEN := 0.35
 const LEGEND: Array[String] = ["input", "module, click to open", "added by the plugin", "memory, kept between decisions"]
 enum Swatch { INPUT, MODULE, ADDED, MEMORY }
 
-var layout: NetworkLayout
-var document: NetworkDocument
-var selected: NetworkNode
+var layout: RLNetworkLayout
+var document: RLNetworkDocument
+var selected: RLNetworkNode
 ## The layer a problem names; drawn in the error colour.
-var marked: NetworkNode
+var marked: RLNetworkNode
 var zoom := 1.0
 var offset := Vector2.ZERO
 
-var _metrics: LayoutMetrics
+var _metrics: RLLayoutMetrics
 ## LayoutBox or LayoutFrame -> [name TextLine, kind TextLine, detail TextLine]
 var _texts := {}
 var _legend: Array[TextLine] = []
@@ -60,8 +60,8 @@ var _colors := {}
 var _boxes := {}
 
 
-enum Tone { CANVAS, BOX, MODULE, INPUT, FRAME, LINE, DIM_LINE, TEXT, DIM_TEXT, ACCENT, ERROR, MEMORY }
-enum Look { BOX, MODULE, INPUT, FRAME, SELECTED, ADDED }
+enum RLTone { CANVAS, BOX, MODULE, INPUT, FRAME, LINE, DIM_LINE, TEXT, DIM_TEXT, ACCENT, ERROR, MEMORY }
+enum RLLook { BOX, MODULE, INPUT, FRAME, SELECTED, ADDED }
 
 
 func _init() -> void:
@@ -71,13 +71,13 @@ func _init() -> void:
 
 
 ## The sizes the layout is made at: they follow the editor's font size.
-func metrics() -> LayoutMetrics:
+func metrics() -> RLLayoutMetrics:
 	if _metrics == null:
-		_metrics = LayoutMetrics.for_font_size(RLTheme.font_size(self) if is_inside_tree() else 14)
+		_metrics = RLLayoutMetrics.for_font_size(RLTheme.font_size(self) if is_inside_tree() else 14)
 	return _metrics
 
 
-func show_layout(next: NetworkLayout, document_: NetworkDocument) -> void:
+func show_layout(next: RLNetworkLayout, document_: RLNetworkDocument) -> void:
 	layout = next
 	document = document_
 	_shape_texts()
@@ -130,20 +130,20 @@ func _restyle() -> void:
 	var field := RLTheme.field(self)
 	var accent := RLTheme.accent(self)
 	_colors = {
-		Tone.CANVAS: field, Tone.BOX: base, Tone.MODULE: base.lightened(MODULE_LIGHTEN), Tone.INPUT: field.darkened(0.2),
-		Tone.FRAME: field.lerp(base, 0.5), Tone.LINE: RLTheme.grid(self), Tone.DIM_LINE: RLTheme.dim_text(self).darkened(DIM_LINE_DARKEN),
-		Tone.TEXT: RLTheme.text(self), Tone.DIM_TEXT: RLTheme.dim_text(self), Tone.ACCENT: accent,
-		Tone.ERROR: RLTheme.error(self), Tone.MEMORY: RLTheme.memory(self),
+		RLTone.CANVAS: field, RLTone.BOX: base, RLTone.MODULE: base.lightened(MODULE_LIGHTEN), RLTone.INPUT: field.darkened(0.2),
+		RLTone.FRAME: field.lerp(base, 0.5), RLTone.LINE: RLTheme.grid(self), RLTone.DIM_LINE: RLTheme.dim_text(self).darkened(DIM_LINE_DARKEN),
+		RLTone.TEXT: RLTheme.text(self), RLTone.DIM_TEXT: RLTheme.dim_text(self), RLTone.ACCENT: accent,
+		RLTone.ERROR: RLTheme.error(self), RLTone.MEMORY: RLTheme.memory(self),
 	}
 	var height := metrics().box_size.y
 	var radius := roundi(metrics().font_size * 0.3)
 	_boxes = {
-		Look.BOX: _box_style(_colors[Tone.BOX], _colors[Tone.LINE], radius),
-		Look.MODULE: _box_style(_colors[Tone.MODULE], _colors[Tone.LINE], radius),
-		Look.INPUT: _box_style(_colors[Tone.INPUT], _colors[Tone.LINE], roundi(height * 0.5)),
-		Look.FRAME: _box_style(_colors[Tone.FRAME], Color.TRANSPARENT, radius * 2),
-		Look.SELECTED: _box_style(base.lerp(accent, SELECTED_TINT), accent, radius),
-		Look.ADDED: _box_style(_colors[Tone.BOX], Color.TRANSPARENT, radius),
+		RLLook.BOX: _box_style(_colors[RLTone.BOX], _colors[RLTone.LINE], radius),
+		RLLook.MODULE: _box_style(_colors[RLTone.MODULE], _colors[RLTone.LINE], radius),
+		RLLook.INPUT: _box_style(_colors[RLTone.INPUT], _colors[RLTone.LINE], roundi(height * 0.5)),
+		RLLook.FRAME: _box_style(_colors[RLTone.FRAME], Color.TRANSPARENT, radius * 2),
+		RLLook.SELECTED: _box_style(base.lerp(accent, SELECTED_TINT), accent, radius),
+		RLLook.ADDED: _box_style(_colors[RLTone.BOX], Color.TRANSPARENT, radius),
 	}
 	queue_redraw()
 
@@ -175,20 +175,20 @@ func _shape_texts() -> void:
 	for box in layout.boxes:
 		_texts[box] = _lines(words_of(box), room - (_icon_room() if _has_icon(box) else 0.0))
 	for frame in layout.frames:
-		var words: NetworkWords.BoxWords = NetworkWords.of_group(frame.group, document)
+		var words: RLNetworkWords.RLBoxWords = RLNetworkWords.of_group(frame.group, document)
 		var source := frame.group.source_node()
-		words.kind = words.kind if source == null else words.kind + NetworkWords.SEPARATOR + NetworkWords.source(source.source_file, source.source_line)
+		words.kind = words.kind if source == null else words.kind + RLNetworkWords.SEPARATOR + RLNetworkWords.source(source.source_file, source.source_line)
 		words.detail = ""
 		_texts[frame] = _lines(words, frame.rect.size.x - _icon_room() - m.font_size * PADDING_EM * 2.0)
 	for edge in layout.edges:
 		_arrow_heads.append(_arrow_head(edge))
 
 
-func _lines(words: NetworkWords.BoxWords, room: float) -> Array[TextLine]:
+func _lines(words: RLNetworkWords.RLBoxWords, room: float) -> Array[TextLine]:
 	var m := metrics()
 	var title := _line(words.name, RLTheme.bold_font(self), m.name_font_size, room)
 	var kind_room := room - title.get_size().x
-	var kind := _line(NetworkWords.SEPARATOR + words.kind if not words.kind.is_empty() else "", RLTheme.font(self), m.name_font_size,
+	var kind := _line(RLNetworkWords.SEPARATOR + words.kind if not words.kind.is_empty() else "", RLTheme.font(self), m.name_font_size,
 			maxf(kind_room, 0.0))
 	return [title, kind, _line(words.detail, RLTheme.font(self), m.detail_font_size, room)]
 
@@ -214,7 +214,7 @@ func _arrow_head(edge: PackedVector2Array) -> PackedVector2Array:
 func _draw() -> void:
 	if _colors.is_empty():
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), _colors[Tone.CANVAS])
+	draw_rect(Rect2(Vector2.ZERO, size), _colors[RLTone.CANVAS])
 	if layout == null:
 		return
 	draw_set_transform(offset, 0.0, Vector2(zoom, zoom))
@@ -222,18 +222,18 @@ func _draw() -> void:
 		_draw_frame(frame)
 	var line_width := metrics().font_size * LINE_WIDTH_EM
 	for i in layout.edges.size():
-		draw_polyline(layout.edges[i], _colors[Tone.DIM_LINE], line_width, true)
+		draw_polyline(layout.edges[i], _colors[RLTone.DIM_LINE], line_width, true)
 		if i < _arrow_heads.size():
-			draw_colored_polygon(_arrow_heads[i], _colors[Tone.DIM_LINE])
+			draw_colored_polygon(_arrow_heads[i], _colors[RLTone.DIM_LINE])
 	for box in layout.boxes:
 		_draw_box(box)
 	draw_set_transform(Vector2.ZERO)
 	_draw_legend()
 
 
-func _draw_frame(frame: LayoutFrame) -> void:
-	draw_style_box(_boxes[Look.FRAME], frame.rect)
-	_draw_dashed_rect(frame.rect, _colors[Tone.LINE])
+func _draw_frame(frame: RLLayoutFrame) -> void:
+	draw_style_box(_boxes[RLLook.FRAME], frame.rect)
+	_draw_dashed_rect(frame.rect, _colors[RLTone.LINE])
 	var m := metrics()
 	var header := frame.header_rect()
 	var at := header.position + Vector2(m.font_size * PADDING_EM, 0.0)
@@ -242,17 +242,17 @@ func _draw_frame(frame: LayoutFrame) -> void:
 	if lines.is_empty():
 		return
 	var text_at := at + Vector2(_icon_room(), (header.size.y - (lines[0] as TextLine).get_size().y) * 0.5)
-	(lines[0] as TextLine).draw(get_canvas_item(), text_at, _colors[Tone.TEXT])
-	(lines[1] as TextLine).draw(get_canvas_item(), text_at + Vector2((lines[0] as TextLine).get_size().x, 0.0), _colors[Tone.DIM_TEXT])
+	(lines[0] as TextLine).draw(get_canvas_item(), text_at, _colors[RLTone.TEXT])
+	(lines[1] as TextLine).draw(get_canvas_item(), text_at + Vector2((lines[0] as TextLine).get_size().x, 0.0), _colors[RLTone.DIM_TEXT])
 
 
-func _draw_box(box: LayoutBox) -> void:
+func _draw_box(box: RLLayoutBox) -> void:
 	var node := box.node()
 	draw_style_box(_boxes[look_of(box)], box.rect)
 	if is_dashed(box):
-		_draw_dashed_rect(box.rect, _colors[Tone.DIM_LINE])
+		_draw_dashed_rect(box.rect, _colors[RLTone.DIM_LINE])
 	if node != null and node == marked:
-		draw_rect(box.rect, _colors[Tone.ERROR], false, metrics().font_size * LINE_WIDTH_EM * 1.5)
+		draw_rect(box.rect, _colors[RLTone.ERROR], false, metrics().font_size * LINE_WIDTH_EM * 1.5)
 	var m := metrics()
 	var at := box.rect.position + Vector2(m.font_size * PADDING_EM, 0.0)
 	if box.is_group():
@@ -268,35 +268,35 @@ func _draw_box(box: LayoutBox) -> void:
 	var detail: TextLine = lines[2]
 	var text_height := title.get_size().y + detail.get_size().y
 	var top := box.rect.position.y + (box.rect.size.y - text_height) * 0.5
-	title.draw(get_canvas_item(), Vector2(at.x, top), _colors[Tone.TEXT])
-	(lines[1] as TextLine).draw(get_canvas_item(), Vector2(at.x + title.get_size().x, top), _colors[Tone.TEXT])
-	detail.draw(get_canvas_item(), Vector2(at.x, top + title.get_size().y), _colors[Tone.DIM_TEXT])
+	title.draw(get_canvas_item(), Vector2(at.x, top), _colors[RLTone.TEXT])
+	(lines[1] as TextLine).draw(get_canvas_item(), Vector2(at.x + title.get_size().x, top), _colors[RLTone.TEXT])
+	detail.draw(get_canvas_item(), Vector2(at.x, top + title.get_size().y), _colors[RLTone.DIM_TEXT])
 
 
 ## What `box` says: its name, kind and the line under them.
-func words_of(box: LayoutBox) -> NetworkWords.BoxWords:
-	return NetworkWords.of_group(box.group(), document) if box.is_group() else NetworkWords.of_node(box.node(), box.label(), document)
+func words_of(box: RLLayoutBox) -> RLNetworkWords.RLBoxWords:
+	return RLNetworkWords.of_group(box.group(), document) if box.is_group() else RLNetworkWords.of_node(box.node(), box.label(), document)
 
 
 ## How `box` is drawn: a pill for an input, the module look for a closed module, the accent for the selected layer, no
 ## border of its own (then dashed) for what the plugin added.
-func look_of(box: LayoutBox) -> Look:
+func look_of(box: RLLayoutBox) -> RLLook:
 	if box.node() != null and box.node() == selected:
-		return Look.SELECTED
+		return RLLook.SELECTED
 	if _is_added(box):
-		return Look.ADDED
+		return RLLook.ADDED
 	if box.is_group():
-		return Look.MODULE
-	return Look.INPUT if box.node().is_input() else Look.BOX
+		return RLLook.MODULE
+	return RLLook.INPUT if box.node().is_input() else RLLook.BOX
 
 
 ## Added by the plugin (a head, the preprocessing) and not selected: a dashed border.
-func is_dashed(box: LayoutBox) -> bool:
-	return look_of(box) == Look.ADDED
+func is_dashed(box: RLLayoutBox) -> bool:
+	return look_of(box) == RLLook.ADDED
 
 
 ## A memory layer: a loop mark before its name.
-func has_loop(box: LayoutBox) -> bool:
+func has_loop(box: RLLayoutBox) -> bool:
 	return not box.is_group() and box.node().is_memory()
 
 
@@ -306,28 +306,28 @@ func _draw_legend() -> void:
 	var m := metrics()
 	var height := _legend_height()
 	var top := size.y - height
-	draw_rect(Rect2(0.0, top, size.x, height), _colors[Tone.CANVAS])
+	draw_rect(Rect2(0.0, top, size.x, height), _colors[RLTone.CANVAS])
 	var x := m.font_size * PADDING_EM * 2.0
 	var middle := top + height * 0.5
 	for i in _legend.size():
 		var swatch := Rect2(Vector2(x, middle - m.font_size * SWATCH_EM.y * 0.5), m.font_size * SWATCH_EM)
 		_draw_swatch(i, swatch)
 		x += swatch.size.x + m.font_size * 0.4
-		_legend[i].draw(get_canvas_item(), Vector2(x, middle - _legend[i].get_size().y * 0.5), _colors[Tone.DIM_TEXT])
+		_legend[i].draw(get_canvas_item(), Vector2(x, middle - _legend[i].get_size().y * 0.5), _colors[RLTone.DIM_TEXT])
 		x += _legend[i].get_size().x + m.font_size * LEGEND_GAP_EM
 
 
 func _draw_swatch(kind: int, rect: Rect2) -> void:
 	match kind:
 		Swatch.INPUT:
-			var pill: StyleBoxFlat = _boxes[Look.INPUT]
+			var pill: StyleBoxFlat = _boxes[RLLook.INPUT]
 			draw_rect(rect, pill.bg_color)
 			draw_rect(rect, pill.border_color, false)
 		Swatch.MODULE:
-			draw_rect(rect, _colors[Tone.MODULE])
-			draw_rect(rect, _colors[Tone.LINE], false)
+			draw_rect(rect, _colors[RLTone.MODULE])
+			draw_rect(rect, _colors[RLTone.LINE], false)
 		Swatch.ADDED:
-			_draw_dashed_rect(rect, _colors[Tone.DIM_LINE])
+			_draw_dashed_rect(rect, _colors[RLTone.DIM_LINE])
 		Swatch.MEMORY:
 			_draw_loop(rect.get_center(), rect.size.y * 0.6)
 
@@ -344,7 +344,7 @@ func _draw_dashed_rect(rect: Rect2, color: Color) -> void:
 
 func _draw_chevron(center: Vector2, open: bool) -> void:
 	var half := metrics().font_size * 0.22
-	var color: Color = _colors[Tone.TEXT]
+	var color: Color = _colors[RLTone.TEXT]
 	var width := metrics().font_size * LINE_WIDTH_EM
 	if open:
 		draw_line(center + Vector2(-half, -half * 0.5), center + Vector2(0.0, half * 0.5), color, width, true)
@@ -356,7 +356,7 @@ func _draw_chevron(center: Vector2, open: bool) -> void:
 
 ## A loop with an arrow at its end: state carried from one decision to the next.
 func _draw_loop(center: Vector2, radius: float) -> void:
-	var color: Color = _colors[Tone.MEMORY]
+	var color: Color = _colors[RLTone.MEMORY]
 	var width := metrics().font_size * LINE_WIDTH_EM
 	draw_arc(center, radius, -PI * 0.35, PI * 1.55, 24, color, width, true)
 	var end := center + Vector2.from_angle(-PI * 0.35) * radius
@@ -372,11 +372,11 @@ func _icon_room() -> float:
 	return metrics().font_size * (ICON_EM + 0.4)
 
 
-func _has_icon(box: LayoutBox) -> bool:
+func _has_icon(box: RLLayoutBox) -> bool:
 	return box.is_group() or has_loop(box)
 
 
-static func _is_added(box: LayoutBox) -> bool:
+static func _is_added(box: RLLayoutBox) -> bool:
 	return box.group().is_added() if box.is_group() else box.node().is_added()
 
 

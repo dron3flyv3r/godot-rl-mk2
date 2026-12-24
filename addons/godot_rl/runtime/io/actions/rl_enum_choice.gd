@@ -37,7 +37,7 @@ func _read_enum() -> bool:
 
 func _rl_describe(field: RLField, path: String) -> RLDiagnostic:
 	if not _has_enum:
-		return RLDiagnostic.make(RLDiagnostic.Severity.ERROR, WITHOUT_ENUM, path,
+		return RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, WITHOUT_ENUM, path,
 				"The choice has no enum: declare its value with the enum's type, e.g. var value: Move.")
 	return super(field, path)
 

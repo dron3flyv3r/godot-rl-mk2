@@ -3,21 +3,21 @@ extends RefCounted
 ## The matches of a run as the Matches tab shows them, the subject of its cards: every side with its results, its opponents and
 ## the runs of the behaviors that play it (each behavior trains in a folder of its own). Preloaded, no class_name.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RATING := &"self_play/rating"
 
 
-class RunSide:
+class RLRunSide:
 	var name := ""
 	## Its place among the sides, which its colour follows.
 	var index := 0
-	var results: RLRunMatches.MatchSide
+	var results: RLRunMatches.RLMatchSide
 	## Its rating, versions and listed opponents; null when it has no rating.
-	var line_up: RLRunSelfPlay.LineUp
+	var line_up: RLRunSelfPlay.RLLineUp
 	## The run of its first behavior; null when that is not in the runs folder.
-	var entry: RunEntry
+	var entry: RLRunEntry
 
 
 	func keeps_versions() -> bool:
@@ -25,17 +25,17 @@ class RunSide:
 
 
 	## The rating after each update, or null.
-	func ratings() -> MetricSeries:
+	func ratings() -> RLMetricSeries:
 		return entry.metrics().series(RATING) if entry != null else null
 
 
-var entry: RunEntry
+var entry: RLRunEntry
 var matches: RLRunMatches
 var self_play: RLRunSelfPlay
-var sides: Array[RunSide] = []
+var sides: Array[RLRunSide] = []
 
 
-func _init(entry_: RunEntry, runs: RunSet) -> void:
+func _init(entry_: RLRunEntry, runs: RLRunSet) -> void:
 	entry = entry_
 	matches = entry.section(RLRunMatches)
 	self_play = entry.section(RLRunSelfPlay)
@@ -43,15 +43,15 @@ func _init(entry_: RunEntry, runs: RunSet) -> void:
 		_add(results.name, results, runs)
 	for line_up in self_play.line_ups:
 		if matches.side(line_up.name) == null:
-			_add(line_up.name, RLRunMatches.MatchSide.new(), runs)
+			_add(line_up.name, RLRunMatches.RLMatchSide.new(), runs)
 
 
 func has_matches() -> bool:
 	return matches.has_matches() or self_play.has_self_play()
 
 
-func with_versions() -> Array[RunSide]:
-	return sides.filter(func(side: RunSide) -> bool: return side.keeps_versions())
+func with_versions() -> Array[RLRunSide]:
+	return sides.filter(func(side: RLRunSide) -> bool: return side.keeps_versions())
 
 
 ## The run's folder, which the versions' folders are relative to.
@@ -59,8 +59,8 @@ func run_path() -> String:
 	return entry.run.run_path()
 
 
-func _add(name: String, results: RLRunMatches.MatchSide, runs: RunSet) -> void:
-	var side := RunSide.new()
+func _add(name: String, results: RLRunMatches.RLMatchSide, runs: RLRunSet) -> void:
+	var side := RLRunSide.new()
 	side.name = name
 	side.index = sides.size()
 	side.results = results

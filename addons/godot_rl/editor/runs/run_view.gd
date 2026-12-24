@@ -2,38 +2,38 @@
 extends VBoxContainer
 ## The chosen run on the Runs page: the run header over a TabBar and the chosen tab's content. Every RLRunTab found is
 ## built once and hosted by a ViewTabs (relevance, the tab the user picked, shown/hidden/poll, focus). The tabs are
-## handed the run when another run is chosen and when it moved (its RunEntry.revision grew, or it started or stopped
+## handed the run when another run is chosen and when it moved (its RLRunEntry.revision grew, or it started or stopped
 ## training); a run that did not move is not shown again. While the page is not on screen nothing is shown: the view
 ## catches up when it comes back. Preloaded, no class_name.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunHeader := preload("res://addons/godot_rl/editor/runs/run_header.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunHeader := preload("res://addons/godot_rl/editor/runs/run_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const ViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
+const RLViewTabs := preload("res://addons/godot_rl/editor/ui/view_tabs.gd")
 
-var header: RunHeader
+var header: RLRunHeader
 var tab_bar := TabBar.new()
-var tabs: ViewTabs
+var tabs: RLViewTabs
 
-var _set: RunSet
+var _set: RLRunSet
 var _body := VBoxContainer.new()
 ## The run shown, its revision and whether it trained when it was shown.
-var _shown: RunEntry
+var _shown: RLRunEntry
 var _shown_revision := -1
 var _shown_live := false
 ## A run moved while the page was not on screen.
 var _behind := false
 
 
-func _init(set_: RunSet, context: RLEditorContext) -> void:
+func _init(set_: RLRunSet, context: RLEditorContext) -> void:
 	_set = set_
-	header = RunHeader.new(context)
+	header = RLRunHeader.new(context)
 	add_child(header)
 	add_child(tab_bar)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_body)
-	tabs = ViewTabs.with_tab_bar(tab_bar)
+	tabs = RLViewTabs.with_tab_bar(tab_bar)
 	for view in ViewCatalog.create(RLRunTab, context):
 		var content := (view as RLRunTab).build(context, set_)
 		content.size_flags_vertical = Control.SIZE_EXPAND_FILL

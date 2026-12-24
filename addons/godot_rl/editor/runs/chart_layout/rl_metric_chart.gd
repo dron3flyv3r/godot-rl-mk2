@@ -34,7 +34,7 @@ func menu_label() -> String:
 	return MENU_LABEL
 
 
-func build_editor(_context: RLEditorContext, runs: RunSet) -> Control:
+func build_editor(_context: RLEditorContext, runs: RLRunSet) -> Control:
 	return MetricChartForm.new(self, runs.shown_entries())
 
 
@@ -42,5 +42,5 @@ func problem() -> String:
 	return NO_METRICS if metrics.is_empty() else ""
 
 
-func build(_context: RLEditorContext, _runs: RunSet, sync: ChartSync) -> RLChartView:
+func build(_context: RLEditorContext, _runs: RLRunSet, sync: RLChartSync) -> RLChartView:
 	return MetricChartBody.new(self, sync)

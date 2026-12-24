@@ -20,15 +20,15 @@ func in_menu() -> bool:
 	return true
 
 
-func is_enabled(_context: RLEditorContext, entry: RunEntry) -> bool:
+func is_enabled(_context: RLEditorContext, entry: RLRunEntry) -> bool:
 	return not entry.is_live()
 
 
-func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+func tooltip(context: RLEditorContext, entry: RLRunEntry) -> String:
 	return "Remove the run's files from disk." if is_enabled(context, entry) else "The run is still training."
 
 
-func activate(context: RLEditorContext, entry: RunEntry) -> void:
+func activate(context: RLEditorContext, entry: RLRunEntry) -> void:
 	ConfirmDialog.ask(context.dialog_parent(), "Delete run",
 			"Delete run \"%s\" (%s) from disk? Its models, checkpoints and metrics are removed for good." % [entry.run.run_name, entry.run.behavior],
 			"Delete", func() -> void:
@@ -37,11 +37,11 @@ func activate(context: RLEditorContext, entry: RunEntry) -> void:
 
 
 ## Removes the behavior folder, then the run folder when no other behavior's run is left in it.
-func delete(run: RunFolder) -> void:
+func delete(run: RLRunFolder) -> void:
 	_remove_tree(run.path)
 	var run_folder := run.run_path()
 	for sub in DirAccess.get_directories_at(run_folder):
-		if FileAccess.file_exists(run_folder.path_join(sub).path_join(RunFolder.RUN_JSON)):
+		if FileAccess.file_exists(run_folder.path_join(sub).path_join(RLRunFolder.RUN_JSON)):
 			return
 	_remove_tree(run_folder)
 

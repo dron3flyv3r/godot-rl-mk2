@@ -26,7 +26,7 @@ func handles(object: Object) -> bool:
 	return object is RLCurriculum
 
 
-func parse_property(object: Object, property: StringName, sink: InspectorSink) -> bool:
+func parse_property(object: Object, property: StringName, sink: RLInspectorSink) -> bool:
 	if property == LESSONS:
 		return true
 	if property != BASE:

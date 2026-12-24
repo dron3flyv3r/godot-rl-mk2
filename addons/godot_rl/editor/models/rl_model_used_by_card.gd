@@ -4,7 +4,7 @@ extends RLModelCard
 ## What uses the model: each behavior file or scene that holds it with its mode, and the agents that play it. A behavior
 ## whose decision period differs from the one the model was trained at is marked as a warning.
 
-const ModelUser := preload("res://addons/godot_rl/editor/common/model_user.gd")
+const RLModelUser := preload("res://addons/godot_rl/editor/common/model_user.gd")
 
 const AGENTS := "Agents"
 const NOT_USED := "Not used"
@@ -20,7 +20,7 @@ func order() -> int:
 	return 20
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	grid.clear_rows()
 	if not details.entry.is_in_project():
 		grid.set_value(NOT_IN_PROJECT, "Export it to the project to use it")
@@ -36,7 +36,7 @@ func show(details: ModelDetails) -> void:
 		grid.set_value(AGENTS, _listed(agents))
 
 
-func _show_user(user: ModelUser, details: ModelDetails) -> void:
+func _show_user(user: RLModelUser, details: RLModelDetails) -> void:
 	var caption := user.path.get_file()
 	if grid.has_row(caption):
 		caption = user.path.trim_prefix("res://")
@@ -45,7 +45,7 @@ func _show_user(user: ModelUser, details: ModelDetails) -> void:
 	grid.set_warning(caption, mismatch != null)
 
 
-func _decision_mismatch(user: ModelUser, details: ModelDetails) -> RLDiagnostic:
+func _decision_mismatch(user: RLModelUser, details: RLModelDetails) -> RLDiagnostic:
 	var training := details.info.model.header.training
 	if training == null or user.decision_period == null:
 		return null

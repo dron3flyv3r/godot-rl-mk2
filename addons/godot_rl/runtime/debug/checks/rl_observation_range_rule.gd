@@ -24,7 +24,7 @@ func order() -> int:
 	return 20
 
 
-func observe_agent(agent: Node, _core: RefCounted, writer: RLObservationWriter, check: SceneCheck) -> void:
+func observe_agent(agent: Node, _core: RefCounted, writer: RLObservationWriter, check: RLSceneCheck) -> void:
 	for i in writer.raw_values.size():
 		var value_name := writer.names[i] if i < writer.names.size() else str(i)
 		_check_value(agent, value_name, writer.raw_values[i], writer.raw_low[i], writer.raw_high[i], check)
@@ -38,18 +38,18 @@ func observe_agent(agent: Node, _core: RefCounted, writer: RLObservationWriter, 
 		offset += key.size
 
 
-func finish(_status: RefCounted, check: SceneCheck) -> void:
+func finish(_status: RefCounted, check: RLSceneCheck) -> void:
 	for path in _outside:
 		var seen: Array = _outside[path]
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.WARNING, OUT_OF_RANGE, path,
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.WARNING, OUT_OF_RANGE, path,
 				"The observation '%s' went outside its range %s..%s in %d of %d steps (last %s); the policy sees it clamped."
 				% [seen[4], seen[2], seen[3], seen[0], maxi(check.ticks, 1), String.num(seen[1], LAST_VALUE_DECIMALS)]))
 
 
-func _check_value(agent: Node, value_name: String, value: float, low: float, high: float, check: SceneCheck) -> void:
+func _check_value(agent: Node, value_name: String, value: float, low: float, high: float, check: RLSceneCheck) -> void:
 	var path := "%s:%s" % [agent.get_path(), value_name]
 	if not is_finite(value):
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NOT_FINITE, path, "The observation '%s' is %s." % [value_name, value]))
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NOT_FINITE, path, "The observation '%s' is %s." % [value_name, value]))
 	elif value < low or value > high:
 		var seen: Array = _outside.get_or_add(path, [0, value, low, high, value_name])
 		seen[0] += 1

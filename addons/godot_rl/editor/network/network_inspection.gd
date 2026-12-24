@@ -5,14 +5,14 @@ extends RefCounted
 ## an editor without .NET too, where it answers nothing. Preloaded, no class_name.
 
 ## How the C# side is reached. Mirrors GodotRL.NetworkInspection.Bridge.
-class Bridge:
+class RLBridge:
 	const SCRIPT := "res://addons/godot_rl/training/Inspector/NetworkInspection.cs"
 	const METHOD := "Analyze"
 	const TRACE := "Trace"
 
 
 ## The answer's keys. Mirrors GodotRL.NetworkInspection.Keys.
-class Keys:
+class RLKeys:
 	const NODES := "nodes"
 	const LAYER := "layer"
 	const SUMMARY := "summary"
@@ -30,7 +30,7 @@ static var _inspection: Object
 
 ## False in an editor without .NET (or a game that ships without the plugin's training code).
 static func available() -> bool:
-	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(Bridge.SCRIPT)
+	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(RLBridge.SCRIPT)
 
 
 ## The C# side, made once; null without .NET.
@@ -38,7 +38,7 @@ static func instance() -> Object:
 	if not available():
 		return null
 	if _inspection == null:
-		_inspection = load(Bridge.SCRIPT).new()
+		_inspection = load(RLBridge.SCRIPT).new()
 	return _inspection
 
 
@@ -48,7 +48,7 @@ static func analyze(graph: Dictionary) -> Dictionary:
 	var inspection := instance()
 	if inspection == null:
 		return {}
-	return inspection.call(Bridge.METHOD, JSON.stringify(whole_numbers(graph)))
+	return inspection.call(RLBridge.METHOD, JSON.stringify(whole_numbers(graph)))
 
 
 ## Godot's JSON reader makes every number a float, and the core reads counts and sizes as integers: whole floats are

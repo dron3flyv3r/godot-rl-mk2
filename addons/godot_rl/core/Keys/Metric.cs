@@ -1,12 +1,12 @@
 namespace GodotRL.Keys;
 
-/// <summary>Where a metric is charted. Mirrored as <c>RLMetric.MetricGroup</c>.</summary>
+/// <summary>Where a metric is charted. Mirrored as <c>RLMetric.RLMetricGroup</c>.</summary>
 public enum MetricGroup : byte { Episode = 0, Evaluation = 1, Learning = 2, Reward = 3, Curriculum = 4, Performance = 5, Game = 6 }
 
-/// <summary>How a metric's value is shown. Mirrored as <c>RLMetric.MetricFormat</c>.</summary>
+/// <summary>How a metric's value is shown. Mirrored as <c>RLMetric.RLMetricFormat</c>.</summary>
 public enum MetricFormat : byte { Number = 0, Percent = 1, Duration = 2, Count = 3 }
 
-/// <summary>How values recorded for one metric at one step combine. Mirrored as <c>RLMetric.Reduce</c>.</summary>
+/// <summary>How values recorded for one metric at one step combine. Mirrored as <c>RLMetric.RLReduce</c>.</summary>
 public enum Reduce : byte { Mean = 0, Sum = 1, Last = 2, Min = 3, Max = 4 }
 
 /// <summary>A recorded value; its metadata travels into the metrics header.</summary>

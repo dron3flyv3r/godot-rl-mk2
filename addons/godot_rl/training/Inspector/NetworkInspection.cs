@@ -17,7 +17,7 @@ namespace GodotRL;
 public partial class NetworkInspection : RefCounted
 {
     /// <summary>How the editor reaches this type: its script and its method.</summary>
-    [GdMirror("res://addons/godot_rl/editor/network/network_inspection.gd", Member = "Bridge")]
+    [GdMirror("res://addons/godot_rl/editor/network/network_inspection.gd", Member = "RLBridge")]
     public static class Bridge
     {
         public const string Script = "res://addons/godot_rl/training/Inspector/NetworkInspection.cs";
@@ -26,7 +26,7 @@ public partial class NetworkInspection : RefCounted
     }
 
     /// <summary>The answer's keys.</summary>
-    [GdMirror("res://addons/godot_rl/editor/network/network_inspection.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/editor/network/network_inspection.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Nodes = "nodes";
@@ -44,7 +44,7 @@ public partial class NetworkInspection : RefCounted
     }
 
     /// <summary>The answer of <see cref="Trace"/>, the form <c>NetworkReader.of_trace</c> reads.</summary>
-    [GdMirror("res://addons/godot_rl/editor/network/network_reader.gd")]
+    [GdMirror("res://addons/godot_rl/editor/network/network_reader.gd", Member = "RLTraceKeys")]
     public static class TraceKeys
     {
         public const string Graph = "graph";

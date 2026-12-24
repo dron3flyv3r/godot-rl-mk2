@@ -3,13 +3,13 @@ extends ConfirmationDialog
 ## The list a Resume from checkpoint entry shows: the runs of the scene that kept a checkpoint (newest first, each with
 ## its behavior, update and recent reward); choosing one and confirming emits chosen(run). Preloaded, no class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 
-signal chosen(run: RunFolder)
+signal chosen(run: RLRunFolder)
 
 var list := ItemList.new()
-var _runs: Array[RunFolder] = []
+var _runs: Array[RLRunFolder] = []
 
 
 func _init() -> void:
@@ -24,7 +24,7 @@ func _init() -> void:
 
 
 ## Lists `runs` (those with a checkpoint); the first is selected.
-func set_runs(runs: Array[RunFolder]) -> void:
+func set_runs(runs: Array[RLRunFolder]) -> void:
 	_runs = runs
 	list.clear()
 	for run in runs:
@@ -37,7 +37,7 @@ func set_runs(runs: Array[RunFolder]) -> void:
 	get_ok_button().disabled = runs.is_empty()
 
 
-func selected_run() -> RunFolder:
+func selected_run() -> RLRunFolder:
 	var chosen_items := list.get_selected_items()
 	return _runs[chosen_items[0]] if not chosen_items.is_empty() else null
 

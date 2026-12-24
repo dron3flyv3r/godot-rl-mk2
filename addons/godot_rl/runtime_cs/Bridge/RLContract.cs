@@ -16,12 +16,14 @@ internal static partial class RLContract
     internal const string Script = "res://addons/godot_rl/runtime/rl_contract.gd";
 
     /// <summary>The one protocol member of an agent node, in both languages.</summary>
+    [GdMirror(Script, Member = "RLAgentContract")]
     public static class Agent
     {
         public static readonly StringName Core = "_rl_core";
     }
 
     /// <summary>The protocol member of an <c>RLTeam</c>.</summary>
+    [GdMirror(Script, Member = "RLTeamContract")]
     public static class Team
     {
         public static readonly StringName Core = "_rl_team";
@@ -33,6 +35,7 @@ internal static partial class RLContract
     /// Methods of the object <c>_rl_core()</c> returns, called once per agent at registration or by game-facing
     /// facades (<c>RL.add_reward</c>, <c>RL.record</c>), never per tick from C#.
     /// </summary>
+    [GdMirror(Script, Member = "RLCore")]
     public static class Core
     {
         public static readonly StringName
@@ -55,6 +58,7 @@ internal static partial class RLContract
     /// are reused between ticks; their slots are <see cref="CloseSlot"/>, <see cref="DecisionSlot"/>,
     /// <see cref="RecordSlot"/>.
     /// </summary>
+    [GdMirror(Script, Member = "RLStepper")]
     public static class Stepper
     {
         public static readonly StringName
@@ -63,6 +67,7 @@ internal static partial class RLContract
             TakeRecords = "take_records";
     }
 
+    [GdMirror(Script, Member = "RLBehaviorContract")]
     public static class Behavior
     {
         public static readonly StringName Mode = "mode", Model = "model", Deterministic = "deterministic",
@@ -70,6 +75,7 @@ internal static partial class RLContract
             AlgorithmOr = "algorithm_or", AlgorithmIgnored = "algorithm_ignored", Network = "network";
     }
 
+    [GdMirror(Script, Member = "RLMeta")]
     public static class Meta
     {
         public static readonly StringName AgentOfBody = "_rl_agent", Role = "godot_rl_role",
@@ -77,6 +83,7 @@ internal static partial class RLContract
     }
 
     /// <summary>Methods of an arena (<c>RLEnvironment</c>) C# calls.</summary>
+    [GdMirror(Script, Member = "RLArena")]
     public static class Arena
     {
         public static readonly StringName ResetIndex = "reset_index", EndMatch = "end_match", EndMatchDraw = "end_match_draw";
@@ -86,23 +93,27 @@ internal static partial class RLContract
     /// Keys of the Dictionary a param provider returns for one episode: a <c>ParamDraw</c> plus values (field name → the
     /// field's flat values, which its GDScript value kind decodes).
     /// </summary>
+    [GdMirror(Script, Member = "RLParamDraw")]
     public static class ParamDraw
     {
         public static readonly StringName Stage = "stage", TableVersion = "table_version", Label = "label",
             Revisit = "revisit", Values = "values";
     }
 
+    [GdMirror(Script, Member = "RLGroup")]
     public static class Group
     {
         public static readonly StringName Agents = "_rl_agents";
     }
 
+    [GdMirror(Script, Member = "RLScripts")]
     public static class Scripts
     {
         public const string Behavior = "res://addons/godot_rl/runtime/rl_behavior.gd";
         public const string Environment = "res://addons/godot_rl/runtime/env/rl_environment.gd";
     }
 
+    [GdMirror(Script, Member = "RLDiagnosticCodes")]
     public static class DiagnosticCodes
     {
         public static readonly DiagnosticCode AgentUnknownMode = new("agent.unknown_mode", Severity.Error,

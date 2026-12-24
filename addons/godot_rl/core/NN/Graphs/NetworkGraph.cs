@@ -35,7 +35,7 @@ public sealed class NetworkGraph
 {
     public static readonly DiagnosticCode MissingHead = new("network.missing_head", Severity.Error,
         "The network has no node for a head the algorithm needs (such as the policy or value).",
-        "Give every head the algorithm needs from heads() (RLStd.Heads / Std.Heads name them), or leave heads() out so the plugin adds them.");
+        "Give every head the algorithm needs from heads() (RLStd.RLHeads / Std.Heads name them), or leave heads() out so the plugin adds them.");
     public static readonly DiagnosticCode HeadSize = new("network.head_size", Severity.Error,
         "A head of the network gives another number of values per row than the algorithm needs (a policy head: one per action parameter; a value head: one).",
         "Make the layer that gives the head as wide as the message says.");

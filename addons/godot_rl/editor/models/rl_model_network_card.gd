@@ -4,10 +4,10 @@ extends RLModelCard
 ## The model's network in a few lines (its weights, inputs and memory), with Show network, which opens the model's
 ## Network tab.
 
-const NetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
+const RLNetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
 const NetworkReader := preload("res://addons/godot_rl/editor/network/network_reader.gd")
 
-var brief: NetworkBrief
+var brief: RLNetworkBrief
 var _context: RLEditorContext
 var _path := ""
 
@@ -26,11 +26,11 @@ func row() -> int:
 
 func build_body(context: RLEditorContext) -> Control:
 	_context = context
-	brief = NetworkBrief.new(context)
+	brief = RLNetworkBrief.new(context)
 	brief.show_requested.connect(func() -> void: _context.show_model(_path, RLModelNetworkTab))
 	return brief
 
 
-func show(details: ModelDetails) -> void:
+func show(details: RLModelDetails) -> void:
 	_path = details.entry.path
 	brief.show_document(NetworkReader.of_model_file(_path))

@@ -9,7 +9,7 @@ extends RefCounted
 const UNREADABLE := &"launch.side_model_unreadable"
 
 ## The keys of to_dict().
-class Keys:
+class RLKeys:
 	const SIDE := &"side"
 	const MODELS := &"models"
 
@@ -36,11 +36,11 @@ static func with_models(side_: String, paths: Dictionary[String, String]) -> RLS
 
 
 static func from_dict(data: Dictionary) -> RLSidePlayer:
-	return with_models(data[Keys.SIDE], Dictionary(data[Keys.MODELS], TYPE_STRING, &"", null, TYPE_STRING, &"", null))
+	return with_models(data[RLKeys.SIDE], Dictionary(data[RLKeys.MODELS], TYPE_STRING, &"", null, TYPE_STRING, &"", null))
 
 
 func to_dict() -> Dictionary:
-	return {Keys.SIDE: side, Keys.MODELS: Dictionary(model_paths, TYPE_NIL, &"", null, TYPE_NIL, &"", null)}
+	return {RLKeys.SIDE: side, RLKeys.MODELS: Dictionary(model_paths, TYPE_NIL, &"", null, TYPE_NIL, &"", null)}
 
 
 func is_heuristic() -> bool:

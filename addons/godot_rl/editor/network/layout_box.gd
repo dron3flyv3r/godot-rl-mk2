@@ -3,17 +3,17 @@ extends RefCounted
 ## One box of the network view's drawing: an input, a layer node or a closed module, where it is drawn. Preloaded, no
 ## class_name.
 
-const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
-const ModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
+const RLNetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const RLModuleGroup := preload("res://addons/godot_rl/editor/network/module_group.gd")
 
 var rect := Rect2()
 ## A NetworkNode or a closed ModuleGroup.
 var item: Variant
 ## The module whose frame it is drawn in; the root for none.
-var owner: ModuleGroup
+var owner: RLModuleGroup
 
 
-static func make(rect_: Rect2, item_: Variant, owner_: ModuleGroup) -> RefCounted:
+static func make(rect_: Rect2, item_: Variant, owner_: RLModuleGroup) -> RefCounted:
 	var box: RefCounted = load("res://addons/godot_rl/editor/network/layout_box.gd").new()
 	box.rect = rect_
 	box.item = item_
@@ -22,15 +22,15 @@ static func make(rect_: Rect2, item_: Variant, owner_: ModuleGroup) -> RefCounte
 
 
 func is_group() -> bool:
-	return item is ModuleGroup
+	return item is RLModuleGroup
 
 
-func node() -> NetworkNode:
-	return item as NetworkNode
+func node() -> RLNetworkNode:
+	return item as RLNetworkNode
 
 
-func group() -> ModuleGroup:
-	return item as ModuleGroup
+func group() -> RLModuleGroup:
+	return item as RLModuleGroup
 
 
 ## Its name as the module it is drawn in calls it ("layers.0" inside "torso").

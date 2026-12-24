@@ -220,7 +220,7 @@ To count things instead of averaging them, say so when you declare the metric:
 
 <!-- snippet: rewards.metric_sum -->
 ```gdscript
-static var BURNS := RLMetric.game(&"burns", RLMetric.MetricFormat.COUNT, RLMetric.Reduce.SUM)
+static var BURNS := RLMetric.game(&"burns", RLMetric.RLMetricFormat.COUNT, RLMetric.RLReduce.SUM)
 
 func _on_episode_ended(summary: RLEpisodeSummary) -> void:
 	if summary.result == RL.EpisodeResult.FAILURE:
@@ -229,7 +229,7 @@ func _on_episode_ended(summary: RLEpisodeSummary) -> void:
 <!-- /snippet -->
 
 All values recorded between two training updates, by all agents, become one point. By default it is their mean.
-`RLMetric.Reduce` also has `SUM`, `LAST`, `MIN` and `MAX`.
+`RLMetric.RLReduce` also has `SUM`, `LAST`, `MIN` and `MAX`.
 
 A curriculum can use a metric as the goal of a lesson: see [Curriculum](curriculum.md).
 
@@ -407,7 +407,7 @@ training update that has a value.
 
 **Enums**
 
-- `MetricGroup`: The group a chart is shown in; game metrics are in GAME.
+- `RLMetricGroup`: The group a chart is shown in; game metrics are in GAME.
   - `EPISODE`
   - `EVALUATION`
   - `LEARNING`
@@ -415,12 +415,12 @@ training update that has a value.
   - `CURRICULUM`
   - `PERFORMANCE`
   - `GAME`
-- `MetricFormat`: How the value is shown: NUMBER, PERCENT, DURATION or COUNT.
+- `RLMetricFormat`: How the value is shown: NUMBER, PERCENT, DURATION or COUNT.
   - `NUMBER`
   - `PERCENT`
   - `DURATION`
   - `COUNT`
-- `Reduce`: How the values recorded between two training updates become one point of the chart: their MEAN, SUM, LAST, MIN or MAX.
+- `RLReduce`: How the values recorded between two training updates become one point of the chart: their MEAN, SUM, LAST, MIN or MAX.
   - `MEAN`
   - `SUM`
   - `LAST`
@@ -432,10 +432,10 @@ training update that has a value.
 
 The names GodotRL uses itself, for code that reads them:
 
-- `RLStd.Rewards.STEP_PENALTY` and `RLStd.Rewards.UNLABELED`: the names of the two sources GodotRL makes. They are
+- `RLStd.RLRewards.STEP_PENALTY` and `RLStd.RLRewards.UNLABELED`: the names of the two sources GodotRL makes. They are
   `StringName` values: `total_of()` takes a source object, not a name.
-- `RLStd.Metrics`: the training metrics, such as `EPISODE_REWARD` and `SUCCESS_RATE`.
-- `RLStd.Settings` and `RLStd.Heads`: the standard settings and network outputs, used on other pages.
+- `RLStd.RLMetrics`: the training metrics, such as `EPISODE_REWARD` and `SUCCESS_RATE`.
+- `RLStd.RLSettings` and `RLStd.RLHeads`: the standard settings and network outputs, used on other pages.
 
 <!-- api: RLStd -->
 Everything it has comes from `RefCounted`.

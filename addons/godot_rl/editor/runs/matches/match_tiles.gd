@@ -3,16 +3,16 @@ extends HFlowContainer
 ## The row of tiles on top of the Matches tab: the rating, versions and length of the matches of a run whose sides are alike, how often each side
 ## wins when they are not. Preloaded, no class_name.
 
-const StatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
-const RunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
+const RLStatTile := preload("res://addons/godot_rl/editor/ui/stat_tile.gd")
+const RLRunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const NO_DATA := "no data"
 
-var tiles: Dictionary[String, StatTile] = {}
+var tiles: Dictionary[String, RLStatTile] = {}
 
 
-func show_sides(sides: RunSides) -> void:
+func show_sides(sides: RLRunSides) -> void:
 	var values: Dictionary[String, String] = {}
 	if sides.sides.size() == 1:
 		_describe(sides, sides.sides[0], values)
@@ -28,7 +28,7 @@ func show_sides(sides: RunSides) -> void:
 		tiles[caption].set_value(values[caption])
 
 
-func _describe(sides: RunSides, side: RunSides.RunSide, values: Dictionary[String, String]) -> void:
+func _describe(sides: RLRunSides, side: RLRunSides.RLRunSide, values: Dictionary[String, String]) -> void:
 	if side.line_up == null:
 		values["Rating"] = NO_DATA
 		values["Saved versions"] = NO_DATA
@@ -40,12 +40,12 @@ func _describe(sides: RunSides, side: RunSides.RunSide, values: Dictionary[Strin
 		values["Next version"] = "in %s steps" % ChartMath.steps_label(side.line_up.steps_to_next)
 
 
-func _describe_matches(sides: RunSides, values: Dictionary[String, String]) -> void:
+func _describe_matches(sides: RLRunSides, values: Dictionary[String, String]) -> void:
 	values["Matches"] = RunText.count(sides.matches.count)
 	values["Match length"] = "%.1f s" % sides.matches.mean_seconds if sides.matches.mean_seconds != null else NO_DATA
 
 
-func _describe_wins(sides: RunSides, values: Dictionary[String, String]) -> void:
+func _describe_wins(sides: RLRunSides, values: Dictionary[String, String]) -> void:
 	for side in sides.sides:
 		values["%s wins" % side.name] = _percent(side.results.results.won, side.results.results.total())
 	var first := sides.sides[0].results.results
@@ -53,7 +53,7 @@ func _describe_wins(sides: RunSides, values: Dictionary[String, String]) -> void
 
 
 ## "1,492 at 598k", from the chart; "no data" before the first update.
-func _best(side: RunSides.RunSide) -> String:
+func _best(side: RLRunSides.RLRunSide) -> String:
 	var ratings := side.ratings()
 	if ratings == null or ratings.is_empty():
 		return NO_DATA
@@ -69,10 +69,10 @@ static func _percent(part: int, total: int) -> String:
 
 
 func _make(captions: Array) -> void:
-	for tile: StatTile in tiles.values():
+	for tile: RLStatTile in tiles.values():
 		remove_child(tile)
 		tile.queue_free()
 	tiles.clear()
 	for caption: String in captions:
-		tiles[caption] = StatTile.new(caption)
+		tiles[caption] = RLStatTile.new(caption)
 		add_child(tiles[caption])

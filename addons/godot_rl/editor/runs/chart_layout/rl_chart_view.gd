@@ -7,7 +7,7 @@ extends VBoxContainer
 ## entry stays plain data that is saved, copied and compared. It is told the shown runs with show_runs() when they
 ## change or their metrics grow, and names its card with title().
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 
 ## The card's title now (a metric's label is known once a run with it was read).
@@ -15,4 +15,4 @@ const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 
 
 ## The runs shown in the charts changed, or their metrics grew: draw `shown`.
-@abstract func show_runs(shown: Array[RunEntry]) -> void
+@abstract func show_runs(shown: Array[RLRunEntry]) -> void

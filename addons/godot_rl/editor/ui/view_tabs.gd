@@ -10,14 +10,14 @@ extends RefCounted
 ## Preloaded, no class_name.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const SegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
+const RLSegmentedControl := preload("res://addons/godot_rl/editor/ui/segmented_control.gd")
 
 ## The user picked another view.
 signal picked(view: RLTabView)
 
 
 ## The control the user picks a view with, as ViewTabs needs it.
-@abstract class Selector:
+@abstract class RLSelector:
 	@abstract func control() -> Control
 	@abstract func add(title: String) -> void
 	@abstract func set_icon(index: int, icon: Texture2D) -> void
@@ -30,7 +30,7 @@ signal picked(view: RLTabView)
 	@abstract func on_pick(picked_: Callable) -> void
 
 
-class TabBarSelector extends Selector:
+class RLTabBarSelector extends RLSelector:
 	var tab_bar: TabBar
 	var _syncing := false
 
@@ -72,11 +72,11 @@ class TabBarSelector extends Selector:
 				picked_.call(index))
 
 
-class SegmentSelector extends Selector:
-	var segments: SegmentedControl
+class RLSegmentSelector extends RLSelector:
+	var segments: RLSegmentedControl
 	var _syncing := false
 
-	func _init(segments_: SegmentedControl) -> void:
+	func _init(segments_: RLSegmentedControl) -> void:
 		segments = segments_
 
 	func control() -> Control:
@@ -118,7 +118,7 @@ var needs_subject := true
 ## Whether the selector shows the views' icons.
 var shows_icons := true
 
-var _selector: Selector
+var _selector: RLSelector
 var _parts: Array[Array] = []
 ## The view on screen (an index into views), -1 for none.
 var _current := -1
@@ -132,14 +132,14 @@ var _active := false
 
 static func with_tab_bar(tab_bar: TabBar) -> RefCounted:
 	tab_bar.clip_tabs = true
-	return new(TabBarSelector.new(tab_bar))
+	return new(RLTabBarSelector.new(tab_bar))
 
 
-static func with_segments(segments: SegmentedControl) -> RefCounted:
-	return new(SegmentSelector.new(segments))
+static func with_segments(segments: RLSegmentedControl) -> RefCounted:
+	return new(RLSegmentSelector.new(segments))
 
 
-func _init(selector: Selector) -> void:
+func _init(selector: RLSelector) -> void:
 	_selector = selector
 	_selector.on_pick(_on_picked)
 	_selector.control().theme_changed.connect(_update_icons)

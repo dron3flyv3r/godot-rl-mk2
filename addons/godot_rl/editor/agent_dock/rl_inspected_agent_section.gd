@@ -7,7 +7,7 @@ extends RLAgentDockSection
 ## header would stay above a hidden section). A subclass names its heading, builds its controls once and changes
 ## them in update(); reset() is called when the agent changes or goes away.
 
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const AgentRoster := preload("res://addons/godot_rl/editor/agent_dock/agent_roster.gd")
 
 const CHECK_SECONDS := 0.5
@@ -33,7 +33,7 @@ func title() -> String:
 
 
 ## The inspected agent's state changed or arrived again: change the controls only where a value differs.
-@abstract func update(state: AgentState) -> void
+@abstract func update(state: RLAgentState) -> void
 
 
 ## The inspected agent is another one, or none: forget what belongs to the previous agent.
@@ -45,7 +45,7 @@ func build(context: RLEditorContext) -> Control:
 	_root = VBoxContainer.new()
 	_root.visible = false
 	if not heading().is_empty():
-		var header := SectionHeader.new(heading())
+		var header := RLSectionHeader.new(heading())
 		header.icon_name = icon_name()
 		_root.add_child(header)
 	_root.add_child(build_body(context))
@@ -74,7 +74,7 @@ func receive(message: RLDebugMessage) -> void:
 	super.receive(message)
 
 
-func show_state(state: AgentState) -> void:
+func show_state(state: RLAgentState) -> void:
 	_last_state_msec = Time.get_ticks_msec()
 	if state.path != _path:
 		_path = state.path

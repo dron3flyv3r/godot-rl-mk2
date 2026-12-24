@@ -6,37 +6,37 @@ extends MarginContainer
 ## edit, of the behavior, its network or a nested field, an undo, a script saved) or the behavior or its network says
 ## it changed; a burst of edits traces once. Preloaded, no class_name.
 
-const NetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
+const RLNetworkBrief := preload("res://addons/godot_rl/editor/network/network_brief.gd")
 const NetworkDialog := preload("res://addons/godot_rl/editor/network/network_dialog.gd")
-const NetworkPreviewSource := preload("res://addons/godot_rl/editor/network/previews/network_preview_source.gd")
-const Debounce := preload("res://addons/godot_rl/editor/common/debounce.gd")
+const RLNetworkPreviewSource := preload("res://addons/godot_rl/editor/network/previews/network_preview_source.gd")
+const RLDebounce := preload("res://addons/godot_rl/editor/common/debounce.gd")
 
 const NOT_TRACED := "The network shows here once the editor can trace it from the observations the scene's agents declare."
 ## How long after the last edit the card traces again.
 const RETRACE_SECONDS := 0.2
 
-var brief: NetworkBrief
+var brief: RLNetworkBrief
 var behavior: RLBehavior
-var source: NetworkPreviewSource
+var source: RLNetworkPreviewSource
 ## The dialog Show network opened last; null before.
 var dialog: AcceptDialog
 ## Times the card traced the network.
 var traces := 0
 ## Pending while edits came in that the card has not traced yet.
-var retrace: Debounce
+var retrace: RLDebounce
 
 var _context: RLEditorContext
 var _watched: Array[Resource] = []
 
 
-func _init(context: RLEditorContext, behavior_: RLBehavior, source_: NetworkPreviewSource) -> void:
+func _init(context: RLEditorContext, behavior_: RLBehavior, source_: RLNetworkPreviewSource) -> void:
 	_context = context
 	behavior = behavior_
 	source = source_
-	brief = NetworkBrief.new(context)
+	brief = RLNetworkBrief.new(context)
 	brief.show_requested.connect(show_network)
 	add_child(brief)
-	retrace = Debounce.new(RETRACE_SECONDS, refresh)
+	retrace = RLDebounce.new(RETRACE_SECONDS, refresh)
 	add_child(retrace)
 
 

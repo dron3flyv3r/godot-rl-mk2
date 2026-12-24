@@ -7,9 +7,9 @@ extends RefCounted
 ## class_name.
 
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 
-var axis := MetricSeries.Axis.STEPS:
+var axis := RLMetricSeries.RLAxis.STEPS:
 	set(value):
 		axis = value
 		_zoomed = false

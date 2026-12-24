@@ -5,7 +5,7 @@ extends RefCounted
 ## Written as three keys: `<group>_in_match` holds 1 per place that is taken, `<group>_position` where it is seen from the
 ## sensor as a share of the sight range, `<group>_velocity` its velocity as a share of the top speed.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 var _places := 0
 var _axes := 0
@@ -60,7 +60,7 @@ func begin() -> void:
 ## Takes an agent when it plays and is among the nearest so far. Of two at the same distance, the first one offered counts
 ## as nearer.
 func offer(agent: Node, distance: float) -> void:
-	if _places == 0 or not agent.call(Contract.Agent.CORE).is_in_match():
+	if _places == 0 or not agent.call(RLContract.RLAgentContract.CORE).is_in_match():
 		return
 	var place := _distances.size()
 	while place > 0 and _distances[place - 1] > distance:

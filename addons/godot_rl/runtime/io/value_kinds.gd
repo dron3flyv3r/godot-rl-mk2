@@ -10,7 +10,7 @@ const OUT_OF_RANGE := &"field.out_of_range"
 const BAD_DATA := &"field.bad_data"
 
 
-class Kind:
+class RLKind:
 	extends RefCounted
 	var id: StringName
 	var label: String
@@ -73,13 +73,13 @@ class Kind:
 		var flat := _flat(value, field)
 		if field.space_discrete:
 			if flat[0] < 0 or flat[0] >= field.choices:
-				diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, OUT_OF_RANGE, String(field.name),
+				diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, OUT_OF_RANGE, String(field.name),
 						"%s: %s is not one of its choices." % [field.label, format(value, field)]))
 				return false
 			return true
 		for v in flat:
 			if not is_finite(v) or v < field.low or v > field.high:
-				diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, OUT_OF_RANGE, String(field.name),
+				diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, OUT_OF_RANGE, String(field.name),
 						"%s: %s is outside %s … %s." % [field.label, format(value, field), number(field.low), number(field.high)]))
 				return false
 		return true
@@ -124,10 +124,10 @@ class Kind:
 			TYPE_FLOAT when is_finite(data) and floorf(data) == data:
 				index = field.index_of_choice(int(data))
 		if index == -2:
-			diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_DATA, String(field.name),
+			diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BAD_DATA, String(field.name),
 					"%s takes one of its choices, not %s." % [field.label, _describe(data)]))
 		elif index < 0:
-			diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, OUT_OF_RANGE, String(field.name),
+			diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, OUT_OF_RANGE, String(field.name),
 					"%s: %s is not one of its choices." % [field.label, _describe(data)]))
 		return maxi(index, 0)
 
@@ -154,7 +154,7 @@ class Kind:
 				flat[i] = float(list[i])
 			return
 		var wanted := "a number" if field.size == 1 else "%d numbers" % field.size
-		diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, BAD_DATA, String(field.name),
+		diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, BAD_DATA, String(field.name),
 				"%s takes %s, not %s." % [field.label, wanted, _describe(data)]))
 
 	static func _describe(data: Variant) -> String:
@@ -166,8 +166,8 @@ class Kind:
 		return str(data)
 
 
-class FloatKind:
-	extends Kind
+class RLFloatKind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"float"
@@ -182,8 +182,8 @@ class FloatKind:
 
 ## A Box of one value, or (with a whole-number range) a discrete field whose flat value is the
 ## choice index and whose value is low + index.
-class IntKind:
-	extends Kind
+class RLIntKind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"int"
@@ -203,8 +203,8 @@ class IntKind:
 
 
 ## Off = 0, on = 1; decodes values from 0.5 up as on. Observed as one value, 0 or 1.
-class BoolKind:
-	extends Kind
+class RLBoolKind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"bool"
@@ -228,8 +228,8 @@ class BoolKind:
 
 ## A script enum: the flat value is the choice index; the decoded value is the member's value
 ## (field.choice_values), so enums with gaps round-trip.
-class EnumKind:
-	extends Kind
+class RLEnumKind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"enum"
@@ -247,8 +247,8 @@ class EnumKind:
 		return field.choice_values[index] if not field.choice_values.is_empty() else index
 
 
-class Vector2Kind:
-	extends Kind
+class RLVector2Kind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"vector2"
@@ -266,8 +266,8 @@ class Vector2Kind:
 		return Vector2(values[offset], values[offset + 1])
 
 
-class Vector3Kind:
-	extends Kind
+class RLVector3Kind:
+	extends RLKind
 
 	func _init() -> void:
 		id = &"vector3"
@@ -293,7 +293,7 @@ static var _by_id := {}
 
 
 ## The built-in kind with this id; null for an id no kind here has.
-static func find(id: StringName) -> Kind:
+static func find(id: StringName) -> RLKind:
 	_discover()
 	return _by_id.get(id)
 
@@ -310,8 +310,8 @@ static func _discover() -> void:
 	if not _by_id.is_empty():
 		return
 	for member: Variant in (load(SCRIPT) as Script).get_script_constant_map().values():
-		if member is GDScript and (member as GDScript).get_base_script() == Kind:
-			var kind: Kind = member.new()
+		if member is GDScript and (member as GDScript).get_base_script() == RLKind:
+			var kind: RLKind = member.new()
 			_by_id[kind.id] = kind
 	for catalog_id: StringName in RLCatalog.VALUE_KINDS:
 		if not _by_id.has(catalog_id):

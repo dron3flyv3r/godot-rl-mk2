@@ -7,7 +7,7 @@ extends RLLauncherEntry
 
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
-const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 
 const BUSY := "A game is already running. Stop it first."
@@ -38,4 +38,4 @@ func scene_label(context: RLEditorContext) -> String:
 func workers_detail(context: RLEditorContext) -> String:
 	if not WorkersScene.has_node(context):
 		return ""
-	return WorkersChoice.of(context).detail(context.scene_to_train(), WorkersScene.node_to_train(context))
+	return RLWorkersChoice.of(context).detail(context.scene_to_train(), WorkersScene.node_to_train(context))

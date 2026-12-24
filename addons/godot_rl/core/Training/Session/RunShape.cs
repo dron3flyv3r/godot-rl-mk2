@@ -13,7 +13,7 @@ public sealed class RunShape(TrainerContext context) : IRunSection
     public const string Section = "shape";
 
     /// <summary>The keys of the <c>shape</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_shape.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_shape.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunShape.Section, ObservationSize = "observation_size", ActionBranches = "action_branches",

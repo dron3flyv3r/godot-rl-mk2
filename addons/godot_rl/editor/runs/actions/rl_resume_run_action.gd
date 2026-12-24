@@ -20,21 +20,21 @@ func is_available(_context: RLEditorContext) -> bool:
 	return EditorLaunches.is_available()
 
 
-func is_shown(_context: RLEditorContext, entry: RunEntry) -> bool:
+func is_shown(_context: RLEditorContext, entry: RLRunEntry) -> bool:
 	return not entry.is_live()
 
 
-func is_enabled(context: RLEditorContext, entry: RunEntry) -> bool:
+func is_enabled(context: RLEditorContext, entry: RLRunEntry) -> bool:
 	return refusal(context, entry).is_empty()
 
 
-func tooltip(context: RLEditorContext, entry: RunEntry) -> String:
+func tooltip(context: RLEditorContext, entry: RLRunEntry) -> String:
 	var why := refusal(context, entry)
 	return why if not why.is_empty() else "Continue this run from its newest checkpoint."
 
 
 ## Why the run cannot be resumed now; empty when it can.
-static func refusal(context: RLEditorContext, entry: RunEntry) -> String:
+static func refusal(context: RLEditorContext, entry: RLRunEntry) -> String:
 	var run := entry.run
 	if entry.is_live():
 		return "The run is still training."
@@ -47,5 +47,5 @@ static func refusal(context: RLEditorContext, entry: RunEntry) -> String:
 	return ""
 
 
-func activate(context: RLEditorContext, entry: RunEntry) -> void:
+func activate(context: RLEditorContext, entry: RLRunEntry) -> void:
 	EditorLaunches.resume(context, entry.run.scene, entry.run.run_path())

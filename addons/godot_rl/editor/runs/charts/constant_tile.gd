@@ -4,7 +4,7 @@ extends PanelContainer
 ## chart card's title bar. When narrow, the title and the word give up their room first (their tooltip holds the whole
 ## line). Preloaded, no class_name.
 
-const MonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
+const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const CONSTANT := "constant"
@@ -14,7 +14,7 @@ const SEPARATOR := " · "
 var metric: RLMetric
 var title_label := Label.new()
 var constant_label := Label.new()
-var value_label := MonoLabel.new()
+var value_label := RLMonoLabel.new()
 
 
 func _init(metric_: RLMetric) -> void:

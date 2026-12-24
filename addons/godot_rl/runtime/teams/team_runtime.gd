@@ -2,7 +2,7 @@ extends RefCounted
 ## The core every RLTeam leaf returns from _rl_team(): its members, its size limit and the team reward. Preloaded, no
 ## class_name.
 
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 
 ## Error: More members of a team want to play than its Max Size allows, so the last ones sit out.
@@ -109,4 +109,4 @@ func _path() -> String:
 
 
 static func _core_of(agent: Node) -> RefCounted:
-	return agent.call(Contract.Agent.CORE)
+	return agent.call(RLContract.RLAgentContract.CORE)

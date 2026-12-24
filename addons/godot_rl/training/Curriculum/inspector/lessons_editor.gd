@@ -6,9 +6,9 @@ extends VBoxContainer
 ## and no parameter name is typed. Every change is one undoable step on the resource, whose saved form stays the
 ## plain .tres of lessons, goals and distributions. Preloaded, no class_name.
 
-const LessonPanel := preload("res://addons/godot_rl/training/Curriculum/inspector/lesson_panel.gd")
+const RLLessonPanel := preload("res://addons/godot_rl/training/Curriculum/inspector/lesson_panel.gd")
 const ValuesEditor := preload("res://addons/godot_rl/training/Curriculum/inspector/values_editor.gd")
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const AccentFrame := preload("res://addons/godot_rl/editor/ui/accent_frame.gd")
 const PropertyEdit := preload("res://addons/godot_rl/editor/inspectors/support/property_edit.gd")
 
@@ -25,7 +25,7 @@ var metrics_provider := Callable()
 
 var add_button := Button.new()
 var base_editor := ValuesEditor.new()
-var panels: Array[LessonPanel] = []
+var panels: Array[RLLessonPanel] = []
 var parameters_label := Label.new()
 var _schema: RLSchema
 var _built_signature := ""
@@ -59,15 +59,15 @@ func _rebuild() -> void:
 	parameters_label = Label.new()
 	parameters_label.text = "%s: %s" % [curriculum.param_set.resource_path.get_file(), ", ".join(_parameter_texts())]
 	parameters_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(SectionHeader.new(PARAMETERS))
+	add_child(RLSectionHeader.new(PARAMETERS))
 	add_child(parameters_label)
-	add_child(SectionHeader.new(BASE))
+	add_child(RLSectionHeader.new(BASE))
 	base_editor = ValuesEditor.new()
 	base_editor.apply = _apply
 	base_editor.lesson_provider = _make_base
 	base_editor.bind(curriculum.base, _schema)
 	add_child(base_editor)
-	add_child(SectionHeader.new(LESSONS))
+	add_child(RLSectionHeader.new(LESSONS))
 	for i in curriculum.lessons.size():
 		_add_panel(i)
 	add_button = Button.new()
@@ -77,7 +77,7 @@ func _rebuild() -> void:
 
 
 func _add_panel(index: int) -> void:
-	var panel := LessonPanel.new()
+	var panel := RLLessonPanel.new()
 	panel.bind(curriculum.lessons[index], index, _schema, _apply, _metrics)
 	panel.move_requested.connect(func(by: int) -> void: _move(index, by))
 	panel.remove_requested.connect(func() -> void: _remove(index))

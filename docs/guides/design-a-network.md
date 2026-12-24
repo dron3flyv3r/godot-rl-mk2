@@ -278,7 +278,7 @@ func _heads(obs: RLInputs) -> RLHeadMap:
 	var body := forward(obs)
 	var policy := choose.forward(body)
 	var value := judge.forward(body)
-	return RLHeadMap.new().set_head(RLStd.Heads.POLICY, policy).set_head(RLStd.Heads.VALUE, value)
+	return RLHeadMap.new().set_head(RLStd.RLHeads.POLICY, policy).set_head(RLStd.RLHeads.VALUE, value)
 ```
 <!-- /snippet -->
 
@@ -457,7 +457,7 @@ func _heads(obs: RLInputs) -> RLHeadMap:
 	var body := forward(obs)
 	var policy := choose.forward(body)
 	var value := judge.forward(body)
-	return RLHeadMap.new().set_head(RLStd.Heads.POLICY, policy).set_head(RLStd.Heads.VALUE, value)
+	return RLHeadMap.new().set_head(RLStd.RLHeads.POLICY, policy).set_head(RLStd.RLHeads.VALUE, value)
 ```
 <!-- /snippet -->
 

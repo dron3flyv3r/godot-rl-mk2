@@ -203,9 +203,9 @@ extends RLSceneCheckRule
 
 const NO_TIME_LIMIT := &"beacon.no_time_limit"
 
-func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, check: SceneCheck) -> void:
+func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, check: RLSceneCheck) -> void:
 	if agent is BeaconAgent and agent.max_steps == 0:
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, NO_TIME_LIMIT,
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NO_TIME_LIMIT,
 				str(agent.get_path()), "Max Steps is 0: an episode may never end."))
 ```
 <!-- /snippet -->
@@ -291,7 +291,7 @@ func build_body(_context: RLEditorContext) -> Control:
 	label = Label.new()
 	return label
 
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	label.text = "%d walks to the beacon" % entry.progress().episodes
 ```
 <!-- /snippet -->
@@ -300,7 +300,7 @@ Hide it where it has nothing to say:
 
 <!-- snippet: editor_and_debugging.card_relevant -->
 ```gdscript
-func is_relevant(entry: RunEntry) -> bool:
+func is_relevant(entry: RLRunEntry) -> bool:
 	return entry.run.behavior == "beacon_walker"
 ```
 <!-- /snippet -->
@@ -388,8 +388,8 @@ A run that shows but does not learn is covered in [When it does not learn](../gu
 **Functions you override**
 
 - `order() -> int`: Where the rule runs among the others, and so where its lines go: lower first.
-- `observe_agent(agent: Node, core: RefCounted, writer: RLObservationWriter, check: SceneCheck)`: Look at an agent here. Runs after every physics tick of the check, once for each agent.
-- `finish(status: RefCounted, check: SceneCheck)`: Report what you collected here. Runs once, when the check ends.
+- `observe_agent(agent: Node, core: RefCounted, writer: RLObservationWriter, check: RLSceneCheck)`: Look at an agent here. Runs after every physics tick of the check, once for each agent.
+- `finish(status: RefCounted, check: RLSceneCheck)`: Report what you collected here. Runs once, when the check ends.
 <!-- /api -->
 
 ## RLDiagnostic
@@ -404,12 +404,12 @@ A run that shows but does not learn is covered in [When it does not learn](../gu
 
 **Functions you call**
 
-- `make(severity: Severity, code: StringName, path: String, message: String) -> RLDiagnostic`: A new diagnostic with the four values.
+- `make(severity: RLSeverity, code: StringName, path: String, message: String) -> RLDiagnostic`: A new diagnostic with the four values.
 - `format() -> String`: The one-line form: `<path>: <message> [<code>]`, or `<message> [<code>]` without a path.
 
 **Enums**
 
-- `Severity`: How bad a problem is.
+- `RLSeverity`: How bad a problem is.
   - `INFO`: A line that says something passed or what will run.
   - `WARNING`: Worth a look; the run goes on.
   - `ERROR`: Something is broken; it fails the scene check.
@@ -460,13 +460,13 @@ functions of all three.
 <!-- api: RLRunCard -->
 **Functions you override**
 
-- `column() -> Column`: The column the card sits in; the left one unless overridden.
-- `is_relevant(entry: RunEntry) -> bool`: False while the card has nothing to say about `entry` (Curriculum on a run without lessons): it is hidden.
-- `show(entry: RunEntry)` (required): Shows `entry` in the body.
+- `column() -> RLColumn`: The column the card sits in; the left one unless overridden.
+- `is_relevant(entry: RLRunEntry) -> bool`: False while the card has nothing to say about `entry` (Curriculum on a run without lessons): it is hidden.
+- `show(entry: RLRunEntry)` (required): Shows `entry` in the body.
 
 **Enums**
 
-- `Column`: The two columns of the Overview tab.
+- `RLColumn`: The two columns of the Overview tab.
   - `LEFT`
   - `RIGHT`
 <!-- /api -->

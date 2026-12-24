@@ -5,7 +5,7 @@ extends RefCounted
 ## card takes the heads from the scene the model names, as that scene is saved now: most likely the heads it trained.
 ## Preloaded, no class_name.
 
-const ModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
+const RLModelInfo := preload("res://addons/godot_rl/editor/common/model_info.gd")
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
 const AlgorithmInForce := preload("res://addons/godot_rl/editor/network/previews/algorithm_in_force.gd")
 
@@ -14,7 +14,7 @@ const AlgorithmInForce := preload("res://addons/godot_rl/editor/network/previews
 static func path_of(model: RLModel) -> String:
 	if model == null or model.header == null:
 		return ""
-	return String(model.header.metadata.get(ModelInfo.OriginKeys.SCENE, ""))
+	return String(model.header.metadata.get(RLModelInfo.RLOriginKeys.SCENE, ""))
 
 
 ## The algorithm the scene at `path` trains `behavior` with, as a run there picks it; null when the file is gone or the

@@ -9,42 +9,42 @@ extends RefCounted
 ## while its run.json still says running (the game crashed or was killed) is interrupted, not live. revision counts the
 ## changes to what the run shows, so a view shows it again only when it moved. Preloaded, no class_name.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
-const RunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
-const MetricsReader := preload("res://addons/godot_rl/editor/common/metrics_reader.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
+const RLMetricsReader := preload("res://addons/godot_rl/editor/common/metrics_reader.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
 const ActiveWords := preload("res://addons/godot_rl/editor/common/active_words.gd")
-const LiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
+const RLLiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
 const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const WorkerSpeeds := preload("res://addons/godot_rl/editor/runs/live/worker_speeds.gd")
 
 const UNKNOWN_SCENE := "unknown scene"
 
-var run: RunFolder
+var run: RLRunFolder
 ## Which of the run colours (RLTheme.run) this run has.
 var color_index := 0
 var shown := true
 ## What the game this editor follows reports about this run while it trains it (its session, the Academy's status,
 ## paused or not); null when that game does not train it. Set through take_report().
-var live: LiveRun
+var live: RLLiveRun
 ## How fast each worker trained, from every report of the game that trains the run here.
 var worker_speeds := WorkerSpeeds.new()
 ## Grows whenever what the run shows may have changed (a report, a new run.json or metric points, a refresh).
 var revision := 0
 
-var _metrics: MetricsReader
+var _metrics: RLMetricsReader
 ## The `updated` of run.json when the followed game's report of the run ended; empty while it did not end. A run.json
 ## still running and written no later than that is the ended game's last word: the run is interrupted.
 var _ended_at := ""
 
 
-func _init(run_: RunFolder, color_index_: int) -> void:
+func _init(run_: RLRunFolder, color_index_: int) -> void:
 	run = run_
 	color_index = color_index_
 
 
 ## A newer reading of the same run folder (run.json read again); the metrics reader is kept.
-func adopt(newer: RunFolder) -> void:
+func adopt(newer: RLRunFolder) -> void:
 	if not newer.reads_like(run):
 		revision += 1
 	run = newer
@@ -57,7 +57,7 @@ func mark_changed() -> void:
 
 ## The followed game's report of the run now (null: that game does not train it). When the report ends, run.json is read
 ## again: it says how the run ended.
-func take_report(report: LiveRun) -> void:
+func take_report(report: RLLiveRun) -> void:
 	var ended := live != null and report == null
 	live = report
 	if report != null:
@@ -90,8 +90,8 @@ func scene_label() -> String:
 
 
 ## The behavior of the scene this run trained: what one set of charts compares.
-func group() -> RunGroup:
-	return RunGroup.of(run)
+func group() -> RLRunGroup:
+	return RLRunGroup.of(run)
 
 
 ## The newest reading of the section `reader` reads (RLRunProgress, RLRunWorkers, or a section of an extension's own):
@@ -146,9 +146,9 @@ func state_word() -> String:
 
 
 ## The metrics, read up to the end of the file the first time they are asked for.
-func metrics() -> MetricsReader:
+func metrics() -> RLMetricsReader:
 	if _metrics == null:
-		_metrics = MetricsReader.new(run.metrics_path())
+		_metrics = RLMetricsReader.new(run.metrics_path())
 		_metrics.poll()
 	return _metrics
 

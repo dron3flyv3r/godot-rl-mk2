@@ -18,8 +18,8 @@ var state_size := 0
 ## Floats of one row of the policy output.
 var output_size := 0
 
-var _inputs: Array[GraphInput] = []
-var _steps: Array[Step] = []
+var _inputs: Array[RLGraphInput] = []
+var _steps: Array[RLStep] = []
 ## Graph inputs first, then one value per node: the arrays the steps read and write.
 var _values: Array[PackedFloat64Array] = []
 var _output_value := 0
@@ -110,7 +110,7 @@ func _build_inputs(header: RLModelHeader, value_of: Dictionary, widths: PackedIn
 		for d: Variant in data.get("shape", []):
 			shape.append(RLModelHeader.int_of(d))
 			width *= shape[-1]
-		var input := GraphInput.new()
+		var input := RLGraphInput.new()
 		input.offset = offsets[name]
 		input.width = width
 		input.value = _values.size()
@@ -124,7 +124,7 @@ func _build_inputs(header: RLModelHeader, value_of: Dictionary, widths: PackedIn
 
 
 func _build_step(model: RLModel, node: Dictionary, value_of: Dictionary, widths: PackedInt32Array,
-		shapes: Array[PackedInt32Array], diagnostics: Array[RLDiagnostic]) -> Step:
+		shapes: Array[PackedInt32Array], diagnostics: Array[RLDiagnostic]) -> RLStep:
 	var path := "graph.nodes.%s" % node["id"]
 	var op := StringName(node["op"])
 	var kernel := LayerKernels.create(op)
@@ -132,7 +132,7 @@ func _build_step(model: RLModel, node: Dictionary, value_of: Dictionary, widths:
 		_fail(diagnostics, NO_KERNEL, path, "The op '%s' has no GDScript kernel (known: %s)."
 				% [op, ", ".join(LayerKernels.ids())])
 		return null
-	var step := Step.new()
+	var step := RLStep.new()
 	step.kernel = kernel
 	var setup := RLKernelSetup.new()
 	setup.node = node
@@ -172,12 +172,12 @@ func _find_output(header: RLModelHeader, value_of: Dictionary, widths: PackedInt
 
 
 static func _fail(diagnostics: Array[RLDiagnostic], code: StringName, path: String, message: String) -> bool:
-	diagnostics.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, path, message))
+	diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, path, message))
 	return false
 
 
 ## One graph input: a slice of each observation row, widened to double.
-class GraphInput:
+class RLGraphInput:
 	extends RefCounted
 
 	var offset := 0
@@ -198,7 +198,7 @@ class GraphInput:
 
 
 ## One node: its kernel, the values it reads, the argument list handed to the kernel.
-class Step:
+class RLStep:
 	extends RefCounted
 
 	var kernel: RLLayerKernel

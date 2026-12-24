@@ -6,16 +6,16 @@ extends PanelContainer
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
-enum Tone { NORMAL, DIM, MONO, SUCCESS, WARNING, ERROR }
+enum RLTone { NORMAL, DIM, MONO, SUCCESS, WARNING, ERROR }
 
 
-class Line:
+class RLLine:
 	extends RefCounted
 	var text := ""
-	var tone := Tone.NORMAL
+	var tone := RLTone.NORMAL
 
-	static func of(text_: String, tone_ := Tone.NORMAL) -> Line:
-		var line := Line.new()
+	static func of(text_: String, tone_ := RLTone.NORMAL) -> RLLine:
+		var line := RLLine.new()
 		line.text = text_
 		line.tone = tone_
 		return line
@@ -30,7 +30,7 @@ var title := "":
 
 var _title: Label
 var _body: VBoxContainer
-var _lines: Array[Line] = []
+var _lines: Array[RLLine] = []
 var _background := StyleBoxFlat.new()
 
 
@@ -45,7 +45,7 @@ func _init(title_ := "") -> void:
 
 
 ## Shows `lines`, changing only the rows that differ from the ones shown.
-func set_lines(lines: Array[Line]) -> void:
+func set_lines(lines: Array[RLLine]) -> void:
 	for i in lines.size():
 		if i >= _lines.size():
 			_body.add_child(_make_label())
@@ -83,21 +83,21 @@ func _make_label() -> Label:
 	return label
 
 
-func _style(label: Label, tone: Tone) -> void:
+func _style(label: Label, tone: RLTone) -> void:
 	label.remove_theme_color_override(&"font_color")
 	label.remove_theme_font_override(&"font")
 	if not is_inside_tree():
 		return
 	match tone:
-		Tone.DIM:
+		RLTone.DIM:
 			label.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
-		Tone.MONO:
+		RLTone.MONO:
 			label.add_theme_font_override(&"font", RLTheme.mono_font(self))
-		Tone.SUCCESS:
+		RLTone.SUCCESS:
 			label.add_theme_color_override(&"font_color", RLTheme.success(self))
-		Tone.WARNING:
+		RLTone.WARNING:
 			label.add_theme_color_override(&"font_color", RLTheme.warning(self))
-		Tone.ERROR:
+		RLTone.ERROR:
 			label.add_theme_color_override(&"font_color", RLTheme.error(self))
 
 

@@ -4,23 +4,23 @@ extends RLRunTab
 ## The Overview tab of a run: every RLRunCard found, each in a CardFrame, in its column() by order(). The two columns
 ## stand side by side where both fit at COLUMN_MIN_EM font sizes, the right one under the left one where they do not (a
 ## ColumnFlow), and scroll together. A card is hidden while it has nothing to say about the run. A card is shown the run
-## when another run is shown and when the run moved (its RunEntry.revision grew); never twice the same.
+## when another run is shown and when the run moved (its RLRunEntry.revision grew); never twice the same.
 
-const CardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
+const RLCardFrame := preload("res://addons/godot_rl/editor/ui/card_frame.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
-const ColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
+const RLColumnFlow := preload("res://addons/godot_rl/editor/ui/column_flow.gd")
 
 ## The narrowest a column gets before the right one goes under the left, in font sizes.
 const COLUMN_MIN_EM := 22.0
 
 var cards: Array[RLRunCard] = []
-var frames: Array[CardFrame] = []
+var frames: Array[RLCardFrame] = []
 
 ## The run the cards show, and its revision then.
-var _shown: RunEntry
+var _shown: RLRunEntry
 var _shown_revision := -1
 var _columns := {}
-var _flow: ColumnFlow
+var _flow: RLColumnFlow
 
 
 func title() -> String:
@@ -31,21 +31,21 @@ func order() -> int:
 	return 30
 
 
-func build(context: RLEditorContext, _runs: RunSet) -> Control:
+func build(context: RLEditorContext, _runs: RLRunSet) -> Control:
 	var area := ScrollContainer.new()
 	area.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_flow = ColumnFlow.new()
+	_flow = RLColumnFlow.new()
 	_flow.min_column_em = COLUMN_MIN_EM
-	_flow.max_columns = RLRunCard.Column.size()
+	_flow.max_columns = RLRunCard.RLColumn.size()
 	_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	area.add_child(_flow)
-	for column: RLRunCard.Column in RLRunCard.Column.values():
+	for column: RLRunCard.RLColumn in RLRunCard.RLColumn.values():
 		var stack := VBoxContainer.new()
 		_flow.add_child(stack)
 		_columns[column] = stack
 	for view in ViewCatalog.create(RLRunCard, context):
 		var card: RLRunCard = view
-		var frame := CardFrame.new(card, context)
+		var frame := RLCardFrame.new(card, context)
 		frame.visible = false
 		(_columns[card.column()] as VBoxContainer).add_child(frame)
 		cards.append(card)
@@ -53,7 +53,7 @@ func build(context: RLEditorContext, _runs: RunSet) -> Control:
 	return area
 
 
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	if entry == _shown and entry != null and entry.revision == _shown_revision:
 		return
 	_shown = entry
@@ -71,9 +71,9 @@ func card_of(script: Script) -> RLRunCard:
 
 
 ## The cards of `column`, top to bottom.
-func cards_in(column: RLRunCard.Column) -> Array[RLRunCard]:
+func cards_in(column: RLRunCard.RLColumn) -> Array[RLRunCard]:
 	var found: Array[RLRunCard] = []
-	for frame: CardFrame in (_columns[column] as VBoxContainer).get_children():
+	for frame: RLCardFrame in (_columns[column] as VBoxContainer).get_children():
 		found.append(frame.card as RLRunCard)
 	return found
 

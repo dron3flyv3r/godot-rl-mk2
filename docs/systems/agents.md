@@ -404,6 +404,11 @@ This one guesses a secret number and is rewarded when it is right. Everything el
 Its behavior's **Mode** is **Train** and no training is running. Set **Mode** to **Heuristic** to play with your own code,
 or start training: see [Academy and training](academy-and-training.md).
 
+## An error names `EpisodeResult`, `ProcessRole` or `BehaviorMode`
+
+For example: "Cannot assign a value of type RL.EpisodeResult to parameter "result" with specified type EpisodeResult". Your game has a class with a name that GodotRL uses itself. Do not name a class `EpisodeResult`, `ProcessRole` or
+`BehaviorMode`, or anything that starts with `RL`.
+
 ## `_on_actions()` never runs
 
 Look in the Output panel. The usual causes:

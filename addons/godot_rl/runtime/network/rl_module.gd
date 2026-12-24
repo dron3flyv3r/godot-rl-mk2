@@ -19,13 +19,13 @@ extends RefCounted
 ##         return x.add(b.forward(a.forward(x).relu())).relu()
 
 const TraceSource := preload("res://addons/godot_rl/runtime/network/trace/trace_source.gd")
-const Recorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
+const RLRecorder := preload("res://addons/godot_rl/runtime/network/trace/trace_recorder.gd")
 
 ## Set by the trace: where the module sits in its network ("torso.layers.0"), the trace it belongs to, and the line that made it.
 @warning_ignore("unused_private_class_variable")
 var _rl_path := ""
 @warning_ignore("unused_private_class_variable")
-var _rl_recorder: Recorder
+var _rl_recorder: RLRecorder
 @warning_ignore("unused_private_class_variable")
 var _rl_source := TraceSource.caller()
 

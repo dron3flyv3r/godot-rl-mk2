@@ -5,21 +5,21 @@ extends RefCounted
 ## no class_name.
 
 const EditedScene := preload("res://addons/godot_rl/editor/inspectors/support/edited_scene.gd")
-const Contract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 
 const AGENTS_IN := &"agents_in"
 const BEHAVIOR := &"behavior"
 
 
 ## One behavior and how many agents play it.
-class Use:
+class RLUse:
 	extends RefCounted
 	var behavior: RLBehavior
 	var agents := 0
 	## True when an arena copies node trains the agents, whatever their play behavior's mode says.
 	var in_copies := false
 
-var uses: Array[Use] = []
+var uses: Array[RLUse] = []
 var agents := 0
 ## Agents that have no behavior.
 var without_behavior := 0
@@ -37,10 +37,10 @@ static func of(root: Node) -> RefCounted:
 
 
 static func _is_copies(node: Node) -> bool:
-	return node.has_method(Contract.ArenaCopies.PROTOCOL)
+	return node.has_method(RLContract.RLArenaCopiesContract.PROTOCOL)
 
 
-func use_of(behavior: RLBehavior) -> Use:
+func use_of(behavior: RLBehavior) -> RLUse:
 	for use in uses:
 		if use.behavior == behavior:
 			return use
@@ -48,16 +48,16 @@ func use_of(behavior: RLBehavior) -> Use:
 
 
 func _count_copies(copies: Node) -> void:
-	var scene := copies.get(Contract.ArenaCopies.SCENE) as PackedScene
+	var scene := copies.get(RLContract.RLArenaCopiesContract.SCENE) as PackedScene
 	if scene == null:
 		return
 	var play := scene.instantiate(PackedScene.GEN_EDIT_STATE_DISABLED)
-	var trained: Array = copies.call(Contract.ArenaCopies.TRAINED_BEHAVIORS).map(
+	var trained: Array = copies.call(RLContract.RLArenaCopiesContract.TRAINED_BEHAVIORS).map(
 			func(behavior: RLBehavior) -> String: return behavior.get_display_name() if behavior != null else "")
 	var per_copy: Array = copies.call(AGENTS_IN, play)
 	for agent: Node in per_copy:
 		var behavior := agent.get(BEHAVIOR) as RLBehavior
-		_count(behavior, int(copies.get(Contract.ArenaCopies.COPIES)), behavior != null and behavior.get_display_name() in trained)
+		_count(behavior, int(copies.get(RLContract.RLArenaCopiesContract.COPIES)), behavior != null and behavior.get_display_name() in trained)
 	play.free()
 
 
@@ -68,7 +68,7 @@ func _count(behavior: RLBehavior, count: int, in_copies: bool) -> void:
 		return
 	var use := use_of(behavior)
 	if use == null:
-		use = Use.new()
+		use = RLUse.new()
 		use.behavior = behavior
 		use.in_copies = in_copies
 		uses.append(use)

@@ -3,7 +3,7 @@ extends ScrollContainer
 ## The Agent dock: every RLAgentDockSection by order, each under a section header with its title, fed every message
 ## the running game sends. No section is listed here: they are found when the dock is made. Preloaded, no class_name.
 
-const SectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
+const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 
 var context: RLEditorContext
@@ -22,7 +22,7 @@ func _init(context_: RLEditorContext) -> void:
 		var section: RLAgentDockSection = view
 		sections.append(section)
 		if not section.title().is_empty():
-			var header := SectionHeader.new(section.title())
+			var header := RLSectionHeader.new(section.title())
 			header.icon_name = section.icon_name()
 			_column.add_child(header)
 		_column.add_child(section.build(context))

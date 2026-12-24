@@ -10,7 +10,7 @@ extends Node
 ## their behaviors say.
 
 const AcademyContract := preload("res://addons/godot_rl/runtime/training/academy_contract.gd")
-const AcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
+const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 ## Error: The scene has an RLAcademy, but this Godot build has no .NET, so nothing trains; the agents play as their
 ## behaviors say.
 ## Fix: Train in the .NET build of Godot with the C# project built (the Build button). A game that only plays a model
@@ -67,7 +67,7 @@ func engine() -> Node:
 # docs: internal
 ## The run so far (academy_status.gd): sessions, their progress, the problems found; null without .NET.
 func status() -> RefCounted:
-	return AcademyStatus.read(self)
+	return RLAcademyStatus.read(self)
 
 
 # docs: internal

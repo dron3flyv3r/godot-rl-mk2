@@ -14,7 +14,7 @@ namespace GodotRL.Matches;
 public sealed class RunMatches(MatchTally tally) : TrainingCallback, IRunSection
 {
     /// <summary>The keys of the <c>matches</c> section; it is empty before the first match ended.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_matches.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_matches.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = "matches", Count = "count", MeanSeconds = "mean_seconds", Sides = "sides", Name = "name",

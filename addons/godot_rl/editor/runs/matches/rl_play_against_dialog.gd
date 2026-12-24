@@ -5,9 +5,9 @@ extends RLPlanDialog
 ## Confirming performs its PlayAgainstPlan. Open it with open_for().
 
 const PlayAgainstPlan := preload("res://addons/godot_rl/editor/runs/matches/play_against_plan.gd")
-const RunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
-const VersionTable := preload("res://addons/godot_rl/editor/runs/matches/version_table.gd")
-const SceneSides := preload("res://addons/godot_rl/editor/common/scene_sides.gd")
+const RLRunSides := preload("res://addons/godot_rl/editor/runs/matches/run_sides.gd")
+const RLVersionTable := preload("res://addons/godot_rl/editor/runs/matches/version_table.gd")
+const RLSceneSides := preload("res://addons/godot_rl/editor/common/scene_sides.gd")
 
 const YOU_HINT := "Through the agent's _heuristic(), where you read the keys. If you wrote a bot there, the bot plays."
 const NOTE := "Runs the scene at normal speed. Nothing is trained, and your scene and behaviors stay as they are."
@@ -21,12 +21,12 @@ var newest_check := CheckBox.new()
 var _run_path := ""
 var _behaviors := PackedStringArray()
 var _folder := ""
-var _sides: Array[SceneSides.SceneSide] = []
+var _sides: Array[RLSceneSides.RLSceneSide] = []
 var _question: Label
 var _file_dialog := FileDialog.new()
 
 
-static func open_for(context_: RLEditorContext, sides: RunSides, side: RunSides.RunSide, opponent: VersionTable.Opponent) -> RLPlayAgainstDialog:
+static func open_for(context_: RLEditorContext, sides: RLRunSides, side: RLRunSides.RLRunSide, opponent: RLVersionTable.RLOpponentCell) -> RLPlayAgainstDialog:
 	var dialog := RLPlayAgainstDialog.new(context_)
 	dialog.title = "Play against %s" % opponent.name
 	dialog._run_path = sides.run_path()
@@ -34,7 +34,7 @@ static func open_for(context_: RLEditorContext, sides: RunSides, side: RunSides.
 	dialog._folder = opponent.folder
 	if opponent.folder.is_empty():
 		dialog._let_the_newest_play("%s is your _heuristic() already." % opponent.name)
-	dialog.scene_edit.text = SceneSides.scene_of_a_match(sides.entry.run.scene)
+	dialog.scene_edit.text = RLSceneSides.scene_of_a_match(sides.entry.run.scene)
 	dialog._read_scene()
 	dialog.open()
 	return dialog
@@ -97,7 +97,7 @@ func _let_the_newest_play(why: String) -> void:
 
 
 func _read_scene() -> void:
-	_sides = SceneSides.of(scene_edit.text)
+	_sides = RLSceneSides.of(scene_edit.text)
 	side_picker.clear()
 	for i in range(_sides.size() - 1, -1, -1):
 		if _sides[i].has_all(_behaviors):

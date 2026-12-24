@@ -11,7 +11,7 @@ extends Resource
 ## What a goal measures.
 ##
 ## Mirrors GodotRL.Curriculum.GoalMeasure.
-enum Measure {
+enum RLMeasure {
 	## Share of the window's episodes that ended with RL.EpisodeResult.SUCCESS.
 	SUCCESS_RATE,
 	## Mean episode reward over the window.
@@ -27,14 +27,14 @@ enum Measure {
 ## Which side of the threshold passes: AT_LEAST or AT_MOST.
 ##
 ## Mirrors GodotRL.Curriculum.GoalCompare.
-enum Compare { AT_LEAST, AT_MOST }
+enum RLCompare { AT_LEAST, AT_MOST }
 
 ## What is measured.
-@export var measure := Measure.SUCCESS_RATE
+@export var measure := RLMeasure.SUCCESS_RATE
 ## The value the measure has to reach. A success rate goes from 0 to 1.
 @export var threshold := 0.8
 ## Whether the measure has to be at least or at most the threshold.
-@export var compare := Compare.AT_LEAST
+@export var compare := RLCompare.AT_LEAST
 ## How many episodes the goal averages over (updates, for a metric). Not used by a STEPS goal.
 @export_range(1, 10000, 1, "or_greater") var window := 100
 ## The fewest training steps the lesson lasts.
@@ -45,9 +45,9 @@ enum Compare { AT_LEAST, AT_MOST }
 
 
 ## A goal on a number your game records: the mean of `metric` over the last `window` updates.
-static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 10) -> RLLessonGoal:
+static func for_metric(metric_: RLMetric, threshold_: float, compare_ := RLCompare.AT_LEAST, window_ := 10) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
-	goal.measure = Measure.METRIC
+	goal.measure = RLMeasure.METRIC
 	goal.metric = metric_.name
 	goal.threshold = threshold_
 	goal.compare = compare_
@@ -56,7 +56,7 @@ static func for_metric(metric_: RLMetric, threshold_: float, compare_ := Compare
 
 
 ## A goal on episodes: `measure` over the last `window` episodes.
-static func of(measure_: Measure, threshold_: float, compare_ := Compare.AT_LEAST, window_ := 100) -> RLLessonGoal:
+static func of(measure_: RLMeasure, threshold_: float, compare_ := RLCompare.AT_LEAST, window_ := 100) -> RLLessonGoal:
 	var goal := RLLessonGoal.new()
 	goal.measure = measure_
 	goal.threshold = threshold_

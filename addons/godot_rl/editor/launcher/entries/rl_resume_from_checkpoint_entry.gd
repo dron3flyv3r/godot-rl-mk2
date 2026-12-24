@@ -6,7 +6,7 @@ extends RLSceneLaunchEntry
 const DialogHost := preload("res://addons/godot_rl/editor/launcher/dialog_host.gd")
 const CheckpointRunDialog := preload("res://addons/godot_rl/editor/launcher/checkpoint_run_dialog.gd")
 const ResumableRuns := preload("res://addons/godot_rl/editor/launcher/resumable_runs.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 const NO_RUN := "No run of this scene kept a checkpoint."
 
@@ -38,5 +38,5 @@ func activate(context: RLEditorContext) -> void:
 	var scene := context.scene_to_train()
 	var dialog := CheckpointRunDialog.new()
 	dialog.set_runs(ResumableRuns.of_scene(context.runs, scene))
-	dialog.chosen.connect(func(run: RunFolder) -> void: EditorLaunches.resume(context, scene, run.run_path()))
+	dialog.chosen.connect(func(run: RLRunFolder) -> void: EditorLaunches.resume(context, scene, run.run_path()))
 	DialogHost.open(context, dialog)

@@ -7,7 +7,7 @@ extends RLRunSection
 ## episode, the evaluation reward before an evaluation ended, lesson without a curriculum.
 
 
-class Keys:
+class RLKeys:
 	const SECTION := "progress"
 	const STEPS := "steps"
 	const BUDGET := "budget"
@@ -42,22 +42,22 @@ var lessons := 0
 
 
 func key() -> StringName:
-	return Keys.SECTION
+	return RLKeys.SECTION
 
 
 func read(data: Dictionary) -> void:
-	steps = int(data.get(Keys.STEPS, 0))
-	budget = whole_or_null(data.get(Keys.BUDGET))
-	updates = int(data.get(Keys.UPDATES, 0))
-	episodes = int(data.get(Keys.EPISODES, 0))
-	elapsed_seconds = float(data.get(Keys.ELAPSED_SECONDS, 0.0))
-	steps_per_second = number_or_null(data.get(Keys.STEPS_PER_SECOND))
-	reward = number_or_null(data.get(Keys.REWARD))
-	evaluation_reward = number_or_null(data.get(Keys.EVALUATION_REWARD))
-	best_reward = number_or_null(data.get(Keys.BEST_REWARD))
-	best_step = whole_or_null(data.get(Keys.BEST_STEP))
-	lesson = whole_or_null(data.get(Keys.LESSON))
-	lessons = int(data.get(Keys.LESSONS, 0))
+	steps = int(data.get(RLKeys.STEPS, 0))
+	budget = whole_or_null(data.get(RLKeys.BUDGET))
+	updates = int(data.get(RLKeys.UPDATES, 0))
+	episodes = int(data.get(RLKeys.EPISODES, 0))
+	elapsed_seconds = float(data.get(RLKeys.ELAPSED_SECONDS, 0.0))
+	steps_per_second = number_or_null(data.get(RLKeys.STEPS_PER_SECOND))
+	reward = number_or_null(data.get(RLKeys.REWARD))
+	evaluation_reward = number_or_null(data.get(RLKeys.EVALUATION_REWARD))
+	best_reward = number_or_null(data.get(RLKeys.BEST_REWARD))
+	best_step = whole_or_null(data.get(RLKeys.BEST_STEP))
+	lesson = whole_or_null(data.get(RLKeys.LESSON))
+	lessons = int(data.get(RLKeys.LESSONS, 0))
 
 
 ## Steps done as a share of the budget (0..1), or null without a budget.

@@ -2,7 +2,7 @@
 class_name RLHead
 extends RefCounted
 ## A head: one output an algorithm asks a network for, set in _heads(). The built-in algorithms' heads are in
-## RLStd.Heads.
+## RLStd.RLHeads.
 ##
 ## Twin of GodotRL.Keys.Head.
 

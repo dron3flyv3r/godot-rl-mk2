@@ -8,14 +8,14 @@ extends FoldableContainer
 
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
-const ChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
-const ConstantTile := preload("res://addons/godot_rl/editor/runs/charts/constant_tile.gd")
-const LayoutCard := preload("res://addons/godot_rl/editor/runs/charts/layout_card.gd")
+const RLChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
+const RLConstantTile := preload("res://addons/godot_rl/editor/runs/charts/constant_tile.gd")
+const RLLayoutCard := preload("res://addons/godot_rl/editor/runs/charts/layout_card.gd")
 
 ## Per metric group, whether the user folded it ("charts/folded/episode").
 static var FOLDED := _folded_keys()
 
-var group: RLMetric.MetricGroup
+var group: RLMetric.RLMetricGroup
 var count_label := Label.new()
 ## The small charts (ChartCard, then LayoutCard) and the constant tiles (ConstantTile).
 var cards := GridContainer.new()
@@ -26,7 +26,7 @@ var _body := VBoxContainer.new()
 var _lead: Control
 
 
-func _init(group_: RLMetric.MetricGroup, editor: RLEditorPort) -> void:
+func _init(group_: RLMetric.RLMetricGroup, editor: RLEditorPort) -> void:
 	group = group_
 	_editor = editor
 	title = RunText.group_label(group)
@@ -41,8 +41,8 @@ func _init(group_: RLMetric.MetricGroup, editor: RLEditorPort) -> void:
 
 static func _folded_keys() -> Dictionary:
 	var keys := {}
-	for each: RLMetric.MetricGroup in RLMetric.MetricGroup.values():
-		var key_name := String(RLMetric.MetricGroup.find_key(each)).to_lower()
+	for each: RLMetric.RLMetricGroup in RLMetric.RLMetricGroup.values():
+		var key_name := String(RLMetric.RLMetricGroup.find_key(each)).to_lower()
 		keys[each] = RLUiStateKey.new(StringName("charts/folded/" + key_name), false)
 	return keys
 
@@ -54,17 +54,17 @@ func set_lead(lead: Control) -> void:
 	_body.move_child(lead, 0)
 
 
-func add_card(card: ChartCard) -> void:
+func add_card(card: RLChartCard) -> void:
 	_add_sorted(cards, card, card.metric)
 
 
 ## A chart of the project's layout, after every chart there is.
-func add_layout_card(card: LayoutCard) -> void:
+func add_layout_card(card: RLLayoutCard) -> void:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.add_child(card)
 
 
-func add_tile(tile: ConstantTile) -> void:
+func add_tile(tile: RLConstantTile) -> void:
 	_add_sorted(tiles, tile, tile.metric)
 
 
@@ -97,13 +97,13 @@ static func _add_sorted(grid: GridContainer, control: Control, metric: RLMetric)
 	grid.add_child(control)
 	var at := 0
 	for child: Control in grid.get_children():
-		if child != control and not child is LayoutCard and String(_metric_of(child).name) < String(metric.name):
+		if child != control and not child is RLLayoutCard and String(_metric_of(child).name) < String(metric.name):
 			at += 1
 	grid.move_child(control, at)
 
 
 static func _metric_of(child: Control) -> RLMetric:
-	return (child as ChartCard).metric if child is ChartCard else (child as ConstantTile).metric
+	return (child as RLChartCard).metric if child is RLChartCard else (child as RLConstantTile).metric
 
 
 func _notification(what: int) -> void:

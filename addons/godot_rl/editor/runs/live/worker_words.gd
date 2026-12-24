@@ -35,19 +35,19 @@ const OUT: Array[RLRunWorkers.Phase] = [RLRunWorkers.Phase.RESTARTING, RLRunWork
 
 
 ## "Collecting", "Sent · waiting", "Waiting for v48" while the learner updates to the next version.
-static func phase(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> String:
+static func phase(worker: RLRunWorkers.RLWorker, workers: RLRunWorkers) -> String:
 	if awaits_update(worker, workers):
 		return "Waiting for v%d" % (workers.version + 1)
 	return PHASE_LABELS[worker.phase]
 
 
 ## Whether the worker waits for the version the learner is updating to.
-static func awaits_update(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> bool:
+static func awaits_update(worker: RLRunWorkers.RLWorker, workers: RLRunWorkers) -> bool:
 	return workers.updating and worker.phase == RLRunWorkers.Phase.WAITING
 
 
 ## "3.6k" while the worker plays, else a dash.
-static func steps_per_second(worker: RLRunWorkers.Worker) -> String:
+static func steps_per_second(worker: RLRunWorkers.RLWorker) -> String:
 	if not PLAYING.has(worker.phase):
 		return NONE
 	return rate(worker.steps_per_second)
@@ -59,12 +59,12 @@ static func rate(value: float) -> String:
 
 
 ## "16", the copies a worker runs; a dash when the run did not say.
-static func copies(worker: RLRunWorkers.Worker) -> String:
+static func copies(worker: RLRunWorkers.RLWorker) -> String:
 	return str(worker.copies) if worker.copies > 0 else NONE
 
 
 ## "v46", "v46 → v47" while it waits for the learner's update to v47, or a dash while the worker has none.
-static func policy(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> String:
+static func policy(worker: RLRunWorkers.RLWorker, workers: RLRunWorkers) -> String:
 	if WITHOUT_POLICY.has(worker.phase):
 		return NONE
 	if awaits_update(worker, workers):
@@ -73,7 +73,7 @@ static func policy(worker: RLRunWorkers.Worker, workers: RLRunWorkers) -> String
 
 
 ## "0", "1", and "1 of 3" while the worker restarts.
-static func restarts(worker: RLRunWorkers.Worker) -> String:
+static func restarts(worker: RLRunWorkers.RLWorker) -> String:
 	if worker.phase == RLRunWorkers.Phase.RESTARTING:
 		return "%d of %d" % [worker.restarts, worker.max_restarts]
 	return str(worker.restarts)
@@ -94,8 +94,8 @@ static func total_count(workers: RLRunWorkers) -> int:
 
 
 ## The workers that gave up, in id order.
-static func gave_up(workers: RLRunWorkers) -> Array[RLRunWorkers.Worker]:
-	var found: Array[RLRunWorkers.Worker] = []
+static func gave_up(workers: RLRunWorkers) -> Array[RLRunWorkers.RLWorker]:
+	var found: Array[RLRunWorkers.RLWorker] = []
 	for row in workers.rows:
 		if row.phase == RLRunWorkers.Phase.GAVE_UP:
 			found.append(row)
@@ -103,7 +103,7 @@ static func gave_up(workers: RLRunWorkers) -> Array[RLRunWorkers.Worker]:
 
 
 static func is_restarting(workers: RLRunWorkers) -> bool:
-	return workers.rows.any(func(row: RLRunWorkers.Worker) -> bool: return row.phase == RLRunWorkers.Phase.RESTARTING)
+	return workers.rows.any(func(row: RLRunWorkers.RLWorker) -> bool: return row.phase == RLRunWorkers.Phase.RESTARTING)
 
 
 ## "6 workers × 16 copies · 96 agents", "5 of 6 workers · 80 agents" once one gave up, "1 worker × 8 copies"; empty before
@@ -234,7 +234,7 @@ static func not_reproducible(workers: RLRunWorkers) -> String:
 	return "This run is no longer reproducible%s (written to run.json)." % (": " + reason if not reason.is_empty() else "")
 
 
-static func gave_up_line(worker: RLRunWorkers.Worker) -> String:
+static func gave_up_line(worker: RLRunWorkers.RLWorker) -> String:
 	return "Worker %d gave up after %d restarts" % [worker.id, worker.restarts]
 
 

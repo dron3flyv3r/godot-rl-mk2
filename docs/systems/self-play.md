@@ -492,4 +492,4 @@ func run(direction: int) -> void:
 
 ---
 
-**Next:** [Matches and teams](matches-and-teams.md) · [Algorithms](algorithms.md) · [Multi-process training](multi-process.md)
+**Next:** [Train two sides](../guides/train-two-sides.md) · [Matches and teams](matches-and-teams.md) · [Algorithms](algorithms.md) · [Multi-process training](multi-process.md)

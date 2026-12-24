@@ -7,11 +7,11 @@ extends RLCard
 ## one new file. Cards with the same row() sit side by side; rows run top to bottom by their number, cards by order().
 ## The default body is a caption / value grid; a card with another body overrides build_body().
 
-const ValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
-const ModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
+const RLValueGrid := preload("res://addons/godot_rl/editor/ui/value_grid.gd")
+const RLModelDetails := preload("res://addons/godot_rl/editor/models/model_details.gd")
 
 ## The caption / value rows of the default body (made with it; a card with another body has none).
-var grid: ValueGrid
+var grid: RLValueGrid
 
 
 ## Which row of cards this one is in (lower first).
@@ -21,13 +21,13 @@ func row() -> int:
 
 ## The card's body, once: a caption / value grid by default.
 func build_body(_context: RLEditorContext) -> Control:
-	grid = ValueGrid.new()
+	grid = RLValueGrid.new()
 	return grid
 
 
-func is_relevant(_details: ModelDetails) -> bool:
+func is_relevant(_details: RLModelDetails) -> bool:
 	return true
 
 
 ## Shows the selected model.
-@abstract func show(details: ModelDetails) -> void
+@abstract func show(details: RLModelDetails) -> void

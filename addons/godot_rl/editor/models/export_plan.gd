@@ -6,7 +6,7 @@ extends RLPlan
 ## class_name.
 
 const ModelCopy := preload("res://addons/godot_rl/editor/models/model_copy.gd")
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 ## Error: The model file could not be written.
 ## Fix: Check that the target folder exists and can be written, then export again.
@@ -23,7 +23,7 @@ enum Save {
 	WHOLE_RUN,
 }
 
-var run: RunFolder
+var run: RLRunFolder
 var save := Save.MODEL_FILE
 ## The run's model file to save (for MODEL_FILE).
 var model_path := ""
@@ -43,7 +43,7 @@ func problem() -> String:
 	if is_in_project(target_path):
 		return "Export saves outside the project. To use the model in this project, use Use Model."
 	if save == Save.MODEL_FILE:
-		return "" if model_path != "" and target_path.ends_with(RunFolder.MODEL_EXTENSION) else "A model is saved as a %s file." % RunFolder.MODEL_EXTENSION
+		return "" if model_path != "" and target_path.ends_with(RLRunFolder.MODEL_EXTENSION) else "A model is saved as a %s file." % RLRunFolder.MODEL_EXTENSION
 	return "" if run != null and target_path.ends_with(ARCHIVE_EXTENSION) else "The run is saved as a %s file." % ARCHIVE_EXTENSION
 
 
@@ -52,12 +52,12 @@ func perform(_context: RLEditorContext) -> Array[RLDiagnostic]:
 	var code := MODEL_NOT_SAVED if save == Save.MODEL_FILE else ARCHIVE_FAILED
 	var refusal := problem()
 	if not refusal.is_empty():
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, target_path, refusal))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, target_path, refusal))
 		return problems
 	if save == Save.MODEL_FILE:
 		var error := ModelCopy.copy(model_path, target_path)
 		if error != OK:
-			problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, code, target_path, "Could not save the model: %s." % error_string(error)))
+			problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, code, target_path, "Could not save the model: %s." % error_string(error)))
 	else:
 		_write_archive(problems)
 	return problems
@@ -99,7 +99,7 @@ func _write_archive(problems: Array[RLDiagnostic]) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_path).get_base_dir())
 	var error := packer.open(ProjectSettings.globalize_path(target_path))
 	if error != OK:
-		problems.append(RLDiagnostic.make(RLDiagnostic.Severity.ERROR, ARCHIVE_FAILED, target_path, "Could not write the archive: %s." % error_string(error)))
+		problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, ARCHIVE_FAILED, target_path, "Could not write the archive: %s." % error_string(error)))
 		return
 	var prefix := "%s/%s" % [run.path.get_base_dir().get_file(), run.path.get_file()]
 	for file in archive_files(run, include_checkpoints):
@@ -110,7 +110,7 @@ func _write_archive(problems: Array[RLDiagnostic]) -> void:
 
 
 ## The files of the run's folder an archive holds (paths relative to the folder), checkpoints only when asked.
-static func archive_files(run_: RunFolder, with_checkpoints: bool) -> PackedStringArray:
+static func archive_files(run_: RLRunFolder, with_checkpoints: bool) -> PackedStringArray:
 	var files := PackedStringArray()
 	_collect(run_.path, "", with_checkpoints, files)
 	return files
@@ -121,13 +121,13 @@ static func _collect(root: String, relative: String, with_checkpoints: bool, fil
 	for file in DirAccess.get_files_at(folder):
 		files.append(relative.path_join(file))
 	for sub in DirAccess.get_directories_at(folder):
-		if relative.is_empty() and sub == RunFolder.CHECKPOINTS and not with_checkpoints:
+		if relative.is_empty() and sub == RLRunFolder.CHECKPOINTS and not with_checkpoints:
 			continue
 		_collect(root, relative.path_join(sub), with_checkpoints, files)
 
 
 ## Sum of the file sizes of `files` (relative to the run folder).
-static func total_size(run_: RunFolder, files: PackedStringArray) -> int:
+static func total_size(run_: RLRunFolder, files: PackedStringArray) -> int:
 	var total := 0
 	for file in files:
 		var handle := FileAccess.open(run_.path.path_join(file), FileAccess.READ)

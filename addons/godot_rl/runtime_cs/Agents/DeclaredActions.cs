@@ -17,7 +17,7 @@ internal static class DeclaredActions
         "Fix the errors the script editor shows for the agent's script.");
 
     /// <summary>How C# reaches the GDScript side and reads its answer.</summary>
-    [GdMirror(Keys.Script)]
+    [GdMirror(Keys.Script, Member = "RLKeys")]
     public static class Keys
     {
         public const string Script = "res://addons/godot_rl/runtime/agents/action_declaration.gd";

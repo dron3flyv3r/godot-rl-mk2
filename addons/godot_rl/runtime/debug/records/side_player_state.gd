@@ -4,7 +4,7 @@ extends RefCounted
 ## else it is what the agent's behavior or the launch says. Preloaded, no class_name.
 
 
-class Keys:
+class RLKeys:
 	const KIND := "kind"
 	const NAME := "name"
 	const VERSION := "version"
@@ -13,7 +13,7 @@ class Keys:
 
 
 ## Mirrors GodotRL.Academy.SidePlayerKind.
-enum Kind {
+enum RLKind {
 	## The newest policy of the run.
 	NEWEST,
 	## A saved version of the run.
@@ -26,7 +26,7 @@ enum Kind {
 	RANDOM,
 }
 
-var kind := Kind.NEWEST
+var kind := RLKind.NEWEST
 var name := ""
 var version := 0
 ## The step the version was saved at.
@@ -36,8 +36,8 @@ var rating: Variant = null
 
 
 func read(data: Dictionary) -> void:
-	kind = int(data.get(Keys.KIND, Kind.NEWEST)) as Kind
-	name = String(data.get(Keys.NAME, ""))
-	version = int(data.get(Keys.VERSION, 0))
-	step = int(data.get(Keys.STEP, 0))
-	rating = data.get(Keys.RATING)
+	kind = int(data.get(RLKeys.KIND, RLKind.NEWEST)) as RLKind
+	name = String(data.get(RLKeys.NAME, ""))
+	version = int(data.get(RLKeys.VERSION, 0))
+	step = int(data.get(RLKeys.STEP, 0))
+	rating = data.get(RLKeys.RATING)

@@ -11,7 +11,7 @@ func label() -> String:
 	return "Speed"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	if entry.is_paused():
 		return ActiveWords.PAUSED
 	return LiveText.speed(entry.progress())

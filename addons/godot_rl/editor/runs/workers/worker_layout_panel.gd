@@ -5,13 +5,13 @@ extends VBoxContainer
 ## Allow larger updates; what a restart dropped and a worker that gave up, with Show Output. While the layout is
 ## measured it shows the trials so far instead. Everything it says is worded by WorkerWords. Preloaded, no class_name.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const WorkerWords := preload("res://addons/godot_rl/editor/runs/live/worker_words.gd")
-const TextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
-const InfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
+const RLTextTable := preload("res://addons/godot_rl/editor/runs/live/text_table.gd")
+const RLInfoBox := preload("res://addons/godot_rl/editor/ui/info_box.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
-const WorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
 const WorkersScene := preload("res://addons/godot_rl/editor/launcher/workers_scene.gd")
 const MultiProcessNode := preload("res://addons/godot_rl/editor/launcher/multi_process_node.gd")
 
@@ -34,22 +34,22 @@ var recalibrate_button: Button
 var fix_button: Button
 var origin_label: Label
 var status_label: Label
-var trials: TextTable
+var trials: RLTextTable
 var trials_note: Label
-var floor_box: InfoBox
+var floor_box: RLInfoBox
 var allow_larger_button: Button
-var notes_box: InfoBox
+var notes_box: RLInfoBox
 var show_output_button: Button
 
 var _context: RLEditorContext
-var _choice: WorkersChoice
+var _choice: RLWorkersChoice
 ## The layout Fix this layout writes: [workers, copies] of the run shown, or empty.
 var _shown_layout: Array[int] = []
 
 
 func _init(context: RLEditorContext) -> void:
 	_context = context
-	_choice = WorkersChoice.of(context) as WorkersChoice
+	_choice = RLWorkersChoice.of(context) as RLWorkersChoice
 	var top := HBoxContainer.new()
 	layout_label = Label.new()
 	layout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,21 +73,21 @@ func _init(context: RLEditorContext) -> void:
 	add_child(origin_label)
 	status_label = Label.new()
 	add_child(status_label)
-	trials = TextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 process"]), [1, 2])
+	trials = RLTextTable.new(PackedStringArray(["Layout", "Steps/s", "vs 1 process"]), [1, 2])
 	add_child(trials)
 	trials_note = Label.new()
 	trials_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(trials_note)
-	floor_box = InfoBox.new()
+	floor_box = RLInfoBox.new()
 	add_child(floor_box)
 	allow_larger_button = _side_button(ALLOW_LARGER, _select_node)
-	notes_box = InfoBox.new()
+	notes_box = RLInfoBox.new()
 	add_child(notes_box)
 	show_output_button = _side_button(SHOW_OUTPUT, func() -> void: _context.show_output())
 	_sync_recalibrate()
 
 
-func show_entry(entry: RunEntry) -> void:
+func show_entry(entry: RLRunEntry) -> void:
 	var workers: RLRunWorkers = entry.section(RLRunWorkers)
 	var update_size: RLRunUpdateSize = entry.section(RLRunUpdateSize)
 	var calibrating := workers.calibrating
@@ -113,7 +113,7 @@ func _side_button(text: String, pressed: Callable) -> Button:
 	return button
 
 
-func _show_fix(entry: RunEntry, workers: RLRunWorkers) -> void:
+func _show_fix(entry: RLRunEntry, workers: RLRunWorkers) -> void:
 	var known := not workers.calibrating and workers.workers != null and workers.copies != null
 	fix_button.visible = known
 	_shown_layout.clear()
@@ -149,22 +149,22 @@ func _show_trials(workers: RLRunWorkers) -> void:
 	for i in workers.results.size():
 		if workers.results[i].speedup > workers.results[best].speedup:
 			best = i
-	var rows: Array[TextTable.Row] = []
+	var rows: Array[RLTextTable.RLRow] = []
 	for i in workers.results.size():
 		var result := workers.results[i]
 		var layout := WorkerWords.trial_layout(result.workers, result.copies)
 		if not result.failure.is_empty():
-			rows.append(TextTable.Row.of(PackedStringArray([layout + WorkerWords.SEPARATOR + FAILED, WorkerWords.NONE, ""]),
-					TextTable.Tone.WARNING))
+			rows.append(RLTextTable.RLRow.of(PackedStringArray([layout + WorkerWords.SEPARATOR + FAILED, WorkerWords.NONE, ""]),
+					RLTextTable.RLTone.WARNING))
 			continue
 		if i == best:
 			layout += WorkerWords.SEPARATOR + BEST
-		rows.append(TextTable.Row.of(PackedStringArray([layout, WorkerWords.rate(result.steps_per_second),
-				WorkerWords.speedup(result.speedup)]), TextTable.Tone.ACCENT if i == best else TextTable.Tone.NORMAL))
+		rows.append(RLTextTable.RLRow.of(PackedStringArray([layout, WorkerWords.rate(result.steps_per_second),
+				WorkerWords.speedup(result.speedup)]), RLTextTable.RLTone.ACCENT if i == best else RLTextTable.RLTone.NORMAL))
 	if workers.measuring.size() == 2:
-		rows.append(TextTable.Row.of(PackedStringArray([
+		rows.append(RLTextTable.RLRow.of(PackedStringArray([
 				WorkerWords.trial_layout(workers.measuring[0], workers.measuring[1]) + WorkerWords.SEPARATOR + MEASURING,
-				WorkerWords.NONE, ""]), TextTable.Tone.DIM))
+				WorkerWords.NONE, ""]), RLTextTable.RLTone.DIM))
 	trials.set_rows(rows)
 	_text(trials_note, TRIALS_NOTE)
 
@@ -175,27 +175,27 @@ func _show_floor(workers: RLRunWorkers, update_size: RLRunUpdateSize) -> void:
 	allow_larger_button.visible = not note.is_empty()
 	if note.is_empty():
 		return
-	floor_box.set_lines([InfoBox.Line.of(note, InfoBox.Tone.DIM)])
+	floor_box.set_lines([RLInfoBox.RLLine.of(note, RLInfoBox.RLTone.DIM)])
 	var node := WorkersScene.find_in_edited(_context)
 	allow_larger_button.disabled = node == null
 	allow_larger_button.tooltip_text = ALLOW_LARGER_HINT if node != null else NO_NODE_HINT
 
 
 func _show_notes(workers: RLRunWorkers) -> void:
-	var lines: Array[InfoBox.Line] = []
+	var lines: Array[RLInfoBox.RLLine] = []
 	for note in WorkerWords.notes(workers):
-		lines.append(InfoBox.Line.of(note, InfoBox.Tone.WARNING))
+		lines.append(RLInfoBox.RLLine.of(note, RLInfoBox.RLTone.WARNING))
 	var reproducible := WorkerWords.not_reproducible(workers)
 	if not reproducible.is_empty():
-		lines.append(InfoBox.Line.of(reproducible, InfoBox.Tone.WARNING))
+		lines.append(RLInfoBox.RLLine.of(reproducible, RLInfoBox.RLTone.WARNING))
 	var isolation := WorkerWords.isolation(workers)
 	if not isolation.is_empty():
-		lines.append(InfoBox.Line.of(isolation, InfoBox.Tone.WARNING if workers.isolation == RLRunWorkers.Isolation.LEAKS else InfoBox.Tone.DIM))
+		lines.append(RLInfoBox.RLLine.of(isolation, RLInfoBox.RLTone.WARNING if workers.isolation == RLRunWorkers.Isolation.LEAKS else RLInfoBox.RLTone.DIM))
 	var gave_up := WorkerWords.gave_up(workers)
 	for worker in gave_up:
-		lines.append(InfoBox.Line.of(WorkerWords.gave_up_line(worker), InfoBox.Tone.ERROR))
+		lines.append(RLInfoBox.RLLine.of(WorkerWords.gave_up_line(worker), RLInfoBox.RLTone.ERROR))
 	if not gave_up.is_empty():
-		lines.append(InfoBox.Line.of(WorkerWords.gave_up_detail(workers), InfoBox.Tone.DIM))
+		lines.append(RLInfoBox.RLLine.of(WorkerWords.gave_up_detail(workers), RLInfoBox.RLTone.DIM))
 	notes_box.visible = not lines.is_empty()
 	notes_box.set_lines(lines)
 	show_output_button.visible = not gave_up.is_empty()

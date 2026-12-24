@@ -6,13 +6,13 @@ extends RefCounted
 ## the run. The rows are made when the runs change and only their text and state change after; while the page is not on
 ## screen nothing changes, and the list catches up when it comes back. Preloaded, no class_name.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
-const RunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
 const FinishWords := preload("res://addons/godot_rl/editor/common/finish_words.gd")
-const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
-const SideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
-const SideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
+const RLSideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const RLSideListRow := preload("res://addons/godot_rl/editor/ui/side_list_row.gd")
+const RLSideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_group.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
@@ -24,22 +24,22 @@ const EXPAND_TOOLTIP := "Open the run list"
 const FOOTER := "%d runs · %d in the charts"
 const FOOTER_ONE := "1 run · %d in the charts"
 
-var side_list: SideList
+var side_list: RLSideList
 
-var _set: RunSet
+var _set: RLRunSet
 var _active := false
 ## The runs moved while the page was not on screen.
 var _behind := false
 
 
-func _init(set_: RunSet, side_list_: SideList) -> void:
+func _init(set_: RLRunSet, side_list_: RLSideList) -> void:
 	_set = set_
 	side_list = side_list_
 	side_list.filter.placeholder_text = FILTER_PLACEHOLDER
 	side_list.collapse_tooltip = COLLAPSE_TOOLTIP
 	side_list.expand_tooltip = EXPAND_TOOLTIP
-	side_list.row_selected.connect(func(row: SideListRow) -> void: _set.select(row.item))
-	side_list.row_toggled.connect(func(row: SideListRow) -> void: _set.set_shown(row.item, row.toggled))
+	side_list.row_selected.connect(func(row: RLSideListRow) -> void: _set.select(row.item))
+	side_list.row_toggled.connect(func(row: RLSideListRow) -> void: _set.set_shown(row.item, row.toggled))
 	side_list.theme_applied.connect(_update_rows)
 	_set.list_changed.connect(rebuild)
 	_set.selection_changed.connect(_update_selection)
@@ -57,35 +57,35 @@ func set_active(active: bool) -> void:
 
 ## Makes the rows again from the runs now known.
 func rebuild() -> void:
-	var groups: Array[SideListGroup] = []
+	var groups: Array[RLSideListGroup] = []
 	var live := _set.live_entries()
 	if not live.is_empty():
-		groups.append(_group(SideListGroup.new(LIVE_TITLE), live))
-	var run_groups: Array[RunGroup] = []
+		groups.append(_group(RLSideListGroup.new(LIVE_TITLE), live))
+	var run_groups: Array[RLRunGroup] = []
 	var members: Array[Array] = []
 	for entry in _set.entries:
 		if entry.is_live():
 			continue
-		var index := run_groups.find_custom(func(group: RunGroup) -> bool: return group.has(entry.run))
+		var index := run_groups.find_custom(func(group: RLRunGroup) -> bool: return group.has(entry.run))
 		if index < 0:
 			run_groups.append(entry.group())
-			members.append([] as Array[RunEntry])
+			members.append([] as Array[RLRunEntry])
 			index = run_groups.size() - 1
 		members[index].append(entry)
 	for i in run_groups.size():
-		var entries: Array[RunEntry] = members[i]
-		groups.append(_group(SideListGroup.new(entries[0].scene_label(), run_groups[i].behavior), entries))
+		var entries: Array[RLRunEntry] = members[i]
+		groups.append(_group(RLSideListGroup.new(entries[0].scene_label(), run_groups[i].behavior), entries))
 	side_list.set_groups(groups)
 	_update_selection()
 	_update_footer()
 
 
 ## The row of a run, or null.
-func row_of(entry: RunEntry) -> SideListRow:
+func row_of(entry: RLRunEntry) -> RLSideListRow:
 	return side_list.row_of_item(entry)
 
 
-func detail_text(entry: RunEntry) -> String:
+func detail_text(entry: RLRunEntry) -> String:
 	var progress := entry.progress()
 	if entry.is_live():
 		return entry.percent_text() if progress.fraction_done() != null else ChartMath.steps_label(float(progress.steps))
@@ -95,15 +95,15 @@ func detail_text(entry: RunEntry) -> String:
 	return "%s · %s" % [steps, entry.state_word()]
 
 
-func _group(group: SideListGroup, entries: Array[RunEntry]) -> SideListGroup:
+func _group(group: RLSideListGroup, entries: Array[RLRunEntry]) -> RLSideListGroup:
 	for entry in entries:
-		var row := SideListRow.new(entry)
+		var row := RLSideListRow.new(entry)
 		_fill(row, entry)
 		group.rows.append(row)
 	return group
 
 
-func _fill(row: SideListRow, entry: RunEntry) -> void:
+func _fill(row: RLSideListRow, entry: RLRunEntry) -> void:
 	row.text = entry.name()
 	row.detail = detail_text(entry)
 	row.with_swatch(RLTheme.run(side_list, entry.color_index), entry.shown)

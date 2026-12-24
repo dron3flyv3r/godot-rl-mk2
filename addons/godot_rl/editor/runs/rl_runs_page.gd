@@ -12,15 +12,15 @@ extends RLScreenPage
 ## (context.files_changed) has the runs read again. With no run at all the page offers the launcher's default entry
 ## (Train) instead.
 
-const RunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
-const RunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
-const RunView := preload("res://addons/godot_rl/editor/runs/run_view.gd")
-const SideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
+const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
+const RLRunList := preload("res://addons/godot_rl/editor/runs/run_list.gd")
+const RLRunView := preload("res://addons/godot_rl/editor/runs/run_view.gd")
+const RLSideList := preload("res://addons/godot_rl/editor/ui/side_list.gd")
 const RefreshToolbar := preload("res://addons/godot_rl/editor/ui/refresh_toolbar.gd")
-const IconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
-const RunsEmptyState := preload("res://addons/godot_rl/editor/runs/runs_empty_state.gd")
+const RLIconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
+const RLRunsEmptyState := preload("res://addons/godot_rl/editor/runs/runs_empty_state.gd")
 const LauncherEntries := preload("res://addons/godot_rl/editor/shell/launcher_entries.gd")
-const LauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 ## Seconds between two reads of the live runs' files.
 const POLL_SECONDS := 1.0
@@ -31,13 +31,13 @@ const REFRESH_TOOLTIP := "Read the runs folder again"
 ## Whether this user collapsed the run list to its rail.
 static var list_collapsed := RLUiStateKey.new(&"runs/list_collapsed", false)
 
-var run_set := RunSet.new()
-var side_list: SideList
-var list: RunList
-var view: RunView
+var run_set := RLRunSet.new()
+var side_list: RLSideList
+var list: RLRunList
+var view: RLRunView
 ## Shown instead of the run view while there is no run.
-var empty: RunsEmptyState
-var refresh_button: IconButton
+var empty: RLRunsEmptyState
+var refresh_button: RLIconButton
 ## Made with the page's controls: a page that is found but never built owns no node.
 var poll_timer: Timer
 
@@ -60,13 +60,13 @@ func icon_name() -> StringName:
 
 func build(context: RLEditorContext) -> Control:
 	_context = context
-	side_list = SideList.new()
+	side_list = RLSideList.new()
 	side_list.remember_collapsed(context.editor, list_collapsed)
-	list = RunList.new(run_set, side_list)
-	view = RunView.new(run_set, context)
+	list = RLRunList.new(run_set, side_list)
+	view = RLRunView.new(run_set, context)
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	context.files_changed.connect(refresh)
-	empty = RunsEmptyState.new()
+	empty = RLRunsEmptyState.new()
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.train_requested.connect(_train)
 	_train_entry = LauncherEntries.default_of(context)
@@ -142,7 +142,7 @@ func _update_empty() -> void:
 	view.visible = not none
 	if not none:
 		return
-	if _context.hub.launcher.state == LauncherStatus.LauncherState.TRAINING:
+	if _context.hub.launcher.state == RLLauncherStatus.RLLauncherState.TRAINING:
 		empty.show_starting()
 	elif _train_entry == null:
 		empty.show_idle(null, "", "")

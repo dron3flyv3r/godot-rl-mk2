@@ -6,22 +6,22 @@ extends RefCounted
 ## the same run beside it (the evaluation reward next to the episode reward). On a stacked chart the series of one stack
 ## add up, and each stack starts from zero (one stack per run: its parts). Preloaded, no class_name.
 
-const MetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
+const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 
 ## How the series is drawn: its smoothed line, or only its own points, as dots.
-enum Line { SOLID, DOTTED, POINTS }
+enum RLLine { SOLID, DOTTED, POINTS }
 
 var label := ""
 var color := Color()
-var data: MetricSeries
-var line := Line.SOLID
+var data: RLMetricSeries
+var line := RLLine.SOLID
 ## The stack the series adds to on a stacked chart.
 var stack := 0
 ## Hidden series keep their place (and colour) but are not drawn.
 var shown := true
 
 
-static func of(label_: String, color_: Color, data_: MetricSeries, line_ := Line.SOLID, stack_ := 0) -> RefCounted:
+static func of(label_: String, color_: Color, data_: RLMetricSeries, line_ := RLLine.SOLID, stack_ := 0) -> RefCounted:
 	var series: RefCounted = load("res://addons/godot_rl/editor/ui/chart/chart_series.gd").new()
 	series.label = label_
 	series.color = color_

@@ -12,7 +12,7 @@ func label() -> String:
 	return "Time left"
 
 
-func value_text(entry: RunEntry) -> String:
+func value_text(entry: RLRunEntry) -> String:
 	if not entry.is_live():
 		return LiveText.UNKNOWN
 	if entry.is_paused():

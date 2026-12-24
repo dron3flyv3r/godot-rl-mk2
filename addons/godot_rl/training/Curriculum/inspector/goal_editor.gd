@@ -6,7 +6,7 @@ extends VBoxContainer
 ## goal from elsewhere (an undo) shows at once: another measure makes the rows again, any other value moves its widget.
 ## Preloaded, no class_name.
 
-const ResourceFields := preload("res://addons/godot_rl/editor/ui/resource_fields.gd")
+const RLResourceFields := preload("res://addons/godot_rl/editor/ui/resource_fields.gd")
 
 const RATE_MAX := 1.0
 const NO_METRIC := "(pick a metric)"
@@ -21,7 +21,7 @@ var apply := Callable()
 var metrics_provider := Callable()
 
 var goal: RLLessonGoal
-var fields: ResourceFields
+var fields: RLResourceFields
 var _shown_measure := -1
 
 
@@ -37,7 +37,7 @@ func bind(goal_: RLLessonGoal) -> void:
 		return
 	goal.changed.connect(_on_goal_changed)
 	_shown_measure = goal.measure
-	fields = ResourceFields.new()
+	fields = RLResourceFields.new()
 	fields.apply = func(target: Object, property: StringName, value: Variant) -> void:
 		apply.call(target, property, value)
 		if property == MEASURE and goal.measure != _shown_measure:
@@ -67,9 +67,9 @@ func _on_goal_changed() -> void:
 func _shows(info: Dictionary) -> bool:
 	match info["name"]:
 		METRIC:
-			return goal.measure == RLLessonGoal.Measure.METRIC
+			return goal.measure == RLLessonGoal.RLMeasure.METRIC
 		WINDOW:
-			return goal.measure != RLLessonGoal.Measure.STEPS
+			return goal.measure != RLLessonGoal.RLMeasure.STEPS
 	return true
 
 
@@ -84,7 +84,7 @@ func _own_widget(info: Dictionary, current: Variant, set_value: Callable) -> Con
 func _threshold_box(current: float, set_value: Callable) -> Control:
 	var box := SpinBox.new()
 	box.step = 0.001
-	var is_rate := goal.measure == RLLessonGoal.Measure.SUCCESS_RATE
+	var is_rate := goal.measure == RLLessonGoal.RLMeasure.SUCCESS_RATE
 	box.min_value = 0.0 if is_rate else -1e12
 	box.max_value = RATE_MAX if is_rate else 1e12
 	box.set_value_no_signal(current)

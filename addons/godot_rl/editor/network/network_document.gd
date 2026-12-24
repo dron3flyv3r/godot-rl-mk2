@@ -5,12 +5,12 @@ extends RefCounted
 ## is known about the network script (its name and file, renames, hash). problem says why a trace failed; a document
 ## with a problem may have no nodes. NetworkReader makes one. Preloaded, no class_name.
 
-const NetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
-const NetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
-const NetworkRename := preload("res://addons/godot_rl/editor/network/network_rename.gd")
+const RLNetworkNode := preload("res://addons/godot_rl/editor/network/network_node.gd")
+const RLNetworkProblem := preload("res://addons/godot_rl/editor/network/network_problem.gd")
+const RLNetworkRename := preload("res://addons/godot_rl/editor/network/network_rename.gd")
 
 ## The core's Sharing (the graph's "sharing", in snake case), and UNKNOWN for a graph that does not say.
-enum Sharing {
+enum RLSharing {
 	## One stream gives every head (also a script's own heads).
 	SHARED,
 	## The actor and the critic each have their own trace of forward(), with their own weights.
@@ -33,7 +33,7 @@ var behavior := ""
 ## What the source says about the network in words ("PPO's default network: MLP 64, 64"); may be empty.
 var description := ""
 ## Inputs first, then layer nodes in graph order.
-var nodes: Array[NetworkNode] = []
+var nodes: Array[RLNetworkNode] = []
 ## Head name -> the id of the node that gives it.
 var outputs := {}
 ## The streams in the order their first node comes.
@@ -41,8 +41,8 @@ var streams := PackedStringArray()
 var network_hash := ""
 ## How the network's streams share weights. A model file holds the actor's stream only, so this is what the network
 ## was traced with, not what the streams here show.
-var sharing := Sharing.UNKNOWN
-var renames: Array[NetworkRename] = []
+var sharing := RLSharing.UNKNOWN
+var renames: Array[RLNetworkRename] = []
 ## Weights the model file holds; -1 when the network was not saved (then it is the sum of the nodes' parameters).
 var weight_count := -1
 ## The action branches, in order, where known: they name what the policy head gives ("gaussian 2").
@@ -50,14 +50,14 @@ var branches: Array[RLActionBranch] = []
 ## What the reader should be wary of in what is shown (heads taken from another scene); empty when nothing.
 var warning := ""
 ## Why the network could not be traced or sized; null when it could.
-var problem: NetworkProblem
+var problem: RLNetworkProblem
 
 var _by_id := {}
 var _stream_nodes := {}
 
 
 ## Adds `added` after the ones added before; the stream list follows.
-func add(added: NetworkNode) -> void:
+func add(added: RLNetworkNode) -> void:
 	added.index = nodes.size()
 	nodes.append(added)
 	_by_id[added.id] = added
@@ -66,7 +66,7 @@ func add(added: NetworkNode) -> void:
 		streams.append(added.stream)
 
 
-func node(id: String) -> NetworkNode:
+func node(id: String) -> RLNetworkNode:
 	return _by_id.get(id)
 
 
@@ -74,18 +74,18 @@ func has_nodes() -> bool:
 	return not nodes.is_empty()
 
 
-func inputs() -> Array[NetworkNode]:
-	return nodes.filter(func(n: NetworkNode) -> bool: return n.is_input())
+func inputs() -> Array[RLNetworkNode]:
+	return nodes.filter(func(n: RLNetworkNode) -> bool: return n.is_input())
 
 
 ## The Sharing a graph's "sharing" names (the core's value in snake case); UNKNOWN for any other.
-static func sharing_named(name: String) -> Sharing:
-	return Sharing.get(name.to_upper(), Sharing.UNKNOWN)
+static func sharing_named(name: String) -> RLSharing:
+	return RLSharing.get(name.to_upper(), RLSharing.UNKNOWN)
 
 
 ## What one stream draws: its own nodes and what they read (inputs, preprocessing); every node for "" or a network of
 ## one stream.
-func nodes_in(stream: String) -> Array[NetworkNode]:
+func nodes_in(stream: String) -> Array[RLNetworkNode]:
 	if stream.is_empty() or streams.size() <= 1:
 		return nodes
 	if not _stream_nodes.has(stream):
@@ -124,7 +124,7 @@ func state_size() -> int:
 
 
 ## The node whose module path is `path` in `stream` (any stream for ""), or null.
-func node_at(path: String, stream := "") -> NetworkNode:
+func node_at(path: String, stream := "") -> RLNetworkNode:
 	for n in nodes:
 		if n.path == path and (stream.is_empty() or n.stream == stream or n.stream.is_empty()):
 			return n
@@ -142,10 +142,10 @@ func readers_of(id: String) -> PackedStringArray:
 
 ## Whether the core's analysis sized the nodes (false without .NET or for a graph it rejected).
 func has_shapes() -> bool:
-	return nodes.any(func(n: NetworkNode) -> bool: return not n.is_input() and n.has_shape())
+	return nodes.any(func(n: RLNetworkNode) -> bool: return not n.is_input() and n.has_shape())
 
 
-func _reached_from(stream: String) -> Array[NetworkNode]:
+func _reached_from(stream: String) -> Array[RLNetworkNode]:
 	var reached := {}
 	var pending: Array[String] = []
 	for n in nodes:
@@ -156,5 +156,5 @@ func _reached_from(stream: String) -> Array[NetworkNode]:
 		if reached.has(id) or not _by_id.has(id):
 			continue
 		reached[id] = true
-		pending.append_array(Array((_by_id[id] as NetworkNode).inputs))
-	return nodes.filter(func(n: NetworkNode) -> bool: return reached.has(n.id))
+		pending.append_array(Array((_by_id[id] as RLNetworkNode).inputs))
+	return nodes.filter(func(n: RLNetworkNode) -> bool: return reached.has(n.id))

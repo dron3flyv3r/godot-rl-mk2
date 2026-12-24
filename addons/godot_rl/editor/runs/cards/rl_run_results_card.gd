@@ -4,22 +4,22 @@ extends RLRunGridCard
 ## What a run reached: its steps of the budget, how long it took, its episodes, its final and best reward, its lesson
 ## and how it ended. A training run's numbers are its game's latest report and move with it.
 
-const RunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 
-enum Row { STEPS, DURATION, EPISODES, FINAL_REWARD, BEST_REWARD, LESSON, ENDED }
+enum RLRow { STEPS, DURATION, EPISODES, FINAL_REWARD, BEST_REWARD, LESSON, ENDED }
 
 const CAPTIONS := {
-	Row.STEPS: "Steps",
-	Row.DURATION: "Duration",
-	Row.EPISODES: "Episodes",
-	Row.FINAL_REWARD: "Final reward",
-	Row.BEST_REWARD: "Best reward",
-	Row.LESSON: "Lesson",
-	Row.ENDED: "Ended",
+	RLRow.STEPS: "Steps",
+	RLRow.DURATION: "Duration",
+	RLRow.EPISODES: "Episodes",
+	RLRow.FINAL_REWARD: "Final reward",
+	RLRow.BEST_REWARD: "Best reward",
+	RLRow.LESSON: "Lesson",
+	RLRow.ENDED: "Ended",
 }
-const ORDER: Array[Row] = [Row.STEPS, Row.DURATION, Row.EPISODES, Row.FINAL_REWARD, Row.BEST_REWARD, Row.LESSON, Row.ENDED]
+const ORDER: Array[RLRow] = [RLRow.STEPS, RLRow.DURATION, RLRow.EPISODES, RLRow.FINAL_REWARD, RLRow.BEST_REWARD, RLRow.LESSON, RLRow.ENDED]
 const UNKNOWN := "-"
 const SO_FAR := " (so far)"
 const SEPARATOR := " · "
@@ -33,17 +33,17 @@ func order() -> int:
 	return 10
 
 
-func show(entry: RunEntry) -> void:
+func show(entry: RLRunEntry) -> void:
 	var progress: RLRunProgress = entry.section(RLRunProgress)
 	var training := entry.is_live()
-	_show_row(Row.STEPS, RunText.count(progress.steps) if progress.budget == null
+	_show_row(RLRow.STEPS, RunText.count(progress.steps) if progress.budget == null
 			else "%s of %s" % [RunText.count(progress.steps), RunText.count(int(progress.budget))])
-	_show_row(Row.DURATION, RunText.duration(progress.elapsed_seconds))
-	_show_row(Row.EPISODES, RunText.count(progress.episodes))
-	_show_row(Row.FINAL_REWARD, reward_text(progress.reward) + (SO_FAR if training and progress.reward != null else ""))
-	_show_row(Row.BEST_REWARD, _best_text(entry, progress))
-	_show_row(Row.LESSON, _lesson_text(progress, training))
-	_show_row(Row.ENDED, "" if training else _ended_text(entry))
+	_show_row(RLRow.DURATION, RunText.duration(progress.elapsed_seconds))
+	_show_row(RLRow.EPISODES, RunText.count(progress.episodes))
+	_show_row(RLRow.FINAL_REWARD, reward_text(progress.reward) + (SO_FAR if training and progress.reward != null else ""))
+	_show_row(RLRow.BEST_REWARD, _best_text(entry, progress))
+	_show_row(RLRow.LESSON, _lesson_text(progress, training))
+	_show_row(RLRow.ENDED, "" if training else _ended_text(entry))
 	grid.arrange(ORDER, CAPTIONS)
 
 
@@ -51,18 +51,18 @@ static func reward_text(reward: Variant) -> String:
 	return ChartMath.value_label(float(reward)) if reward != null else UNKNOWN
 
 
-func _show_row(row: Row, value: String) -> void:
+func _show_row(row: RLRow, value: String) -> void:
 	set_or_remove(CAPTIONS[row], value)
 
 
-static func _best_text(entry: RunEntry, progress: RLRunProgress) -> String:
+static func _best_text(entry: RLRunEntry, progress: RLRunProgress) -> String:
 	var best := reward_text(progress.best_reward)
 	if progress.best_reward == null:
 		return best
 	if progress.best_step != null:
 		best += " at %s" % ChartMath.steps_label(float(progress.best_step))
-	if FileAccess.file_exists(entry.run.of(RunFolder.BEST)):
-		best += " (kept as %s)" % RunFolder.BEST
+	if FileAccess.file_exists(entry.run.of(RLRunFolder.BEST)):
+		best += " (kept as %s)" % RLRunFolder.BEST
 	return best
 
 
@@ -73,7 +73,7 @@ static func _lesson_text(progress: RLRunProgress, training: bool) -> String:
 	return "%d of %d%s" % [int(progress.lesson) + 1, progress.lessons, " (final)" if last and not training else ""]
 
 
-static func _ended_text(entry: RunEntry) -> String:
+static func _ended_text(entry: RLRunEntry) -> String:
 	var word := entry.state_word()
 	var detail := entry.run.finished_detail
 	return word + SEPARATOR + detail if not detail.is_empty() else word

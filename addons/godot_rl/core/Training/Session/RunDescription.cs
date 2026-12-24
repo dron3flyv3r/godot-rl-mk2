@@ -19,7 +19,7 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     public const string Section = "run";
 
     /// <summary>The keys of the <c>run</c> section; a key whose value is unknown is left out.</summary>
-    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_description.gd", Member = "Keys")]
+    [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_description.gd", Member = "RLKeys")]
     public static class Keys
     {
         public const string Section = RunDescription.Section, Name = "name", Behavior = "behavior", Scene = "scene",

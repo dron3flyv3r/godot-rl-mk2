@@ -18,7 +18,7 @@ var expected_input := PackedInt32Array()
 
 ## Puts this layer after `x` and returns its output. Call it once, inside forward() or _heads().
 func forward(x: RLTensor) -> RLTensor:
-	var recorder: Recorder = x._recorder if x != null else _rl_recorder
+	var recorder: RLRecorder = x._recorder if x != null else _rl_recorder
 	if recorder == null:
 		push_error("A layer was called outside a trace: call layers only inside forward() or _heads().")
 		return null

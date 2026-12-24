@@ -17,7 +17,7 @@ func order() -> int:
 	return 30
 
 
-func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: SceneCheck) -> void:
+func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
 	if _seen.has(agent.get_instance_id()):
 		return
 	_seen[agent.get_instance_id()] = true
@@ -30,6 +30,6 @@ func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter,
 		node = node.get_parent()
 
 
-func finish(_status: RefCounted, check: SceneCheck) -> void:
+func finish(_status: RefCounted, check: RLSceneCheck) -> void:
 	if not _arenas.is_empty():
-		check.add(RLDiagnostic.make(RLDiagnostic.Severity.INFO, SUMMARY, "", "%d agents in %d arenas" % [_agents_in_arenas, _arenas.size()]))
+		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.INFO, SUMMARY, "", "%d agents in %d arenas" % [_agents_in_arenas, _arenas.size()]))

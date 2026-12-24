@@ -6,12 +6,12 @@ extends "res://addons/godot_rl/editor/ui/view_header.gd"
 ## others). On a narrow screen the detail elides and then the groups wrap to a second line. Where everything fits on one
 ## line its height does not change with the run. Preloaded, no class_name.
 
-const RunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
+const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const LiveText := preload("res://addons/godot_rl/editor/runs/live/live_text.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
-const Chip := preload("res://addons/godot_rl/editor/ui/chip.gd")
-const ActionBar := preload("res://addons/godot_rl/editor/ui/action_bar.gd")
+const RLChip := preload("res://addons/godot_rl/editor/ui/chip.gd")
+const RLActionBar := preload("res://addons/godot_rl/editor/ui/action_bar.gd")
 
 const NO_RUN := "No run selected"
 const NO_RUN_DETAIL := "Train a scene and its runs appear here."
@@ -21,12 +21,12 @@ const DETAIL := "%s · %s"
 const PROGRESS_WIDTH_LINES := 5.0
 
 var swatch := ColorSwatch.new()
-var state_chip := Chip.new()
+var state_chip := RLChip.new()
 var progress_bar := ProgressBar.new()
 var percent_label := Label.new()
-var actions: ActionBar
+var actions: RLActionBar
 
-var _entry: RunEntry
+var _entry: RLRunEntry
 
 
 func _init(context: RLEditorContext) -> void:
@@ -48,13 +48,13 @@ func _init(context: RLEditorContext) -> void:
 	var found: Array[RLAction] = []
 	for view in ViewCatalog.create(RLRunAction, context):
 		found.append(view as RLRunAction)
-	actions = ActionBar.new(context, found)
+	actions = RLActionBar.new(context, found)
 	add_group().add_child(actions)
 	show_run(null)
 
 
 ## Shows `entry` (null: no run).
-func show_run(entry: RunEntry) -> void:
+func show_run(entry: RLRunEntry) -> void:
 	_entry = entry
 	swatch.visible = entry != null
 	if entry == null:
@@ -76,7 +76,7 @@ func refresh_actions() -> void:
 	actions.refresh()
 
 
-func _show_state(entry: RunEntry) -> void:
+func _show_state(entry: RLRunEntry) -> void:
 	var live := entry.is_live()
 	state_chip.visible = true
 	state_chip.set_text(entry.state_word())

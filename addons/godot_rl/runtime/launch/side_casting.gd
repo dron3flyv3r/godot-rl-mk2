@@ -4,7 +4,7 @@ extends Node
 ## starts, for agents the game made in _on_reset(). Preloaded, no class_name.
 
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
-const SideSeats := preload("res://addons/godot_rl/runtime/launch/side_seats.gd")
+const RLSideSeats := preload("res://addons/godot_rl/runtime/launch/side_seats.gd")
 
 ## Warning: A side this launch gave a player has no agent for it, so that player does not play.
 ## Fix: Choose another side in the Play against dialog. A side is a team, or an agent without one; a trained model only plays agents with its behavior.
@@ -32,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 			environments[environment] = true
 	for environment: RLEnvironment in environments:
 		if not _seats.has(environment.get_instance_id()):
-			var seats := SideSeats.new(environment, players)
+			var seats := RLSideSeats.new(environment, players)
 			_seats[environment.get_instance_id()] = seats
 			environment.match_started.connect(seats.cast)
 		_seats[environment.get_instance_id()].cast()
@@ -44,7 +44,7 @@ func _physics_process(_delta: float) -> void:
 ## The players that have played no agent yet.
 func idle_players() -> Array[RLSidePlayer]:
 	return players.filter(func(player: RLSidePlayer) -> bool:
-		return not _seats.values().any(func(seats: SideSeats) -> bool: return seats.has_played(player)))
+		return not _seats.values().any(func(seats: RLSideSeats) -> bool: return seats.has_played(player)))
 
 
 func _report_idle_players() -> void:

@@ -118,7 +118,8 @@ This runs two workers with two copies of the game each. After a measured run, **
 **Undo** puts the earlier settings back. A number you fix is held, and calibration measures only the other one.
 
 > [!NOTE]
-> To repeat a PPO or A2C run exactly, fix both numbers and set the Academy's **Seed**.
+> To repeat a PPO or A2C run, fix both numbers and set the Academy's **Seed**. With workers this
+> [does not always work](#repeat-a-run-with-workers).
 
 For one launch only, the **Train > Workers** menu picks **One process** or a number of workers and leaves the node alone.
 The menu also has **Auto**, **Recalibrate before the next run** and a count of your cores minus one. Counts that do not fit
@@ -135,7 +136,14 @@ Training (RLAcademy)              Seed: 1234
         Copies Per Worker   Fixed
 ```
 
-With PPO or A2C, two such runs write the same `model.rlmodel`, byte for byte. A run does not repeat when:
+With PPO or A2C, two such runs should write the same `model.rlmodel`, byte for byte.
+
+> [!WARNING]
+> **Known problem: a run with workers does not always repeat**, even with a fixed seed and layout. In our tests with one 3D
+> physics game, about one run in three gave another model. The **Workers** tab does not notice it. The cause is not found yet.
+> When you need the exact same model again, train in one process: pick **Train > Workers > One process**.
+
+A run is not expected to repeat at all when:
 
 - **Workers** or **Copies Per Worker** is **Auto**,
 - an `RLEvaluation` has a **Time Limit**,
@@ -223,7 +231,7 @@ With **Train**, the learner's window shows a preview. **Preview During Update** 
 
 > [!NOTE]
 > A worker that stops is started again, **Restarts** times at most, and training goes on. Its unsent steps are lost, so the
-> run no longer repeats exactly.
+> run cannot be repeated.
 
 ---
 
@@ -264,7 +272,8 @@ off-policy algorithms, and `RLSyncRollouts` makes SAC run in rounds too.
 <summary><b>Read more:</b> rounds, streams and repeating a run</summary>
 
 In a round the learner merges the shares in the order of the worker ids, not in the order they arrive. So a fixed seed and a
-fixed layout give the same model again, with a **Policy Lag** of 0 or 1.
+fixed layout should give the same model again, with a **Policy Lag** of 0 or 1. There is a
+[known problem](#repeat-a-run-with-workers) with this.
 
 A stream trains on steps as they come, so arrival order decides the result and a run does not repeat. Steps taken with a
 policy more than **Max Policy Lag** updates old are thrown away.
@@ -518,7 +527,7 @@ A worker that prints `multiprocess.learner_lost` lost the learner. A worker neve
 <!-- api: RLSyncRollouts -->
 **Settings in the Inspector**
 
-- **Policy Lag** (`PolicyLag`): 0 (the default): workers wait for the new policy, as in one process. 1: they collect the next round while the learner updates, with a policy one update old. Both repeat exactly.
+- **Policy Lag** (`PolicyLag`): 0 (the default): workers wait for the new policy, as in one process. 1: they collect the next round while the learner updates, with a policy one update old. In both, the order in which steps arrive does not matter.
 <!-- /api -->
 
 ### RLStreamSteps

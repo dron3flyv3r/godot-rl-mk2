@@ -46,7 +46,8 @@ Agents can now train together and against each other. This version also reports 
 ### Known issues
 
 - A run over several processes does not always repeat, even with a fixed seed and layout. 0.1.0 has the same problem. Train in one
-  process when you need the exact same model again.
+  process when you need the exact same model again. See
+  [Repeat a run with workers](docs/systems/multi-process.md#repeat-a-run-with-workers).
 
 ### Upgrading from 0.1.0
 

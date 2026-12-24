@@ -107,8 +107,11 @@ Training (RLAcademy)              Seed: 1234
         Copies Per Worker   Fixed
 ```
 
-Two such runs write the same `model.rlmodel`, byte for byte. See
-[what breaks this](../systems/multi-process.md#repeat-a-run-with-workers).
+Two such runs should write the same `model.rlmodel`, byte for byte.
+
+> [!WARNING]
+> With workers this does not always work yet. Train in one process when you need the exact same model again. See
+> [repeat a run with workers](../systems/multi-process.md#repeat-a-run-with-workers).
 
 ## What you see
 

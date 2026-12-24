@@ -225,7 +225,7 @@ sits out the whole match takes no turn as the learning side. The combinations of
 (`self_play.unknown_side`).
 
 The match results travel to the process that trains, once per update round. There they move the ratings, in the same order in every
-run, so a run with the same seed and the same layout repeats exactly with PPO and A2C.
+run. Runs with workers still have a [known problem with repeating](multi-process.md#repeat-a-run-with-workers).
 
 An older version picks its actions by chance, as it did when it was trained.
 

@@ -10,7 +10,7 @@ public interface IMessageChannel : IDisposable
 {
     void Send(ReadOnlySpan<byte> message);
     bool TryReceive(out ReadOnlyMemory<byte> message);
-    /// <summary>False once either side closed the channel or a frame could not be read.</summary>
+    /// <summary>False once this side closed the channel, all that came before the other side closed it was received, or it failed.</summary>
     bool IsOpen => true;
     /// <summary>Why the channel closed (a malformed frame, the other side left); null while open.</summary>
     string? CloseReason => null;

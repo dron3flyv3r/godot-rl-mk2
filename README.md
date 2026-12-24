@@ -9,6 +9,7 @@ outside tools are needed.
 
 - Agents in 2D and 3D (`RLAgent2D`, `RLAgent3D`), with sensors that see for them.
 - Training with PPO, A2C or SAC, many copies of a scene at once, and curricula that teach a hard task in easy lessons.
+- Teams that learn together, and self-play against older versions, with a rating and difficulty levels to export.
 - Live charts while training, and a page of past runs to compare.
 - Trained models play in the standard build of Godot and on the web.
 
@@ -77,6 +78,7 @@ To update, run `git submodule update --remote plugin/godot-rl-mk2`, build the C#
 - [Basic setup](docs/start/basic-setup.md): the steps every project takes, whatever the game.
 - [All pages](docs/README.md): one page per system, with the basics, the advanced parts and the full reference, and guides
   for whole examples and for extending GodotRL.
+- [Changelog](CHANGELOG.md): what is new, and what to change when you update.
 
 ## Made with Claude
 

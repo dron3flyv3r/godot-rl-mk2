@@ -109,6 +109,7 @@ public ThreadedRunResult Train(WorkerLayout layout, long totalSteps)
         route.Poll(session);
     }
     route.Close(session);
+    learner.Dispose(); // Waits until the workers have read the last values and stopped.
     return ThreadedRunResult.Of(session, learner, roundTrips, _seen);
 }
 ```

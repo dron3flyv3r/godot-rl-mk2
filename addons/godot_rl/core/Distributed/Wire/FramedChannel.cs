@@ -7,7 +7,8 @@ namespace GodotRL.Distributed.Wire;
 /// Messages over a byte link: each frame is a u32 little-endian length, then that many bytes. Reads are bounded: a
 /// length over <see cref="MaxFrameBytes"/> closes the channel with that as its <see cref="CloseReason"/> (the one
 /// decode-failure rule). A received message is a slice of the channel's buffer, valid until the next
-/// <see cref="TryReceive"/>. The buffers grow to the largest frame and are kept, so receiving allocates nothing after.
+/// <see cref="TryReceive"/>. What arrived before the other side closed, or before a send failed, is still received: the
+/// channel closes once it is read. The buffers grow to the largest frame and are kept, so receiving allocates nothing after.
 /// </summary>
 public sealed class FramedChannel : IMessageChannel
 {
@@ -18,6 +19,7 @@ public sealed class FramedChannel : IMessageChannel
     byte[] _buffer = new byte[ReadChunk];
     int _start;
     int _end;
+    string? _failure;
 
     public FramedChannel(IByteLink link, int maxFrameBytes = WireProtocol.MaxFrameBytes)
     {
@@ -28,12 +30,12 @@ public sealed class FramedChannel : IMessageChannel
     }
 
     public int MaxFrameBytes { get; }
-    public bool IsOpen => CloseReason is null && _link.IsOpen;
+    public bool IsOpen => CloseReason is null && _failure is null;
     public string? CloseReason { get; private set; }
 
     public void Send(ReadOnlySpan<byte> message)
     {
-        if (!IsOpen) return;
+        if (!IsOpen || !_link.IsOpen) return;
         if (message.Length > MaxFrameBytes)
         {
             Close($"a message of {message.Length} bytes is over the {MaxFrameBytes}-byte frame limit");
@@ -47,7 +49,7 @@ public sealed class FramedChannel : IMessageChannel
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Close($"sending failed: {e.Message}");
+            _failure = $"sending failed: {e.Message}";
         }
     }
 
@@ -55,12 +57,20 @@ public sealed class FramedChannel : IMessageChannel
     {
         message = default;
         if (CloseReason is not null) return false;
-        if (TryTakeFrame(out message)) return true;
-        Fill();
-        if (CloseReason is null && TryTakeFrame(out message)) return true;
-        if (CloseReason is null && !_link.IsOpen)
-            CloseReason = _end > _start ? "the other side closed the channel in the middle of a message" : "the other side closed the channel";
+        if (TryTakeFrame(out message) || TryReadFrame(out message)) return true;
+        if (CloseReason is not null || !HasEnded) return false;
+        if (TryReadFrame(out message)) return true;
+        Close(_failure ?? (_end > _start ? "the other side closed the channel in the middle of a message" : "the other side closed the channel"));
         return false;
+    }
+
+    /// <summary>Nothing arrives from now on; the last message may have arrived since the link was read, so read it once more.</summary>
+    bool HasEnded => _failure is not null || !_link.IsOpen;
+
+    bool TryReadFrame(out ReadOnlyMemory<byte> message)
+    {
+        Fill();
+        return TryTakeFrame(out message);
     }
 
     /// <summary>Closes the link; the reason stays readable (null reason: closed on purpose).</summary>
@@ -108,7 +118,7 @@ public sealed class FramedChannel : IMessageChannel
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                Close($"receiving failed: {e.Message}");
+                _failure ??= $"receiving failed: {e.Message}";
                 return;
             }
             if (read <= 0) break;

@@ -31,11 +31,13 @@ func total_of(source: RLRewardSource) -> float:
 
 
 # docs: internal
-## The wire form (RLContract.EpisodeSlot), sources by name (unlabeled as RLStd.RLRewards.UNLABELED).
+## The wire form (RLContract.EpisodeSlot), sources by name (unlabeled as RLStd.RLRewards.UNLABELED);
+## those that share a name are added up.
 func to_slots() -> Array:
 	var totals := {}
 	for source: RLRewardSource in sources:
-		totals[source.name if source != null else RLStd.RLRewards.UNLABELED] = sources[source]
+		var source_name := source.name if source != null else RLStd.RLRewards.UNLABELED
+		totals[source_name] = totals.get(source_name, 0.0) + sources[source]
 	var slots := []
 	slots.resize(RLContract.EpisodeSlot.COUNT)
 	slots[RLContract.EpisodeSlot.AGENT] = agent

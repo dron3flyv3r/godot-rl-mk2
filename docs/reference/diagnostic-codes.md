@@ -40,7 +40,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `agent.never_asked` | Warning | An agent that trains decides only on request, and nobody has asked it for a minute of game time, so it learns nothing. | Add an RLTurnOrder to its environment or call request_decision(). For decisions at a steady rate, set Decision Mode to Periodic. |
 | `agent.no_model` | Error | The behavior's Mode is Inference, but its Model is empty, so the agent cannot act. | Set the behavior's Model to a trained .rlmodel file (Use Model… on the Runs page does it), or set Mode to Train or Heuristic. |
 | `agent.no_observations` | Error | The agent's _collect_observations() wrote no values, so it has nothing to see. | Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent. |
-| `agent.observation_changed` | Error | The agent wrote a different number of observation values than at its first decision. | Write the same observations at every decision: the same keys, each with the same size, in every branch of your code. |
+| `agent.observation_changed` | Error | The agent wrote a different number of observation values, or its keys in another order, than at its first decision. | Write the same observations at every decision: the same keys, in the same order, each with the same size, in every branch of your code. |
 | `agent.pause_outside_episode` | Warning | pause() was called on an agent that is not in an episode, so it does nothing. | Call pause() while the agent plays, for example in its _on_episode_begin(). To keep an agent out of the match, use sit_out() in the environment's _on_reset(). |
 | `agent.random_without_training` | Warning | An agent's behavior is in Train mode, but no training session runs, so it acts at random. | Train from the Train menu (or play a scene with an RLAcademy), or set the behavior's Mode to Inference or Heuristic to play. |
 | `agent.reward_outside_episode` | Warning | A reward came in outside an episode (in _on_episode_begin() or during a reset) and is ignored. | Give rewards between an episode's start and its end only, for example in _on_actions(); end the previous episode before rewarding the next. |
@@ -82,6 +82,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `binding.branch_count` | Error | The model was trained with a different number of actions than the agent has. | Play a model trained with this agent's actions, or train again after you changed the actions. |
 | `binding.branch_kind` | Error | One of the model's actions differs from the agent's action of that name in kind or size (for example a choice with another number of options). | Play a model trained with this agent's actions, or train again after you changed the actions. |
+| `binding.choice_options` | Error | The options of a choice have other names, or another order, than when the model was trained, so the model would pick the wrong ones. | Set the options (the enum's members) back to the names and order the model was trained with, or train again. |
 | `binding.missing_branch` | Error | The model has an action the agent does not have (it was renamed or removed). | Play a model trained with this agent's actions, or train again after you changed the actions. |
 | `binding.observation_size` | Error | The model reads a different number of observation values than the agent writes. | Play a model trained with this agent's observations, or train again after you changed what the agent observes. |
 | `binding.range_rescaled` | Warning | The model was trained with another range for a range action than the agent declares; its values are rescaled to the agent's range. | Train again with the agent's range, or set the range back to the one the model was trained with. |
@@ -428,6 +429,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `rl.auto_named_node` | Warning | A node on an agent's path has a name Godot made up (like @Node2D@3), so its random stream follows its position among its siblings. | Give the node a name of your own in the scene tree, so RL.rng_for() keeps the same stream when the scene changes. |
+| `rl.no_agent` | Warning | A call such as RL.add_reward() got a node that has no agent, so it did nothing. | Pass the agent, a node below it, or the body the agent is directly under. When nodes without an agent can come here too, ask RL.agent_of(node) first. |
 
 ### run
 

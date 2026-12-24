@@ -28,9 +28,9 @@ const TeamMembership := preload("res://addons/godot_rl/runtime/teams/team_member
 ## Error: The agent's _collect_observations() wrote no values, so it has nothing to see.
 ## Fix: Write observations in the agent's _collect_observations() (obs.add with a key), or add a sensor under the agent.
 const NO_OBSERVATIONS := &"agent.no_observations"
-## Error: The agent wrote a different number of observation values than at its first decision.
-## Fix: Write the same observations at every decision: the same keys, each with the same size, in every branch of your
-## code.
+## Error: The agent wrote a different number of observation values, or its keys in another order, than at its first decision.
+## Fix: Write the same observations at every decision: the same keys, in the same order, each with the same size, in every
+## branch of your code.
 const OBSERVATION_CHANGED := &"agent.observation_changed"
 ## Error: The agent's action mask forbids every choice of one action, so there is nothing left to pick.
 ## Fix: Leave at least one choice of each action allowed when you forbid choices.
@@ -708,6 +708,9 @@ func _collect_observation() -> bool:
 	elif size != _observation_size:
 		RLLog.error_once(OBSERVATION_CHANGED, "The observation has %d values; the first one had %d." % [size, _observation_size],
 				_path())
+		return false
+	elif not _writer.order_problem.is_empty():
+		RLLog.error_once(OBSERVATION_CHANGED, "The observation has another order: %s." % _writer.order_problem, _path())
 		return false
 	_observation.resize(size)
 	_writer.write_row(_observation, 0)

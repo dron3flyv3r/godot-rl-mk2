@@ -161,8 +161,8 @@ The pause button on a row pauses the game after the next step that source pays. 
 During training, the **Runs** page has a chart for each source, named `reward/<name>`, in the **Reward** group.
 
 > [!NOTE]
-> A source's chart averages only the episodes in which that source paid. A goal that pays 1 reads 1.0 there however rarely
-> it is reached: look at **Success rate** to see how often.
+> A source's chart is its mean over all episodes, and an episode in which it paid nothing counts as 0. A goal that pays 1 and is
+> reached in one of four episodes reads 0.25. The chart starts when the source first pays.
 
 ---
 
@@ -342,7 +342,7 @@ func goal_reward(summary: RLEpisodeSummary) -> float:
 <!-- /snippet -->
 
 > [!WARNING]
-> Never make two sources with the same name. In training only one of their totals is kept for the chart.
+> Do not make two sources with the same name. Their totals are added up in one chart, and `total_of()` gives each its own part.
 
 ## My metric has no chart
 

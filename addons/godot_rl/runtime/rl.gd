@@ -2,7 +2,7 @@ class_name RL
 extends RefCounted
 ## GDScript entry points for game code; the same facade as C#'s RL. Each call finds the node's agent
 ## (the node itself or its nearest agent ancestor) and goes through its _rl_core(), so it works for
-## agents of both languages. A node without an agent is ignored.
+## agents of both languages. A call on a node without an agent does nothing and warns once (rl.no_agent).
 
 const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const SeedSequence := preload("res://addons/godot_rl/runtime/seed_sequence.gd")
@@ -20,53 +20,56 @@ enum EpisodeResult { NONE, SUCCESS, FAILURE, DRAW }
 ## rng_for met a node or ancestor with an engine-made name ("@Node2D@12"); its stream key uses the sibling index instead.
 const AUTO_NAMED_NODE := &"rl.auto_named_node"
 
+## A call such as add_reward() got a node without an agent, so it did nothing.
+const NO_AGENT := &"rl.no_agent"
+
 
 ## Pays a reward to the node's agent: the node itself, the agent above it, or the agent directly under the body. A
 ## negative amount is a penalty. Without a source it is unlabeled.
 static func add_reward(node: Node, amount: float, source: RLRewardSource = null) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.add_reward()")
 	if core != null:
 		core.add_reward(amount, source)
 
 
 ## Ends the episode of the node's agent at the end of this physics tick.
 static func end_episode(node: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.end_episode()")
 	if core != null:
 		core.end_episode(result)
 
 
 ## Cuts the episode of the node's agent short, for a time limit or a restart: training knows it could have gone on.
 static func interrupt(node: Node) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.interrupt()")
 	if core != null:
 		core.interrupt()
 
 
 ## The node's agent leaves the match: no decisions, no rewards, and nobody waits for it.
 static func sit_out(node: Node) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.sit_out()")
 	if core != null:
 		core.sit_out()
 
 
 ## The node's agent comes into the running match with a new episode.
 static func join_match(node: Node) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.join_match()")
 	if core != null:
 		core.join_match()
 
 
 ## Ends the episode of the node's agent, and `other` joins the match in its place, for a player that changes role.
 static func hand_over_to(node: Node, other: Node, result: EpisodeResult = EpisodeResult.NONE) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.hand_over_to()")
 	if core != null:
 		core.hand_over_to(other, result)
 
 
 ## The node's agent decides in the next physics tick. With **Decision Mode** set to **On Request** it decides only then.
 static func request_decision(node: Node) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.request_decision()")
 	if core != null:
 		core.request_decision()
 
@@ -74,14 +77,14 @@ static func request_decision(node: Node) -> void:
 ## Freezes the node's agent for this many seconds of game time, or until `RL.resume()` when you give none. Its episode
 ## goes on.
 static func pause(node: Node, seconds := 0.0) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.pause()")
 	if core != null:
 		core.pause(seconds)
 
 
 ## Ends the pause of the node's agent.
 static func resume(node: Node) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.resume()")
 	if core != null:
 		core.resume()
 
@@ -91,7 +94,7 @@ static func resume(node: Node) -> void:
 ##
 ## Tagged with the agent's draw version for the curriculum.
 static func record(node: Node, metric: RLMetric, value: float) -> void:
-	var core := _core_of(node)
+	var core := _core_for(node, "RL.record()")
 	if core != null:
 		core.record(metric, value)
 
@@ -188,6 +191,20 @@ static func _stream_key(node: Node) -> String:
 	RLLog.warn_once(AUTO_NAMED_NODE, "A node on this path has an engine-made name; its random stream follows its sibling "
 			+ "index instead. Name the node to keep its stream when the scene changes.", path)
 	return "/" + "/".join(segments)
+
+
+## The core of the node's agent for a call that needs one; without an agent it warns, once per call name, and is null.
+static func _core_for(node: Node, call_name: String) -> RefCounted:
+	var core := _core_of(node)
+	if core == null:
+		RLLog.warn_once(NO_AGENT, "%s has no agent, so the call did nothing." % _described(node), call_name)
+	return core
+
+
+static func _described(node: Node) -> String:
+	if node == null:
+		return "A null node"
+	return "'%s'" % (node.get_path() if node.is_inside_tree() else NodePath(node.name))
 
 
 static func _core_of(node: Node) -> RefCounted:

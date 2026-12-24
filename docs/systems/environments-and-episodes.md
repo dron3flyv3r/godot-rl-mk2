@@ -199,7 +199,7 @@ World                         World  ← extends RLEnvironment
 
 ## `RL.end_episode()` does nothing
 
-It looks **up** the tree for an agent, and from the environment there is none above.
+It looks **up** the tree for an agent, and from the environment there is none above. GodotRL warns once (`rl.no_agent`).
 
 ❌ **Wrong**
 

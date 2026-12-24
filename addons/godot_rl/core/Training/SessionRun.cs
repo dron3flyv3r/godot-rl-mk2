@@ -62,6 +62,7 @@ internal sealed class SessionRun : IStateful, IDisposable
     public double EpisodeRewardSum { get; set; }
     public long EpisodeLengthSum { get; set; }
     public int EpisodesSinceUpdate { get; set; }
+    public RewardTotals Rewards { get; } = new();
 
     /// <summary>Wall time of the run, including the time before a resume.</summary>
     public TimeSpan Elapsed => _wallBefore + _wall.Elapsed;
@@ -88,6 +89,7 @@ internal sealed class SessionRun : IStateful, IDisposable
         EpisodeRewardSum += episode.Reward;
         EpisodeLengthSum += episode.Length;
         EpisodesSinceUpdate++;
+        Rewards.Add(episode);
     }
 
     public void ClearEpisodesSinceUpdate()
@@ -95,6 +97,7 @@ internal sealed class SessionRun : IStateful, IDisposable
         EpisodeRewardSum = 0;
         EpisodeLengthSum = 0;
         EpisodesSinceUpdate = 0;
+        Rewards.ClearSums();
     }
 
     public void Save(StateWriter w)

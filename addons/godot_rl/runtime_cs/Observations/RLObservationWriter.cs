@@ -22,6 +22,8 @@ public sealed class RLObservationWriter
         "Write exactly as many values as the key's dimensions multiply to.");
 
     readonly List<string> _names = [];
+    /// <summary>The key name of every write of the sensor's first row, which later rows must repeat.</summary>
+    readonly List<string> _order = [];
     readonly Dictionary<ObservationKey, TensorBuffer> _tensors = [];
     readonly Variant[] _valuesCall = new Variant[1];
     readonly Variant[] _namedValuesCall = new Variant[2];
@@ -33,6 +35,8 @@ public sealed class RLObservationWriter
     float[] _sent = [];
     string[] _sentNames = [];
     int _count;
+    int _writes;
+    bool _learnsOrder;
     bool _recording;
     bool _inspecting;
     GodotObject? _target;
@@ -40,6 +44,7 @@ public sealed class RLObservationWriter
     /// <summary>Writes one value of the key's type, in the form the key's value kind gives it: a number with a range is scaled to -1..1.</summary>
     public void Add<T>(ObservationKey<T> key, in T value) where T : unmanaged
     {
+        FollowOrder(key.Name);
         int size = key.ObservedSize;
         if (_count + size > _values.Length) Array.Resize(ref _values, Math.Max(_values.Length * 2, _count + size));
         key.Observe(value, _values.AsSpan(_count, size));
@@ -65,6 +70,7 @@ public sealed class RLObservationWriter
             RLLog.ErrorOnce(WrongTensorSize, $"{values.Length} values for a tensor of {buffer.Values.Length}.", key.Name);
             return;
         }
+        FollowOrder(key.Name);
         for (int i = 0; i < values.Length; i++) buffer.Values[i] = Math.Clamp(values[i], -1f, 1f);
         var call = _inspecting ? _inspectedTensorCall : _tensorCall;
         call[0] = buffer.Name;
@@ -84,6 +90,9 @@ public sealed class RLObservationWriter
         _inspecting = target.Get(RLContract.Sensor.Writer.Inspect).AsBool();
         _count = 0;
         _names.Clear();
+        _writes = 0;
+        if (_recording) _order.Clear();
+        _learnsOrder = _order.Count == 0;
     }
 
     /// <summary>Hands the values (and, while the layout is recorded, their names) to the agent's writer.</summary>
@@ -125,6 +134,14 @@ public sealed class RLObservationWriter
         call[4] = Variant.CreateFrom(_high.AsSpan(0, _count));
         Send(RLContract.Sensor.Writer.AddScaled, call);
         foreach (var argument in call) argument.Dispose();
+    }
+
+    void FollowOrder(string name)
+    {
+        if (_learnsOrder) _order.Add(name);
+        else if (_writes < _order.Count && _order[_writes] != name)
+            _target!.Call(RLContract.Sensor.Writer.NoteOrderChange, name, _order[_writes]);
+        _writes++;
     }
 
     void GrowInspection(int needed)

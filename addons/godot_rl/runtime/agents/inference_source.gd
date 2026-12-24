@@ -1,7 +1,7 @@
 extends "res://addons/godot_rl/runtime/agents/action_source.gd"
 ## The inference action source: a trained model on the GDScript runtime (no .NET needed). bind()
 ## matches the model to the agent once per model: observation size, then branches by name (by position
-## when the model's branches are unnamed) with the same kind and size; a continuous range that differs
+## when the model's branches are unnamed) with the same kind, size and option names; a continuous range that differs
 ## is rescaled (warned once). act() reorders masks into the model's order and values back into the
 ## agent's. Preloaded, no class_name.
 
@@ -18,6 +18,10 @@ const MISSING_BRANCH := &"binding.missing_branch"
 ## with another number of options).
 ## Fix: Play a model trained with this agent's actions, or train again after you changed the actions.
 const BRANCH_KIND := &"binding.branch_kind"
+## Error: The options of a choice have other names, or another order, than when the model was trained, so the model would pick
+## the wrong ones.
+## Fix: Set the options (the enum's members) back to the names and order the model was trained with, or train again.
+const CHOICE_OPTIONS := &"binding.choice_options"
 ## Warning: The model was trained with another range for a range action than the agent declares; its values are rescaled
 ## to the agent's range.
 ## Fix: Train again with the agent's range, or set the range back to the one the model was trained with.
@@ -55,6 +59,11 @@ func bind(model_: RLModel, actions: RLSchema, observation_size: int, determinist
 		if not _same_shape(branch, field):
 			return _refuse(diagnostics, BRANCH_KIND, "%s.%s" % [path, branch.name],
 					"The model's branch and the agent's field differ in kind or size.")
+		var option := _first_other_option(branch, field)
+		if option >= 0:
+			return _refuse(diagnostics, CHOICE_OPTIONS, "%s.%s" % [path, branch.name],
+					"Option %d was '%s' when the model was trained; the agent's is '%s'."
+					% [option, branch.labels[option], field.labels[option]])
 		if not field.space_discrete and (branch.low != field.low or branch.high != field.high):
 			RLLog.warn_once(RANGE_RESCALED, "The model acts in %s..%s; values are rescaled to %s..%s."
 					% [branch.low, branch.high, field.low, field.high], "%s.%s" % [path, branch.name])
@@ -98,6 +107,17 @@ static func _same_shape(branch: RLActionBranch, field: RLField) -> bool:
 	if (branch.kind == RLActionBranch.RLActionBranchKind.DISCRETE) != field.space_discrete:
 		return false
 	return branch.size == (field.choices if field.space_discrete else field.size)
+
+
+## The first option whose name differs between the model and the agent; -1 when none does, or when either has numbered
+## options without names.
+static func _first_other_option(branch: RLActionBranch, field: RLField) -> int:
+	if branch.labels.size() != field.labels.size():
+		return -1
+	for i in field.labels.size():
+		if branch.labels[i] != field.labels[i]:
+			return i
+	return -1
 
 
 static func _refuse(diagnostics: Array[RLDiagnostic], code: StringName, path: String, message: String) -> bool:

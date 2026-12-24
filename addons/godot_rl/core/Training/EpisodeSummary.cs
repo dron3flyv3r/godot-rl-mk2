@@ -24,6 +24,15 @@ public readonly record struct EpisodeSummary(int Agent, float Reward, int Length
     const string SourceNames = "source_names";
     const string SourceTotals = "source_totals";
 
+    /// <summary>What <paramref name="source"/> paid in the episode; 0 when it paid nothing.</summary>
+    public float TotalOf(RewardSource source)
+    {
+        float sum = 0f;
+        foreach (var (paid, total) in Sources.Span)
+            if (paid.Equals(source)) sum += total;
+        return sum;
+    }
+
     public void Write(StateWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);

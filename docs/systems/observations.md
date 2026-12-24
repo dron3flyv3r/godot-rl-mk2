@@ -67,7 +67,7 @@ hurt = player.get_slide_collision_count() > 0
 
 > [!WARNING]
 > Write the same keys, in the same order, every time. The agent knows a number only by its place in the list. GodotRL
-> notices when the count changes, but not when two values swap places.
+> stops the agent and reports `agent.observation_changed` when the count or the order changes.
 
 <details>
 <summary><b>Read more:</b> how to choose what the agent sees</summary>
@@ -497,7 +497,7 @@ no longer add, and for a sensor with **Auto Collect** off that you never write w
 
 ## The agent reports `agent.observation_changed`
 
-A decision wrote more or fewer numbers than the first one, usually because of an `if`.
+A decision wrote more or fewer numbers than the first one, or the same keys in another order, usually because of an `if`.
 
 ❌ **Wrong**
 

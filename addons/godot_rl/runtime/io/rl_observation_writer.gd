@@ -2,7 +2,7 @@ class_name RLObservationWriter
 extends RefCounted
 ## What an agent writes its observations into, at every decision.
 ##
-## The first decision fixes how many numbers a row has; a later row of another size is reported
+## The first decision fixes how many numbers a row has and the order of its keys; a later row that differs is reported
 ## (agent.observation_changed). No string-named overloads.
 ##
 ## Every value is scaled to -1..1 from its key's range (2 * (v - low) / (high - low) - 1, clamped); a flag is 0 or 1.
@@ -32,6 +32,9 @@ const BAD_SCALED := &"observation.bad_scaled"
 ## Error: A sensor's tensor name is not lowercase snake_case segments split by '/'.
 ## Fix: Rename the tensor, for example 'rays/hit_distance'.
 const BAD_TENSOR_NAME := &"observation.bad_tensor_name"
+
+## Stands in the order for what has no name of its own: a plain value, or a sensor with an engine-made name.
+const UNNAMED := &""
 
 ## The numbers written so far, scaled, in the order of the writes. Tensors are not in it.
 var values := PackedFloat32Array()
@@ -65,7 +68,14 @@ var raw_high := PackedFloat32Array()
 ## With `inspect` on: each of `tensor_values` before scaling; the range is its key's.
 var raw_tensor_values := PackedFloat32Array()
 
+# docs: internal
+## How the order of this row's keys differs from the first decision's; empty while it does not.
+var order_problem := ""
+
 var _prefix := ""
+## The name of every write of the first decision's row, in order (a sensor's node name comes before its own writes).
+var _order: Array[StringName] = []
+var _writes := 0
 var _prefixes := PackedStringArray()
 var _sensors_written := PackedInt64Array()
 var _bridged_tensors := {}
@@ -89,7 +99,10 @@ func clear() -> void:
 	_prefixes.resize(0)
 	_sensors_written.resize(0)
 	_tensor_writes = 0
+	_writes = 0
+	order_problem = ""
 	if record_names:
+		_order.clear()
 		names.resize(0)
 		labels.resize(0)
 		tensor_names.resize(0)
@@ -113,6 +126,7 @@ func add_sensor(sensor: Node) -> void:
 	if _sensors_written.has(id):
 		return
 	_sensors_written.append(id)
+	_follow_order(sensor.name if not sensor.name.begins_with("@") else UNNAMED)
 	_prefixes.append(_prefix)
 	if record_names:
 		_prefix = "%s%s/" % [_prefix, RLKeyName.segment_of(sensor.name)]
@@ -127,29 +141,29 @@ func add(key: RLObservationKey, value: Variant) -> void:
 		add_tensor(key, value)
 		return
 	match typeof(value):
-		TYPE_FLOAT, TYPE_INT:
-			_add_one(key, float(value), 0)
-		TYPE_BOOL:
-			_add_one(key, 1.0 if value else 0.0, 0)
+		TYPE_FLOAT, TYPE_INT, TYPE_BOOL:
+			if _begin_key(key, 1):
+				_add_one(key, float(value), 0)
 		TYPE_VECTOR2:
-			_add_one(key, value.x, 0)
-			_add_one(key, value.y, 1)
+			if _begin_key(key, 2):
+				_add_one(key, value.x, 0)
+				_add_one(key, value.y, 1)
 		TYPE_VECTOR3:
-			_add_one(key, value.x, 0)
-			_add_one(key, value.y, 1)
-			_add_one(key, value.z, 2)
+			if _begin_key(key, 3):
+				_add_one(key, value.x, 0)
+				_add_one(key, value.y, 1)
+				_add_one(key, value.z, 2)
 		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_ARRAY:
-			if value.size() != key.size:
-				_refuse(key, "%d values for a key of size %d." % [value.size(), key.size])
-				return
-			for i in value.size():
-				_add_one(key, float(value[i]), i)
+			if _begin_key(key, value.size()):
+				for i in value.size():
+					_add_one(key, float(value[i]), i)
 		_:
 			_refuse(key, "Cannot observe a %s." % type_string(typeof(value)))
 
 
 ## Adds one number as it is, with no name, key or range. An agent cannot declare it, so training refuses it (observation.undeclared): use add().
 func add_value(value: float) -> void:
+	_follow_order(UNNAMED)
 	values.append(value)
 	if inspect:
 		_inspected(value, -INF, INF)
@@ -167,6 +181,7 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 		return
 	if not _range_ok(key):
 		return
+	_follow_order(key.name)
 	_add_tensor_key(key, _prefix + String(key.name) if record_names else "")
 	for v in data:
 		tensor_values.append(_scaled(key, v))
@@ -253,6 +268,31 @@ func _add_tensor_key(key: RLObservationKey, full_name: String) -> void:
 	while at < _tensor_order.size() and tensor_names[_tensor_order[at]] < full_name:
 		at += 1
 	_tensor_order.insert(at, tensor_keys.size() - 1)
+
+
+## Starts a key's values in the row. False, reported, when the value has not as many numbers as the key.
+func _begin_key(key: RLObservationKey, count: int) -> bool:
+	if count != key.size:
+		_refuse(key, "%d values for a key of size %d." % [count, key.size])
+		return false
+	_follow_order(key.name)
+	return true
+
+
+## Records the write while names are recorded; later, notes the first write that is not the one the first decision made here.
+func _follow_order(write: StringName) -> void:
+	if record_names:
+		_order.append(write)
+	elif _writes < _order.size() and _order[_writes] != write:
+		note_order_change(write, _order[_writes])
+	_writes += 1
+
+
+# docs: internal
+## A key was written where the first decision wrote another; a C# sensor calls it for its own keys. The first one counts.
+func note_order_change(written: StringName, expected: StringName) -> void:
+	if order_problem.is_empty():
+		order_problem = "'%s' was written where the first decision wrote '%s'" % [written, expected]
 
 
 func _add_one(key: RLObservationKey, value: float, component: int) -> void:

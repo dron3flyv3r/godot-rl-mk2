@@ -307,17 +307,23 @@ public sealed class TrainingSession : IDisposable
 
     /// <summary>
     /// Tells the session an episode ended.
-    /// <para>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric (a mean per update).</para>
+    /// <para>Each reward source's total is recorded as its <c>reward/&lt;name&gt;</c> metric: the mean over the update's
+    /// episodes, 0 for one in which it paid nothing. A curriculum hears each episode's total. The chart starts at the source's first payment.</para>
     /// </summary>
     public void OnEpisodeEnded(in EpisodeSummary episode)
     {
         if (!IsActive) return;
         var run = Run;
         run.AddEpisode(episode, CountsForProgress(episode));
-        if (Curriculum is not null && !run.IsPreflight) Curriculum.OnEpisodeEnded(Behavior, episode);
-        foreach (var source in episode.Sources.Span) Record(source.Source.Metric, source.Total, episode.TableVersion);
+        if (Curriculum is not null && !run.IsPreflight) TellCurriculum(Curriculum, episode, run.Rewards.Sources);
         run.Metrics?.OnEpisodeEnded(episode, Context);
         Callbacks.EpisodeEnded(episode, Context);
+    }
+
+    void TellCurriculum(CurriculumDriver curriculum, in EpisodeSummary episode, IReadOnlyList<RewardSource> sources)
+    {
+        curriculum.OnEpisodeEnded(Behavior, episode);
+        for (int i = 0; i < sources.Count; i++) curriculum.OnMetric(sources[i].Metric, episode.TotalOf(sources[i]), episode.TableVersion);
     }
 
     /// <summary>Records a game metric from an agent whose parameters had <paramref name="version"/>.</summary>
@@ -594,6 +600,7 @@ public sealed class TrainingSession : IDisposable
         {
             frame.Record(Std.Metrics.EpisodeReward, (float)(run.EpisodeRewardSum / run.EpisodesSinceUpdate));
             frame.Record(Std.Metrics.EpisodeLength, (float)run.EpisodeLengthSum / run.EpisodesSinceUpdate);
+            run.Rewards.MeanInto(frame, run.EpisodesSinceUpdate);
         }
         if (run.Recent.Count > 0)
         {

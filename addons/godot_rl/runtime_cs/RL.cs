@@ -13,6 +13,7 @@ namespace GodotRL;
 /// <summary>
 /// C# entry points for game code; the same facade as GDScript's <c>RL</c>. Each call finds the node's agent
 /// (the node itself or its nearest agent ancestor) and goes through the agent's <c>_rl_core()</c>.
+/// A call on a node without an agent does nothing and warns once (<c>rl.no_agent</c>).
 /// <para>Cost on a GDScript agent: one <c>Call</c> per game call, by name (<c>RLContract.Core.RecordByName</c>,
 /// <c>AddRewardByName</c>) with a <c>StringName</c> cached per key on first use, so no GDScript key object is
 /// built per call. Calling these every tick for many agents is a per-agent call; batch game metrics where it
@@ -25,6 +26,11 @@ public static class RL
         "A node on an agent's path has a name Godot made up (like @Node2D@3), so its random stream follows its position among its siblings.",
         "Give the node a name of your own in the scene tree, so RL.rng_for() keeps the same stream when the scene changes.");
 
+    /// <summary>A call got a node without an agent.</summary>
+    public static readonly DiagnosticCode NoAgent = new("rl.no_agent", Severity.Warning,
+        "A call such as RL.add_reward() got a node that has no agent, so it did nothing.",
+        "Pass the agent, a node below it, or the body the agent is directly under. When nodes without an agent can come here too, ask RL.agent_of(node) first.");
+
     static readonly ConditionalWeakTable<GodotRL.Keys.Key, StringName> s_names = new();
 
     /// <summary>Headless training from a test scene: forwards to <see cref="TrainingLoop.Run"/>.</summary>
@@ -33,20 +39,20 @@ public static class RL
 
     /// <summary>Adds reward to the agent of <paramref name="node"/> (<c>Std.Rewards.Unlabeled</c> without a source).</summary>
     public static void AddReward(Node node, float amount, RewardSource? source = null) =>
-        CoreOf(node)?.Call(RLContract.Core.AddRewardByName, amount, NameOf(source ?? Std.Rewards.Unlabeled));
+        CoreFor(node, "RL.AddReward()")?.Call(RLContract.Core.AddRewardByName, amount, NameOf(source ?? Std.Rewards.Unlabeled));
 
     /// <summary>Ends the episode of the agent of <paramref name="node"/> at the end of this step.</summary>
     public static void EndEpisode(Node node, EpisodeResult result = EpisodeResult.None) =>
-        CoreOf(node)?.Call(RLContract.Core.EndEpisode, (int)result);
+        CoreFor(node, "RL.EndEpisode()")?.Call(RLContract.Core.EndEpisode, (int)result);
 
     /// <summary>Ends the episode without a terminal outcome (time limit, reset): the value bootstraps.</summary>
-    public static void Interrupt(Node node) => CoreOf(node)?.Call(RLContract.Core.Interrupt);
+    public static void Interrupt(Node node) => CoreFor(node, "RL.Interrupt()")?.Call(RLContract.Core.Interrupt);
 
     /// <summary>The agent of <paramref name="node"/> leaves the match: no decisions, no rewards, and nobody waits for it.</summary>
-    public static void SitOut(Node node) => CoreOf(node)?.Call(RLContract.Core.SitOut);
+    public static void SitOut(Node node) => CoreFor(node, "RL.SitOut()")?.Call(RLContract.Core.SitOut);
 
     /// <summary>The agent of <paramref name="node"/> comes into the running match with a new episode.</summary>
-    public static void JoinMatch(Node node) => CoreOf(node)?.Call(RLContract.Core.JoinMatch);
+    public static void JoinMatch(Node node) => CoreFor(node, "RL.JoinMatch()")?.Call(RLContract.Core.JoinMatch);
 
     /// <summary>True while the agent of <paramref name="node"/> is out of the match.</summary>
     public static bool IsSittingOut(Node node) => CoreOf(node)?.Call(RLContract.Core.IsSittingOut).AsBool() ?? false;
@@ -56,21 +62,21 @@ public static class RL
     /// its place, for a player that changes role.
     /// </summary>
     public static void HandOverTo(Node node, Node other, EpisodeResult result = EpisodeResult.None) =>
-        CoreOf(node)?.Call(RLContract.Core.HandOverTo, other, (int)result);
+        CoreFor(node, "RL.HandOverTo()")?.Call(RLContract.Core.HandOverTo, other, (int)result);
 
     /// <summary>
     /// The agent of <paramref name="node"/> decides in the next physics tick. With Decision Mode On Request it decides only then.
     /// </summary>
-    public static void RequestDecision(Node node) => CoreOf(node)?.Call(RLContract.Core.RequestDecision);
+    public static void RequestDecision(Node node) => CoreFor(node, "RL.RequestDecision()")?.Call(RLContract.Core.RequestDecision);
 
     /// <summary>
     /// Freezes the agent of <paramref name="node"/> for <paramref name="seconds"/> of game time, or until
     /// <see cref="Resume"/> when 0. Its episode goes on.
     /// </summary>
-    public static void Pause(Node node, double seconds = 0.0) => CoreOf(node)?.Call(RLContract.Core.Pause, seconds);
+    public static void Pause(Node node, double seconds = 0.0) => CoreFor(node, "RL.Pause()")?.Call(RLContract.Core.Pause, seconds);
 
     /// <summary>Ends the pause of the agent of <paramref name="node"/>.</summary>
-    public static void Resume(Node node) => CoreOf(node)?.Call(RLContract.Core.Resume);
+    public static void Resume(Node node) => CoreFor(node, "RL.Resume()")?.Call(RLContract.Core.Resume);
 
     /// <summary>True while a pause holds the agent of <paramref name="node"/>.</summary>
     public static bool IsPaused(Node node) => CoreOf(node)?.Call(RLContract.Core.IsPaused).AsBool() ?? false;
@@ -86,7 +92,7 @@ public static class RL
 
     /// <summary>A game metric (<c>game/…</c>), tagged with the agent's draw version for the curriculum.</summary>
     public static void Record(Node node, Metric metric, float value) =>
-        CoreOf(node)?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, (int)metric.Format, metric.Label, value);
+        CoreFor(node, "RL.Record()")?.Call(RLContract.Core.RecordByName, NameOf(metric), (int)metric.Reduce, (int)metric.Format, metric.Label, value);
 
     /// <summary>The agent node of <paramref name="node"/> (itself or its nearest agent ancestor); null when none.</summary>
     public static Node? AgentOf(Node node)
@@ -149,6 +155,14 @@ public static class RL
         RLLog.WarnOnce(AutoNamedNode, "A node on this path has an engine-made name; its random stream follows its sibling "
                                       + "index instead. Name the node to keep its stream when the scene changes.", path);
         return "/" + string.Join('/', segments);
+    }
+
+    /// <summary>The core for a call that needs an agent; without one it warns, once per call name, and is null.</summary>
+    static GodotObject? CoreFor(Node node, string call)
+    {
+        var core = CoreOf(node);
+        if (core is null) RLLog.WarnOnce(NoAgent, $"'{(node.IsInsideTree() ? node.GetPath() : node.Name)}' has no agent, so the call did nothing.", call);
+        return core;
     }
 
     static GodotObject? CoreOf(Node node) => AgentOf(node)?.Call(RLContract.Agent.Core).AsGodotObject();

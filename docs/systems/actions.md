@@ -297,14 +297,14 @@ The error is `agent.all_choices_forbidden`: your mask left a choice with no opti
 
 ## A trained model is refused
 
-A model remembers each action's name, type and number of values. After you rename, add or remove a field, or change its number
-of options, you get a `binding.` error. Train again, or go back to the old actions.
+A model remembers each action's name, type and number of values, and the names of a choice's options in their order. After you
+rename, add or remove a field, or rename, reorder, add or remove the members of its enum, you get a `binding.` error. Train again, or go back to the old actions.
 
 Another range for the same field only warns (`binding.range_rescaled`), and the values are stretched to fit.
 
 > [!WARNING]
-> A model knows options by their position. Reordering the members of an enum gives no error, but the agent then picks the wrong
-> ones.
+> Numbered options (`RLChoice.new(4)`) have no names to compare. When you change what a number means, the old model still loads
+> and picks the wrong options.
 
 ---
 

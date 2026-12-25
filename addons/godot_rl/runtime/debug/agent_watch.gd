@@ -144,8 +144,10 @@ func _fill_observation(state: RLAgentState) -> void:
 		tensor.shape = key.shape
 		tensor.low = key.low
 		tensor.high = key.high
-		tensor.raw = writer.raw_tensor_values.slice(offset - count, offset - count + key.size)
-		tensor.scaled = row.slice(offset, offset + key.size)
+		tensor.is_image = key.is_image
+		if not key.is_image:
+			tensor.raw = writer.raw_tensor_values.slice(offset - count, offset - count + key.size)
+			tensor.scaled = row.slice(offset, offset + key.size)
 		state.tensors.append(tensor)
 		offset += key.size
 

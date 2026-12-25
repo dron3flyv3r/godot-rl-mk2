@@ -6,6 +6,7 @@ extends RefCounted
 ## there from the run's status. Every open scene is saved first, as the editor's Play does (its Save Before Running
 ## setting), so a launch runs the scenes as they are edited. Preloaded, no class_name.
 
+const RenderingSensors := preload("res://addons/godot_rl/runtime/sensors/rendering_sensors.gd")
 const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 
 
@@ -30,9 +31,18 @@ static func preview(context: RLEditorContext, scene: String) -> bool:
 	return start(context, RLLaunchRequest.play(scene), false)
 
 
-## Runs the scene check of `scene` without a window.
+## Runs the scene check of `scene`: without a window, unless a sensor of the scene reads drawn pixels.
 static func check(context: RLEditorContext, scene: String) -> bool:
-	return start(context, RLLaunchRequest.preflight(scene), true)
+	return start(context, RLLaunchRequest.preflight(scene), not needs_window(context, scene))
+
+
+## Whether the game of `scene` draws nothing its sensors could see when it runs headless (a camera sensor is in it). The
+## edited scene is read as it is in the editor, any other from its file.
+static func needs_window(context: RLEditorContext, scene: String) -> bool:
+	var edited := context.edited_scene_root()
+	if edited != null and scene == context.edited_scene_path():
+		return RenderingSensors.are_below(edited)
+	return RenderingSensors.are_in_file(scene)
 
 
 ## Starts `request`, with the Train menu's Workers pick for a training launch (WorkersChoice, this launch only); false

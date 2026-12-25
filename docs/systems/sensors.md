@@ -440,6 +440,8 @@ It also has **Auto Collect**, from `RLSensor3D`.
 - **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether the grid sees physics bodies, such as walls, characters and a GridMap. A SoftBody3D is never seen.
 - **Rotates With Agent** (`rotates_with_agent`, default `true`): On: the grid turns and tilts with the agent, so up in the picture is where the sensor faces. Off: the grid keeps the world's directions, so up in the picture is always the world's -Z.
 - **Debug Draw** (`debug_draw`, default `false`): Draw the grid: in the editor, and while the game runs (cells with something in them are filled, one color per group).
+<!-- /api -->
+
 ## RLCameraSensor2D
 
 It also has **Auto Collect**, from `RLSensor2D`.

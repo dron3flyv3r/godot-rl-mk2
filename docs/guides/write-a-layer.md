@@ -349,6 +349,10 @@ static void Forward(ReadOnlySpan<float> x, Span<float> output, in OpArgs args)
 ```
 <!-- /snippet -->
 
+A large tensor is handed over in parts, from several threads at once. So each output may depend only on the input at its own
+place, and the function must keep nothing between calls. The same holds for `OpKind.Binary`, the kind with two inputs. An op
+that needs the whole tensor, such as a sum, is not a map: build it from the ops there are.
+
 And the backward rule:
 
 <!-- snippet: research_layers.op_backward -->

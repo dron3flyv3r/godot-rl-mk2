@@ -154,6 +154,9 @@ ticks, but its first decision in an episode waits up to 3 ticks for its turn, an
 where agents must react in the same tick, such as a duel. It does nothing with a **Decision Period** of 1, and training
 ignores it.
 
+An agent that sees through a grid or a camera needs much more time for one decision, and taking turns does not shorten that.
+Check it before you ship: [ship an agent that sees pictures](../systems/sensors.md#ship-an-agent-that-sees-pictures).
+
 ## Ship it
 
 A desktop game needs nothing extra: export it as usual. Agents play with GDScript, so players need no .NET.

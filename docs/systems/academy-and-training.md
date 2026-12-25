@@ -90,7 +90,8 @@ Open the training scene and choose **Train** in the menu at the top right of the
 ![The Train menu: Train, Train headless, Resume last run, Resume from checkpoint, Preview model, Check scene and Training scene](images/academy-and-training-train-menu.png)
 
 **Train** opens a game window so you can watch. **Train headless** has no window and is faster. Run **Check scene** first:
-it plays your scene for a moment with random actions and reports problems before you wait for a run.
+it plays your scene for a moment with random actions and reports problems before you wait for a run. A scene with a
+[camera sensor](sensors.md#train-with-a-camera) needs the window, so **Train headless** is greyed out for it.
 
 - **Resume last run** and **Resume from checkpoint…** [go on with an earlier run](#resume-a-run).
 - **Preview model** plays a model in this scene and writes nothing.

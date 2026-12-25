@@ -24,7 +24,7 @@ func forward(obs: RLInputs) -> RLTensor:
 
 **On this page you will learn how to:**
 
-- **Basic:** [make the default bigger](#make-the-default-network-bigger) · [write your own](#write-your-own-network) · [share layers](#let-the-actor-and-the-critic-share-layers) · [remember](#give-it-memory) · [read images](#read-images)
+- **Basic:** [make the default bigger](#make-the-default-network-bigger) · [write your own](#write-your-own-network) · [share layers](#let-the-actor-and-the-critic-share-layers) · [remember](#give-it-memory) · [read images](#read-images) · [choose one for a grid or a camera](#choose-a-network-for-a-grid-or-a-camera)
 - **Advanced:** [make the heads](#make-the-heads-yourself) · [group layers](#group-layers-into-a-module) · [do math](#do-math-on-values) · [use C#](#write-the-network-in-c) · [see the graph](#see-what-your-network-became) · [weights per part](#know-which-parts-have-weights-of-their-own) · [in an algorithm](#give-a-network-to-an-algorithm) · [add a layer](#add-a-layer-of-your-own) · [rename](#rename-a-layer-without-losing-a-run)
 - **Fix a problem:** [`if` on a value](#the-network-cannot-look-at-a-value) · [`abs(x)` stops](#a-number-function-stops-the-script) · [wrong input size](#a-layer-cannot-take-its-input) · [other messages](#other-messages)
 - **Look up:** [reference](#reference) · [the complete examples](#the-complete-examples)
@@ -164,7 +164,8 @@ a run is.
 
 ## Read images
 
-A [tensor observation](observations.md#give-it-a-map) is a grid, such as a small map or a camera. It has its own key:
+A [tensor or image observation](observations.md#give-it-a-map) is a grid, such as a small map, a
+[grid sensor or a camera](sensors.md#add-a-grid-sensor). It has its own key:
 
 <!-- snippet: networks.radar_key -->
 ```gdscript
@@ -200,8 +201,64 @@ func forward(obs: RLInputs) -> RLTensor:
 
 `RLConv2D.new(8, 3, 3, 2, 2)` learns 8 patterns with a window of 3 by 3 cells that moves 2 cells at a time.
 
+A grid or camera sensor makes its key itself. Make one with the same name, `cells` for a grid and `picture` for a camera, to read
+it in your network:
+
+<!-- snippet: networks_layers.sensor_picture -->
+```gdscript
+static var CELLS := RLObservationKey.image(&"cells", 9, 9, 2)
+
+
+func forward(obs: RLInputs) -> RLTensor:
+	return torso.forward(eyes.forward(obs.tensor(CELLS)))
+```
+<!-- /snippet -->
+
 > [!NOTE]
 > `RLMlpNetwork` also accepts a grid, but lays it out flat and loses which cells are next to each other.
+
+## Choose a network for a grid or a camera
+
+For a grid sensor, pick **RLConvNetwork** and leave its settings as they are:
+
+```text
+mouse.tres (RLBehavior)
+└── Network: RLConvNetwork
+    ├── Conv Channels: [16, 32]
+    └── Hidden Layers: [64, 64]
+```
+
+With these settings, an agent that saw only a 9 by 9 grid learned to walk to a coin and around a trap in 30,000 steps.
+
+For a camera, add a third image layer:
+
+```text
+mouse.tres (RLBehavior)
+└── Network: RLConvNetwork
+    ├── Conv Channels: [16, 32, 32]
+    └── Hidden Layers: [64, 64]
+```
+
+One more layer makes this network smaller. Each image layer halves the picture's sides, so less is left for the hidden layers
+to read, and that is where the weights are. For a 64 by 64 color picture the card says about 940,000 weights with two image
+layers, and about 240,000 with three. A 9 by 9 grid with two groups needs about 23,000.
+
+> [!NOTE]
+> These are sizes to start from. Make the network bigger only when the agent stops improving too early.
+
+<details>
+<summary><b>Read more:</b> the smallest grid, and what else to change</summary>
+
+With the default **Conv Kernel** 3 and **Conv Stride** 2, two image layers need a grid of at least 7 by 7. A smaller one
+stops with `layer.bad_input`. Use one layer (`[16]`) or a stride of 1 for it.
+
+By default the actor and the critic each learn to see. For a camera, try **Sharing** `SHARED`: learning then took a little
+over half the time ([what images cost](../guides/train-faster.md#make-pictures-cheap)). They may also hold each other back,
+so compare the rewards.
+
+SAC's own default network has no image layers. Pick `RLConvNetwork` there too.
+
+</details>
 
 ---
 

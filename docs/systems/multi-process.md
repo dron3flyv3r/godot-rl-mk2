@@ -467,8 +467,9 @@ process**. With workers on **Auto**, the first run also includes the measuring.
 
 ## The run stays in one process
 
-A sensor that reads rendered pixels needs a window, and the built-in launcher starts workers without one. The log says
-`multiprocess.needs_rendering`. Train that scene without the node.
+A [camera sensor](sensors.md#train-with-a-camera), or another that reads drawn pixels, needs a window, and the built-in
+launcher starts workers without one. The log says `multiprocess.needs_rendering`. Train that scene without the node, or use a
+[grid sensor](sensors.md#add-a-grid-sensor), which works in workers.
 
 A scene check always runs in one process. That is normal.
 

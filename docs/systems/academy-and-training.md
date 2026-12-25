@@ -206,9 +206,13 @@ off a reward goal it has already met.
 <details>
 <summary><b>Read more:</b> when checkpoints are written</summary>
 
-A checkpoint is written when a run ends or is stopped. `model.rlmodel` is rewritten after every policy update, but a
-model is not enough to resume from. For a long run that might crash, ask for checkpoints yourself: see
-[act on training from a script](#act-on-training-from-a-script).
+A checkpoint is written every 10 minutes, and when a run ends or is stopped. The newest 5 are kept. Change the time in
+**Checkpoint Every** on the academy; 0 leaves only the one at the end.
+
+`model.rlmodel` is rewritten after every policy update, but a model is not enough to resume from.
+
+A SAC run with **Save Replay** on writes its whole replay buffer into each checkpoint, which can be a large file. Raise
+**Checkpoint Every** if that takes too long.
 
 </details>
 
@@ -230,7 +234,7 @@ func repeat_the_run(academy: RLAcademy) -> void:
 `-1`, the default, picks a new seed every time. The **Runs** page shows the seed each run used.
 
 **Time Scale** makes the game run that many times faster. Each physics tick stays the same length, so the game behaves the
-same:
+same. It counts only while something trains; otherwise the scene plays at normal speed:
 
 <!-- snippet: academy_and_training.time_scale -->
 ```gdscript
@@ -271,7 +275,7 @@ With [workers](multi-process.md), the episodes are split among them. The run sho
 and the printed update line as `eval 1.26`.
 
 > [!WARNING]
-> An evaluation waits for its episodes to end. If your agent can play forever, set **Max Steps** on the agent or **Max
+> An evaluation waits for its episodes to end. If your agent can play forever, set **Max Decisions** on the agent or **Max
 > Episode Steps** on the evaluation.
 
 <details>
@@ -301,7 +305,8 @@ func _ready() -> void:
 ```
 <!-- /snippet -->
 
-Ask for a checkpoint now and then, so a crash does not cost the whole run. First say how often:
+**Checkpoint Every** saves by the clock. To compare two runs at the same update, save by updates instead. First say how
+often:
 
 <!-- snippet: training.checkpoint_setting -->
 ```gdscript
@@ -487,7 +492,8 @@ func random_spot() -> Vector2:
 
 ## The game runs too fast when I play it
 
-The scene you play has an `RLAcademy` in it, and its **Time Scale** is above 1. Keep the academy in the training scene.
+A behavior in the scene still trains, so the academy's **Time Scale** applies. Set the behavior's **Mode** to **Inference**
+to play its model at normal speed.
 
 ---
 

@@ -116,14 +116,14 @@ func _on_restart_pressed() -> void:
 ```
 <!-- /snippet -->
 
-For a time limit you need no code: set **Max Steps** on the agent.
+For a time limit you need no code: set **Max Decisions** on the agent.
 
 <details>
 <summary><b>Read more:</b> what training learns from each</summary>
 
 `end_episode()` tells training that nothing more could have been earned (the episode is terminated). `interrupt()` tells it
 that more could have followed, so training estimates that reward (the episode is truncated, and the value bootstraps).
-**Max Steps** cuts an episode short the same way as `interrupt()`.
+**Max Decisions** cuts an episode short the same way as `interrupt()`.
 
 If running out of time counted as a real end, the agent would learn that a good position is suddenly worth nothing, for a
 reason it can't see.

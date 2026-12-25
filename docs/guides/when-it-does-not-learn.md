@@ -24,7 +24,7 @@ Training (RLAcademy)               Default Algorithm: RLPpoConfig
 └── Lane (Node2D)
     ├── Flag (Node2D)
     └── Runner (Node2D)
-        └── Agent (RLAgent2D)      Max Steps: 200
+        └── Agent (RLAgent2D)      Max Decisions: 200
 ```
 
 Each episode puts both at random places:
@@ -124,7 +124,8 @@ if absf(flag.position.x - runner.position.x) < REACH:
 ```
 <!-- /snippet -->
 
-Also set **Max Steps** on the agent. It is 0 by default, which means no limit: one endless episode, and nothing to chart.
+Also set **Max Decisions** on the agent. It is 0 by default, which means no limit: one endless episode, and nothing to chart.
+A run warns about it after 100,000 steps without one finished episode (`training.no_episode_ended`).
 
 ### The reward is too big, or too rare
 

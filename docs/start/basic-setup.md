@@ -59,7 +59,7 @@ and `random_spot()`: if a step does not run yet, paste the whole scripts from
 
 On **Agent**, set these in the Inspector:
 
-- **Max Steps**: 100. One attempt is an **episode**, and this ends it after 100 decisions.
+- **Max Decisions**: 100. One attempt is an **episode**, and this ends it after 100 decisions.
 - **Behavior**: **New RLBehavior**. A behavior holds what agents of one kind share.
 - In the behavior, set **Mode** to **Heuristic** (you play) and **Decision Period** to 4 (the agent decides every 4
   physics ticks).
@@ -180,7 +180,7 @@ environment.
 > Pay the reward before you end the episode. `SUCCESS` and `FAILURE` only count wins for the charts; the agent learns
 > from rewards alone.
 
-**Max Steps** is the other way an episode ends: a time limit that needs no code.
+**Max Decisions** is the other way an episode ends: a time limit that needs no code.
 
 <details>
 <summary><b>Read more:</b> what to reward in your own game</summary>
@@ -230,7 +230,7 @@ With the behavior's **Mode** on **Heuristic**, run the game scene (F6). Check th
 - The player moves with the arrow keys.
 - Touching the coin starts a new episode: the player jumps back to the middle and the coin moves.
 - Walking off the field does the same.
-- Standing still does the same after **Max Steps**, here about 7 seconds.
+- Standing still does the same after **Max Decisions**, here about 7 seconds.
 
 A game you can't win with these actions is a game the agent can't learn.
 

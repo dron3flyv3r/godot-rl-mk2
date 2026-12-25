@@ -295,7 +295,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"team.unknown_behavior": "Have at least one agent of every behavior that can join the team in it from the start; turn off Starts In Match on those that play later.",
 	&"training.callback_failed": "Read the error after the name in the message and fix that part; for your own modules, the script error is in the Output panel.",
 	&"training.check_run_failed": "Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message.",
-	&"training.evaluation_refused": "Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code).",
+	&"training.evaluation_refused": "Check that the evaluation's agents reach the end of their episodes (Max Decisions, or end_episode() in your code).",
 	&"training.exclusive_conflict": "Keep one of the two modules for that behavior.",
 	&"training.floor_raises_update": "Nothing to fix if the larger update is fine. To keep your own number, raise Steps per update, train with fewer agents or copies, or set the algorithm's Step Floor to Off or Fixed.",
 	&"training.knob_not_offered": "Use the module with an algorithm that offers that setting, or remove the module.",

@@ -426,7 +426,7 @@ All a module can supply is under [RLAcademyModule](../systems/training-loop-and-
 1. Build the C# project, or your classes are not in the list.
 2. Make a scene with an `RLAcademy` at the root. Set **Progress Episodes** to 50, **Time Scale** to 16 and, on an
    `RLPpoConfig` in **Default Algorithm**, **Steps Per Update** 512, **Batch Size** 64 and **Epochs** 4.
-3. Add eight `LineAgent` nodes, each with **Max Steps** 30 and the same [behavior](../systems/behaviors-and-models.md).
+3. Add eight `LineAgent` nodes, each with **Max Decisions** 30 and the same [behavior](../systems/behaviors-and-models.md).
 4. Add **StaircaseModule** and **PlateauModule** under the academy. `[GlobalClass]` puts them in the **Create New Node** dialog.
 5. Set **Patience** to 40 on the plateau module. Leave **Behaviors** empty on both: they then apply to every behavior.
 6. Add an `RLStopAtReward` with **Reward** 0.9.

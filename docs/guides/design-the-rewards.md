@@ -114,12 +114,12 @@ Walking back takes the reward away again, so circling earns nothing. This is cal
 
 ## 4. Make waiting cost
 
-On `Agent`, set **Step Penalty** to 0.002 and **Max Steps** to 150.
+On `Agent`, set **Step Penalty** to 0.002 and **Max Decisions** to 150.
 
-The penalty is taken at every decision, so a faster way scores higher. **Max Steps** ends an attempt that takes too long:
+The penalty is taken at every decision, so a faster way scores higher. **Max Decisions** ends an attempt that takes too long:
 150 decisions are ten seconds here.
 
-![The Inspector of the lava field's agent: Behavior, Max Steps, Step Penalty and Decision Period](images/design-the-rewards-agent.png)
+![The Inspector of the lava field's agent: Behavior, Max Decisions, Step Penalty and Decision Period](images/design-the-rewards-agent.png)
 
 ## 5. Start each attempt
 

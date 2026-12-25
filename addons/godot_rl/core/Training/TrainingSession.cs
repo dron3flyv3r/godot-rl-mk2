@@ -373,7 +373,7 @@ public sealed class TrainingSession : IDisposable
     /// <summary>An evaluation played no episodes.</summary>
     public static readonly DiagnosticCode EvaluationRefused = new("training.evaluation_refused", Severity.Warning,
         "An evaluation played no episodes, so it gave no progress.",
-        "Check that the evaluation's agents reach the end of their episodes (Max Steps, or end_episode() in your code).");
+        "Check that the evaluation's agents reach the end of their episodes (Max Decisions, or end_episode() in your code).");
     /// <summary>The session and its trainer got different step budgets.</summary>
     public static readonly DiagnosticCode BudgetConflict = new("session.budget_conflict", Severity.Warning,
         "The training session and its trainer were given different step budgets; the session's is used.",

@@ -6,7 +6,9 @@ extends RefCounted
 ## override flag is on, else its behavior's.
 ## Preloaded, no class_name.
 
-const DEFAULT_MAX_STEPS := 0
+const DEFAULT_MAX_DECISIONS := 0
+## What max_steps, the old name of max_decisions, holds when nothing uses it.
+const OLD_NAME_UNUSED := -1
 const DEFAULT_STEP_PENALTY := 0.0
 const DEFAULT_DECISION_MODE := RLBehavior.DecisionMode.PERIODIC
 const DEFAULT_DECISION_PERIOD := 1
@@ -15,7 +17,7 @@ const DEFAULT_OVERRIDE := false
 const DEFAULT_STARTS_IN_MATCH := true
 
 ## Truncate the episode after this many steps; 0 = no limit.
-var max_steps := DEFAULT_MAX_STEPS
+var max_decisions := DEFAULT_MAX_DECISIONS
 ## Subtracted every step (source RLStd.RLRewards.STEP_PENALTY).
 var step_penalty := DEFAULT_STEP_PENALTY
 var override_decision_mode := DEFAULT_OVERRIDE

@@ -15,6 +15,7 @@ const AgentDock := preload("res://addons/godot_rl/editor/shell/agent_dock.gd")
 const RLRunBar := preload("res://addons/godot_rl/editor/shell/run_bar.gd")
 const RLInspectorHost := preload("res://addons/godot_rl/editor/shell/inspector_host.gd")
 const RLInspectorPlugin := preload("res://addons/godot_rl/editor/shell/inspector_plugin.gd")
+const SceneUpgrader := preload("res://addons/godot_rl/editor/upgrades/scene_upgrader.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 
 const PLUGIN_NAME := "GodotRL"
@@ -24,6 +25,7 @@ const ICON := &"GraphEdit"
 var _model_importer: EditorImportPlugin
 var _context: RLEditorContext
 var _port: RLEditorInterfacePort
+var _upgrader: SceneUpgrader
 var _debugger: RLDebuggerPlugin
 var _screen: RLScreen
 var _screen_dock: EditorDock
@@ -40,6 +42,7 @@ func _enter_tree() -> void:
 	add_child(hub)
 	_port = RLEditorInterfacePort.new()
 	scene_changed.connect(func(_root: Node) -> void: _port.edited_scene_changed.emit())
+	_upgrader = SceneUpgrader.new(_port)
 	_context = RLEditorContext.new(hub, null, _port)
 	_context.page_requested.connect(func(_page: Script) -> void: _show_screen())
 	_debugger = RLDebuggerPlugin.new()

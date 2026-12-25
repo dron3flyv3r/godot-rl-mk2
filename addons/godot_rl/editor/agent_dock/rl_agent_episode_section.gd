@@ -31,5 +31,5 @@ func build_body(_context: RLEditorContext) -> Control:
 
 func update(state: RLAgentState) -> void:
 	number_tile.set_value(str(state.episode))
-	step_tile.set_value(AgentFormat.step(state.episode_step, state.max_steps))
+	step_tile.set_value(AgentFormat.step(state.episode_step, state.max_decisions))
 	time_tile.set_value(AgentFormat.seconds(state.episode_seconds))

@@ -16,7 +16,7 @@ var repeat_actions := false
 var episode := 0
 var episode_step := 0
 ## The most steps an episode runs ("Step 24 / 200"); null when episodes have no step limit.
-var max_steps: Variant = null
+var max_decisions: Variant = null
 ## The curriculum lesson the current episode was drawn from (0 first); null without a curriculum.
 var lesson: Variant = null
 var episode_seconds := 0.0

@@ -36,7 +36,7 @@ public partial class RLEvaluation : RLAcademyModule
     /// <summary>
     /// The most decisions an evaluation episode may take before it is cut off. 0: no cap. Set it when an agent can play
     /// forever, or the evaluation never finishes.
-    /// <para>The evaluation ends the episode in the game, as the agent's own Max Steps would: one the evaluation began counts as truncated, with the reward it earned so far; one that began before it
+    /// <para>The evaluation ends the episode in the game, as the agent's own Max Decisions would: one the evaluation began counts as truncated, with the reward it earned so far; one that began before it
     /// counts nowhere.</para>
     /// </summary>
     [Export(PropertyHint.Range, "0,1000000,1,or_greater,suffix:steps")]

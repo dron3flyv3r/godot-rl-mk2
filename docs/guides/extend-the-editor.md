@@ -195,8 +195,8 @@ every agent. A rule extends `RLSceneCheckRule`:
 <!-- snippet: editor_views.rule_observe -->
 ```gdscript
 func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
-	if agent is LineAgent and agent.max_steps > 0 and absf(agent.target) > agent.max_steps:
-		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_steps]
+	if agent is LineAgent and agent.max_decisions > 0 and absf(agent.target) > agent.max_decisions:
+		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_decisions]
 ```
 <!-- /snippet -->
 
@@ -229,8 +229,8 @@ var _unreachable := {}
 
 
 func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, _check: RLSceneCheck) -> void:
-	if agent is LineAgent and agent.max_steps > 0 and absf(agent.target) > agent.max_steps:
-		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_steps]
+	if agent is LineAgent and agent.max_decisions > 0 and absf(agent.target) > agent.max_decisions:
+		_unreachable[agent.get_path()] = [absf(agent.target), agent.max_decisions]
 
 
 func finish(_status: RefCounted, check: RLSceneCheck) -> void:
@@ -257,7 +257,7 @@ func codes() -> Array[StringName]:
 
 
 func how_to_fix(_diagnostic: RLDiagnostic) -> String:
-	return "Raise Max Steps on the agent, or draw a shorter distance."
+	return "Raise Max Decisions on the agent, or draw a shorter distance."
 ```
 <!-- /snippet -->
 
@@ -276,7 +276,7 @@ func codes() -> Array[StringName]:
 
 
 func how_to_fix(_diagnostic: RLDiagnostic) -> String:
-	return "Raise Max Steps on the agent, or draw a shorter distance."
+	return "Raise Max Decisions on the agent, or draw a shorter distance."
 ```
 <!-- /snippet -->
 
@@ -343,8 +343,8 @@ Look at a change to the editor's looks too: open it in the editor, or screenshot
 
 - A run of the staircase scene has a **Plateau watch** card with **Best reward** (such as `0.98`) and **Updates since best**
   (such as `12 of 40`). A run without the section shows no card.
-- In a copy of the scene without the Staircase module (the target is then 3 away), an agent with **Max Steps** 2 fails
-  **Check scene**, with **Fix: Raise Max Steps on the agent, or draw a shorter distance.**
+- In a copy of the scene without the Staircase module (the target is then 3 away), an agent with **Max Decisions** 2 fails
+  **Check scene**, with **Fix: Raise Max Decisions on the agent, or draw a shorter distance.**
 
 The editor looks for views when it builds the screen that holds them. To see a new one, restart the editor, or turn the
 plugin off and on. Outside the editor,

@@ -4,7 +4,7 @@ extends RefCounted
 ## (driven by the C# stepper in a batch when training, on its own otherwise); C# reaches it only
 ## through the Core names in rl_contract.gd. Preloaded, no class_name.
 ##
-## One tick: tick_close() (the open step closes when due: rewards, step penalty, max steps, outcome,
+## One tick: tick_close() (the open step closes when due: rewards, step penalty, max decisions, outcome,
 ## episode end), then tick_begin() (episode begin after the environment reset, observation, mask,
 ## and a decision by the action source, or by the outside decider when external), then tick_end()
 ## (_on_actions()).
@@ -259,7 +259,7 @@ func tick_close() -> void:
 		return
 	if _decision_due:
 		return
-	if settings.max_steps > 0 and _episode.steps >= settings.max_steps:
+	if settings.max_decisions > 0 and _episode.steps >= settings.max_decisions:
 		_episode.request(RLContract.EndRequest.INTERRUPT)
 	if not _is_step_charged:
 		_charge_step()

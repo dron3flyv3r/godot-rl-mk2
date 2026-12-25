@@ -34,6 +34,10 @@ func edited_scene_root() -> Node:
 	return EditorInterface.get_edited_scene_root()
 
 
+func mark_scene_unsaved() -> void:
+	EditorInterface.mark_scene_as_unsaved()
+
+
 func inspect_object(object: Object) -> void:
 	EditorInterface.inspect_object(object)
 

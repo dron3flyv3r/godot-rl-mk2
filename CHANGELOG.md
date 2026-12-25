@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.1
+
+Fixes for what gets in the way first: lost runs, silent crashes, and a setting with a misleading name.
+
+**Read [Upgrading from 0.2.0](#upgrading-from-020) before you update a project.**
+
+### New
+
+- **Checkpoints during a run.** A run saves one every 10 minutes, so you can resume it after a crash. Change the time in
+  **Checkpoint Every** on the academy; 0 turns it off.
+- **A crash shows what the game printed.** When the game crashes, before or during training, a dialog shows its last lines
+  with the errors in red, and names the checkpoint to go on from. **Copy Output** copies all of it. See
+  [When a launch fails](docs/systems/editor-and-debugging.md#when-a-launch-fails).
+- **A warning when no episode ends.** A run says so after 100,000 steps without one finished episode
+  (`training.no_episode_ended`). **Check scene** mentions it too.
+- **Scenes are brought up to date when you open them.** The editor moves values saved under an old name and asks you to save the
+  scene. It moves Max Steps in this version.
+
+### Changed
+
+- **Max Steps is now Max Decisions** (`max_decisions`), because that is what it counts.
+- **Time Scale counts only while something trains.** A scene you play for fun runs at normal speed, also with an academy in it.
+
+### Fixed
+
+- A checkpoint that cannot be written, on a full disk for example, no longer ends the run. It gives a warning
+  (`checkpoint.not_written`).
+- Letters such as ø and é in the game's output no longer turn into question marks now and then.
+
+### Upgrading from 0.2.0
+
+- **Open and save each scene that sets Max Steps on an agent.** The value moves to Max Decisions by itself, and the Output
+  panel names the scene. Games play an old scene with the right limit until then, but the next version no longer reads the
+  old name. An instance of a scene you have not opened yet shows 0 in the Inspector.
+- **Rename `max_steps` to `max_decisions` in your scripts.** The old name still works in a running game in this version. In an
+  editor (`@tool`) script it always reads -1.
+- **In an Agent dock section of your own, `state.max_steps` is now `state.max_decisions`.**
+- **If you ran a game faster with the academy's Time Scale without training**, set `Engine.time_scale` yourself.
+
 ## 0.2.0
 
 Agents can now train together and against each other. This version also reports many mistakes that used to go unnoticed.

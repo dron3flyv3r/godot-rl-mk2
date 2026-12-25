@@ -31,6 +31,11 @@ func edited_scene_root() -> Node:
 	return null
 
 
+## Marks the scene the editor shows as changed, so it asks to save it.
+func mark_scene_unsaved() -> void:
+	pass
+
+
 ## Shows `object` in the Inspector.
 func inspect_object(_object: Object) -> void:
 	pass

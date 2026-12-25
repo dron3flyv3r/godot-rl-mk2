@@ -25,7 +25,7 @@ namespace GodotRL.Academy;
 /// (<see cref="Origin.Mixed"/>). Its training step that was open when the evaluation began ends as truncated
 /// (<see cref="SessionSink"/>), so every step collected still trains and no step spans the evaluation.</para>
 /// <para>The step cap ends every episode the evaluation has made that many decisions of, in the game, as its agent's own
-/// max steps would (interrupted, so the agent begins a new episode): one it began counts as truncated, with the reward it
+/// max decisions would (interrupted, so the agent begins a new episode): one it began counts as truncated, with the reward it
 /// had, and one that began before it counts nowhere. So an episode that would never end delays an evaluation by the cap
 /// at most, whether or not the evaluation began it.</para>
 /// </summary>

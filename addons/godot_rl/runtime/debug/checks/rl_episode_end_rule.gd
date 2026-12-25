@@ -26,7 +26,7 @@ func observe_agent(agent: Node, core: RefCounted, _writer: RLObservationWriter, 
 	var behavior: String = agent.behavior.get_display_name()
 	if core.ended_summary != null:
 		_ended[behavior] = true
-	elif core.settings.max_steps == 0 and not _unlimited.has(behavior):
+	elif core.settings.max_decisions == 0 and not _unlimited.has(behavior):
 		_unlimited[behavior] = str(agent.get_path())
 
 

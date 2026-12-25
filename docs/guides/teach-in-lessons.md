@@ -64,7 +64,7 @@ Give `Agent` a script, `flag_agent.gd`, that extends `RLAgent2D`. The steps belo
 ```text
 Flag    Reward:  1, Source: New RLRewardSource (Name: reached), End Episode: on, Episode Result: Success
 Lava    Reward: -1, Source: New RLRewardSource (Name: lava), End Episode: on, Episode Result: Failure
-Agent   Flag: Flag, Lava: Lava, Step Penalty: 0.001, Max Steps: 150
+Agent   Flag: Flag, Lava: Lava, Step Penalty: 0.001, Max Decisions: 150
         Behavior: New RLBehavior (Mode: Heuristic, Decision Period: 4), saved as flag_runner.tres
 ```
 

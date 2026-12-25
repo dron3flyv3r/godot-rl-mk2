@@ -216,11 +216,11 @@ moth.
 
 ## Limit an episode
 
-Set **Max Steps** and **Step Penalty** in the Inspector, or from code:
+Set **Max Decisions** and **Step Penalty** in the Inspector, or from code:
 
 <!-- snippet: agents.limit -->
 ```gdscript
-agent.max_steps = 100
+agent.max_decisions = 100
 agent.step_penalty = 0.01
 ```
 <!-- /snippet -->
@@ -287,7 +287,7 @@ otherwise all decide in the same tick, which can make that frame slow. See
 Agents run after all your `_physics_process` code. On each tick, in this order:
 
 ```text
-1. close the step     when the period has passed or the episode is ending: Step Penalty, Max Steps,
+1. close the step     when the period has passed or the episode is ending: Step Penalty, Max Decisions,
                       the components' on_step(), and _on_episode_ended() if it ended
 2. begin an episode   if none runs: the components' on_episode_begin(), then _on_episode_begin()
 3. decide             when due: sensors, _collect_observations(), _write_action_mask(), then
@@ -295,7 +295,7 @@ Agents run after all your `_physics_process` code. On each tick, in this order:
 4. act                _on_actions()
 ```
 
-A **step** is the time from one decision to the next. **Max Steps** counts steps, so a limit of 100 with a period of 4
+A **step** is the time from one decision to the next. **Max Decisions** counts steps, so a limit of 100 with a period of 4
 lasts 400 physics ticks. A new episode begins on the tick the last one ended, unless the agent's
 [environment](environments-and-episodes.md) is waiting for other agents.
 
@@ -443,7 +443,7 @@ Moth (CharacterBody2D)          Moth (CharacterBody2D)
 **Settings in the Inspector**
 
 - **Behavior** (`behavior`): What this agent shares with others of its kind: the mode, the model and the decision period. Without one it takes no part in training and plays `_heuristic()`.
-- **Max Steps** (`max_steps`, default `0`): Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
+- **Max Decisions** (`max_decisions`, default `0`): Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
 - **Step Penalty** (`step_penalty`, default `0.0`): Taken from the reward at every decision, so the agent learns to hurry. It is counted apart from your own rewards.
 - **Override Decision Mode** (`override_decision_mode`, default `false`): Turn on to give this agent its own **Decision Mode** instead of its behavior's.
 - **Decision Mode** (`decision_mode`, default `PERIODIC`): Whether the agent decides at a steady rate or only when the game calls `request_decision()`. It is the behavior's value while **Override Decision Mode** is off.

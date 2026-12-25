@@ -27,8 +27,8 @@ static func seconds(value: float) -> String:
 
 
 ## "24 / 200", or "24" when the episode has no step limit.
-static func step(episode_step: int, max_steps: Variant) -> String:
-	return "%d / %d" % [episode_step, max_steps] if max_steps != null else str(episode_step)
+static func step(episode_step: int, max_decisions: Variant) -> String:
+	return "%d / %d" % [episode_step, max_decisions] if max_decisions != null else str(episode_step)
 
 
 ## The agent's mode as the chip shows it; an agent without a behavior plays its heuristic.

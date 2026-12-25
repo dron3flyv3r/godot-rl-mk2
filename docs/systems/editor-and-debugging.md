@@ -58,12 +58,21 @@ Problems show up where you are working:
 
 - In the Inspector of an academy, an agent or a behavior: a **Check** box, before anything runs.
 - In the **Check scene** dialog.
-- In a **Launch failed** dialog when **Train** cannot start the scene.
+- In a dialog, when **Train** cannot start the scene or the game crashes. See [when a launch fails](#when-a-launch-fails).
 - On a run's **Overview** tab, in the **Diagnostics** card.
 - In the **Output** panel, after `GodotRL:`.
 
 An **Error** means something cannot work. A **Warning** means it runs, but probably not as you meant. An **Info** line is a
 summary, with nothing to fix.
+
+## When a launch fails
+
+A game that crashes, before or during training, opens a dialog. It says when the game closed, shows the last lines it
+printed with the errors in red, and names the checkpoint you can go on from. **Copy Output** copies everything the game
+printed, for a bug report.
+
+If you close the game's window yourself, no dialog opens. The status next to the **Train** menu says that the run stopped;
+click it to see the same dialog.
 
 ## Watch a run
 
@@ -141,7 +150,7 @@ While the game runs, open the **Agent** dock next to the Inspector and pick an a
 
 It shows what the agent sees, what it is paid for and what it does.
 
-- **Episode**: its number, the step out of **Max Steps**, and the time.
+- **Episode**: its number, the step out of **Max Decisions**, and the time.
 - **Reward**: each source, for the last step and the episode. A source appears after it first pays.
 - **Match**: the agent's side, its opponents and who plays each of them. It also says why an agent waits: it sits out, is paused,
   or it is not its turn. It shows when the environment has two sides.
@@ -204,9 +213,9 @@ extends RLSceneCheckRule
 const NO_TIME_LIMIT := &"beacon.no_time_limit"
 
 func observe_agent(agent: Node, _core: RefCounted, _writer: RLObservationWriter, check: RLSceneCheck) -> void:
-	if agent is BeaconAgent and agent.max_steps == 0:
+	if agent is BeaconAgent and agent.max_decisions == 0:
 		check.add(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, NO_TIME_LIMIT,
-				str(agent.get_path()), "Max Steps is 0: an episode may never end."))
+				str(agent.get_path()), "Max Decisions is 0: an episode may never end."))
 ```
 <!-- /snippet -->
 
@@ -238,7 +247,7 @@ func codes() -> Array[StringName]:
 	return [BeaconTimeLimitRule.NO_TIME_LIMIT]
 
 func how_to_fix(_diagnostic: RLDiagnostic) -> String:
-	return "Set Max Steps on the agent."
+	return "Set Max Decisions on the agent."
 ```
 <!-- /snippet -->
 
@@ -370,8 +379,8 @@ The dock follows a game that the editor runs. Play the scene, then pick an agent
 The page says why:
 
 - **No runs yet.** Nothing has trained. **Check scene** never makes a run.
-- **Starting the run…** The game has not reported yet. If it stays, read the Output panel. The process may have stopped
-  (`launch.ended_early`).
+- **Starting the run…** The game has not reported yet. If the game stops before it does, a dialog
+  [shows what it printed](#when-a-launch-fails).
 - **Training from the editor needs the .NET editor.** Open the project in the .NET build of Godot.
 
 A scene you play with **F6** shows here only when it trains: it has an `RLAcademy` and a behavior in **Train** mode.

@@ -22,7 +22,7 @@ CoinPlay (Node2D)
 ├── Field (ColorRect)
 ├── Coin (Node2D)
 ├── Player (CharacterBody2D)
-│   └── Agent (RLAgent2D)        CoinAgent, Behavior: coin_player.tres, Max Steps: 100
+│   └── Agent (RLAgent2D)        CoinAgent, Behavior: coin_player.tres, Max Decisions: 100
 └── Difficulty (Node)            coin_difficulty.gd
 ```
 

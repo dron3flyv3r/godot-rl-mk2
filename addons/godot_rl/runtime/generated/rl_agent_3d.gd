@@ -23,11 +23,20 @@ var _runtime := AgentRuntime.new(self)
 	set(value):
 		behavior = value
 		_runtime.set_behavior(value)
-## Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
-@export_range(0, 100000, 1) var max_steps := AgentSettings.DEFAULT_MAX_STEPS:
+# The name of Max Decisions up to version 0.2.0: read from scenes and scripts of that time, never saved. It stands before
+# max_decisions, so a scene that holds both ends with the new one. Goes with RLMaxDecisionsUpgrade in the next version.
+# docs: internal
+@export_storage var max_steps := AgentSettings.OLD_NAME_UNUSED:
+	get:
+		return AgentSettings.OLD_NAME_UNUSED if Engine.is_editor_hint() else max_decisions
 	set(value):
-		max_steps = value
-		_runtime.settings.max_steps = value
+		if value != AgentSettings.OLD_NAME_UNUSED:
+			max_decisions = value
+## Cuts the episode short after this many decisions; it counts as neither won nor lost. 0 means no limit.
+@export_range(0, 100000, 1) var max_decisions := AgentSettings.DEFAULT_MAX_DECISIONS:
+	set(value):
+		max_decisions = value
+		_runtime.settings.max_decisions = value
 ## Taken from the reward at every decision, so the agent learns to hurry. It is counted apart from your own rewards.
 ##
 ## Source RLStd.RLRewards.STEP_PENALTY.

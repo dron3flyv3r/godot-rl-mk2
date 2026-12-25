@@ -32,6 +32,6 @@ internal interface IAgent
     void PlayModel(Resource model);
     /// <summary>While set, the game's <c>_heuristic()</c> answers this external agent's decisions, not the row it is given.</summary>
     void PlayHeuristic(bool plays);
-    /// <summary>Ends the agent's episode at its next step as truncated (interrupted), as its own max steps do.</summary>
+    /// <summary>Ends the agent's episode at its next step as truncated (interrupted), as its own max decisions do.</summary>
     void Interrupt();
 }

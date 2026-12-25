@@ -60,7 +60,7 @@ The **agent** is the node that learns: each time it decides, it looks at the gam
 
 1. Select `Player` and add an **RLAgent2D** named `Agent`.
 2. Right-click it > **Attach Script**. Set **Inherits** to `RLAgent2D` and **Path** to `coin_agent.gd`.
-3. In the Inspector, set **Max Steps** to 100. One attempt is an **episode**, and it now ends after 100 decisions.
+3. In the Inspector, set **Max Decisions** to 100. One attempt is an **episode**, and it now ends after 100 decisions.
 4. At **Behavior**, choose **New RLBehavior**. A behavior holds what agents of one kind share.
 5. Click the behavior and set **Decision Period** to 4: the agent decides every 4 physics ticks, 15 times a second.
 6. Click the arrow next to **Behavior** > **Save As...** and name it `coin_chaser.tres`.
@@ -213,7 +213,7 @@ Save the script. Select `Agent` again and set its new **Coin** field to the `Coi
 Open `coin_chaser.tres`, set **Mode** to **Heuristic** (your code plays), and run the scene with F6.
 
 Move with the arrow keys. When you reach the coin, the player and the coin jump to new places: a new episode began.
-They also jump after about 7 seconds without the coin: that is **Max Steps**.
+They also jump after about 7 seconds without the coin: that is **Max Decisions**.
 
 > [!NOTE]
 > Leave **Mode** on **Heuristic**. The training scene trains copies of the behavior whatever its mode says.

@@ -4,11 +4,11 @@ extends RefCounted
 ## has one of them in it, down to single cells. Empty regions cost one question, so a small object costs a handful and a
 ## mesh under the whole grid about two per cell. Preloaded, no class_name.
 
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 const EngineShapes3D := preload("res://addons/godot_rl/runtime/sensors/engine_shapes_3d.gd")
 const ObjectSearch := preload("res://addons/godot_rl/runtime/sensors/object_search.gd")
 
-var _grid: GridCells
+var _grid: RLGridCells
 var _search := ObjectSearch.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 ## Body in EngineShapes3D.space() -> its channels, for every shape to place.
@@ -18,7 +18,7 @@ var _boxes: Dictionary[Vector2i, BoxShape3D] = {}
 var _box_cell := Vector2.ZERO
 
 
-func _init(grid: GridCells) -> void:
+func _init(grid: RLGridCells) -> void:
 	_grid = grid
 
 
@@ -72,7 +72,7 @@ static func _add_halves(block: Rect2i, blocks: Array[Rect2i]) -> void:
 func _box_for(block: Vector2i) -> BoxShape3D:
 	if not _boxes.has(block):
 		var box := BoxShape3D.new()
-		var touch := 2.0 * GridCells.TOUCH
+		var touch := 2.0 * RLGridCells.TOUCH
 		box.size = Vector3((block.x - touch) * _box_cell.x, (1.0 - touch) * _box_cell.y, (block.y - touch) * _box_cell.x)
 		_boxes[block] = box
 	return _boxes[block]

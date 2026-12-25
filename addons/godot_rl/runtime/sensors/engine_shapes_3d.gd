@@ -9,7 +9,7 @@ const KEEP_TICKS := 600
 
 
 ## The body in this space that stands for one shape of a body in the game.
-class Copy:
+class RLCopy:
 	extends RefCounted
 	var body: RID
 	var shape: RID
@@ -19,7 +19,7 @@ class Copy:
 
 
 ## A mesh with faces that count from both sides.
-class TwoSidedMesh:
+class RLTwoSidedMesh:
 	extends RefCounted
 	var shape: RID
 	var faces: PackedVector3Array
@@ -27,9 +27,9 @@ class TwoSidedMesh:
 
 
 static var _space := RID()
-## Shape index -> Copy, for each body of the game.
+## Shape index -> RLCopy, for each body of the game.
 static var _copies: Dictionary[RID, Dictionary] = {}
-static var _meshes: Dictionary[RID, TwoSidedMesh] = {}
+static var _meshes: Dictionary[RID, RLTwoSidedMesh] = {}
 static var _swept_at := 0
 
 
@@ -43,7 +43,7 @@ static func place(owner: RID, index: int, shape: RID, shape_place: Transform3D, 
 	_free_unused(tick)
 	var copied_shape := _two_sided(shape, tick) if PhysicsServer3D.shape_get_type(shape) == PhysicsServer3D.SHAPE_CONCAVE_POLYGON else shape
 	var copies: Dictionary = _copies.get_or_add(owner, {})
-	var copy: Copy = copies.get(index)
+	var copy: RLCopy = copies.get(index)
 	if copy == null or copy.shape != copied_shape or copy.shape_place != shape_place:
 		if copy != null:
 			PhysicsServer3D.free_rid(copy.body)
@@ -58,7 +58,7 @@ static func place(owner: RID, index: int, shape: RID, shape_place: Transform3D, 
 
 static func clear() -> void:
 	for copies in _copies.values():
-		for copy: Copy in copies.values():
+		for copy: RLCopy in copies.values():
 			PhysicsServer3D.free_rid(copy.body)
 	for mesh in _meshes.values():
 		PhysicsServer3D.free_rid(mesh.shape)
@@ -70,10 +70,10 @@ static func clear() -> void:
 
 
 ## The space goes last: the engine takes a body with its shapes at once then, and shapes added later only at its next step.
-static func _new_copy(shape: RID, shape_place: Transform3D, owner_place: Transform3D) -> Copy:
+static func _new_copy(shape: RID, shape_place: Transform3D, owner_place: Transform3D) -> RLCopy:
 	if not _space.is_valid():
 		_space = PhysicsServer3D.space_create()
-	var copy := Copy.new()
+	var copy := RLCopy.new()
 	copy.shape = shape
 	copy.shape_place = shape_place
 	copy.place = owner_place
@@ -87,14 +87,14 @@ static func _new_copy(shape: RID, shape_place: Transform3D, owner_place: Transfo
 
 ## The two-sided copy of a mesh shape, made again when its faces changed.
 static func _two_sided(shape: RID, tick: int) -> RID:
-	var mesh: TwoSidedMesh = _meshes.get(shape)
+	var mesh: RLTwoSidedMesh = _meshes.get(shape)
 	if mesh != null and mesh.asked_at == tick:
 		return mesh.shape
 	var faces: PackedVector3Array = PhysicsServer3D.shape_get_data(shape)["faces"]
 	if mesh == null or mesh.faces != faces:
 		if mesh != null:
 			PhysicsServer3D.free_rid(mesh.shape)
-		mesh = TwoSidedMesh.new()
+		mesh = RLTwoSidedMesh.new()
 		mesh.faces = faces
 		mesh.shape = PhysicsServer3D.concave_polygon_shape_create()
 		PhysicsServer3D.shape_set_data(mesh.shape, {"faces": faces, "backface_collision": true})

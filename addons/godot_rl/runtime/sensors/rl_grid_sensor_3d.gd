@@ -10,7 +10,7 @@ extends RLSensor3D
 ## the body it sits under is left out. [RLConvNetwork] is the network for it.
 
 const EngineCover3D := preload("res://addons/godot_rl/runtime/sensors/engine_cover_3d.gd")
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 const GridDrawing3D := preload("res://addons/godot_rl/runtime/sensors/grid_drawing_3d.gd")
 const MovedBodies := preload("res://addons/godot_rl/runtime/sensors/moved_bodies.gd")
 const ObjectSearch := preload("res://addons/godot_rl/runtime/sensors/object_search.gd")
@@ -52,7 +52,7 @@ const ShapeOutline3D := preload("res://addons/godot_rl/runtime/sensors/shape_out
 		set_notify_transform(value)
 		_queue_preview()
 
-var _grid := GridCells.new()
+var _grid := RLGridCells.new()
 var _search := ObjectSearch.new()
 var _outline := ShapeOutline3D.new(_grid)
 var _engine_cover := EngineCover3D.new(_grid)
@@ -60,6 +60,9 @@ var _drawing := GridDrawing3D.new()
 var _area := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 var _prepared := false
+## Where it last looked from: the drawing stays there until the next look, so the filled cells lie over what was in them.
+var _looked_from := Transform3D()
+var _has_looked := false
 
 
 func _notification(what: int) -> void:
@@ -74,7 +77,7 @@ func _notification(what: int) -> void:
 			if not Engine.is_editor_hint():
 				MovedBodies.unwatch(get_tree())
 		NOTIFICATION_TRANSFORM_CHANGED:
-			_drawing.place(_cells_to_world())
+			_drawing.place(_drawing_to_world())
 
 
 func _prepare() -> void:
@@ -97,12 +100,14 @@ func _write(obs: RLObservationWriter) -> void:
 
 ## The key _write() writes for the grid size and groups set now (RLObservationDeclaration).
 func _declare(declaration: RLObservationDeclaration) -> void:
-	declaration.add(GridCells.key_for(grid_size, detect_groups))
+	declaration.add(RLGridCells.key_for(grid_size, detect_groups))
 
 
 func _look() -> void:
 	var grid_to_world := _grid_to_world()
 	var world_to_grid := grid_to_world.affine_inverse()
+	_looked_from = _cells_to_world()
+	_has_looked = true
 	_outline.configure(grid_size, cell_size, cell_height)
 	_engine_cover.begin()
 	_area.size = Vector3(grid_size.x * cell_size, cell_height, grid_size.y * cell_size) + 2.0 * MovedBodies.REACH * Vector3.ONE
@@ -177,6 +182,11 @@ func _cells_to_world() -> Transform3D:
 	return _grid_to_world() * Transform3D(Basis.from_scale(Vector3(cell_size, 1.0, cell_size)), corner)
 
 
+## What the drawing shows is where the last look was; before the first one, and in the editor, where the grid is now.
+func _drawing_to_world() -> Transform3D:
+	return _looked_from if _has_looked else _cells_to_world()
+
+
 ## The physics body this sensor sits under, which its picture leaves out.
 func _own_bodies() -> Array[RID]:
 	var cursor := get_parent()
@@ -200,5 +210,5 @@ func _draw_grid() -> void:
 	if not debug_draw or not is_inside_tree():
 		return
 	_grid.configure(grid_size, detect_groups)
-	_drawing.draw(self, _grid, grid_size, GridCells.channel_count_of(detect_groups))
-	_drawing.place(_cells_to_world())
+	_drawing.draw(self, _grid, grid_size, RLGridCells.channel_count_of(detect_groups))
+	_drawing.place(_drawing_to_world())

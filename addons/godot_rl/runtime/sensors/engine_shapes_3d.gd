@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## A physics space of its own that holds copies of the shapes the engine has to place for grid sensors, and nothing else. In
 ## the game's space the engine would leave cells out: it does not report a mesh to a box whose centre is behind the faces it

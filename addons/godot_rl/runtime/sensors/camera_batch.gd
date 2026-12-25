@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Draws the pictures of every camera sensor that is about to observe in one go: one draw of the RenderingServer costs far
 ## more than one picture in it. A sensor queues its view when it is prepared; the first picture read draws the whole queue,

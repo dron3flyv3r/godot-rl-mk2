@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Tells the physics engine where bodies are now, before grid sensors ask it. Godot hands a moved node's place to the
 ## physics engine after the tick, and agents observe at the end of the tick, so without this a sensor would see the others

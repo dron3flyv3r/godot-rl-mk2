@@ -50,6 +50,13 @@ func _notification(what: int) -> void:
 		_pictures.close()
 
 
+## The picture the agent saw at its last decision, to show it to a person. With stacked frames it is the newest one.
+##
+## Null before the first decision, and in a headless game.
+func get_picture() -> Image:
+	return _pictures.newest()
+
+
 # docs: internal
 func _needs_rendering() -> bool:
 	return true

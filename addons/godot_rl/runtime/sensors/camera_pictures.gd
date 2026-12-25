@@ -58,6 +58,11 @@ func write(obs: RLObservationWriter, size: Vector2i, color: RLPictureStack.RLPic
 	obs.add(_stack.key, _stack.values())
 
 
+## The last picture written; null before the first one, and in a game that draws nothing.
+func newest() -> Image:
+	return _stack.newest() if _stack != null else null
+
+
 ## The sensor left the tree: its viewport goes, and is made again when it is needed.
 func close() -> void:
 	CameraBatch.forget(_view)

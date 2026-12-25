@@ -444,6 +444,28 @@ In 3D the setting is **Layers** on each mesh of the body. The player still sees 
 > Every body on that layer is hidden, also those of other agents. When agents must see each other, move the camera to
 > the front of the body instead.
 
+## Look at what the camera sees
+
+`get_picture()` gives you the picture the agent saw at its last decision. Put this script on a `TextureRect` to show it in a
+corner of the game:
+
+<!-- snippet: sensors.camera_corner -->
+```gdscript
+extends TextureRect
+
+@export var eye: RLCameraSensor2D
+
+
+func _process(_delta: float) -> void:
+	var picture := eye.get_picture()
+	if picture != null:
+		texture = ImageTexture.create_from_image(picture)
+```
+<!-- /snippet -->
+
+It is null before the first decision and in a headless game. With **Stacked Frames** it is the newest picture. A small picture
+looks blurry when it is enlarged: set the `TextureRect`'s **Texture > Filter** to **Nearest** to see its pixels.
+
 ## Train with a camera
 
 Choose **Train**. Nothing is drawn without a window, so **Train headless** is greyed out for a scene with a camera, and
@@ -812,6 +834,10 @@ It also has **Auto Collect**, from `RLSensor2D`.
 - **Zoom** (`zoom`, default `Vector2(0.1, 0.1)`): How close the camera is. At 1, one picture pixel is one game pixel; 0.1 shows an area ten times as wide and as high.
 - **Rotates With Agent** (`rotates_with_agent`, default `true`): Turn the picture with the sensor, so the way it points (+X) is always to the right. Off: the picture stays upright.
 - **Cull Mask** (`cull_mask`): The visibility layers the camera sees.
+
+**Functions you call**
+
+- `get_picture() -> Image`: The picture the agent saw at its last decision, to show it to a person. With stacked frames it is the newest one.
 <!-- /api -->
 
 ## RLCameraSensor3D
@@ -828,6 +854,10 @@ It also has **Auto Collect**, from `RLSensor3D`.
 - **Near** (`near`, default `0.05`): Things nearer than this are not drawn, in meters.
 - **Far** (`far`, default `4000.0`): Things farther than this are not drawn, in meters.
 - **Cull Mask** (`cull_mask`): The render layers the camera sees.
+
+**Functions you call**
+
+- `get_picture() -> Image`: The picture the agent saw at its last decision, to show it to a person. With stacked frames it is the newest one.
 <!-- /api -->
 
 ## RLTeamSensor2D

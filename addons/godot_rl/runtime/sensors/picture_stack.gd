@@ -15,6 +15,11 @@ enum RLPictureColor {
 }
 
 const CHANNELS: Dictionary[RLPictureColor, int] = {RLPictureColor.RGB: 3, RLPictureColor.GRAYSCALE: 1}
+## The image format a person sees them in.
+const SHOWN_FORMATS: Dictionary[RLPictureColor, Image.Format] = {
+	RLPictureColor.RGB: Image.FORMAT_RGB8,
+	RLPictureColor.GRAYSCALE: Image.FORMAT_L8,
+}
 ## The image format that holds those channels as numbers from 0 to 1.
 const FORMATS: Dictionary[RLPictureColor, Image.Format] = {
 	RLPictureColor.RGB: Image.FORMAT_RGBF,
@@ -59,6 +64,15 @@ func add(picture: Image) -> void:
 		return
 	_pictures.remove_at(0)
 	_pictures.append(column)
+
+
+## The last picture as an image to show; null when there is none.
+func newest() -> Image:
+	if _pictures.is_empty():
+		return null
+	var picture := Image.create_from_data(_size.x, _size.y, false, FORMATS[_color], _pictures[-1].get_data())
+	picture.convert(SHOWN_FORMATS[_color])
+	return picture
 
 
 ## Every pixel's numbers, row by row.

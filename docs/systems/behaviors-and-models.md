@@ -271,7 +271,9 @@ GodotRL finds the standard Godot on your PATH or beside the editor. If it does n
 
 The dialog lists what is different in the exported game:
 
-- **Training types become empty stand-ins.** Your training scenes and an **Algorithm** on a behavior may stay in the project: they still
+- **Arena copies stop the export.** `RLArenaCopies` always trains, so its agents would act at random. Add your training scenes to the
+  preset's exclude filter (**Resources** tab), for example `*/train*.tscn`.
+- **Training types become empty stand-ins.** An `RLAcademy` in a game scene and an **Algorithm** on a behavior may stay: they still
   load, but nothing trains, and a method you call on one does nothing.
 - **A behavior in Train mode** acts at random in the game. Set its **Mode** to Inference and give it a model.
 - **Your own C# stops the export.** Write it in GDScript. If the game does not need the script, such as a test, add it to the
@@ -718,7 +720,7 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - **Repeat Actions** (`repeat_actions`, default `true`): Call `_on_actions()` with the last actions on the ticks between two decisions too, in **Periodic** mode. An agent can set its own.
 - **Spread Decisions** (`spread_decisions`, default `false`): Share the agents' decisions out over the ticks of a **Decision Period**, so many agents do not all decide in one tick. Each agent's first decision in an episode waits for its turn, less than one period. For a finished game: training ignores it.
 - **Override Algorithm** (`override_algorithm`, default `false`): Train this behavior with its own Algorithm instead of the Academy's **Default Algorithm**.
-- **Algorithm** (`algorithm`): The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model needs none; leave it empty in a game without .NET.
+- **Algorithm** (`algorithm`): The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model does not use it, and it may stay set in a game you export without .NET.
 - **Network** (`network`): The network to train: a script that extends `RLNetwork` (GDScript) or `RLCsNetwork` (C#). Empty: the algorithm's default network.
 
 **Functions you call**

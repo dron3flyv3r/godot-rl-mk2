@@ -4,8 +4,11 @@ extends RefCounted
 ## The files an export is made from: those of the project, and what the rules (RLExportRule) change in them. It is a plan
 ## only: the project is read, never written. Paths are res:// paths.
 
+const ProjectDependencies := preload("res://addons/godot_rl/editor/common/project_dependencies.gd")
 const RLCsharpTypes := preload("res://addons/godot_rl/editor/export/csharp_types.gd")
 
+const PROJECT_FILE := "res://project.godot"
+const SCRIPT_SUFFIX := ".gd"
 const PLUGIN := "res://addons/godot_rl/"
 const IGNORE_FILE := ".gdignore"
 ## Godot's Android build template: ignored by the editor, needed by an export.
@@ -22,6 +25,8 @@ var sources := PackedStringArray()
 var csharp: RLCsharpTypes
 ## res:// path -> true for a file that is copied as it is, or its new text.
 var _files := {}
+## The files a preset that exports only chosen ones takes along: path -> true. Read when first asked for.
+var _chosen := {}
 
 
 static func read(root_: String, preset_: RLExportPreset) -> RLExportContents:
@@ -42,12 +47,43 @@ func paths() -> PackedStringArray:
 	return all
 
 
-## The project's own files (none of the plugin's) that the preset keeps and whose name ends with one of `suffixes`.
+## The project's own files (none of the plugin's) that are part of the exported game and whose name ends with one of `suffixes`.
 func game_files(suffixes: PackedStringArray) -> PackedStringArray:
 	var found := PackedStringArray()
 	for path in paths():
-		if not path.begins_with(PLUGIN) and Array(suffixes).any(path.ends_with) and not preset.excludes(path):
+		if not path.begins_with(PLUGIN) and Array(suffixes).any(path.ends_with) and _is_exported(path):
 			found.append(path)
+	return found
+
+
+## Scripts are in every export: RLPresetRule adds them to a preset of chosen files.
+func _is_exported(path: String) -> bool:
+	if preset.excludes(path):
+		return false
+	return not preset.exports_chosen() or path.ends_with(SCRIPT_SUFFIX) or preset.includes(path) or _chosen_files().has(path)
+
+
+func _chosen_files() -> Dictionary:
+	if _chosen.is_empty():
+		var queue := preset.export_files + _autoloads()
+		while not queue.is_empty():
+			var path := queue[queue.size() - 1]
+			queue.remove_at(queue.size() - 1)
+			if _chosen.has(path) or not has(path):
+				continue
+			_chosen[path] = true
+			for dependency in ResourceLoader.get_dependencies(source_of(path)):
+				queue.append(ProjectDependencies.path_of(dependency))
+	return _chosen
+
+
+## Godot exports the autoloads with every preset.
+func _autoloads() -> PackedStringArray:
+	var file := ConfigFile.new()
+	var found := PackedStringArray()
+	if file.parse(text(PROJECT_FILE)) == OK and file.has_section("autoload"):
+		for name in file.get_section_keys("autoload"):
+			found.append(ProjectDependencies.path_of(String(file.get_value("autoload", name)).trim_prefix("*")))
 	return found
 
 

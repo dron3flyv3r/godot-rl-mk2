@@ -43,8 +43,8 @@ enum DecisionMode { PERIODIC, ON_REQUEST }
 	set(value):
 		override_algorithm = value
 		RLInherit.changed(self)
-## The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model needs none; leave it
-## empty in a game without .NET.
+## The algorithm that trains this behavior, used while Override Algorithm is on. Playing a model does not
+## use it, and it may stay set in a game you export without .NET.
 ##
 ## An RLAlgorithmConfig resource (C#); the hint names the C# base, so the Inspector offers only configs, and the script
 ## still loads without .NET.

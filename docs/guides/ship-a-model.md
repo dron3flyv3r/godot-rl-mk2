@@ -159,7 +159,7 @@ ignores it.
 A desktop game needs nothing extra: export it as usual. Agents play with GDScript, so players need no .NET.
 
 For a web game, choose **Project > Tools > GodotRL: Export without .NET…** and pick your **Web** preset. The game's own code must be
-GDScript, as it is here; your training scenes may stay in the project. See [ship your game, also to the web](../systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
+GDScript, as it is here. Add your training scene to the preset's exclude filter. See [ship your game, also to the web](../systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
 
 ## What you see
 

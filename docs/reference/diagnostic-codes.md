@@ -253,6 +253,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
+| `game_export.arena_copies` | Error | A scene or script of the game makes arena copies, which are for training: their agents act at random in the exported game. | Add the training scene to the preset's Exclude filter. In a game scene, place your game scene itself instead of copies. |
 | `game_export.build_csharp_first` | Error | Godot does not know the classes of the project's C# scripts, so the export cannot replace them. | Build the C# project (the Build button), then export again. |
 | `game_export.call_does_nothing` | Warning | A game script calls a method that a C# training type has; in the exported game it does nothing. | If the call is on a training node, make sure the game does not need its answer. |
 | `game_export.copy_failed` | Error | A file could not be copied to the folder the export is made from. | Check that the disk is not full and that the file can be read, then export again. |

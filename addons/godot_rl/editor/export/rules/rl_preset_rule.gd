@@ -14,7 +14,7 @@ func apply(contents: RLExportContents, _report: Array[RLDiagnostic]) -> void:
 		return
 	var preset := contents.preset
 	file.set_value(preset.section, "exclude_filter", _joined(preset.exclude_filter, EDITOR_PART))
-	if RLExportPreset.FILTERS_OF_CHOSEN.has(preset.export_filter):
+	if preset.exports_chosen():
 		file.set_value(preset.section, "include_filter", _joined(preset.include_filter, [SCRIPTS]))
 	contents.set_text(RLExportPreset.FILE, file.encode_to_text())
 

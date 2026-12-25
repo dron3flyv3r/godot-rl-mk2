@@ -142,6 +142,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"field.readonly": "Remove 'readonly' from the field.",
 	&"field.slow_access": "Nothing is wrong; for speed, use a struct of public fields so the fast path is taken.",
 	&"field.unsupported_type": "Use one of the supported types the message lists.",
+	&"game_export.arena_copies": "Add the training scene to the preset's Exclude filter. In a game scene, place your game scene itself instead of copies.",
 	&"game_export.build_csharp_first": "Build the C# project (the Build button), then export again.",
 	&"game_export.call_does_nothing": "If the call is on a training node, make sure the game does not need its answer.",
 	&"game_export.copy_failed": "Check that the disk is not full and that the file can be read, then export again.",

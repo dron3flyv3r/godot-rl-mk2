@@ -43,9 +43,21 @@ static func _read(file: ConfigFile, section_: String) -> RLExportPreset:
 
 ## True for a file the preset leaves out of the game: by its exclude filter, or by hand.
 func excludes(path: String) -> bool:
-	if export_filter == FILTER_ALL_BUT_CHOSEN and export_files.has(path):
-		return true
-	for pattern in exclude_filter.split(",", false):
+	return export_filter == FILTER_ALL_BUT_CHOSEN and export_files.has(path) or _matches(exclude_filter, path)
+
+
+## True for a file the preset's include filter adds to the game.
+func includes(path: String) -> bool:
+	return _matches(include_filter, path)
+
+
+## True when the preset exports only the files the user chose, and what those depend on.
+func exports_chosen() -> bool:
+	return FILTERS_OF_CHOSEN.has(export_filter)
+
+
+static func _matches(filter: String, path: String) -> bool:
+	for pattern in filter.split(",", false):
 		var wanted := pattern.strip_edges()
 		if path.matchn(wanted) or path.trim_prefix("res://").matchn(wanted):
 			return true

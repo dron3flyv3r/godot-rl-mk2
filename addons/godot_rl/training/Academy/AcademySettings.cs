@@ -7,10 +7,11 @@ namespace GodotRL.Academy;
 /// <summary>
 /// The Academy's settings for one run, read from the GDScript Academy by <see cref="AcademyContract"/> names.
 /// <paramref name="CheckpointEvery"/>: the real time between checkpoints; null: only when the run ends.
+/// <paramref name="LongTermEvery"/>: the training time between checkpoints that are never deleted; null: none.
 /// <paramref name="Seed"/> is as asked (<see cref="AcademyContract.RandomSeed"/> included) until the run is configured.
 /// </summary>
 internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Seed, string RunsFolder, int ProgressEpisodes, bool PrintProgress, Resource? DefaultAlgorithm = null,
-    TimeSpan? CheckpointEvery = null)
+    TimeSpan? CheckpointEvery = null, int KeepCheckpoints = 5, TimeSpan? LongTermEvery = null)
 {
     public static readonly AcademySettings Default = new(1_000_000, 1f, AcademyContract.RandomSeed, "user://runs", 100, true);
 
@@ -27,7 +28,9 @@ internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Se
             Has(AcademyContract.ProgressEpisodes) ? Get(AcademyContract.ProgressEpisodes).AsInt32() : Default.ProgressEpisodes,
             Has(AcademyContract.PrintProgress) ? Get(AcademyContract.PrintProgress).AsBool() : Default.PrintProgress,
             Get(AcademyContract.DefaultAlgorithm).AsGodotObject() as Resource,
-            Has(AcademyContract.CheckpointEvery) ? Interval(Get(AcademyContract.CheckpointEvery).AsDouble()) : Default.CheckpointEvery);
+            Has(AcademyContract.CheckpointEvery) ? Interval(Get(AcademyContract.CheckpointEvery).AsDouble()) : Default.CheckpointEvery,
+            Has(AcademyContract.KeepCheckpoints) ? Get(AcademyContract.KeepCheckpoints).AsInt32() : Default.KeepCheckpoints,
+            Has(AcademyContract.LongTermEvery) ? Interval(Get(AcademyContract.LongTermEvery).AsDouble()) : Default.LongTermEvery);
     }
 
     static TimeSpan? Interval(double minutes) => minutes > 0 ? TimeSpan.FromMinutes(minutes) : null;

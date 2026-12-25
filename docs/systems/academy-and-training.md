@@ -130,6 +130,7 @@ Every run gets a folder of its own, under `user://runs` (**Runs Folder**):
 ```text
 user://runs/20261222_134539/
 ├── checkpoints/          run_state.rlckpt, the state of the run as a whole
+│   └── long_term/        a folder for each long-term checkpoint, named by the seconds trained
 └── coin_chaser/          one folder per behavior
     ├── run.json          what was trained, with which settings, and how it ended
     ├── model.rlmodel     the latest model
@@ -207,12 +208,16 @@ off a reward goal it has already met.
 <summary><b>Read more:</b> when checkpoints are written</summary>
 
 A checkpoint is written every 10 minutes, and when a run ends or is stopped. The newest 5 are kept. Change the time in
-**Checkpoint Every** on the academy; 0 leaves only the one at the end.
+**Checkpoint Every** on the academy, and how many in **Keep Checkpoints**; a time of 0 leaves only the one at the end.
+
+Every 90 minutes of training, a run also saves a **long-term** checkpoint. It is never deleted, so you can go back to an earlier
+point of the run. Change the time in **Long Term Every**; 0 saves none. Going on from one starts a new run, and the old run stays as it
+is. The new run's charts begin at that point.
 
 `model.rlmodel` is rewritten after every policy update, but a model is not enough to resume from.
 
 A SAC run with **Save Replay** on writes its whole replay buffer into each checkpoint, which can be a large file. Raise
-**Checkpoint Every** if that takes too long.
+**Checkpoint Every** if that takes too long. Long-term checkpoints leave the buffer out; it fills up again.
 
 </details>
 
@@ -510,6 +515,8 @@ to play its model at normal speed.
 - **Default Algorithm** (`default_algorithm`): The algorithm every training behavior uses, unless the behavior or the arena copies override it: an `RLPpoConfig`, `RLA2cConfig` or `RLSacConfig`.
 - **Runs Folder** (`runs_folder`, default `"user://runs"`): Where run folders are written.
 - **Checkpoint Every** (`checkpoint_every`, default `10.0`): Saves a checkpoint this often, so a run can go on after a crash. 0 saves one only when the run ends.
+- **Keep Checkpoints** (`keep_checkpoints`, default `5`): How many of the newest checkpoints a run keeps. Long-term ones do not count.
+- **Long Term Every** (`long_term_every`, default `90.0`): Saves a checkpoint this often that is never deleted, so you can go back to an earlier point of the run. 0 saves none.
 - **Progress Episodes** (`progress_episodes`, default `100`): How many recent episodes the mean reward is taken over: for `RLStopAtReward`, the best model and `update_finished`. There is no mean reward until that many episodes have ended.
 - **Print Progress** (`print_progress`, default `true`): Print one line in the Output panel or terminal for every policy update.
 - **Quit When Done** (`quit_when_done`, default `HEADLESS`): Whether the game quits when training ends (see QuitWhen).

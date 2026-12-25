@@ -80,11 +80,11 @@ public class Replay : ExperienceStore
         return status.NewSteps >= _options.StepsPerUpdate && held >= needed;
     }
 
-    /// <summary>The ring position and counters; the steps too when <see cref="ReplayOptions.SaveContents"/>.</summary>
+    /// <summary>The ring position and counters; the steps too when <see cref="ReplayOptions.SaveContents"/>, unless the writer leaves them out (<see cref="StateContents"/>).</summary>
     public override void Save(StateWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
-        bool contents = _options.SaveContents;
+        bool contents = _options.SaveContents && w.Contents == StateContents.Everything;
         w.Long("count", contents ? _count : 0);
         w.Long("next", contents ? _next : 0);
         w.Long("added", Added);

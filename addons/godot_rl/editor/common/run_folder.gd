@@ -17,6 +17,8 @@ const METRICS := "metrics.bin"
 const CHECKPOINTS := "checkpoints"
 const RUN_JSON := "run.json"
 const RUN_STATE := "checkpoints/run_state.rlckpt"
+## A folder per long-term checkpoint, named by the seconds the run had trained.
+const LONG_TERM := "checkpoints/long_term"
 const MODEL_EXTENSION := ".rlmodel"
 const BEST_OF_STAGE_PREFIX := "best_stage_"
 const STAGE_COMPLETE_PREFIX := "stage_"

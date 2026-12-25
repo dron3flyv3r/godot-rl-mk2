@@ -21,12 +21,12 @@ public static class CheckpointFile
 
     static ReadOnlySpan<byte> Magic => "GDRLCKPT"u8;
 
-    public static void Write(string path, IStateful root, PolicySignature signature)
+    public static void Write(string path, IStateful root, PolicySignature signature, StateContents contents = StateContents.Everything)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(signature);
-        var state = new StateWriter();
+        var state = new StateWriter(contents);
         root.Save(state);
         byte[] blob = state.ToBytes();
         byte[] signatureJson = SignatureBytes.Of(signature);

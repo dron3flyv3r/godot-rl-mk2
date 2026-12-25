@@ -86,6 +86,9 @@ public sealed class TrainingContext
     /// <summary>Writes a checkpoint after the current update.</summary>
     public void RequestCheckpoint() => _session.RequestCheckpoint();
 
+    /// <summary>Writes the session's state to a checkpoint file of its own, beside those the run keeps.</summary>
+    internal void WriteStateTo(string path, State.StateContents contents) => _session.WriteStateTo(path, contents);
+
     internal bool IsLive => _session.IsActive;
     internal ErrorPolicy Errors => IsPreflight ? ErrorPolicy.Collect : _session.Callbacks.Policy;
     internal void Enter(CallbackList.Entry entry) => _current = entry;

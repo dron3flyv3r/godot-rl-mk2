@@ -61,9 +61,12 @@ public partial class AcademyRunner : Node
 
     /// <summary>
     /// The run folder (<c>&lt;runs&gt;/&lt;timestamp&gt;</c>) to resume: the modules' run state and every session's
-    /// newest checkpoint (<c>&lt;run&gt;/&lt;behavior&gt;</c>). Set before entering the tree.
+    /// newest checkpoint (<c>&lt;run&gt;/&lt;behavior&gt;</c>). A long-term checkpoint
+    /// (<see cref="LongTermFolder"/>) becomes a new run instead. Set before entering the tree.
     /// </summary>
     internal string? ResumeFrom { get; set; }
+    /// <summary>The run and time a new run goes on from, for its run.json; empty: from the beginning.</summary>
+    string _continuedFrom = "";
     /// <summary>Write no run folder (tests, quick headless runs).</summary>
     internal bool WritesNothing { get; set; }
     internal IReadOnlyList<ModuleRun> Modules => _modules;
@@ -220,6 +223,7 @@ public partial class AcademyRunner : Node
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
         if (_launch.RunsFolder is { } runsFolder) _settings = _settings with { RunsFolder = runsFolder };
         if (_launch.WritesRun) ResumeFrom ??= _launch.ResumeFrom;
+        if (ResumeFrom is { } saved && LongTermFolder.RunOf(saved) is { } earlier) ResumeFrom = NewRunFrom(saved, earlier);
         var routeSetup = new RouteSetup(_diagnostics, _launch.Mode, _launch.IsCheck, SceneOf(), _launch.WorkerArgs, _launch.Workers,
             _launch.Recalibrate);
         _settings = _settings with { Seed = routeSetup.Worker?.Seed ?? SeedOfRun() };
@@ -258,13 +262,24 @@ public partial class AcademyRunner : Node
         return resumed ?? RunSeed.Resolve(_settings.Seed);
     }
 
+    string NewRunFolder() => ProjectSettings.GlobalizePath(_settings.RunsFolder).PathJoin(DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+
+    /// <summary>A new run that starts as a copy of the long-term checkpoint <paramref name="saved"/> of the run <paramref name="earlier"/>.</summary>
+    string NewRunFrom(string saved, string earlier)
+    {
+        string run = NewRunFolder();
+        LongTermFolder.CopyTo(saved, run);
+        _continuedFrom = $"{Path.GetFileName(earlier)}, {LongTermFolder.TrainedAt(saved):d\\.hh\\:mm\\:ss}";
+        return run;
+    }
+
     RunSettings RunSettingsFor(SeedSequence seeds)
     {
         _runFolder = WritesNothing || !_launch.WritesRun ? null
-            : ResumeFrom ?? ProjectSettings.GlobalizePath(_settings.RunsFolder).PathJoin(DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            : ResumeFrom ?? NewRunFolder();
         return new RunSettings(seeds, JoinsLearner ? null : _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState,
             _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsCheck, _settings.Seed, _launch.RunName ?? "", SceneOf(),
-            _settings.DefaultAlgorithm, _settings.CheckpointEvery);
+            _settings.DefaultAlgorithm, _settings.CheckpointEvery, _settings.KeepCheckpoints, _settings.LongTermEvery, _continuedFrom);
     }
 
     /// <summary>

@@ -678,6 +678,9 @@ public sealed class TrainingSession : IDisposable
         Callbacks.Checkpoint(update, path, Context);
     }
 
+    internal void WriteStateTo(string path, StateContents contents) =>
+        CheckpointFile.Write(path, Run.State, Run.Trainer.Signature, contents);
+
     /// <summary>A checkpoint could not be written.</summary>
     public static readonly DiagnosticCode CheckpointNotWritten = new("checkpoint.not_written", Severity.Warning,
         "A checkpoint could not be written, so the run cannot be resumed from this point. Training goes on.",

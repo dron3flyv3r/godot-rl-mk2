@@ -9,7 +9,9 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 ### New
 
 - **Checkpoints during a run.** A run saves one every 10 minutes, so you can resume it after a crash. Change the time in
-  **Checkpoint Every** on the academy; 0 turns it off.
+  **Checkpoint Every** on the academy; 0 turns it off. **Keep Checkpoints** says how many of the newest are kept: 5.
+- **Long-term checkpoints.** Every 90 minutes of training (**Long Term Every**), a run saves a checkpoint that is never deleted. Going on
+  from one starts a new run and leaves the old one as it is.
 - **A crash shows what the game printed.** When a game started with **Train** crashes, a dialog shows its last lines
   with the errors in red, and names the checkpoint to go on from. **Copy Output** copies the output. See
   [When a launch fails](docs/systems/editor-and-debugging.md#when-a-launch-fails).

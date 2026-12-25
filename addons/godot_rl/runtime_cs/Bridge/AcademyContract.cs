@@ -26,7 +26,7 @@ internal static class AcademyContract
     /// <summary>Academy properties the engine reads when the run starts.</summary>
     public static readonly StringName TotalSteps = "total_steps", TimeScale = "time_scale", Seed = "seed",
         RunsFolder = "runs_folder", ProgressEpisodes = "progress_episodes", PrintProgress = "print_progress", DefaultAlgorithm = "default_algorithm",
-        CheckpointEvery = "checkpoint_every";
+        CheckpointEvery = "checkpoint_every", KeepCheckpoints = "keep_checkpoints", LongTermEvery = "long_term_every";
 
     /// <summary>The <see cref="Seed"/> that picks a new seed for every run.</summary>
     public const long RandomSeed = RunSeed.Random;

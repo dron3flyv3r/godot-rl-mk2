@@ -50,10 +50,14 @@ public sealed class CheckpointWriter(RunFolder folder, StateTree state, int keep
     }
 
     /// <summary>The checkpoint files, oldest first.</summary>
-    public IReadOnlyList<(int Update, string Path)> Saved()
+    public IReadOnlyList<(int Update, string Path)> Saved() => SavedIn(Folder);
+
+    /// <summary>The checkpoint files of <paramref name="run"/>, oldest first.</summary>
+    public static IReadOnlyList<(int Update, string Path)> SavedIn(RunFolder run)
     {
+        ArgumentNullException.ThrowIfNull(run);
         var saved = new List<(int, string)>();
-        string folder = System.IO.Path.Combine(Folder.Path, RunFolder.Checkpoints);
+        string folder = System.IO.Path.Combine(run.Path, RunFolder.Checkpoints);
         if (!Directory.Exists(folder)) return saved;
         foreach (var path in Directory.GetFiles(folder, Prefix + "*" + Extension))
         {

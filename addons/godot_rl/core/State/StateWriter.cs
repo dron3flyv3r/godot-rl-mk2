@@ -17,18 +17,22 @@ public sealed class StateWriter
     readonly Blocks _blocks;
     readonly string _prefix;
 
-    public StateWriter() : this(new Blocks(), "") { }
+    public StateWriter(StateContents contents = StateContents.Everything) : this(new Blocks(), "", contents) { }
 
-    StateWriter(Blocks blocks, string prefix)
+    StateWriter(Blocks blocks, string prefix, StateContents contents)
     {
+        Contents = contents;
         _blocks = blocks;
         _prefix = prefix;
     }
 
+    /// <summary>What the parts that save themselves here should leave out.</summary>
+    public StateContents Contents { get; }
+
     public StateWriter Child(string name)
     {
         StateBlob.CheckName(name);
-        return new StateWriter(_blocks, _prefix + name + "/");
+        return new StateWriter(_blocks, _prefix + name + "/", Contents);
     }
 
     public void Floats(string key, ReadOnlySpan<float> values) => Add(key, BlockType.F32, values.Length, MemoryMarshal.AsBytes(values));

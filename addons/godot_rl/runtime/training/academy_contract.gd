@@ -29,6 +29,8 @@ const PROGRESS_EPISODES := &"progress_episodes"
 const PRINT_PROGRESS := &"print_progress"
 const DEFAULT_ALGORITHM := &"default_algorithm"
 const CHECKPOINT_EVERY := &"checkpoint_every"
+const KEEP_CHECKPOINTS := &"keep_checkpoints"
+const LONG_TERM_EVERY := &"long_term_every"
 
 ## The SEED that picks a new seed for every run.
 const RANDOM_SEED := -1

@@ -47,6 +47,7 @@ internal sealed class SessionSet : IDisposable
     readonly List<(TrainingSession Session, SessionEvaluation? Evaluation)> _starting = new();
     readonly PreflightTiming? _timing;
     EvaluationRequests? _evaluations;
+    LongTermCheckpoints? _longTerm;
     SelfPlayRun? _selfPlay;
     MatchRecorder? _matches;
     TeamPlan? _teams;
@@ -307,6 +308,7 @@ internal sealed class SessionSet : IDisposable
             TotalSteps = _settings.TotalSteps,
             ProgressEpisodes = _settings.ProgressEpisodes,
             Folder = folder,
+            KeepCheckpoints = _settings.KeepCheckpoints,
             Curriculum = components.Curriculum,
             SaveCurriculum = false,
             Ranking = components.Ranking,
@@ -319,6 +321,7 @@ internal sealed class SessionSet : IDisposable
         var description = new RunDescription(plan.Name)
         {
             RunName = _settings.RunName,
+            From = _settings.From,
             Scene = _settings.Scene,
             Seed = _settings.Seed,
             Algorithm = factory as AlgorithmConfig,
@@ -342,6 +345,8 @@ internal sealed class SessionSet : IDisposable
         {
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
             if (_settings.CheckpointEvery is { } interval) callbacks.Add(new CheckpointInterval(interval), nameof(CheckpointInterval));
+            if (_settings.LongTermEvery is { } longTerm)
+                callbacks.Add(new LongTermInterval(longTerm, _longTerm ??= new LongTermCheckpoints(runFolder, _settings.State.Write), plan.Name), nameof(LongTermInterval));
         }
 
         var session = new TrainingSession(context, factory, options, callbacks);

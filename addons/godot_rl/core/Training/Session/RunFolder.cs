@@ -25,6 +25,8 @@ public sealed class RunFolder
     public const string RunJson = "run.json";
     /// <summary>Run-level state saved once per checkpoint, not per session (shared curriculum drivers, module state).</summary>
     public const string RunState = "checkpoints/run_state.rlckpt";
+    /// <summary>The checkpoints of a run that are never deleted (<see cref="LongTermFolder"/>).</summary>
+    public const string LongTerm = "checkpoints/long_term";
     public const string ModelExtension = ".rlmodel";
     public const string BestOfStagePrefix = "best_stage_";
     public const string StageCompletePrefix = "stage_";

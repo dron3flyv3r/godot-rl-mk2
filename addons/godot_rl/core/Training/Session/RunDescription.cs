@@ -22,7 +22,7 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     [GdMirror("res://addons/godot_rl/runtime/training/sections/rl_run_description.gd", Member = "RLKeys")]
     public static class Keys
     {
-        public const string Section = RunDescription.Section, Name = "name", Behavior = "behavior", Scene = "scene",
+        public const string Section = RunDescription.Section, Name = "name", From = "from", Behavior = "behavior", Scene = "scene",
             Seed = "seed", Started = "started", Algorithm = "algorithm", AlgorithmLabel = "algorithm_label",
             AlgorithmSettings = "algorithm_settings", AlgorithmSummary = "algorithm_summary";
     }
@@ -33,12 +33,14 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     public string Behavior { get; } = behavior;
     /// <summary>The run's name, a launcher's label; empty: the run is known by its folder (the name is then left out).</summary>
     public string RunName { get; set; } = "";
+    /// <summary>The run and the time into it this one went on from; empty for a run that began at the beginning.</summary>
+    public string From { get; set; } = "";
     /// <summary>The scene that was trained (<c>res://…</c>); empty when there is none (a headless environment).</summary>
     public string Scene { get; init; } = "";
     public long? Seed { get; init; }
     /// <summary>The config the session trains with; null for a trainer factory that is not an algorithm config.</summary>
     public AlgorithmConfig? Algorithm { get; init; }
-    /// <summary>When the run was made (UTC); a resumed run keeps its first start.</summary>
+    /// <summary>When the run was made (UTC); a resumed run keeps its first start, one that goes on from another run has its own.</summary>
     public DateTime Started { get; private set; } = DateTime.UtcNow;
 
     public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
@@ -51,6 +53,7 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     public void Write(Utf8JsonWriter json)
     {
         if (RunName.Length > 0) json.WriteString(Keys.Name, RunName);
+        if (From.Length > 0) json.WriteString(Keys.From, From);
         json.WriteString(Keys.Behavior, Behavior);
         if (Scene.Length > 0) json.WriteString(Keys.Scene, Scene);
         if (Seed is { } seed) json.WriteNumber(Keys.Seed, seed);
@@ -70,12 +73,18 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     public void Save(StateWriter w)
     {
         w.Text("name", RunName);
+        w.Text("from", From);
         w.Long("started_ticks", Started.Ticks);
     }
 
+    /// <summary>A run that was just made from another one's checkpoint keeps its own name, start and origin.</summary>
     public void Load(StateReader r)
     {
-        RunName = r.Text("name");
-        Started = new DateTime(r.Long("started_ticks"), DateTimeKind.Utc);
+        string name = r.Text("name"), from = r.Has("from") ? r.Text("from") : "";
+        var started = new DateTime(r.Long("started_ticks"), DateTimeKind.Utc);
+        if (From.Length > 0) return;
+        RunName = name;
+        From = from;
+        Started = started;
     }
 }

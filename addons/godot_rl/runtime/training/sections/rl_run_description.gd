@@ -9,6 +9,7 @@ extends RLRunSection
 class RLKeys:
 	const SECTION := "run"
 	const NAME := "name"
+	const FROM := "from"
 	const BEHAVIOR := "behavior"
 	const SCENE := "scene"
 	const SEED := "seed"
@@ -21,6 +22,8 @@ class RLKeys:
 
 ## The run's name; empty when the run is known by its folder.
 var run_name := ""
+## The run and the time into it this one went on from; empty for a run that began at the beginning.
+var from := ""
 var behavior := ""
 var scene := ""
 @warning_ignore("shadowed_global_identifier")
@@ -40,6 +43,7 @@ func key() -> StringName:
 
 func read(data: Dictionary) -> void:
 	run_name = text_of(data, RLKeys.NAME)
+	from = text_of(data, RLKeys.FROM)
 	behavior = text_of(data, RLKeys.BEHAVIOR)
 	scene = text_of(data, RLKeys.SCENE)
 	seed = whole_or_null(data.get(RLKeys.SEED))

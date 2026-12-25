@@ -44,8 +44,14 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 @export_dir var runs_folder := "user://runs"
 ## Saves a checkpoint this often, so a run can go on after a crash. 0 saves one only when the run ends.
 ##
-## A checkpoint is written after a policy update, so a long update can delay it. The newest five are kept.
+## A checkpoint is written after a policy update, so a long update can delay it.
 @export_range(0.0, 120.0, 0.5, "or_greater", "suffix:min") var checkpoint_every := 10.0
+## How many of the newest checkpoints a run keeps. Long-term ones do not count.
+@export_range(1, 100, 1, "or_greater") var keep_checkpoints := 5
+## Saves a checkpoint this often that is never deleted, so you can go back to an earlier point of the run. 0 saves none.
+##
+## Going on from one starts a new run. A replay buffer (SAC) is left out of it and fills up again.
+@export_range(0.0, 1440.0, 1.0, "or_greater", "suffix:min") var long_term_every := 90.0
 ## How many recent episodes the mean reward is taken over: for RLStopAtReward, the best model and update_finished.
 ## There is no mean reward until that many episodes have ended.
 @export_range(1, 10000, 1) var progress_episodes := 100

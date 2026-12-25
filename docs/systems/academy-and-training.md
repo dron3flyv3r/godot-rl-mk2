@@ -227,9 +227,9 @@ func repeat_the_run(academy: RLAcademy) -> void:
 ```
 <!-- /snippet -->
 
-> [!WARNING]
-> A run with workers does not always repeat, even with the same seed. Train in one process when you need the exact same model
-> again. See [repeat a run with workers](multi-process.md#repeat-a-run-with-workers).
+> [!NOTE]
+> A run with workers also needs a fixed number of workers and copies. See
+> [repeat a run with workers](multi-process.md#repeat-a-run-with-workers).
 
 `-1`, the default, picks a new seed every time. The **Runs** page shows the seed each run used.
 

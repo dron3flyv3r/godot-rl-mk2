@@ -83,6 +83,9 @@ Agents can now train together and against each other. This version also reports 
 - GDScript reaches the optimizer through a typed variable: `ppo.Optimizer.LearningRate = 0.001`.
 - A new `RLStreamSteps` has the same **Max Policy Lag** as an empty **Sync**: 8. It was 4.
 - `training.callback_failed` no longer says that the run stopped. In a game, training goes on.
+- The docs said that a run with workers does not always repeat. It does, when both **Workers** and **Copies Per Worker** are fixed. Our
+  test had left the copies on **Auto**, which picked another number each time. See
+  [Repeat a run with workers](docs/systems/multi-process.md#repeat-a-run-with-workers).
 
 ### Known issues
 

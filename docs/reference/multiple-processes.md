@@ -443,11 +443,8 @@ on [the system page](../systems/multi-process.md#write-a-launcher).
 
 ## Repeat a run
 
-> [!WARNING]
-> Known problem: a synchronous run over worker processes does not always repeat, and `run.json` then still says
-> `reproducible: true`. See [repeat a run with workers](../systems/multi-process.md#repeat-a-run-with-workers).
-
-A synchronous run with a fixed seed and a fixed layout is built to train the same weights, bit for bit:
+A synchronous run with a fixed seed and a fixed layout (workers **and** copies) trains the same weights, bit for bit.
+`reproducible` in `run.json` speaks of the layout the run used: a rerun on **Auto** may measure another one.
 
 - Worker `n` runs with the seed `SeedSequence.Root(seed).Spawn("worker").Spawn(n)`.
 - A round's size comes from `PlanFragments`, a pure function of the layout and settings.

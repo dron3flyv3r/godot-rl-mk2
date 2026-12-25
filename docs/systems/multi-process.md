@@ -118,8 +118,7 @@ This runs two workers with two copies of the game each. After a measured run, **
 **Undo** puts the earlier settings back. A number you fix is held, and calibration measures only the other one.
 
 > [!NOTE]
-> To repeat a PPO or A2C run, fix both numbers and set the Academy's **Seed**. With workers this
-> [does not always work](#repeat-a-run-with-workers).
+> To [repeat a run](#repeat-a-run-with-workers), fix both numbers and set the Academy's **Seed**.
 
 For one launch only, the **Train > Workers** menu picks **One process** or a number of workers and leaves the node alone.
 The menu also has **Auto**, **Recalibrate before the next run** and a count of your cores minus one. Counts that do not fit
@@ -136,14 +135,15 @@ Training (RLAcademy)              Seed: 1234
         Copies Per Worker   Fixed
 ```
 
-With PPO or A2C, two such runs should write the same `model.rlmodel`, byte for byte.
+With PPO or A2C, two such runs write the same `model.rlmodel`, byte for byte.
 
-> [!WARNING]
-> **Known problem: a run with workers does not always repeat**, even with a fixed seed and layout. In our tests with one 3D
-> physics game, about one run in three gave another model. The **Workers** tab does not notice it. The cause is not found yet.
-> When you need the exact same model again, train in one process: pick **Train > Workers > One process**.
+> [!IMPORTANT]
+> Fix **both** numbers. **Auto** measures your machine, and may pick another number of copies the next time it measures. Other copies
+> play other games, so the model comes out different. **Train > Workers** fixes only the workers.
 
-A run is not expected to repeat at all when:
+To repeat a run that used **Auto**, press **Fix this layout** on its **Workers** tab, and set **Seed** to the seed the run shows.
+
+A run is not expected to repeat when:
 
 - **Workers** or **Copies Per Worker** is **Auto**,
 - an `RLEvaluation` has a **Time Limit**,

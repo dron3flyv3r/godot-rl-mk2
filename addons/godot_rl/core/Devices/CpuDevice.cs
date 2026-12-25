@@ -20,7 +20,7 @@ public sealed partial class CpuDevice : Device, IFusedAdam
 
     CpuDevice() { }
 
-    /// <summary>Upper bound on worker threads for large matrix products; 1 runs everything on the calling thread.</summary>
+    /// <summary>Upper bound on worker threads for large kernels; 1 runs everything on the calling thread.</summary>
     public static int MaxThreads
     {
         get => CpuThreads.MaxThreads;
@@ -54,7 +54,7 @@ public sealed partial class CpuDevice : Device, IFusedAdam
     protected internal override void Map(OpKind op, Storage x, Storage o, in OpArgs args)
     {
         var kernel = op.CpuMap ?? throw NoKernel(op);
-        kernel(A(x), A(o), args);
+        ElementWork.Map(kernel, A(x), A(o), args);
     }
 
     protected internal override void Binary(OpKind op, Storage a, ReadOnlySpan<int> aShape, Storage b, ReadOnlySpan<int> bShape,
@@ -206,11 +206,11 @@ public sealed partial class CpuDevice : Device, IFusedAdam
             var plain = A(Scratch(m * k));
             for (int p = 0; p < k; p++)
                 for (int i = 0; i < m; i++) plain[i * k + p] = ad[p * m + i];
-            Kernels.MatMulTransB(plain, bd, cd, m, k, n);
+            MatMulKernels.MatMulTransB(plain, bd, cd, m, k, n);
         }
-        else if (transposeA) Kernels.MatMulTransA(ad, bd, cd, m, k, n);
-        else if (transposeB) Kernels.MatMulTransB(ad, bd, cd, m, k, n);
-        else Kernels.MatMul(ad, bd, cd, m, k, n);
+        else if (transposeA) MatMulKernels.MatMulTransA(ad, bd, cd, m, k, n);
+        else if (transposeB) MatMulKernels.MatMulTransB(ad, bd, cd, m, k, n);
+        else MatMulKernels.MatMul(ad, bd, cd, m, k, n);
     }
 
     protected internal override void Transpose(Storage x, int rows, int cols, Storage o)

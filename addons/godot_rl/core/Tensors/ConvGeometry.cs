@@ -58,6 +58,9 @@ public sealed class ConvGeometry
     public int InputSize => InHeight * InWidth * Channels;
     public int OutputSize => OutHeight * OutWidth * Filters;
 
+    /// <summary>Multiply-adds of one pass over <paramref name="batch"/> images (forward, or either gradient).</summary>
+    internal long Work(int batch) => (long)batch * OutputSize * PatchSize;
+
     /// <summary>
     /// A convolution of an <c>[inHeight, inWidth, channels]</c> grid. Throws <see cref="ArgumentException"/> when a
     /// size is not positive or the kernel does not fit the input with valid padding.

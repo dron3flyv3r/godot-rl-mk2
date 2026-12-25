@@ -136,7 +136,7 @@ What that gave for 6,144 steps of PPO, three updates, with a 64 by 64 picture of
 - With **Sharing** `SHARED`: about 15 seconds.
 - And **Batch Size** 256: about 10 seconds.
 - And **Epochs** 4: about 7 seconds.
-- A 20 by 20 grid with two groups instead, with every setting as it comes: about 3 seconds.
+- A 20 by 20 grid with two groups instead, with every setting as it comes: about 4 seconds.
 
 These times are from a laptop (Core Ultra 7 155H) and leave out the drawing. They say nothing about how well the agent learns
 with each setting, so compare the rewards too.

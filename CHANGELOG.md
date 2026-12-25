@@ -1,13 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### New
-
-- **Export without .NET.** Export a game with trained agents to the web, or to any other preset, straight from the .NET editor:
-  **Project > Tools > GodotRL: Export without .NET…**. You no longer copy files to a second project. It needs the standard Godot of
-  the same version. See [Ship your game, also to the web](docs/systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
-
 ## 0.2.1
 
 Fixes for what gets in the way first: lost runs, silent crashes, and a setting with a misleading name.
@@ -16,6 +8,9 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 
 ### New
 
+- **Export without .NET.** Export a game with trained agents to the web, or to any other preset, straight from the .NET editor:
+  **Project > Tools > GodotRL: Export without .NET…**. You no longer copy files to a second project. It needs the standard Godot of
+  the same version. See [Ship your game, also to the web](docs/systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
 - **Checkpoints during a run.** A run saves one every 10 minutes, so you can resume it after a crash. Change the time in
   **Checkpoint Every** on the academy; 0 turns it off. **Keep Checkpoints** says how many of the newest are kept: 5.
 - **Long-term checkpoints.** Every 90 minutes of training (**Long Term Every**), a run saves a checkpoint that is never deleted. Going on
@@ -100,12 +95,6 @@ Agents can now train together and against each other. This version also reports 
 - `training.callback_failed` no longer says that the run stopped. In a game, training goes on.
 - The docs said that a run with workers does not always repeat. It does, when both **Workers** and **Copies Per Worker** are fixed. Our
   test had left the copies on **Auto**, which picked another number each time. See
-  [Repeat a run with workers](docs/systems/multi-process.md#repeat-a-run-with-workers).
-
-### Known issues
-
-- A run over several processes does not always repeat, even with a fixed seed and layout. 0.1.0 has the same problem. Train in one
-  process when you need the exact same model again. See
   [Repeat a run with workers](docs/systems/multi-process.md#repeat-a-run-with-workers).
 
 ### Upgrading from 0.1.0

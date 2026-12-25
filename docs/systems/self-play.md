@@ -229,8 +229,8 @@ run. Runs with workers still have a [known problem with repeating](multi-process
 
 An older version picks its actions by chance, as it did when it was trained.
 
-A new or restarted worker gets all saved versions in one message of at most 64 MB. That is enough for ten versions of a network with
-a million weights. Lower **Pool Size** for a larger one.
+A new or restarted worker gets all saved versions in one message of at most 512 MB. That is enough for ten versions of a network with
+ten million weights. Lower **Pool Size** for a larger one.
 
 </details>
 

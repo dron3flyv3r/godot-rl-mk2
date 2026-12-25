@@ -4,6 +4,7 @@ using GodotRL.Actions;
 using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Data;
+using GodotRL.Diagnostics;
 using GodotRL.Distributed.Evaluation;
 using GodotRL.Keys;
 using GodotRL.Observations;
@@ -24,6 +25,8 @@ namespace GodotRL.Academy;
 /// trainer or the session; each agent's open training step ends as truncated at its first decision under the evaluation.</para>
 /// <para>In self-play an opponent may play some of its agents for a match (<see cref="SinkCasting"/>): their rows never reach the
 /// trainer, and their steps, episodes and metrics count nowhere.</para>
+/// <para>Steps the trainer refuses (a mask that allows nothing, an image on another scale) end the session as failed, with the
+/// problem among the run's; what it learned until then is saved.</para>
 /// </summary>
 internal sealed class SessionSink : IAgentSink
 {
@@ -84,11 +87,16 @@ internal sealed class SessionSink : IAgentSink
             return;
         }
         _continued[agent] = ContinuedStep.None;
-        AddEnded(agent, reward, outcome, finalObservation);
+        try { AddEnded(agent, reward, outcome, finalObservation); }
+        catch (DiagnosticException problem) { _session.FailOnSteps(problem); }
     }
 
     /// <summary>The ended steps of this tick go to the trainer together.</summary>
-    public void ClosePhaseDone() => EndSteps();
+    public void ClosePhaseDone()
+    {
+        try { EndSteps(); }
+        catch (DiagnosticException problem) { _session.FailOnSteps(problem); }
+    }
 
     public void EpisodeEnded(in EpisodeSummary episode)
     {
@@ -104,7 +112,7 @@ internal sealed class SessionSink : IAgentSink
 
     public void Departed(int agent)
     {
-        EndSteps();
+        ClosePhaseDone();
         if (agent < _continued.Count) _continued[agent] = ContinuedStep.None;
         _evaluation?.Departed(agent);
         _casting?.Departed(agent);
@@ -113,6 +121,12 @@ internal sealed class SessionSink : IAgentSink
     }
 
     public void Decide(DecisionRows rows)
+    {
+        try { DecideRows(rows); }
+        catch (DiagnosticException problem) { _session.FailOnSteps(problem); }
+    }
+
+    void DecideRows(DecisionRows rows)
     {
         if (_session.Trainer is not { } trainer || !_session.IsActive) return;
         RecordTeams();
@@ -188,8 +202,14 @@ internal sealed class SessionSink : IAgentSink
         if (rows.Count == 0) return;
         for (int row = 0; _hasTeamColumns && row < rows.Count; row++)
             (rows.At(TeamColumns.NextFrame, row), rows.At(TeamColumns.NextSlot, row)) = _teams!.NextOf(_role, rows.At(Std.Columns.Agent, row));
-        if (_session.Trainer is { } trainer && _session.IsActive) trainer.EndSteps(_ended);
-        rows.Count = 0;
+        try
+        {
+            if (_session.Trainer is { } trainer && _session.IsActive) trainer.EndSteps(_ended);
+        }
+        finally
+        {
+            rows.Count = 0;
+        }
     }
 
     /// <summary>Row <paramref name="from"/> of the agents' rows as the trainer's row <paramref name="row"/>.</summary>

@@ -20,7 +20,13 @@ internal static class TypicalParameters
         var observations = new float[Rows * size];
         var rng = new Rng(1);
         foreach (ref float value in observations.AsSpan()) value = rng.NextGaussian();
-        for (int row = 0; row < Rows; row++) ObservationNormalizer.ToRaw(model, observations.AsSpan(row * size, size));
+        for (int row = 0; row < Rows; row++)
+        {
+            var observation = observations.AsSpan(row * size, size);
+            ObservationNormalizer.ToRaw(model, observation);
+            foreach (var image in model.Header.Observations.ImageRanges)
+                foreach (ref float value in observation.Slice(image.Start, image.Count)) value = rng.NextFloat();
+        }
         var parameters = new float[Rows * policy.Layout.ParameterSize];
         policy.Parameters(observations, Rows, parameters);
         var mean = new float[policy.Layout.ParameterSize];

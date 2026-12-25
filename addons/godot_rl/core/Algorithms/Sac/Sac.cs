@@ -87,7 +87,7 @@ public class Sac : Algorithm<SacConfig, Replay>
         _policy = setup.Policy;
         _layout = setup.Actions;
         _rng = setup.Rng;
-        setup.Steps.Add(Std.Columns.NextObservation, _policy.Observations.TotalSize);
+        setup.Steps.Add(Std.Columns.NextObservation);
         _critics = new CriticSet(setup, "critics", [Std.Heads.Q, Q2], new TargetUpdate.Polyak(config.Tau));
         _temperature = setup.State.Add("temperature", new SacTemperature(setup.StartsTrained ? MathF.Min(config.InitialAlpha, TrainedAlpha) : config.InitialAlpha, config.TargetEntropy ?? -_layout.ValueSize));
         setup.HoldWithPolicy(_temperature.Parameters());

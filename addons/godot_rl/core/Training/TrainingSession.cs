@@ -424,6 +424,22 @@ public sealed class TrainingSession : IDisposable
     }
 
     /// <summary>
+    /// Ends the run because its trainer refused the game's steps: an image on another scale, a mask that allows no choice.
+    /// <para>The problems go to the run's diagnostics, under their own codes. What was learned until then is sound, so the model
+    /// and a checkpoint are saved.</para>
+    /// </summary>
+    public void FailOnSteps(DiagnosticException problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        if (!IsActive) return;
+        Callbacks.Collected.AddRange(problem.Diagnostics);
+        Finish(new FinishReason(FinishKind.Failed, problem.Message, ByType: _run?.Trainer.GetType().Name)
+        {
+            Problems = problem.Diagnostics.All.ToArray(), TrainerIntact = true,
+        });
+    }
+
+    /// <summary>
     /// Links this run and <paramref name="other"/>, and every run either is linked to: their behaviors need each other to learn.
     /// <para>They complete together, once every one has reached its budget, and any other end of one ends all. Schedules
     /// follow the slowest.</para>

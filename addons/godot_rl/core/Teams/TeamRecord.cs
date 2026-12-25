@@ -31,8 +31,8 @@ public sealed class TeamRecord : IStepAttachment, IStateful
         _ticksPerDecision = ticksPerDecision;
         TeamColumns.AddTo(steps);
         Log = new TeamFrameLog(spec);
-        Frames = new StepTable(spec.Frames, 64);
-        _taken = new StepTable(spec.Frames, 64);
+        Frames = StepTable.Stored(spec.Frames, 64);
+        _taken = StepTable.Stored(spec.Frames, 64);
         _layout = StepColumns.LayoutBytes(spec.Frames);
     }
 
@@ -76,7 +76,7 @@ public sealed class TeamRecord : IStepAttachment, IStateful
 
     public void Receive(ReadOnlySpan<byte> block)
     {
-        _received ??= _spare.TryPop(out var spare) ? spare : new StepTable(Spec.Frames, 64);
+        _received ??= _spare.TryPop(out var spare) ? spare : StepTable.Stored(Spec.Frames, 64);
         StepColumns.Read(block, _layout, _received);
     }
 

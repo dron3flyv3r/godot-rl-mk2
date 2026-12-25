@@ -10,7 +10,7 @@ namespace GodotRL.Distributed.Frames;
 
 /// <summary>
 /// A fragment's steps on the wire: the step layout (wire string), the row count (i32), then each column's bytes in
-/// layout order, rows × row bytes each. Both sides check the layout, so a worker whose transforms add other columns is
+/// layout order, rows × row bytes each (images as bytes, <see cref="StepTable.Stored"/>). Both sides check the layout, so a worker whose transforms add other columns is
 /// refused rather than misread. Writing and reading copy column bytes only: nothing is allocated once the tables and
 /// buffers have grown.
 /// </summary>
@@ -23,7 +23,7 @@ internal static class StepColumns
         buffer.WriteString(table.Spec.Layout);
         buffer.WriteI32(table.Count);
         var spec = table.Spec;
-        for (int c = 0; c < spec.Count; c++) buffer.WriteRaw(table.ColumnBytes(c));
+        for (int c = 0; c < spec.Count; c++) buffer.WriteRaw(table.StoredBytes(c));
     }
 
     /// <summary>The layout as the wire writes it (u16 length, UTF-8), to compare received fragments against.</summary>
@@ -48,7 +48,7 @@ internal static class StepColumns
         int rows = BinaryPrimitives.ReadInt32LittleEndian(blob[layout.Length..]);
         var spec = into.Spec;
         long rowBytes = 0;
-        for (int c = 0; c < spec.Count; c++) rowBytes += spec.RowBytesAt(c);
+        for (int c = 0; c < spec.Count; c++) rowBytes += spec.StoredRowBytesAt(c);
         var columns = blob[(layout.Length + 4)..];
         if (rows < 0 || rows * rowBytes != columns.Length)
             throw new WireFormatException($"The fragment says {rows} steps of {rowBytes} bytes, but carries {columns.Length} bytes.");
@@ -57,9 +57,9 @@ internal static class StepColumns
         int at = 0;
         for (int c = 0; c < spec.Count; c++)
         {
-            var target = into.ColumnBytes(c);
-            columns.Slice(at, target.Length).CopyTo(target);
-            at += target.Length;
+            int bytes = rows * spec.StoredRowBytesAt(c);
+            into.LoadStoredBytes(c, columns.Slice(at, bytes));
+            at += bytes;
         }
         CheckOutcomes(into);
     }

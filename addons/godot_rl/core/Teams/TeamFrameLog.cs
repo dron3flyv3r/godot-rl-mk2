@@ -22,7 +22,7 @@ public sealed class TeamFrameLog : IStateful
     {
         ArgumentNullException.ThrowIfNull(spec);
         Spec = spec;
-        Frames = new StepTable(spec.Frames, 64);
+        Frames = StepTable.Stored(spec.Frames, 64);
     }
 
     public TeamSpec Spec { get; }

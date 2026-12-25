@@ -50,6 +50,13 @@ public sealed class ModelStart
     {
         var scaling = new StartScaling(_start.Model, today);
         bool modelScales = scaling.HasLeft;
+        if ((modelScales || transforms.Count > 0) && ChangedKind(_start.Model.Header.Observations, today) is { } changed)
+        {
+            diagnostics.Error(StartCodes.ScalingDiffers, _start.Name, changed.IsImage
+                ? $"'{_start.Name}' was trained with '{changed.Name}' as an image, which is not scaled, and it is a tensor now; declare it with image() again."
+                : $"'{_start.Name}' was trained with '{changed.Name}' as a tensor, which is scaled, and it is an image now; declare it with tensor() again.");
+            return;
+        }
         bool allTook = true;
         foreach (var transform in transforms) allTook &= transform.StartFrom(scaling);
         if (allTook && !scaling.HasLeft) return;
@@ -58,6 +65,10 @@ public sealed class ModelStart
             : transforms.Count == 0 ? $"'{_start.Name}' was trained with scaled observations; turn Normalize Observations on."
             : $"'{_start.Name}' was trained with other scaling settings; give Observation Clip the value it was trained with.");
     }
+
+    /// <summary>An input the model read as an image and the agent does not write as one, or the other way round.</summary>
+    static ObservationKey? ChangedKind(ObservationSpec saved, ObservationSpec today) =>
+        saved.Inputs.FirstOrDefault(was => today.Inputs.Any(now => now.Name == was.Name && now.IsImage != was.IsImage));
 
     void Describe(GraphPolicy policy, WeightTransfer transfer, ActionStarts actions, int warmUp, TrainingConditions? conditions)
     {

@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
 using GodotRL.State;
@@ -11,139 +9,13 @@ using GodotRL.Training;
 namespace GodotRL.Data;
 
 /// <summary>
-/// Columns and their resolved widths: what a table holds. Open while the algorithm and transforms declare
-/// columns, then frozen by the trainer; adding to a frozen spec throws.
-/// </summary>
-public sealed class StepSpec
-{
-    public static readonly DiagnosticCode UnknownColumn = new("steps.unknown_column", Severity.Error,
-        "A step column was read that the step layout does not have.",
-        "Declare the column before reading it (in code that extends GodotRL).");
-    public static readonly DiagnosticCode WidthUnresolved = new("steps.width_unresolved", Severity.Error,
-        "A step column's width is missing or does not match its declared width.",
-        "Pass the column's width (at least 1) where it is declared (in code that extends GodotRL).");
-    public static readonly DiagnosticCode Frozen = new("steps.frozen", Severity.Error,
-        "A step column was declared after the trainer froze the step layout.",
-        "Declare columns in the algorithm's constructor (in code that extends GodotRL).");
-    public static readonly DiagnosticCode DuplicateColumn = new("steps.duplicate_column", Severity.Error,
-        "A step column is declared twice, or with two widths.",
-        "Declare each step column once, as a static field (in code that extends GodotRL).");
-    /// <summary>Ragged columns (variable-size observations) are a seam; no table stores one yet.</summary>
-    public static readonly DiagnosticCode RaggedUnsupported = new("steps.ragged_unsupported", Severity.Error,
-        "A step column of variable size was asked for; that is not supported yet.",
-        "Use fixed-size columns (in code that extends GodotRL).");
-
-    readonly List<StepColumn> _columns = new();
-    readonly List<int> _widths = new();
-    readonly List<int> _elementSizes = new();
-    string? _layout;
-
-    public StepSpec() { }
-
-    public IReadOnlyList<StepColumn> Columns => _columns;
-
-    /// <summary>Adds a column (again: no-op when the width agrees). A spec-width column needs <paramref name="width"/>.</summary>
-    public void Add(StepColumn column, int? width = null)
-    {
-        ArgumentNullException.ThrowIfNull(column);
-        int resolved = ResolveWidth(column, width);
-        int index = IndexOf(column);
-        if (index >= 0)
-        {
-            if (_widths[index] != resolved)
-                throw DiagnosticException.Of(DuplicateColumn, column.Name,
-                    $"The column '{column.Name}' is already {_widths[index]} wide; it was added again {resolved} wide.");
-            return;
-        }
-        if (IsFrozen)
-            throw DiagnosticException.Of(Frozen, column.Name, $"The step spec is frozen; '{column.Name}' must be declared before the trainer freezes it.");
-        foreach (var existing in _columns)
-            if (existing.Name == column.Name)
-                throw DiagnosticException.Of(DuplicateColumn, column.Name,
-                    $"Two columns are named '{column.Name}' ({existing.Element.Name} and {column.Element.Name}); declare each column once, as a static field.");
-        _columns.Add(column);
-        _widths.Add(resolved);
-        _elementSizes.Add(ColumnElement.SizeOf(column.Element));
-    }
-
-    /// <summary>A column stored flat with a per-row offset (variable-size observations). Refused until a table can store one.</summary>
-    public void AddRagged(StepColumn column) =>
-        throw DiagnosticException.Of(RaggedUnsupported, column.Name, "Ragged columns (variable-size observations) are not supported yet.");
-
-    public int WidthOf(StepColumn column) => _widths[RequireIndex(column)];
-    public bool Has(StepColumn column) => IndexOf(column) >= 0;
-    public bool IsFrozen { get; private set; }
-    public void Freeze() => IsFrozen = true;
-
-    /// <summary>Column names and widths, checked once when a fragment or checkpoint is read.</summary>
-    public string Layout => _layout ??= BuildLayout();
-
-    internal int Count => _columns.Count;
-    internal int WidthAt(int index) => _widths[index];
-    internal int RowBytesAt(int index) => _widths[index] * _elementSizes[index];
-
-    /// <summary>A reference scan first (columns are static keys), then by key equality.</summary>
-    internal int IndexOf(StepColumn column)
-    {
-        for (int i = 0; i < _columns.Count; i++)
-            if (ReferenceEquals(_columns[i], column)) return i;
-        for (int i = 0; i < _columns.Count; i++)
-            if (_columns[i].Equals(column)) return i;
-        return -1;
-    }
-
-    internal int RequireIndex(StepColumn column)
-    {
-        int index = IndexOf(column);
-        return index >= 0 ? index
-            : throw DiagnosticException.Of(UnknownColumn, column.Name, $"The step spec has no column '{column.Name}'.");
-    }
-
-    static int ResolveWidth(StepColumn column, int? width)
-    {
-        if (column.Width is { } fixedWidth)
-        {
-            if (width is { } given && given != fixedWidth)
-                throw DiagnosticException.Of(WidthUnresolved, column.Name, $"The column '{column.Name}' is {fixedWidth} wide, not {given}.");
-            return fixedWidth;
-        }
-        return width is >= 1 ? width.Value
-            : throw DiagnosticException.Of(WidthUnresolved, column.Name, $"The column '{column.Name}' takes its width from the spec; pass a width of at least 1.");
-    }
-
-    string BuildLayout()
-    {
-        var layout = new StringBuilder();
-        for (int i = 0; i < _columns.Count; i++)
-        {
-            if (i > 0) layout.Append(';');
-            layout.Append(_columns[i].Name).Append(':').Append(ColumnElement.TagOf(_columns[i].Element)).Append(':')
-                  .Append(_widths[i].ToString(CultureInfo.InvariantCulture));
-        }
-        return layout.ToString();
-    }
-
-    /// <summary>A frozen spec rebuilt from a layout string; its columns equal the keys that wrote it.</summary>
-    internal static StepSpec FromLayout(string layout)
-    {
-        var spec = new StepSpec();
-        if (layout.Length > 0)
-            foreach (var entry in layout.Split(';'))
-            {
-                var parts = entry.Split(':');
-                if (parts.Length != 3 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int width) || width < 1
-                    || ColumnElement.ColumnOf(parts[1], parts[0], width) is not { } column)
-                    throw DiagnosticException.Of(StepTable.LayoutMismatch, entry, $"'{entry}' is not a column of a step table layout.");
-                spec.Add(column, width);
-            }
-        spec.Freeze();
-        return spec;
-    }
-}
-
-/// <summary>
 /// Rows of steps in typed columns, row-major per column (one contiguous array each). Allocation-free reads and
 /// writes after construction. Serializable from day one (<see cref="Write"/>/<see cref="Read"/>).
+/// <para>A live table (the constructor) holds every value in place. A stored one (<see cref="Stored"/>: the log, stores,
+/// fragments, checkpoints) keeps the images in columns of observations as bytes, a quarter of the memory. Such a column has
+/// no floats to point at, so <see cref="Column"/>, <see cref="Row"/> and <see cref="At"/> refuse it: read it with
+/// <see cref="ReadRow"/>, <see cref="ReadRows"/> or <see cref="Tensor"/>, or gather its rows into a live table. Rows move
+/// between the two kinds with the same calls. Without images both are the same.</para>
 /// </summary>
 public sealed class StepTable
 {
@@ -155,22 +27,50 @@ public sealed class StepTable
         "A step holds an outcome that is not continued, terminated or truncated.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
+    public static readonly DiagnosticCode ImagesAsBytes = new("steps.images_as_bytes", Severity.Error,
+        "Stored steps keep images as bytes, and code asked for them as floats in place.",
+        "Read the column with ReadRow, ReadRows or Tensor, or gather the rows into a new StepTable first (in code that extends GodotRL).");
+    public static readonly DiagnosticCode ImageRange = new("steps.image_range", Severity.Error,
+        "An image observation holds a value that is not from 0 to 1.",
+        "Write image values from 0 to 1 (divide a color byte by 255). For values on another scale, declare the key with tensor() instead of image().");
+    public static readonly DiagnosticCode TooLarge = new("steps.too_large", Severity.Error,
+        "The steps to keep do not fit in one table: one of their columns would be over 2 GB.",
+        "Lower Steps per update, use fewer agents, or make the images smaller.");
+
+    readonly RowPacking?[] _packings;
+    readonly int[] _rowBytes;
     byte[][] _columns;
     int _count;
 
-    /// <summary>Freezes <paramref name="spec"/>: a table's columns never change.</summary>
-    public StepTable(StepSpec spec, int capacity)
+    /// <summary>A live table. Freezes <paramref name="spec"/>: a table's columns never change.</summary>
+    public StepTable(StepSpec spec, int capacity) : this(spec, capacity, isStored: false) { }
+
+    /// <summary>A table for steps that are kept: images as bytes.</summary>
+    public static StepTable Stored(StepSpec spec, int capacity) => new(spec, capacity, isStored: true);
+
+    StepTable(StepSpec spec, int capacity, bool isStored)
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         spec.Freeze();
         Spec = spec;
+        IsStored = isStored;
+        _packings = new RowPacking?[spec.Count];
+        _rowBytes = new int[spec.Count];
+        for (int c = 0; c < _rowBytes.Length; c++)
+        {
+            _packings[c] = isStored ? spec.PackingAt(c) : null;
+            _rowBytes[c] = isStored ? spec.StoredRowBytesAt(c) : spec.RowBytesAt(c);
+        }
+        CheckSize(capacity);
         Capacity = capacity;
         _columns = new byte[spec.Count][];
-        for (int c = 0; c < _columns.Length; c++) _columns[c] = new byte[capacity * spec.RowBytesAt(c)];
+        for (int c = 0; c < _columns.Length; c++) _columns[c] = new byte[capacity * _rowBytes[c]];
     }
 
     public StepSpec Spec { get; }
+    /// <summary>Made by <see cref="Stored"/>.</summary>
+    public bool IsStored { get; }
     public int Capacity { get; private set; }
 
     /// <summary>Rows in use. Growing exposes zeroed rows (capacity at least doubles); shrinking keeps the storage.</summary>
@@ -182,7 +82,7 @@ public sealed class StepTable
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             if (value > Capacity) Grow(value);
             for (int c = 0; c < _columns.Length && value > _count; c++)
-                _columns[c].AsSpan(_count * Spec.RowBytesAt(c), (value - _count) * Spec.RowBytesAt(c)).Clear();
+                _columns[c].AsSpan(_count * _rowBytes[c], (value - _count) * _rowBytes[c]).Clear();
             _count = value;
         }
     }
@@ -190,23 +90,73 @@ public sealed class StepTable
     /// <summary>All rows of a column, [Count * width].</summary>
     public Span<T> Column<T>(StepColumn<T> column) where T : unmanaged
     {
-        int c = Spec.RequireIndex(column);
-        return MemoryMarshal.Cast<byte, T>(_columns[c].AsSpan(0, _count * Spec.RowBytesAt(c)));
+        int c = InPlaceIndex(column);
+        return MemoryMarshal.Cast<byte, T>(_columns[c].AsSpan(0, _count * _rowBytes[c]));
     }
 
     /// <summary>One row's slice of a column.</summary>
     public Span<T> Row<T>(StepColumn<T> column, int row) where T : unmanaged
     {
         CheckRow(row);
-        int c = Spec.RequireIndex(column);
-        int bytes = Spec.RowBytesAt(c);
-        return MemoryMarshal.Cast<byte, T>(_columns[c].AsSpan(row * bytes, bytes));
+        return MemoryMarshal.Cast<byte, T>(RowBytes(InPlaceIndex(column), row));
     }
 
     public ref T At<T>(StepColumn<T> column, int row) where T : unmanaged => ref Row(column, row)[0];
 
-    /// <summary>The bytes of the column at <paramref name="index"/> (in <see cref="StepSpec.Columns"/> order) for rows 0..Count-1; the wire copies them as they are.</summary>
-    internal Span<byte> ColumnBytes(int index) => _columns[index].AsSpan(0, _count * Spec.RowBytesAt(index));
+    /// <summary>Copies the values of a row out, from its value <paramref name="first"/> on, as many as <paramref name="into"/> takes.</summary>
+    public void ReadRow(StepColumn<float> column, int row, Span<float> into, int first = 0)
+    {
+        CheckRow(row);
+        int c = Spec.RequireIndex(column);
+        CheckValues(c, first, into.Length);
+        ReadRow(c, row, into, first);
+    }
+
+    /// <summary>Copies the values of <paramref name="rows"/> out, row after row; <paramref name="into"/> is [rows * width].</summary>
+    public void ReadRows(StepColumn<float> column, ReadOnlySpan<int> rows, Span<float> into)
+    {
+        int c = Spec.RequireIndex(column), width = Spec.WidthAt(c);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            CheckRow(rows[i]);
+            ReadRow(c, rows[i], into.Slice(i * width, width), first: 0);
+        }
+    }
+
+    /// <summary>Writes values over a row's, from its value <paramref name="first"/> on; the others stay.</summary>
+    public void WriteRow(StepColumn<float> column, int row, ReadOnlySpan<float> values, int first = 0)
+    {
+        CheckRow(row);
+        int c = Spec.RequireIndex(column);
+        CheckValues(c, first, values.Length);
+        if (_packings[c] is { } packing) Pack(packing, c, values, first, RowBytes(c, row));
+        else MemoryMarshal.AsBytes(values).CopyTo(RowBytes(c, row)[(first * sizeof(float))..]);
+    }
+
+    /// <summary>
+    /// Rows 0..Count-1 of the column at <paramref name="index"/> (in <see cref="StepSpec.Columns"/> order) as stored steps hold
+    /// them: what checkpoints and the wire copy. Allocates only for a live table with images.
+    /// </summary>
+    internal ReadOnlySpan<byte> StoredBytes(int index)
+    {
+        if (IsStored || Spec.PackingAt(index) is not { } packing) return _columns[index].AsSpan(0, _count * _rowBytes[index]);
+        var bytes = new byte[_count * packing.RowBytes];
+        for (int row = 0; row < _count; row++)
+            Pack(packing, index, FloatsAt(index, row), 0, bytes.AsSpan(row * packing.RowBytes, packing.RowBytes));
+        return bytes;
+    }
+
+    /// <summary>The bytes of all rows of a column, as <see cref="StoredBytes"/> gave them.</summary>
+    internal void LoadStoredBytes(int index, ReadOnlySpan<byte> bytes)
+    {
+        if (IsStored || Spec.PackingAt(index) is not { } packing)
+        {
+            bytes.CopyTo(_columns[index].AsSpan(0, _count * _rowBytes[index]));
+            return;
+        }
+        for (int row = 0; row < _count; row++)
+            packing.Unpack(bytes.Slice(row * packing.RowBytes, packing.RowBytes), 0, FloatsAt(index, row));
+    }
 
     public void Clear() => _count = 0;
 
@@ -224,9 +174,7 @@ public sealed class StepTable
         {
             int s = SharedColumn(source, c);
             if (s < 0) continue;
-            int bytes = Spec.RowBytesAt(c);
-            for (int i = 0; i < indices.Length; i++)
-                Buffer.BlockCopy(source._columns[s], indices[i] * bytes, _columns[c], i * bytes, bytes);
+            for (int i = 0; i < indices.Length; i++) CopyRow(source, s, indices[i], c, i);
         }
     }
 
@@ -238,10 +186,8 @@ public sealed class StepTable
         int start = _count;
         Count = start + source._count;
         for (int c = 0; c < _columns.Length; c++)
-        {
-            int bytes = Spec.RowBytesAt(c);
-            Buffer.BlockCopy(source._columns[c], 0, _columns[c], start * bytes, source._count * bytes);
-        }
+            if (KeepsRowsAs(source, c, c)) Buffer.BlockCopy(source._columns[c], 0, _columns[c], start * _rowBytes[c], source._count * _rowBytes[c]);
+            else for (int row = 0; row < source._count; row++) CopyRow(source, c, row, c, start + row);
     }
 
     /// <summary>
@@ -258,23 +204,23 @@ public sealed class StepTable
         {
             int s = SharedColumn(source, c);
             if (s < 0) continue;
-            int bytes = Spec.RowBytesAt(c);
-            for (int i = 0; i < from.Length; i++)
-                Buffer.BlockCopy(source._columns[s], from[i] * bytes, _columns[c], to[i] * bytes, bytes);
+            for (int i = 0; i < from.Length; i++) CopyRow(source, s, from[i], c, to[i]);
         }
     }
 
     /// <summary>A column as a tensor [Count, width] on the current device (a copy).</summary>
     public Tensors.Tensor Tensor(StepColumn<float> column)
     {
-        var tensor = Tensors.Tensor.Zeros(_count, Spec.WidthOf(column));
+        int c = Spec.RequireIndex(column), width = Spec.WidthAt(c);
+        var tensor = Tensors.Tensor.Zeros(_count, width);
         if (_count == 0) return tensor;
         using var write = tensor.OpenWrite();
-        Column(column).CopyTo(write.Values);
+        if (_packings[c] is null) Column(column).CopyTo(write.Values);
+        else for (int row = 0; row < _count; row++) ReadRow(c, row, write.Values.Slice(row * width, width), first: 0);
         return tensor;
     }
 
-    /// <summary>Format version, layout, row count, then each column's bytes.</summary>
+    /// <summary>Format version, layout, row count, then each column's bytes, images as bytes in both kinds of table.</summary>
     public void Write(StateWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
@@ -282,10 +228,10 @@ public sealed class StepTable
         w.Text("layout", Spec.Layout);
         w.Long("count", _count);
         for (int c = 0; c < _columns.Length; c++)
-            w.Bytes(ColumnKey(c), _columns[c].AsSpan(0, _count * Spec.RowBytesAt(c)));
+            w.Bytes(ColumnKey(c), StoredBytes(c));
     }
 
-    /// <summary>A table with the written layout; <c>steps.layout_mismatch</c> or <c>steps.bad_value</c> when the data is not a step table.</summary>
+    /// <summary>A stored table with the written layout; <c>steps.layout_mismatch</c> or <c>steps.bad_value</c> when the data is not a step table.</summary>
     public static StepTable Read(StateReader r)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -295,14 +241,15 @@ public sealed class StepTable
         var spec = StepSpec.FromLayout(r.Text("layout"));
         long count = r.Long("count");
         if (count is < 0 or > int.MaxValue) throw DiagnosticException.Of(LayoutMismatch, "count", $"{count} is not a row count.");
-        var table = new StepTable(spec, (int)count) { Count = (int)count };
+        var table = Stored(spec, (int)count);
+        table.Count = (int)count;
         for (int c = 0; c < table._columns.Length; c++)
         {
             var bytes = r.Bytes(ColumnKey(c));
-            int expected = table._count * spec.RowBytesAt(c);
+            int expected = table._count * table._rowBytes[c];
             if (bytes.Length != expected)
                 throw DiagnosticException.Of(LayoutMismatch, spec.Columns[c].Name, $"{bytes.Length} bytes are saved; {expected} are expected.");
-            bytes.CopyTo(table._columns[c]);
+            table.LoadStoredBytes(c, bytes);
         }
         r.Diagnostics.ThrowIfErrors();
         table.CheckOutcomes();
@@ -325,14 +272,84 @@ public sealed class StepTable
                 throw DiagnosticException.Of(BadValue, Std.Columns.Outcome.Name, $"{(byte)outcome} is not a step outcome.");
     }
 
+    /// <summary>The most rows a stored table of this layout holds: a column is one array.</summary>
+    internal static int MostStoredRows(StepSpec spec)
+    {
+        int widest = 1;
+        for (int c = 0; c < spec.Count; c++) widest = Math.Max(widest, spec.StoredRowBytesAt(c));
+        return Array.MaxLength / widest;
+    }
+
     /// <summary>The source's index of this table's column <paramref name="column"/>; -1 when it has none.</summary>
     int SharedColumn(StepTable source, int column)
     {
         int s = source.Spec.IndexOf(Spec.Columns[column]);
-        if (s >= 0 && source.Spec.RowBytesAt(s) != Spec.RowBytesAt(column))
+        if (s < 0) return s;
+        if (source.Spec.RowBytesAt(s) != Spec.RowBytesAt(column))
             throw DiagnosticException.Of(LayoutMismatch, Spec.Columns[column].Name,
                 $"The column '{Spec.Columns[column].Name}' is {source.Spec.WidthAt(s)} wide there and {Spec.WidthAt(column)} wide here.");
+        if (source._packings[s] is { } there && _packings[column] is { } here && there.Layout != here.Layout)
+            throw DiagnosticException.Of(LayoutMismatch, Spec.Columns[column].Name,
+                $"The column '{Spec.Columns[column].Name}' has images at {there.Layout} there and at {here.Layout} here.");
         return s;
+    }
+
+    /// <summary>Both tables hold the column's rows as the same bytes.</summary>
+    bool KeepsRowsAs(StepTable source, int from, int to) => source._packings[from] is null == _packings[to] is null;
+
+    /// <summary>One row of one column, packed or unpacked when only one of the tables keeps images as bytes.</summary>
+    void CopyRow(StepTable source, int from, int row, int to, int target)
+    {
+        if (KeepsRowsAs(source, from, to))
+            Buffer.BlockCopy(source._columns[from], row * _rowBytes[to], _columns[to], target * _rowBytes[to], _rowBytes[to]);
+        else if (_packings[to] is { } packing) Pack(packing, to, source.FloatsAt(from, row), 0, RowBytes(to, target));
+        else source.ReadRow(from, row, FloatsAt(to, target), first: 0);
+    }
+
+    void ReadRow(int column, int row, Span<float> into, int first)
+    {
+        if (_packings[column] is { } packing) packing.Unpack(RowBytes(column, row), first, into);
+        else FloatsAt(column, row).Slice(first, into.Length).CopyTo(into);
+    }
+
+    void Pack(RowPacking packing, int column, ReadOnlySpan<float> values, int first, Span<byte> row)
+    {
+        if (packing.TryPack(values, first, row)) return;
+        throw DiagnosticException.Of(ImageRange, Spec.Columns[column].Name,
+            string.Create(CultureInfo.InvariantCulture, $"An image in the column '{Spec.Columns[column].Name}' holds the value {packing.FirstBadValue(values, first)}; image values are from 0 to 1."));
+    }
+
+    Span<byte> RowBytes(int column, int row) => _columns[column].AsSpan(row * _rowBytes[column], _rowBytes[column]);
+
+    /// <summary>A row of a float column this table keeps in place.</summary>
+    Span<float> FloatsAt(int column, int row) => MemoryMarshal.Cast<byte, float>(RowBytes(column, row));
+
+    int InPlaceIndex(StepColumn column)
+    {
+        int c = Spec.RequireIndex(column);
+        return _packings[c] is null ? c : throw DiagnosticException.Of(ImagesAsBytes, column.Name,
+            $"These stored steps keep the images in the column '{column.Name}' as bytes, so it cannot be read or written in place as floats.");
+    }
+
+    void CheckValues(int column, int first, int count)
+    {
+        if (first < 0 || count > Spec.WidthAt(column) - first)
+            throw new ArgumentOutOfRangeException(nameof(first), $"Values {first}..{first + count - 1} are outside a row of {Spec.WidthAt(column)}.");
+    }
+
+    bool Fits(long rows)
+    {
+        foreach (int bytes in _rowBytes)
+            if (rows * bytes > Array.MaxLength) return false;
+        return rows <= Array.MaxLength;
+    }
+
+    void CheckSize(int rows)
+    {
+        for (int c = 0; c < _rowBytes.Length; c++)
+            if ((long)rows * _rowBytes[c] > Array.MaxLength)
+                throw DiagnosticException.Of(TooLarge, Spec.Columns[c].Name,
+                    $"{rows} steps of the column '{Spec.Columns[c].Name}' take {(long)rows * _rowBytes[c]} bytes; at most {Array.MaxLength / _rowBytes[c]} such steps fit.");
     }
 
     static string ColumnKey(int index) => "column_" + index.ToString(CultureInfo.InvariantCulture);
@@ -344,47 +361,16 @@ public sealed class StepTable
 
     void Grow(int rows)
     {
-        int capacity = Math.Max(Math.Max(rows, 4), Capacity * 2);
+        CheckSize(rows);
+        int capacity = Math.Max(rows, 4);
+        if (Fits(Capacity * 2L)) capacity = Math.Max(capacity, Capacity * 2);
         var columns = new byte[_columns.Length][];
         for (int c = 0; c < columns.Length; c++)
         {
-            columns[c] = new byte[capacity * Spec.RowBytesAt(c)];
-            Buffer.BlockCopy(_columns[c], 0, columns[c], 0, _count * Spec.RowBytesAt(c));
+            columns[c] = new byte[capacity * _rowBytes[c]];
+            Buffer.BlockCopy(_columns[c], 0, columns[c], 0, _count * _rowBytes[c]);
         }
         _columns = columns;
         Capacity = capacity;
     }
-}
-
-/// <summary>Element types a column may hold: their sizes and layout tags.</summary>
-static class ColumnElement
-{
-    public static int SizeOf(Type element) => TagOf(element) switch
-    {
-        "f64" or "i64" => 8,
-        "f32" or "i32" => 4,
-        _ => 1,
-    };
-
-    public static string TagOf(Type element) =>
-        element == typeof(float) ? "f32"
-        : element == typeof(double) ? "f64"
-        : element == typeof(int) ? "i32"
-        : element == typeof(long) ? "i64"
-        : element == typeof(byte) ? "u8"
-        : element == typeof(bool) ? "b8"
-        : element == typeof(StepOutcome) ? "outcome"
-        : throw new ArgumentException($"A step column holds float, double, int, long, byte, bool or StepOutcome; not {element.Name}.");
-
-    public static StepColumn? ColumnOf(string tag, string name, int width) => tag switch
-    {
-        "f32" => StepColumn<float>.Derived(name, width, null),
-        "f64" => StepColumn<double>.Derived(name, width, null),
-        "i32" => StepColumn<int>.Derived(name, width, null),
-        "i64" => StepColumn<long>.Derived(name, width, null),
-        "u8" => StepColumn<byte>.Derived(name, width, null),
-        "b8" => StepColumn<bool>.Derived(name, width, null),
-        "outcome" => StepColumn<StepOutcome>.Derived(name, width, null),
-        _ => null,
-    };
 }

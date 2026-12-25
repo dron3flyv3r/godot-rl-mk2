@@ -1174,6 +1174,7 @@ One behavior's training run.
 - `OnEvaluated(EvaluationResult result)`: Takes an evaluation's result as the progress reward.
 - `Poll()`: Call often: runs `OnPoll` about once a second and finishes background updates.
 - `Finish(FinishReason reason)`: Ends the run: saves the model and tells the callbacks. Does nothing once ended.
+- `FailOnSteps(DiagnosticException problem)`: Ends the run because its trainer refused the game's steps: an image on another scale, a mask that allows no choice.
 - `EndTogetherWith(TrainingSession other)`: Links this run and `other`, and every run either is linked to: their behaviors need each other to learn.
 - `RewriteRunJson()`: Writes `run.json` again after the end, for a section that changed since.
 - `Dispose()`: Frees the trainer and stops any running update.
@@ -1251,7 +1252,7 @@ Why a run ended.
 - `ByType`: The type of what ended it; null when unknown.
 - `Status`: Finished, stopped or failed, as `run.json` says it.
 - `TrainerIntact`: True when the run failed but the training done so far is sound, so it is saved.
-- `Problems`: The problems that stopped a run before it trained; empty otherwise.
+- `Problems`: The problems that stopped a run before it trained, or that its trainer found in the game's steps; empty otherwise.
 - `KeepsTraining`: Whether the model and a checkpoint are written for this end.
 
 **Functions you call**

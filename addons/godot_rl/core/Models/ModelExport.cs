@@ -177,6 +177,7 @@ public static class ModelExport
         var given = new Dictionary<string, FragmentWeight>(StringComparer.Ordinal);
         foreach (var fragment in fragments)
         {
+            if (fragment.Nodes.Count == 0) continue;
             string? input = fragment.Nodes.SelectMany(n => n.Inputs).FirstOrDefault(ends.ContainsKey);
             if (input is null)
             {

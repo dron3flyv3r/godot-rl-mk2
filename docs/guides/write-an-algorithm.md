@@ -372,6 +372,97 @@ layers of 64), your constructor, the step columns (observation normalizer, then 
 
 </details>
 
+<details>
+<summary><b>Read more:</b> a store of your own</summary>
+
+Derive from `ExperienceStore` (`GodotRL.Data`) and keep the steps in a `StepTable.Stored`. This one keeps the newest steps of
+several updates:
+
+<!-- snippet: research_stores.steps -->
+```csharp
+public sealed class NewestSteps(StoreSpec spec, int capacity, int stepsPerUpdate) : ExperienceStore(spec)
+{
+    StepTable? _steps;
+
+    public override StepTable Steps => _steps ??= StepTable.Stored(base.Spec, capacity + stepsPerUpdate);
+```
+<!-- /snippet -->
+
+A stored table keeps [images](../systems/observations.md#give-it-a-picture) as bytes, a quarter of the memory. `new
+StepTable(...)` works too, but keeps them as floats. `Append` and `CopyRows` move rows between both kinds:
+
+<!-- snippet: research_stores.add -->
+```csharp
+public override void Add(StepTable closedSteps)
+{
+    Steps.Append(closedSteps);
+    int tooMany = Steps.Count - capacity;
+    if (tooMany <= 0) return;
+    Steps.CopyRows(Steps, Rows(from: tooMany), Rows(from: 0));
+    Steps.Count = capacity;
+}
+
+int[] Rows(int from) => Enumerable.Range(from, capacity).ToArray();
+```
+<!-- /snippet -->
+
+Bytes cannot be read in place as floats: `Row`, `Column` and `At` on such a column stop with `steps.images_as_bytes`. Copy the
+values out:
+
+<!-- snippet: research_stores.read_picture -->
+```csharp
+var picture = new float[store.Spec.WidthOf(Std.Columns.Observation)];
+store.Steps.ReadRow(Std.Columns.Observation, row, picture);
+```
+<!-- /snippet -->
+
+`ReadRows` copies several rows, `Tensor(column)` the whole column, and `Gather` puts the rows you name into a live table,
+made with `new StepTable(spec, capacity)`. The batches of `ctx.Batches` are already floats, so a loss term needs none of
+this.
+
+<details>
+<summary>The whole store</summary>
+
+<!-- snippet: research_stores.whole_store -->
+```csharp
+/// <summary>Keeps the newest steps of the last updates, so each step is learned from more than once.</summary>
+public sealed class NewestSteps(StoreSpec spec, int capacity, int stepsPerUpdate) : ExperienceStore(spec)
+{
+    StepTable? _steps;
+
+    public override StepTable Steps => _steps ??= StepTable.Stored(base.Spec, capacity + stepsPerUpdate);
+
+    public override LearningMode Learning => LearningMode.OffPolicy;
+    public override long Count => Steps.Count;
+    public override int StepsPerUpdate => stepsPerUpdate;
+
+    public override void Add(StepTable closedSteps)
+    {
+        Steps.Append(closedSteps);
+        int tooMany = Steps.Count - capacity;
+        if (tooMany <= 0) return;
+        Steps.CopyRows(Steps, Rows(from: tooMany), Rows(from: 0));
+        Steps.Count = capacity;
+    }
+
+    int[] Rows(int from) => Enumerable.Range(from, capacity).ToArray();
+
+    public override bool Ready(in StorageStatus status) => status.NewSteps >= stepsPerUpdate;
+    public override void Save(StateWriter w) => Steps.Write(w.Child("steps"));
+
+    public override void Load(StateReader r)
+    {
+        Steps.Clear();
+        Steps.Append(StepTable.Read(r.Child("steps")));
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
+
+</details>
+
 ## 7. Write the update
 
 `Update` runs each time the store holds enough steps:

@@ -378,6 +378,7 @@ in the guides' snippets:
 | `LayerModule` | `GodotRL.NN.Layers` |
 | `LayerSettings` | `GodotRL.NN.Layers` |
 | `LayerType` | `GodotRL.NN.Layers` |
+| `LearningMode` | `GodotRL.Data` |
 | `Linear` | `GodotRL.NN.Networks` |
 | `LossBatch` | `GodotRL.Algorithms` |
 | `LossGroup` | `GodotRL.Algorithms` |
@@ -434,6 +435,8 @@ in the guides' snippets:
 | `StepColumn` | `GodotRL.Keys` |
 | `StepLog` | `GodotRL.Data` |
 | `StepOutcome` | `GodotRL.Training` |
+| `StepTable` | `GodotRL.Data` |
+| `StorageStatus` | `GodotRL.Data` |
 | `StoreSpec` | `GodotRL.Data` |
 | `Symbol` | `GodotRL.NN.Tracing` |
 | `Tensor` | `GodotRL.Tensors` |

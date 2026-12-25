@@ -19,7 +19,7 @@ func _enter_tree() -> void:
 
 - **Basic:** [pick the algorithm](#pick-the-algorithm) · [PPO, A2C or SAC](#choose-between-ppo-a2c-and-sac) · [one per behavior](#give-one-behavior-its-own-algorithm) · [use SAC](#use-sac) · [train a team](#train-a-team) · [learning rate](#change-the-learning-rate) · [exploring](#keep-the-agent-trying-new-things) · [planning ahead](#make-the-agent-plan-further-ahead) · [steps per update](#learn-from-more-steps-at-once)
 - **Advanced:** [schedules](#change-a-setting-while-training) · [steps with many agents](#know-how-many-steps-an-update-uses) · [add a loss term](#add-a-loss-term) · [write your own algorithm](#write-your-own-algorithm)
-- **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used)
+- **Fix a problem:** [no algorithm](#behavior-trains-but-has-no-algorithm) · [SAC and choices](#sac-cannot-train-discrete-actions) · [images as bytes](#stored-steps-keep-images-as-bytes) · [own algorithm not used](#a-behaviors-own-algorithm-is-not-used)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -423,6 +423,14 @@ class Actions:
 <!-- /snippet -->
 
 Or keep your actions and use PPO or A2C.
+
+## "Stored steps keep images as bytes"
+
+`steps.images_as_bytes` comes from a store, a transform or an algorithm of your own that reads pictures in place, with `Row`,
+`Column` or `At`. Copy them out with `ReadRow`, `ReadRows` or `Tensor`. See
+[a store of your own](../guides/write-an-algorithm.md#6-build-the-parts).
+
+`steps.image_range` there means that a transform moved a picture out of 0 to 1. Leave images as they are.
 
 ## A behavior's own algorithm is not used
 

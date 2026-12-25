@@ -10,7 +10,8 @@ extends RLSensor2D
 ## The game must run with a window: a headless game draws nothing (`camera.no_rendering`).
 ##
 ## Godot redraws a 2D node's own drawing (a new sprite, another texture, queue_redraw()) at the end of the tick, so such a
-## change is in the next picture. Moving, showing, hiding and coloring (modulate) a node is in this one.
+## change is in the next picture. Moving, showing, hiding and coloring (modulate) a node that was visible before is in
+## this one.
 ##
 ## To hide the agent's own body, give the body a visibility layer of its own (CanvasItem.visibility_layer) and turn that
 ## layer off in `cull_mask`.

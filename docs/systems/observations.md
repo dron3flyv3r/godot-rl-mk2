@@ -14,9 +14,9 @@ func _collect_observations(obs: RLObservationWriter) -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [declare what the agent sees](#declare-what-the-agent-sees) · [write the values](#write-the-values) · [pick a range](#pick-a-range) · [show the way to a target](#show-the-way-to-a-target) · [write other kinds of value](#write-other-kinds-of-value) · [give it a map](#give-it-a-map) · [declare a set of keys](#declare-a-set-of-keys) · [check what it sees](#check-what-it-sees)
+- **Basic:** [declare what the agent sees](#declare-what-the-agent-sees) · [write the values](#write-the-values) · [pick a range](#pick-a-range) · [show the way to a target](#show-the-way-to-a-target) · [write other kinds of value](#write-other-kinds-of-value) · [give it a map](#give-it-a-map) · [give it a picture](#give-it-a-picture) · [declare a set of keys](#declare-a-set-of-keys) · [check what it sees](#check-what-it-sees)
 - **Advanced:** [read a declaration](#read-a-declaration) · [follow a setting](#declare-keys-that-follow-a-setting) · [test what an agent writes](#test-what-an-agent-writes) · [write from C#](#write-from-c) · [add a value kind](#add-a-value-kind-of-your-own)
-- **Fix a problem:** [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed) · [outside its range](#check-scene-says-a-value-went-outside-its-range) · [the model is refused](#the-model-no-longer-fits)
+- **Fix a problem:** [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed) · [outside its range](#check-scene-says-a-value-went-outside-its-range) · [`steps.image_range`](#the-run-fails-with-stepsimage_range) · [the model is refused](#the-model-no-longer-fits)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -185,6 +185,45 @@ the **vector**. Tensors are ordered by name, whatever order you write them in. H
 
 </details>
 
+## Give it a picture
+
+Use an **image** key for a picture, with its height, its width and the numbers in each pixel:
+
+<!-- snippet: observations.image -->
+```gdscript
+static var DRAWING := RLObservationKey.image(&"drawing", 28, 28, 1)
+
+
+func _collect_observations(obs: RLObservationWriter) -> void:
+	obs.add(DRAWING, brightness_of(drawing))
+
+
+func brightness_of(image: Image) -> PackedFloat32Array:
+	var copy := image.duplicate() as Image
+	copy.convert(Image.FORMAT_RF)
+	return copy.get_data().to_float32_array()
+```
+<!-- /snippet -->
+
+Write the numbers from 0 to 1, row by row. An image is not scaled to -1..1: 0 stays 0. Use 3 numbers a pixel for color, and
+`Image.FORMAT_RGBF` in place of `Image.FORMAT_RF`.
+
+To show the game itself, you write none of this: add a [grid or a camera sensor](sensors.md#add-a-grid-sensor).
+
+<details>
+<summary><b>Read more:</b> image or tensor</summary>
+
+Training keeps an image as bytes, a quarter of the memory of a tensor. One byte has 256 steps, so a value is rounded to the
+nearest 1/255. The pixels of a picture and flags of 0 and 1 come back exactly as they were.
+
+**Normalize Observations** leaves images alone. It does change a tensor.
+
+So use an image for pictures and for grids of flags. Use a tensor when the numbers have another range, or need finer steps.
+
+A picture needs a network that can [read images](networks-and-layers.md#read-images).
+
+</details>
+
 ## Declare a set of keys
 
 For one value per leg or per slot, put the keys in a `static var` array:
@@ -350,8 +389,9 @@ of your own. An `int` key with a whole range is a choice, written **one-hot** (o
 `new ObservationKey<int>("gear", 0, 3)` writes four numbers.
 
 A tensor key is `ObservationKey.Tensor(name, dims)` and is written with `obs.AddTensor(key, values)`. It has no range: the
-values are clamped to -1..1, so scale them yourself. Key names are checked for every C# key: lowercase snake_case, with `/`
-between parts.
+values are clamped to -1..1, so scale them yourself. An image key is `ObservationKey.Image(name, height, width, channels)`,
+written the same way with values from 0 to 1. Key names are checked for every C# key: lowercase snake_case, with `/` between
+parts.
 
 </details>
 
@@ -531,6 +571,12 @@ Write a zero when there is nothing to report, and a flag that says so. An agent 
 
 The network sees that value clamped. Widen the range where the key is declared, or limit the value before you add it. A
 value that is infinite or not a number is an error (`observation.not_finite`): look for a division by zero.
+
+## The run fails with `steps.image_range`
+
+An image holds a value outside 0 to 1, usually a color from 0 to 255. Divide it by 255, or let `Image.convert()` do it as
+[above](#give-it-a-picture). The run ends, and the model is saved as it was. For numbers on another scale, use `tensor()` with a
+range.
 
 ## The model no longer fits
 

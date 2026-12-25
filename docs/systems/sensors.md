@@ -1,7 +1,8 @@
 # Sensors
 
 What an agent sees when it decides is its **observation**, a list of numbers. A **sensor** is a node under your agent
-that adds to it. GodotRL has ray casts and a view of the other players ready to use, and you can write your own:
+that adds to it. GodotRL has ray casts, a grid, a camera and a view of the other players ready to use, and you can write your
+own:
 
 <!-- snippet: sensors.cheese_sensor -->
 ```gdscript
@@ -18,9 +19,9 @@ func _write(obs: RLObservationWriter) -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [see the other players](#see-the-other-players) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
-- **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d)
-- **Fix a problem:** [the rays miss things](#the-rays-miss-something) · [the rays start in the wrong place](#the-rays-start-in-the-wrong-place) · [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed)
+- **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [add a grid sensor](#add-a-grid-sensor) · [add a camera](#add-a-camera) · [see the other players](#see-the-other-players) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
+- **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d) · [tile maps in a grid](#show-a-tile-map-in-the-grid) · [what a grid costs](#know-what-a-grid-costs) · [show movement](#show-how-things-move) · [hide the agent's body](#hide-the-agents-own-body-from-its-camera) · [train with a camera](#train-with-a-camera) · [ship an agent that sees pictures](#ship-an-agent-that-sees-pictures) · [share slow work](#share-slow-work-between-sensors) · [read drawn pixels](#read-drawn-pixels-yourself)
+- **Fix a problem:** [the rays miss things](#the-rays-miss-something) · [the rays start in the wrong place](#the-rays-start-in-the-wrong-place) · [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed) · [the grid misses things](#the-grid-misses-something) · [the grid looks turned](#the-grid-looks-turned) · [black pictures](#the-camera-pictures-are-black) · [Train headless is greyed out](#train-headless-is-greyed-out) · [another arena in the picture](#the-camera-sees-another-arena) · [a change shows one picture late](#a-change-shows-one-picture-late)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -101,6 +102,87 @@ func turn_rays() -> void:
 <!-- /snippet -->
 
 Forward is +X in 2D and -Z in 3D. A body that rotates turns the sensor with it, and then you need no code.
+
+## Add a grid sensor
+
+Rays see thin lines. To show the agent everything around it, add an `RLGridSensor2D` (or `RLGridSensor3D`):
+
+```text
+Mouse (CharacterBody2D)
+└── Agent (RLAgent2D)
+    └── Cells (RLGridSensor2D)
+            Cell Size            32
+            Grid Size            9, 9
+            Detect Groups        wall, cheese
+            Collide With Areas   On
+```
+
+It lays a grid of cells over the game, with the sensor in the middle, and tells the agent which cells hold something. Each group
+in **Detect Groups** gets a grid of its own. Here the wall is three cells ahead and the cheese two cells to the left:
+
+```text
+.  .  .  .  .  .  .  .  .
+.  #  #  #  #  #  #  #  .       #  the wall
+.  .  .  .  .  .  .  .  .
+.  .  .  .  .  .  .  .  .
+.  .  c  .  M  .  .  .  .       c  the cheese, M  the mouse
+.  .  .  .  .  .  .  .  .
+.  .  .  .  .  .  .  .  .
+.  .  .  .  .  .  .  .  .
+.  .  .  .  .  .  .  .  .
+```
+
+Up in the grid is where the sensor faces: +X in 2D, -Z in 3D. The mouse itself is not in it. Put the things to see
+[in groups](#tell-things-apart), on the body or area itself. Turn **Debug Draw** on to see the grid in the editor and in the
+running game.
+
+Then give the behavior a network that can read pictures: click its **Network** field and pick **New RLConvNetwork**. See
+[choose a network for a grid or a camera](networks-and-layers.md#choose-a-network-for-a-grid-or-a-camera).
+
+> [!NOTE]
+> The 3D grid is flat and seen from above. **Cell Height** is how high it reaches, half above and half below the sensor.
+> Keep the floor out of it: a floor that is in a group fills every cell.
+
+<details>
+<summary><b>Read more:</b> how big to make the grid</summary>
+
+Start with cells about as big as the smallest thing that matters, and as few of them as the agent needs to see ahead. Twice
+as many cells across and down is four times as many numbers.
+
+With no groups, the grid has one layer that shows everything on the **Collision Mask**. A thing in two groups shows in both.
+
+Turn **Rotates With Agent** off when directions in the world matter more than what is ahead. Up in the grid is then
+always the world's +X in 2D and -Z in 3D.
+
+</details>
+
+## Add a camera
+
+To let the agent see the game as it is drawn, add an `RLCameraSensor2D` (or `RLCameraSensor3D`):
+
+```text
+Mouse (CharacterBody2D)
+└── Agent (RLAgent2D)
+    └── Eye (RLCameraSensor2D)
+            Image Size   64, 64
+            Color        Rgb
+            Zoom         0.2, 0.2
+```
+
+The agent gets a small picture each time it decides. It never shows in the game's window, and the user interface is not in it.
+
+In 2D the sensor is in the middle of the picture, and the picture turns with it; turn **Rotates With Agent** off to keep it
+upright. **Zoom** says how much it shows: 64 pixels at 0.2 are 320 pixels of your game. In 3D the camera looks along
+-Z, like a `Camera3D`, and has a **Fov**.
+
+Pick **New RLConvNetwork** as the behavior's **Network**, as for a grid.
+
+> [!WARNING]
+> A camera needs a window. Start with **Train**, not **Train headless**. See [train with a camera](#train-with-a-camera).
+
+> [!NOTE]
+> Try rays or a grid first. A picture is thousands of numbers, and the agent must learn what they mean before it can
+> learn your game. A camera is also [slow in a finished game](#ship-an-agent-that-sees-pictures).
 
 ## See the other players
 
@@ -293,6 +375,234 @@ Agent (RLAgent3D)
 
 With a **Spread Degrees** of 180, the upright fan reaches from straight up to straight down.
 
+## Show a tile map in the grid
+
+Put the `TileMapLayer` itself in a group. To tell kinds of tiles apart, use one layer for each kind:
+
+```text
+Level (Node2D)
+├── Walls (TileMapLayer)   ← in the group "wall"
+└── Water (TileMapLayer)   ← in the group "water"
+```
+
+The tiles need a physics layer with collision shapes, as for a character that bumps into them. When **Cell Size** is
+the size of a tile and the two line up, each tile fills one cell and none beside it. A `GridMap` works the same way in 3D.
+
+<details>
+<summary><b>Read more:</b> what fills a cell</summary>
+
+A cell counts as full when a collision shape reaches into it by a hundredth of a cell or more. The sensor reads collision
+shapes, never what is drawn.
+
+The nearest body above the sensor is left out. A second body or area of the agent, such as a hitbox, is seen: keep it out
+of the groups, or on a layer that is not in the **Collision Mask**.
+
+</details>
+
+## Know what a grid costs
+
+A grid costs time for each object in it, more than for each cell. These are the times for 100 sensors that decide in the same
+tick, with 20 by 20 cells and two groups, on a laptop (Core Ultra 7 155H):
+
+- 20 objects around each, in 2D: about 15 ms. In 3D: about 18 ms.
+- A wall of tiles around each, in 2D: about 10 ms.
+- Walls that are one 3D mesh around each: about 100 ms.
+
+So in 3D, give walls box shapes rather than a mesh shape. A **Collision Mask** with only the layers you need leaves out the rest.
+
+## Show how things move
+
+One picture does not show where a ball is going. Raise **Stacked Frames** on the camera, and the agent sees its last pictures
+too:
+
+```text
+Eye (RLCameraSensor2D)
+    Color            Grayscale
+    Stacked Frames   4
+```
+
+They are the pictures of its last decisions, not of the last frames, with the oldest first. At the start of an episode the first
+picture fills every place. Four grayscale pictures are 4 numbers for each pixel, where one color picture is 3.
+
+A grid sensor does not stack. Write the speed as a [value of its own](observations.md), or give the network
+[memory](networks-and-layers.md#give-it-memory).
+
+## Hide the agent's own body from its camera
+
+A camera inside a body sees that body. Give the body a layer of its own, and turn that layer off in the camera:
+
+```text
+Mouse (CharacterBody2D)
+├── Look (Sprite2D)               Visibility Layer: 2 only
+└── Agent (RLAgent2D)
+    └── Eye (RLCameraSensor2D)    Cull Mask: all but 2
+```
+
+In 3D the setting is **Layers** on each mesh of the body. The player still sees the body: a normal camera shows every layer.
+
+> [!NOTE]
+> Every body on that layer is hidden, also those of other agents. When agents must see each other, move the camera to
+> the front of the body instead.
+
+## Train with a camera
+
+Choose **Train**. Nothing is drawn without a window, so **Train headless** is greyed out for a scene with a camera, and
+**Check scene** opens a window for it.
+
+Such a run also stays in one process. With an [RLMultiProcess](multi-process.md) node it says `multiprocess.needs_rendering`
+and trains without workers. Raise **Copies** on `RLArenaCopies` instead: all cameras are drawn together, once for each
+decision. On a laptop with an RTX 4060, 100 cameras gave about 3,000 to 4,000 pictures a second in a small scene, and one
+camera about 1,500 to 2,000.
+
+On a computer without a screen, start the game inside a virtual display such as Xvfb, and leave `--headless` out.
+
+<details>
+<summary><b>Read more:</b> what a picture shows</summary>
+
+A picture shows the game in the physics tick the agent decides in, also for bodies that moved in that tick and right after a
+reset. It does not change with the size, the stretch mode or the anti-aliasing of the window.
+
+Each agent that ends its episode draws one more picture, alone, for how the episode ended. Many episodes that end in the
+same tick make that tick slower.
+
+Heavy lighting costs each camera again. A training scene with no shadows draws faster.
+
+</details>
+
+## Ship an agent that sees pictures
+
+A finished game plays models in GDScript, with or without .NET, and image layers are slow there. Measured for one decision, on a
+laptop:
+
+- A 9 by 9 grid with two groups and `RLConvNetwork`: about 0.6 ms.
+- A 20 by 20 grid with two groups: about 5 ms.
+- A 64 by 64 color picture, with two image layers of 16 and 32: about 58 ms.
+- An 84 by 84 grayscale picture, with the same layers: about 97 ms.
+
+Each agent needs that time for each of its decisions. A game at 60 frames a second has 16 ms for everything, so the last two
+make the game stutter at each decision. Use a grid for an agent that must play in the finished game. A higher **Decision
+Period** makes the stutters rarer, not shorter.
+
+Measure yours before you train for long: train one update, then read **Decision cost** on the
+[Models page](behaviors-and-models.md#look-inside-a-model).
+
+<details>
+<summary><b>Read more:</b> where the numbers come from</summary>
+
+The grids were timed in the editor's Godot, the pictures in a release export for Linux, all on a Core Ultra 7 155H. The
+editor's Godot is slower: it took 77 ms for the color picture. The time for drawing the picture is not in them.
+
+**Train**, evaluations and **Preview model** run the network in C#, which takes about 0.4 ms for the color picture. So a preview
+that runs well says nothing about the finished game.
+
+</details>
+
+## Share slow work between sensors
+
+Override `_prepare()` to ask for something that many sensors need. Here all mice smell one map of the maze:
+
+<!-- snippet: sensors.shared_work -->
+```gdscript
+extends RLSensor2D
+
+static var SMELL := RLObservationKey.scalar(&"smell", 0.0, 1.0)
+@export var smell_map: SmellMap
+
+
+func _prepare() -> void:
+	smell_map.update_soon()
+
+
+func _write(obs: RLObservationWriter) -> void:
+	obs.add(SMELL, smell_map.strength_at(global_position))
+```
+<!-- /snippet -->
+
+When agents decide, `_prepare()` runs on every sensor of all of them first, and then every `_write()`. So `update_soon()` only
+marks the map as old, and the first `strength_at()` makes it anew, once for all.
+
+In C#, override `Prepare()`.
+
+<details>
+<summary>The map</summary>
+
+<!-- snippet: sensors.whole_smell_map -->
+```gdscript
+class_name SmellMap
+extends Node2D
+## How strong the cheese smells in every cell of the maze, worked out once for all mice that ask in the same moment.
+
+const CELLS := 16
+const CELL_SIZE := 32.0
+
+@export var cheeses: Array[Node2D]
+
+var times_made := 0
+
+var _is_old := true
+var _strength := PackedFloat32Array()
+
+
+func update_soon() -> void:
+	_is_old = true
+
+
+func strength_at(place: Vector2) -> float:
+	if _is_old:
+		_make_map()
+		_is_old = false
+	var cell := (place / CELL_SIZE).floor().clamp(Vector2.ZERO, Vector2.ONE * (CELLS - 1))
+	return _strength[int(cell.y) * CELLS + int(cell.x)]
+
+
+func _make_map() -> void:
+	times_made += 1
+	_strength.resize(CELLS * CELLS)
+	for i in _strength.size():
+		@warning_ignore("integer_division")
+		var middle := (Vector2(i % CELLS, i / CELLS) + Vector2(0.5, 0.5)) * CELL_SIZE
+		var strongest := 0.0
+		for cheese in cheeses:
+			strongest = maxf(strongest, 1.0 / (1.0 + middle.distance_to(cheese.position) / CELL_SIZE))
+		_strength[i] = strongest
+```
+<!-- /snippet -->
+
+</details>
+
+## Read drawn pixels yourself
+
+A sensor that reads a picture the game draws must say so. Override `_needs_rendering()`:
+
+<!-- snippet: sensors.needs_rendering -->
+```gdscript
+extends RLSensor
+
+static var MINIMAP := RLObservationKey.image(&"minimap", 32, 32, 3)
+@export var minimap: SubViewport
+
+
+func _needs_rendering() -> bool:
+	return true
+
+
+func _write(obs: RLObservationWriter) -> void:
+	var picture := minimap.get_texture().get_image()
+	picture.convert(Image.FORMAT_RGBF)
+	obs.add(MINIMAP, picture.get_data().to_float32_array())
+```
+<!-- /snippet -->
+
+GodotRL then treats the scene like one with a camera sensor: it trains with a window and in one process. In C#, put
+`[RequiresRendering]` (in `GodotRL.Observations`) on the class.
+
+This `SubViewport` is 32 by 32 pixels, and its **Update Mode** is **Always**. An [image
+key](observations.md#give-it-a-picture) takes the pixels as they are.
+
+> [!NOTE]
+> A viewport holds what was drawn last, which is older than the tick the agent decides in. Training runs many ticks
+> between two drawn frames, so a picture can be many ticks old. Use a camera sensor when the picture must be up to date.
+
 ---
 
 # Fix a problem
@@ -329,6 +639,53 @@ The values the agent declares and the values it writes differ. The message names
 
 A sensor wrote more or fewer values than the first time. Fill the empty places with a fixed value, for example the
 largest distance. Adding or removing a sensor while the game runs changes the number too.
+
+## The grid misses something
+
+Turn **Debug Draw** on and look at which cells are filled. Then check, in this order:
+
+- An `Area2D` or `Area3D` needs **Collide With Areas**.
+- The layer of the body must be in the **Collision Mask**.
+- The group must be on the body, the area or the `TileMapLayer` itself, not on its parent.
+- In 3D, **Cell Height** must reach the thing.
+
+Some things are seen one tick late: tiles or `GridMap` cells set in this tick, a shape added to a body that is already in the
+game, and an `AnimatableBody3D` with **Sync To Physics** on. A 3D mesh shape is not seen from inside it, behind all its faces. A
+`SoftBody3D` is never seen.
+
+`grid.too_many_objects` means the grid covers 2048 objects or more. Make it smaller, or give what matters a layer of its own.
+
+## The grid looks turned
+
+Up in the grid is the sensor's forward direction, which is +X in 2D: to the right on the screen. The agent learns
+the same either way. If your game's forward is up on the screen, rotate the sensor by -90 degrees.
+
+The grid of a body that does not rotate stays still. Rotate the sensor in code, as [the rays](#turn-the-rays-with-the-player).
+
+## The camera pictures are black
+
+The game runs headless, and the log says `camera.no_rendering`. Start it with **Train**, or leave `--headless` out on the command
+line. Training goes on with black pictures, so stop that run: the agent learns nothing from them.
+
+If the log does not say so, look at what the camera sees: **Far** in 3D, **Zoom** in 2D, and the **Cull Mask**.
+
+## Train headless is greyed out
+
+Its tooltip says `A camera sensor sees nothing without a window. Use Train.` A sensor in the scene, or in the game that
+`RLArenaCopies` copies, reads drawn pixels.
+
+## The camera sees another arena
+
+The copies of `RLArenaCopies` stand side by side in one world. Raise **Spacing** until the neighbors are out of the picture. In
+3D, also lower **Far**: it is 4000 meters, and the camera sees that far. A wall around the arena works too.
+
+## A change shows one picture late
+
+In 2D, Godot draws a new sprite, another texture or a `queue_redraw()` at the end of the tick, after the agent has decided.
+The next picture has it. Moving, showing, hiding and coloring (`modulate`) a node shows at once, if the node was visible
+before. In 3D, new nodes show at once too.
+
+To avoid the delay, keep the sprite in the scene, visible when the game starts, and hide it until you need it.
 
 ---
 

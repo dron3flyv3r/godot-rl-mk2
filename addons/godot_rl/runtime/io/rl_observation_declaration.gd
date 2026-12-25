@@ -31,6 +31,8 @@ var names := PackedStringArray()
 var tensor_names := PackedStringArray()
 ## The shape of each of `tensor_names`.
 var tensor_shapes: Array[PackedInt32Array] = []
+## Whether each of `tensor_names` is an image, 1 or 0.
+var tensor_is_image := PackedByteArray()
 ## The node paths of sensors that cannot declare what they write (they have no `_rl_sensor_declare`).
 var undeclared_sensors := PackedStringArray()
 ## Scripts whose keys could not be read; in the editor, a script that does not compile.
@@ -68,7 +70,7 @@ func add(key: RLObservationKey) -> void:
 
 ## Declares a tensor key. One whose name is not lowercase snake_case segments split by `/` is left out, as the writer refuses it.
 func add_tensor(key: RLObservationKey) -> void:
-	add_declared_tensor(String(key.name), key.shape)
+	add_declared_tensor(String(key.name), key.shape, key.is_image)
 
 
 ## Declares every static RLObservationKey variable of a script, and each key of a static Array of them, the base scripts first.
@@ -109,11 +111,12 @@ func add_declared(value_names: PackedStringArray) -> void:
 
 # docs: internal
 ## A tensor a C# sensor declares (SensorContract.RLDeclaration.ADD_TENSOR).
-func add_declared_tensor(tensor_name: String, shape: PackedInt32Array) -> void:
+func add_declared_tensor(tensor_name: String, shape: PackedInt32Array, is_image: bool) -> void:
 	if not RLKeyName.is_valid_path(StringName(_prefix + tensor_name)):
 		return
 	tensor_names.append(_prefix + tensor_name)
 	tensor_shapes.append(shape)
+	tensor_is_image.append(int(is_image))
 	_add_source(_prefix + tensor_name)
 
 
@@ -142,6 +145,7 @@ func to_spec() -> Dictionary:
 		tensors.append({
 			SpecKeys.RLObservationSpec.TENSOR_NAME: tensor_names[i],
 			SpecKeys.RLObservationSpec.TENSOR_SHAPE: tensor_shapes[i],
+			SpecKeys.RLObservationSpec.TENSOR_IS_IMAGE: bool(tensor_is_image[i]),
 		})
 	return {
 		SpecKeys.RLObservationSpec.SIZE: size(),

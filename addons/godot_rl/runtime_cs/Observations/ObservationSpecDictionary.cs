@@ -20,7 +20,8 @@ internal static class ObservationSpecDictionary
         foreach (var tensor in spec[ObservationSpecKeys.Tensors].AsGodotArray<Godot.Collections.Dictionary>())
         {
             int[] shape = tensor[ObservationSpecKeys.TensorShape].AsInt32Array();
-            tensors.Add(ObservationKey.Tensor(tensor[ObservationSpecKeys.TensorName].AsString(), Array.ConvertAll(shape, d => Dim.Fixed(d))));
+            tensors.Add(ObservationKey.TensorOrImage(tensor[ObservationSpecKeys.TensorName].AsString(), shape,
+                                                     tensor[ObservationSpecKeys.TensorIsImage].AsBool()));
             tensorSize += Product(shape);
         }
         string[] names = spec[ObservationSpecKeys.Names].AsStringArray();
@@ -38,6 +39,7 @@ internal static class ObservationSpecDictionary
                 {
                     [ObservationSpecKeys.TensorName] = input.Name,
                     [ObservationSpecKeys.TensorShape] = spec.ShapeOf(input).ToArray(),
+                    [ObservationSpecKeys.TensorIsImage] = input.IsImage,
                 });
         return new Godot.Collections.Dictionary
         {

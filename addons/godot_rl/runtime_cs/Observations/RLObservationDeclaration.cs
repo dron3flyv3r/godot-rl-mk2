@@ -44,7 +44,7 @@ public sealed class RLObservationDeclaration
     public void AddTensor(ObservationKey key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        _target.Call(RLContract.Sensor.Declaration.AddTensor, key.Name, key.DeclaredShape!.ToArray());
+        _target.Call(RLContract.Sensor.Declaration.AddTensor, key.Name, key.DeclaredShape!.ToArray(), key.IsImage);
     }
 
     /// <summary>

@@ -28,8 +28,8 @@ public sealed class RLObservationWriter
     readonly Variant[] _valuesCall = new Variant[1];
     readonly Variant[] _namedValuesCall = new Variant[2];
     readonly Variant[] _inspectedValuesCall = new Variant[5];
-    readonly Variant[] _tensorCall = new Variant[3];
-    readonly Variant[] _inspectedTensorCall = new Variant[4];
+    readonly Variant[] _tensorCall = new Variant[4];
+    readonly Variant[] _inspectedTensorCall = new Variant[5];
     float[] _values = new float[16];
     float[] _raw = new float[16], _low = new float[16], _high = new float[16];
     float[] _sent = [];
@@ -58,8 +58,8 @@ public sealed class RLObservationWriter
     }
 
     /// <summary>
-    /// Writes a tensor input of its own, row by row, channels last. The values are clamped to -1..1, not scaled, and there
-    /// must be as many as the key's shape holds.
+    /// Writes a tensor input of its own, row by row, channels last. The values are clamped to -1..1 (an image's to 0..1), not
+    /// scaled, and there must be as many as the key's shape holds.
     /// <para>It crosses at once; the row holds the tensors in name order.</para>
     /// </summary>
     public void AddTensor(ObservationKey key, ReadOnlySpan<float> values)
@@ -71,15 +71,17 @@ public sealed class RLObservationWriter
             return;
         }
         FollowOrder(key.Name);
-        for (int i = 0; i < values.Length; i++) buffer.Values[i] = Math.Clamp(values[i], -1f, 1f);
+        float low = key.IsImage ? 0f : -1f;
+        for (int i = 0; i < values.Length; i++) buffer.Values[i] = Math.Clamp(values[i], low, 1f);
         var call = _inspecting ? _inspectedTensorCall : _tensorCall;
         call[0] = buffer.Name;
         call[1] = Variant.From(buffer.Values);
         call[2] = buffer.Shape;
-        if (_inspecting) call[3] = Variant.From(values.ToArray());
+        call[3] = key.IsImage;
+        if (_inspecting) call[4] = Variant.From(values.ToArray());
         Send(RLContract.Sensor.Writer.AddScaledTensor, call);
         call[1].Dispose();
-        if (_inspecting) call[3].Dispose();
+        if (_inspecting) call[4].Dispose();
     }
 
     /// <summary>Starts a sensor's write into <paramref name="target"/>, the agent's GDScript writer.</summary>

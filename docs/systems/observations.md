@@ -549,6 +549,7 @@ A model that does not fit is refused with `binding.observation_size`.
 - `name`: The key's name, shown in the editor and saved in the model.
 - `size`: How many numbers one value of this key is.
 - `shape`: A tensor key's shape (row by row, channels last); empty for any other key.
+- `is_image`: Whether the key is an image: a tensor of numbers from 0 to 1 in 256 steps.
 - `low`: The lowest value the game makes: written as -1.
 - `high`: The highest value the game makes: written as 1.
 - `kind`: What the key holds: `float`, `bool`, `vector2` or `vector3`.
@@ -562,7 +563,8 @@ A model that does not fit is refused with `binding.observation_size`.
 - `vector3(name: StringName, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a Vector3: three numbers, each scaled from the same range.
 - `values(name: StringName, size: int, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a fixed count of numbers, written from a packed array.
 - `tensor(name: StringName, shape: PackedInt32Array, low := -1.0, high := 1.0) -> RLObservationKey`: A key for a grid or image: a network input of its own, with `shape_` numbers, row by row, channels last.
-- `is_tensor() -> bool`: True for a key made with `tensor()`.
+- `image(name: StringName, height: int, width: int, channels: int) -> RLObservationKey`: A key for an image: a grid of `height` rows, `width` columns and `channels` numbers per cell, each from 0 to 1 and written as it is.
+- `is_tensor() -> bool`: True for a key made with `tensor()` or `image()`.
 - `component_label(component: int) -> String`: What a person reads for the key's number at `component`: the name alone for one number, `to_goal.x` for a vector, `ammo/2` for several values.
 <!-- /api -->
 
@@ -601,7 +603,7 @@ What a C# sensor's `Write()` receives:
 **Functions you call**
 
 - `Add<T>(ObservationKey<T> key, T value)`: Writes one value of the key's type, in the form the key's value kind gives it: a number with a range is scaled to -1..1.
-- `AddTensor(ObservationKey key, ReadOnlySpan<float> values)`: Writes a tensor input of its own, row by row, channels last. The values are clamped to -1..1, not scaled, and there must be as many as the key's shape holds.
+- `AddTensor(ObservationKey key, ReadOnlySpan<float> values)`: Writes a tensor input of its own, row by row, channels last. The values are clamped to -1..1 (an image's to 0..1), not scaled, and there must be as many as the key's shape holds.
 <!-- /api -->
 
 ## RLObservationDeclaration
@@ -614,6 +616,7 @@ What a GDScript sensor's `_declare()` receives, and what `of_agent()` returns:
 - `names`: One name for each number the agent will write into the packed vector, such as `rays/distance/3`.
 - `tensor_names`: The full names of the tensors, in declaration order.
 - `tensor_shapes`: The shape of each of `tensor_names`.
+- `tensor_is_image`: Whether each of `tensor_names` is an image, 1 or 0.
 - `undeclared_sensors`: The node paths of sensors that cannot declare what they write (they have no `_rl_sensor_declare`).
 - `unread_scripts`: Scripts whose keys could not be read; in the editor, a script that does not compile.
 

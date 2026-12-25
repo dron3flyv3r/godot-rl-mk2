@@ -350,6 +350,8 @@ largest distance. Adding or removing a sensor while the game runs changes the nu
 **Functions you override**
 
 - `_write(obs: RLObservationWriter)`: Write what the sensor sees, with `obs.add(key, value)`. Runs when the agent observes; write as many values every time.
+- `_prepare()`: Override this to ask for something slow that several sensors can share. It runs on every sensor of every agent about to observe, before any of them runs `_write()`.
+- `_needs_rendering() -> bool`: Override this to return true when the sensor reads drawn pixels. The game must then run in a window, not headless.
 - `_declare(declaration: RLObservationDeclaration)`: Override this when the number of values follows a setting: call `declaration.add()` with each key `_write()` writes. Without it, the script's static `RLObservationKey` variables are declared. It also runs in the editor, without the game, so use only the sensor's own settings here.
 <!-- /api -->
 
@@ -368,6 +370,7 @@ largest distance. Adding or removing a sensor while the game runs changes the nu
 
 - `Write(RLObservationWriter obs)` (required): Write what the sensor sees, with `obs.Add(key, value)`. Runs when the agent observes; write as many values every time.
 - `Declare(RLObservationDeclaration declaration)`: Override this when the number of values follows a setting: call `declaration.Add()` with each key `Write` writes. Without it, the static `ObservationKey` fields of the class and its bases are declared. It also runs in the editor, without the game, so use only the sensor's own settings here.
+- `Prepare()`: Override this to ask for something slow that several sensors can share. It runs on every sensor of every agent about to observe, before any of them runs `Write`.
 <!-- /api -->
 
 ## RLRayCastSensor2D

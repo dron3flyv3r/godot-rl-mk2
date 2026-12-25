@@ -12,6 +12,7 @@ class RLObservationSpec:
 	## Keys of one entry of TENSORS.
 	const TENSOR_NAME := "name"
 	const TENSOR_SHAPE := "shape"
+	const TENSOR_IS_IMAGE := "is_image"
 
 
 ## action_spec(): {BRANCHES: [branch]}, each branch an RLField.to_branch() in the model header's form.

@@ -77,14 +77,16 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
         if (other is null || VectorSize != other.VectorSize || _inputs.Length != other._inputs.Length) return false;
         if (!_names.AsSpan().SequenceEqual(other._names)) return false;
         for (int i = 0; i < _inputs.Length; i++)
-            if (_inputs[i].Name != other._inputs[i].Name || !ShapeOf(_inputs[i]).Equals(other.ShapeOf(other._inputs[i]))) return false;
+            if (_inputs[i].Name != other._inputs[i].Name || _inputs[i].IsImage != other._inputs[i].IsImage
+                || !ShapeOf(_inputs[i]).Equals(other.ShapeOf(other._inputs[i]))) return false;
         return true;
     }
 
     public override bool Equals(object? obj) => obj is ObservationSpec s && Equals(s);
     public override int GetHashCode() => HashCode.Combine(VectorSize, TotalSize, _inputs.Length);
 
-    /// <summary><c>{"size", "names", "inputs": [{"name", "shape"}]}</c>; size counts every input.</summary>
+    /// <summary><c>{"size", "names", "inputs": [{"name", "shape", "image"}]}</c>; size counts every input, and
+    /// <c>image</c> is written only when true.</summary>
     public void WriteJson(Utf8JsonWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
@@ -101,6 +103,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
             w.WriteStartArray("shape");
             foreach (int d in ShapeOf(input).ToArray()) w.WriteNumberValue(d);
             w.WriteEndArray();
+            if (input.IsImage) w.WriteBoolean("image", true);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -124,7 +127,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
                 string name = input.Text("name");
                 var dims = input.Wholes("shape");
                 if (name == ObservationKey.Vector.Name) vectorSize = dims.Aggregate(1, (a, b) => a * b);
-                else tensors.Add(ObservationKey.Tensor(name, dims.Select(d => Dim.Fixed(d)).ToArray()));
+                else tensors.Add(ObservationKey.TensorOrImage(name, dims.ToArray(), input.Flag("image", false)));
             }
             var spec = new ObservationSpec(vectorSize, names.Count == 0 ? null : names, tensors);
             return spec.TotalSize == size ? spec

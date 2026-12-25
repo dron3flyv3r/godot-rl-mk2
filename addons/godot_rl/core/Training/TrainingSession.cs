@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using GodotRL.Config;
 using GodotRL.Curriculum;
@@ -664,8 +665,29 @@ public sealed class TrainingSession : IDisposable
     {
         Run.CheckpointRequested = false;
         if (Run.Checkpoints is not { } checkpoints) return;
-        string path = checkpoints.Write(update, Run.Trainer.Signature);
+        string path;
+        try
+        {
+            path = checkpoints.Write(update, Run.Trainer.Signature);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ReportLostCheckpoint(e.Message);
+            return;
+        }
         Callbacks.Checkpoint(update, path, Context);
+    }
+
+    /// <summary>A checkpoint could not be written.</summary>
+    public static readonly DiagnosticCode CheckpointNotWritten = new("checkpoint.not_written", Severity.Warning,
+        "A checkpoint could not be written, so the run cannot be resumed from this point. Training goes on.",
+        "Free some disk space, or pick another Runs Folder on the Academy that GodotRL may write to. The next checkpoint is tried as usual.");
+
+    void ReportLostCheckpoint(string why)
+    {
+        if (Run.ReportedLostCheckpoint) return;
+        Run.ReportedLostCheckpoint = true;
+        RLLog.Report(new Diagnostic(Severity.Warning, CheckpointNotWritten, Behavior, $"A checkpoint could not be written: {why}"));
     }
 
     void OnStageChanged(StageRef stage)

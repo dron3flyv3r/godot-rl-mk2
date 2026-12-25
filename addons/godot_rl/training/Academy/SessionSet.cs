@@ -328,14 +328,21 @@ internal sealed class SessionSet : IDisposable
         callbacks.Add(description, nameof(RunDescription));
         callbacks.Add(progress, nameof(RunProgress));
         foreach (var (callback, label) in components.Callbacks) callbacks.Add(callback, label);
-        if (Route.Role.Trains()) callbacks.Add(new RunMatches(_settings.State.Matches), nameof(RunMatches));
+        if (Route.Role.Trains())
+        {
+            callbacks.Add(new EpisodesEndCheck(progress, scoped), nameof(EpisodesEndCheck));
+            callbacks.Add(new RunMatches(_settings.State.Matches), nameof(RunMatches));
+        }
         if (_selfPlay?.Section() is { } opponents) callbacks.Add(opponents, nameof(RunSelfPlay));
         if (_selfPlay?.CallbackFor(plan.Name) is { } selfPlay) callbacks.Add(selfPlay, nameof(RLSelfPlay));
         if (_settings.PrintProgress) callbacks.Add(new ConsoleProgress(), nameof(ConsoleProgress));
         if (_academyCallback is not null)
             callbacks.Add(_academyCallback(plan.Behavior.Resource, options.Folder?.Path ?? ""), nameof(AcademyRunner));
         if (_settings.RunFolder is { } runFolder && options.Folder is not null)
+        {
             callbacks.Add(new RunStateCheckpoint(_settings.State, runFolder), nameof(RunState));
+            if (_settings.CheckpointEvery is { } interval) callbacks.Add(new CheckpointInterval(interval), nameof(CheckpointInterval));
+        }
 
         var session = new TrainingSession(context, factory, options, callbacks);
         var built = new Built(session, session.Trainer is not null ? SinkFor(session, plan.Name, first.Observation) : null, Route);

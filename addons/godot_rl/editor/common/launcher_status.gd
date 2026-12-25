@@ -11,10 +11,10 @@ const RLSessionStatus := preload("res://addons/godot_rl/runtime/training/session
 enum RLLauncherState { IDLE, CHECKING, TRAINING, PLAYING, FINISHED, PROBLEM }
 
 ## Error: The training process ended before the run reported its end, usually because the game crashed or was closed.
-## Fix: Read the process output (the Output panel) for the error that stopped it, fix it, and train again.
+## Fix: Read the error in the output of the game, fix it, and train again.
 const ENDED_EARLY := &"launch.ended_early"
 ## Error: A training session failed; the message says why.
-## Fix: Read the message and the Output panel of the training process, fix the cause, and train again.
+## Fix: Read the message and the output of the game, fix the cause, and train again.
 const SESSION_FAILED := &"session.failed"
 
 signal changed(state: RLLauncherState)
@@ -30,6 +30,10 @@ var paused := false
 var check: RLSceneCheckReport
 ## Why the state is PROBLEM.
 var problems: Array[RLDiagnostic] = []
+## When the state became PROBLEM, in seconds of Unix time.
+var problem_time := 0.0
+## The exit code of the launch's process once it ended before its run did.
+var exit_code := 0
 
 
 func started(request_: RLLaunchRequest) -> void:
@@ -39,6 +43,7 @@ func started(request_: RLLaunchRequest) -> void:
 	paused = false
 	check = null
 	problems.clear()
+	exit_code = 0
 	_enter(state_of(request.mode))
 
 
@@ -53,15 +58,16 @@ func on_message(message: RLDebugMessage) -> void:
 		_on_check(message)
 
 
-## The process ended. Before it reported its end, that is a problem.
-func process_ended() -> void:
+## The process ended with `exit_code_`. Before it reported its end, that is a problem.
+func process_ended(exit_code_ := 0) -> void:
 	if state == RLLauncherState.IDLE or state == RLLauncherState.FINISHED or state == RLLauncherState.PROBLEM:
 		return
 	if state == RLLauncherState.PLAYING:
 		_enter(RLLauncherState.IDLE)
 		return
+	exit_code = exit_code_
 	problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, ENDED_EARLY, request.scene if request != null else "",
-			"The process ended before the run reported its end; see its output."))
+			"The game closed %s (exit code %d)." % [_when_it_closed(), exit_code]))
 	_enter(RLLauncherState.PROBLEM)
 
 
@@ -95,8 +101,36 @@ func is_launch_failure(report: RLSceneCheckReport) -> bool:
 	return request != null and not request.mode.is_check() and not report.diagnostics.is_empty()
 
 
+## The state is a problem with the launch itself, not something its scene check found.
+func is_launch_problem() -> bool:
+	return state == RLLauncherState.PROBLEM and (check == null or is_launch_failure(check))
+
+
+## A launch ended in a problem nobody has heard of yet. A game the user closed (it exits with 0) is no news to them, and a
+## launch that could not run its scene has sent its own report.
+func is_news() -> bool:
+	var was_closed := exit_code == 0 and problems.any(func(problem: RLDiagnostic) -> bool: return problem.code == ENDED_EARLY)
+	return request != null and state == RLLauncherState.PROBLEM and check == null and not was_closed
+
+
+## A behavior trained in this launch.
+func has_trained() -> bool:
+	return status != null and not status.sessions.is_empty()
+
+
 func is_busy() -> bool:
 	return state == RLLauncherState.CHECKING or state == RLLauncherState.TRAINING or state == RLLauncherState.PLAYING
+
+
+func _when_it_closed() -> String:
+	if state == RLLauncherState.CHECKING:
+		return "before the scene check ended"
+	if not has_trained():
+		return "before training began"
+	var updates := 0
+	for session in status.sessions:
+		updates = maxi(updates, (session.section(RLRunProgress) as RLRunProgress).updates)
+	return "at update %d" % updates if updates > 0 else "before the first update"
 
 
 func _on_status(next: RLAcademyStatus, paused_: bool) -> void:
@@ -128,11 +162,14 @@ func _played(hello_: RLHelloReport) -> void:
 	paused = false
 	check = null
 	problems.clear()
+	exit_code = 0
 	_enter(RLLauncherState.PLAYING)
 
 
 func _enter(next: RLLauncherState) -> void:
 	if next == state:
 		return
+	if next == RLLauncherState.PROBLEM and state != next:
+		problem_time = Time.get_unix_time_from_system()
 	state = next
 	changed.emit(state)

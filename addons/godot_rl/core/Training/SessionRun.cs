@@ -54,6 +54,8 @@ internal sealed class SessionRun : IStateful, IDisposable
     public CheckpointWriter? Checkpoints { get; }
     public ProgressReading? LastProgress { get; set; }
     public bool CheckpointRequested { get; set; }
+    /// <summary>A checkpoint could not be written, and the run has said so.</summary>
+    public bool ReportedLostCheckpoint { get; set; }
     /// <summary>When <c>OnPoll</c> last ran; null before the first poll.</summary>
     public TimeSpan? LastPoll { get; set; }
     /// <summary>Goals already noted under <see cref="SessionOptions.KeepTrainingAfterGoal"/>, by kind and callback.</summary>

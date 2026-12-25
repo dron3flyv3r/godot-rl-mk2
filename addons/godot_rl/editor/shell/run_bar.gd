@@ -24,6 +24,8 @@ var train := Button.new()
 var stop := Button.new()
 
 var _submenus: Array[PopupMenu] = []
+## The launch problem on now has opened its dialog.
+var _told := false
 
 
 func _init(context_: RLEditorContext) -> void:
@@ -39,6 +41,8 @@ func _init(context_: RLEditorContext) -> void:
 	add_child(problem_dialog)
 	context.hub.message_received.connect(_on_message)
 	context.hub.launch_failed.connect(problem_dialog.show_reason)
+	context.hub.process_ended.connect(_on_process_ended)
+	status.problem_opened.connect(show_problem)
 	menu.text = "Train"
 	menu.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	menu.about_to_popup.connect(_fill_menu)
@@ -52,6 +56,7 @@ func _init(context_: RLEditorContext) -> void:
 	stop.pressed.connect(func() -> void: context.hub.stop())
 	add_child(stop)
 	context.hub.launch_changed.connect(_update_state)
+	context.hub.launch_changed.connect(_tell_of_problem)
 	context.scene_to_train_changed.connect(_update_state)
 	_update_state()
 
@@ -140,11 +145,36 @@ func _update_state() -> void:
 	train.tooltip_text = NO_TRAIN_ENTRY if entry == null else (entry.disabled_reason(context) if train.disabled else entry.title())
 
 
+## Opens the dialog about the launch's problem.
+func show_problem() -> void:
+	var launcher := context.hub.launcher
+	if not launcher.is_launch_problem():
+		return
+	if launcher.check != null:
+		problem_dialog.show_report(launcher.check, context.hub.output())
+	else:
+		problem_dialog.show_problem(launcher, context.hub.output())
+
+
+## A new problem opens its dialog by itself, once this poll has read the output that came with it.
+func _tell_of_problem() -> void:
+	var is_news := context.hub.launcher.is_news()
+	if is_news and not _told:
+		show_problem.call_deferred()
+	_told = is_news
+
+
+## The process printed its last lines: an open dialog shows them too.
+func _on_process_ended() -> void:
+	if problem_dialog.visible:
+		show_problem()
+
+
 func _on_message(message: RLDebugMessage) -> void:
 	if not message is RLSceneCheckReport:
 		return
 	if context.hub.launcher.is_launch_failure(message):
-		problem_dialog.show_report(message)
+		problem_dialog.show_report(message, context.hub.output())
 	else:
 		check_dialog.show_report(message)
 

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using GodotRL.Seeding;
 
@@ -11,8 +12,9 @@ namespace GodotRL.Academy;
 /// preflight (a throwaway check, nothing written). <paramref name="Seed"/>, <paramref name="RunName"/> and
 /// <paramref name="Scene"/> describe the run in each session's run.json; a run without a name is known by its folder (so
 /// the same seed still trains byte-equal model files). <paramref name="DefaultAlgorithm"/> (an <c>RLAlgorithmConfig</c>,
-/// or null) trains every behavior that does not override it with its own.
+/// or null) trains every behavior that does not override it with its own. <paramref name="CheckpointEvery"/>: the real
+/// time between the checkpoints of each session; null: only when it ends.
 /// </summary>
 internal sealed record RunSettings(SeedSequence Seeds, long? TotalSteps, string? RunFolder, bool Resumes, RunState State,
     int ProgressEpisodes = 100, bool PrintProgress = false, bool Preflight = false,
-    long? Seed = null, string RunName = "", string Scene = "", Resource? DefaultAlgorithm = null);
+    long? Seed = null, string RunName = "", string Scene = "", Resource? DefaultAlgorithm = null, TimeSpan? CheckpointEvery = null);

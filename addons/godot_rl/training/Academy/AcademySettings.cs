@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using GodotRL.Bridge;
 
@@ -5,9 +6,11 @@ namespace GodotRL.Academy;
 
 /// <summary>
 /// The Academy's settings for one run, read from the GDScript Academy by <see cref="AcademyContract"/> names.
+/// <paramref name="CheckpointEvery"/>: the real time between checkpoints; null: only when the run ends.
 /// <paramref name="Seed"/> is as asked (<see cref="AcademyContract.RandomSeed"/> included) until the run is configured.
 /// </summary>
-internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Seed, string RunsFolder, int ProgressEpisodes, bool PrintProgress, Resource? DefaultAlgorithm = null)
+internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Seed, string RunsFolder, int ProgressEpisodes, bool PrintProgress, Resource? DefaultAlgorithm = null,
+    TimeSpan? CheckpointEvery = null)
 {
     public static readonly AcademySettings Default = new(1_000_000, 1f, AcademyContract.RandomSeed, "user://runs", 100, true);
 
@@ -23,6 +26,9 @@ internal sealed record AcademySettings(long TotalSteps, float TimeScale, long Se
             Has(AcademyContract.RunsFolder) ? Get(AcademyContract.RunsFolder).AsString() : Default.RunsFolder,
             Has(AcademyContract.ProgressEpisodes) ? Get(AcademyContract.ProgressEpisodes).AsInt32() : Default.ProgressEpisodes,
             Has(AcademyContract.PrintProgress) ? Get(AcademyContract.PrintProgress).AsBool() : Default.PrintProgress,
-            Get(AcademyContract.DefaultAlgorithm).AsGodotObject() as Resource);
+            Get(AcademyContract.DefaultAlgorithm).AsGodotObject() as Resource,
+            Has(AcademyContract.CheckpointEvery) ? Interval(Get(AcademyContract.CheckpointEvery).AsDouble()) : Default.CheckpointEvery);
     }
+
+    static TimeSpan? Interval(double minutes) => minutes > 0 ? TimeSpan.FromMinutes(minutes) : null;
 }

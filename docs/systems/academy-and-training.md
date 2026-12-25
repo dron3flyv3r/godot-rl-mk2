@@ -499,10 +499,11 @@ The scene you play has an `RLAcademy` in it, and its **Time Scale** is above 1. 
 **Settings in the Inspector**
 
 - **Total Steps** (`total_steps`, default `1_000_000`): How many steps each behavior trains for. A step is one decision of one agent.
-- **Time Scale** (`time_scale`, default `1.0`): How many times faster than real time the game runs while the Academy is in the scene. Each physics tick stays the same length, so the game behaves the same.
+- **Time Scale** (`time_scale`, default `1.0`): How many times faster than real time the game runs while a behavior trains. Each physics tick stays the same length, so the game behaves the same. A scene in which nothing trains plays at normal speed.
 - **Seed** (`seed`, default `-1`): The number all randomness of the run comes from, `RL.rng_for()` too. -1 picks a new one for every run; set the seed a run showed on the Runs page to repeat it. A resumed run keeps the seed it started with.
 - **Default Algorithm** (`default_algorithm`): The algorithm every training behavior uses, unless the behavior or the arena copies override it: an `RLPpoConfig`, `RLA2cConfig` or `RLSacConfig`.
 - **Runs Folder** (`runs_folder`, default `"user://runs"`): Where run folders are written.
+- **Checkpoint Every** (`checkpoint_every`, default `10.0`): Saves a checkpoint this often, so a run can go on after a crash. 0 saves one only when the run ends.
 - **Progress Episodes** (`progress_episodes`, default `100`): How many recent episodes the mean reward is taken over: for `RLStopAtReward`, the best model and `update_finished`. There is no mean reward until that many episodes have ended.
 - **Print Progress** (`print_progress`, default `true`): Print one line in the Output panel or terminal for every policy update.
 - **Quit When Done** (`quit_when_done`, default `HEADLESS`): Whether the game quits when training ends (see QuitWhen).
@@ -511,7 +512,7 @@ The scene you play has an `RLAcademy` in it, and its **Time Scale** is above 1. 
 
 - `stop_training()`: Ends training now. Each behavior writes its model and a checkpoint, so the run can be resumed.
 - `request_checkpoint()`: Saves a checkpoint after each behavior's next policy update, to resume from if the game crashes later.
-- `set_time_scale(scale: float)`: Changes `time_scale` while training runs.
+- `set_time_scale(scale: float)`: Changes `time_scale`. While a behavior trains, the game changes speed at once.
 
 **Signals**
 

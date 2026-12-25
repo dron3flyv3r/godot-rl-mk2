@@ -33,23 +33,34 @@ public static class CheckpointFile
         byte[] framework = Encoding.UTF8.GetBytes(FrameworkVersion);
 
         string temporary = path + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+        try
         {
-            Span<byte> number = stackalloc byte[4];
-            stream.Write(Magic);
-            BinaryPrimitives.WriteUInt16LittleEndian(number, FormatVersion);
-            stream.Write(number[..2]);
-            BinaryPrimitives.WriteUInt32LittleEndian(number, (uint)signatureJson.Length);
-            stream.Write(number);
-            stream.Write(signatureJson);
-            BinaryPrimitives.WriteUInt16LittleEndian(number, (ushort)framework.Length);
-            stream.Write(number[..2]);
-            stream.Write(framework);
-            BinaryPrimitives.WriteUInt32LittleEndian(number, (uint)blob.Length);
-            stream.Write(number);
-            stream.Write(blob);
+            WriteParts(temporary, signatureJson, framework, blob);
+            File.Move(temporary, path, overwrite: true);
         }
-        File.Move(temporary, path, overwrite: true);
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+    }
+
+    static void WriteParts(string path, byte[] signatureJson, byte[] framework, byte[] blob)
+    {
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        Span<byte> number = stackalloc byte[4];
+        stream.Write(Magic);
+        BinaryPrimitives.WriteUInt16LittleEndian(number, FormatVersion);
+        stream.Write(number[..2]);
+        BinaryPrimitives.WriteUInt32LittleEndian(number, (uint)signatureJson.Length);
+        stream.Write(number);
+        stream.Write(signatureJson);
+        BinaryPrimitives.WriteUInt16LittleEndian(number, (ushort)framework.Length);
+        stream.Write(number[..2]);
+        stream.Write(framework);
+        BinaryPrimitives.WriteUInt32LittleEndian(number, (uint)blob.Length);
+        stream.Write(number);
+        stream.Write(blob);
     }
 
     /// <summary>

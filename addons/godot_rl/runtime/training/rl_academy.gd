@@ -30,8 +30,8 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 
 ## How many steps each behavior trains for. A step is one decision of one agent.
 @export_range(1, 1_000_000_000, 1, "or_greater", "suffix:steps") var total_steps := 1_000_000
-## How many times faster than real time the game runs while the Academy is in the scene. Each physics tick stays the
-## same length, so the game behaves the same.
+## How many times faster than real time the game runs while a behavior trains. Each physics tick stays the same length,
+## so the game behaves the same. A scene in which nothing trains plays at normal speed.
 @export_range(1, 100, 1) var time_scale := 1.0
 ## The number all randomness of the run comes from, RL.rng_for() too. -1 picks a new one for every run; set the seed a
 ## run showed on the Runs page to repeat it. A resumed run keeps the seed it started with.
@@ -42,6 +42,10 @@ signal lesson_changed(behavior: RLBehavior, lesson: int)
 @export_custom(PROPERTY_HINT_RESOURCE_TYPE, "RLAlgorithmConfig") var default_algorithm: Resource
 ## Where run folders are written.
 @export_dir var runs_folder := "user://runs"
+## Saves a checkpoint this often, so a run can go on after a crash. 0 saves one only when the run ends.
+##
+## A checkpoint is written after a policy update, so a long update can delay it. The newest five are kept.
+@export_range(0.0, 120.0, 0.5, "or_greater", "suffix:min") var checkpoint_every := 10.0
 ## How many recent episodes the mean reward is taken over: for RLStopAtReward, the best model and update_finished.
 ## There is no mean reward until that many episodes have ended.
 @export_range(1, 10000, 1) var progress_episodes := 100
@@ -88,7 +92,7 @@ func request_checkpoint() -> void:
 		_engine.call(AcademyContract.REQUEST_CHECKPOINT)
 
 
-## Changes time_scale while training runs.
+## Changes time_scale. While a behavior trains, the game changes speed at once.
 func set_time_scale(scale: float) -> void:
 	time_scale = scale
 	if _engine != null:

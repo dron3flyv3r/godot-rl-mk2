@@ -35,7 +35,7 @@ public partial class RLSacConfig : RLAlgorithmConfig
     [Export(PropertyHint.Range, "1,10000000,1,or_greater")] public int Capacity { get; set; } = 1000000;
     /// <summary>Steps stored before the first update; the agents act with the untrained policy meanwhile.</summary>
     [Export(PropertyHint.Range, "0,100000,1,or_greater")] public int WarmupSteps { get; set; } = 1000;
-    /// <summary>Save the replay buffer in checkpoints, so a resumed run continues exactly (large files). Off: a resumed run refills it, without a second warm-up.</summary>
+    /// <summary>Save the replay buffer in checkpoints, so a resumed run continues exactly (large files, written at every checkpoint: see Checkpoint Every on the Academy). Off: a resumed run refills it, without a second warm-up.</summary>
     [Export] public bool SaveReplay { get; set; } = false;
     /// <summary>Trains the policy. Its learning rate is the live learning-rate knob.</summary>
     [ExportGroup("Actor optimizer")]

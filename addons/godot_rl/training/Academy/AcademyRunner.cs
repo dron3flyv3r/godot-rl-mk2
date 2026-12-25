@@ -80,7 +80,6 @@ public partial class AcademyRunner : Node
     public override void _Ready()
     {
         if (Engine.IsEditorHint()) return;
-        _speedScope = _speed.Apply(_settings.TimeScale);
         if (_route.Scene == SceneDrive.Idle) IdleTheGame();
         Stepper = new AgentStepper { Name = nameof(AgentStepper) };
         Stepper.Ticked += OnTicked;
@@ -105,6 +104,7 @@ public partial class AcademyRunner : Node
         _ticks++;
         if (!_launch.BuildsSessions) return;
         if (_launch.CheckTicks is { } checkTicks && !_preflightDone && _ticks >= checkTicks) FinishPreflight();
+        FollowTraining();
         bool changed = _registry.Scan(Root);
         _scanned = true;
         if (ReportsTraining)
@@ -124,6 +124,16 @@ public partial class AcademyRunner : Node
         if (_registry.Arrived.Count > 0) _sessions.Build(SessionSet.Plan(_registry.Arrived, _diagnostics), Stepper, _diagnostics);
         else _sessions.CountClaimed();
         Report();
+        FollowTraining();
+    }
+
+    /// <summary>The time scale is in force while a session trains; a game that only plays runs at its own speed.</summary>
+    void FollowTraining()
+    {
+        bool trains = _sessions is { AnyActive: true };
+        if (trains == _speedScope is not null) return;
+        _speedScope?.Dispose();
+        _speedScope = trains ? _speed.Apply(_settings.TimeScale) : null;
     }
 
     /// <summary>
@@ -257,7 +267,7 @@ public partial class AcademyRunner : Node
             : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, JoinsLearner ? null : _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState,
             _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsCheck, _settings.Seed, _launch.RunName ?? "", SceneOf(),
-            _settings.DefaultAlgorithm);
+            _settings.DefaultAlgorithm, _settings.CheckpointEvery);
     }
 
     /// <summary>

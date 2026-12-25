@@ -5,7 +5,7 @@ extends Button
 ## and whether a model was saved, or the problem that stopped it. It follows the hub's launcher and its training
 ## reports, restyles itself from the editor's colours (the accent while a run goes, the warning colour while it is paused
 ## or for a problem).
-## Clicked, it shows the run on the GodotRL screen (the screen as it is when the launch has no run). The chip is never
+## Clicked, it opens the dialog about a launch problem, else it shows the run on the GodotRL screen (the screen as it is when the launch has no run). The chip is never
 ## wider than MAX_LINES text lines, so it leaves room for the editor's main-screen tabs: a longer head ends in an
 ## ellipsis, the figures are never cut (the button's right margin holds them), and the tooltip holds all of it.
 ## Preloaded, no class_name.
@@ -22,6 +22,9 @@ const STYLED_STATES: Array[StringName] = [&"normal", &"hover", &"pressed"]
 const MAX_LINES := 13.0
 ## How far the figures' colour moves from the editor's text colour towards the accent.
 const FIGURES_TINT := 0.4
+
+## Clicked while a launch problem is on: tell the user about it.
+signal problem_opened()
 
 var context: RLEditorContext
 ## A training run's figures, drawn in the room the chip's right margin keeps for them.
@@ -43,7 +46,7 @@ func _init(context_: RLEditorContext) -> void:
 	figures.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(figures)
 	figures.minimum_size_changed.connect(_on_figures_resized)
-	pressed.connect(show_run)
+	pressed.connect(_on_pressed)
 	context.hub.launch_changed.connect(refresh)
 	context.hub.message_received.connect(_on_message)
 	refresh()
@@ -92,6 +95,13 @@ func show_run() -> void:
 			context.show_run(ProjectSettings.globalize_path(session.folder).simplify_path())
 			return
 	context.show_screen()
+
+
+func _on_pressed() -> void:
+	if context.hub.launcher.is_launch_problem():
+		problem_opened.emit()
+	else:
+		show_run()
 
 
 func _on_figures_resized() -> void:

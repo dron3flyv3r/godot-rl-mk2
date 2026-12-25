@@ -32,7 +32,7 @@ public sealed record SacConfig : AlgorithmConfig
     public int Capacity { get; init; } = 1_000_000;
     [Hyper(Min = 0, SoftMax = 100_000, Group = "Replay", Help = "Steps stored before the first update; the agents act with the untrained policy meanwhile.")]
     public int WarmupSteps { get; init; } = 1000;
-    [Hyper(Group = "Replay", Help = "Save the replay buffer in checkpoints, so a resumed run continues exactly (large files). Off: a resumed run refills it, without a second warm-up.")]
+    [Hyper(Group = "Replay", Help = "Save the replay buffer in checkpoints, so a resumed run continues exactly (large files, written at every checkpoint: see Checkpoint Every on the Academy). Off: a resumed run refills it, without a second warm-up.")]
     public bool SaveReplay { get; init; }
     [Hyper(Group = "Actor optimizer", Summary = true, Help = "Trains the policy. Its learning rate is the live learning-rate knob.")] public OptimizerConfig ActorOptimizer { get; init; } = DefaultOptimizer;
     [Hyper(Group = "Critic optimizer", Summary = true, Help = "Trains the twin Q critics.")] public OptimizerConfig CriticOptimizer { get; init; } = DefaultOptimizer;

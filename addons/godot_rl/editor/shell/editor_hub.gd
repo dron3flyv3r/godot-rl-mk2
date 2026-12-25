@@ -7,6 +7,7 @@ extends Node
 ## Preloaded, no class_name.
 
 const RLDebugChannel := preload("res://addons/godot_rl/runtime/debug/debug_channel.gd")
+const RLProcessOutput := preload("res://addons/godot_rl/editor/common/process_output.gd")
 const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
@@ -14,6 +15,8 @@ const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_
 signal message_received(message: RLDebugMessage)
 ## Another game is attached, the followed game went away, or the launch changed state.
 signal launch_changed()
+## The process the hub started has ended, and all it printed is in output().
+signal process_ended()
 ## A launch did not start: why, in words for the user.
 signal launch_failed(reason: String)
 
@@ -81,6 +84,12 @@ func stop() -> bool:
 	return send(RLStopCommand.new())
 
 
+## What the followed game printed, when it runs in the hub's process; null for a game the editor plays, whose output is in
+## the Output panel.
+func output() -> RLProcessOutput:
+	return process.output if _follows_process() else null
+
+
 func is_busy() -> bool:
 	return launcher.is_busy()
 
@@ -92,6 +101,7 @@ func _process(_delta: float) -> void:
 	process.poll()
 	if not process.needs_polling():
 		set_process(false)
+		process_ended.emit()
 
 
 func _exit_tree() -> void:

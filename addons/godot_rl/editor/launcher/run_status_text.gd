@@ -85,7 +85,9 @@ static func tooltip(launcher: RLLauncherStatus) -> String:
 		lines.append("Behavior: %s" % session.behavior)
 	for problem in launcher.problems:
 		lines.append(problem.format())
-	if launcher.state == RLLauncherStatus.RLLauncherState.FINISHED or launcher.state == RLLauncherStatus.RLLauncherState.PROBLEM:
+	if launcher.is_launch_problem():
+		lines.append("Click to see what happened.")
+	elif launcher.state == RLLauncherStatus.RLLauncherState.FINISHED or launcher.state == RLLauncherStatus.RLLauncherState.PROBLEM:
 		lines.append("Click to open the GodotRL screen.")
 	elif launcher.is_busy():
 		lines.append("Click to open the GodotRL screen. Stop ends the run and saves it.")

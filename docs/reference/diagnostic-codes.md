@@ -115,6 +115,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `checkpoint.format` | Error | A checkpoint file cannot be read (it is damaged, or from another version). | Resume from another checkpoint of the run, or start a new run. |
 | `checkpoint.none` | Error | The run has no checkpoint to resume from. | Resume a run that saved a checkpoint, or start a new run with Train. |
+| `checkpoint.not_written` | Warning | A checkpoint could not be written, so the run cannot be resumed from this point. Training goes on. | Free some disk space, or pick another Runs Folder on the Academy that GodotRL may write to. The next checkpoint is tried as usual. |
 
 ### codegen
 
@@ -289,7 +290,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `launch.bad_request` | Error | The launch request names no mode; the scene trains instead. | Start training from the Train menu, which writes a full request. |
 | `launch.bad_worker_args` | Error | The process was started as a worker, but its worker arguments cannot be read, so it cannot join the learner. | Workers are started by the learner (RLMultiProcess); start training from the Train menu rather than by hand. |
 | `launch.duplicate_mode` | Error | Two launch modes use the same id; the second is ignored. | Give each launch mode (RLLaunchMode) its own id. |
-| `launch.ended_early` | Error | The training process ended before the run reported its end, usually because the game crashed or was closed. | Read the process output (the Output panel) for the error that stopped it, fix it, and train again. |
+| `launch.ended_early` | Error | The training process ended before the run reported its end, usually because the game crashed or was closed. | Read the error in the output of the game, fix it, and train again. |
 | `launch.no_academy` | Error | The scene to train or check has no RLAcademy. | Add an RLAcademy node to the scene. |
 | `launch.no_scene` | Error | No scene was named to train or check, or the scene cannot be loaded. | Open the scene to train, or pick one with Training scene in the Train menu. |
 | `launch.side_model_unreadable` | Error | A model that should play a side of this launch cannot be read, so its agents act as their behavior says. | Choose the version again on the run's Matches tab: a run that still trains replaces its oldest versions. |
@@ -451,6 +452,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `scene_check.arenas` | Info | The scene check counted the agents and the arenas they sit in. | Nothing to fix: it is a summary line. |
 | `scene_check.behavior` | Info | The scene check's summary of one behavior: its algorithm, observations and actions. | Nothing to fix: it is a summary line. |
 | `scene_check.curriculum` | Info | The scene check's summary of a behavior's curriculum: its lessons, and that its parameters match the parameter script. | Nothing to fix: it is a summary line. |
+| `scene_check.no_episode_ended` | Info | No episode of a behavior ended during the scene check, and its agents have no Max Decisions. | Nothing to fix if your game calls end_episode() later on. If it never does, call it when an attempt succeeds or fails, or set Max Decisions on the agent. |
 
 ### schema
 
@@ -483,7 +485,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `session.budget_conflict` | Warning | The training session and its trainer were given different step budgets; the session's is used. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `session.export_verify_failed` | Error | The model file exported at the end of training acts unlike the trained policy, so it was not written. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
-| `session.failed` | Error | A training session failed; the message says why. | Read the message and the Output panel of the training process, fix the cause, and train again. |
+| `session.failed` | Error | A training session failed; the message says why. | Read the message and the output of the game, fix the cause, and train again. |
 
 ### signature
 
@@ -570,6 +572,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `training.knob_not_offered` | Error | A module asked to steer a training setting the algorithm does not have. | Use the module with an algorithm that offers that setting, or remove the module. |
 | `training.mixed_decision_periods` | Warning | The agents of one behavior decide at different rates (Decision Mode, Decision Period or repeat actions differ). | Give every agent of a behavior the same Decision Mode, Decision Period and repeat setting, or remove their overrides so they use the behavior's. |
 | `training.module_failed` | Error | An Academy module (for example a curriculum) could not be set up, so its behavior does not train. | Fix the module's own errors, listed just before this one, then train again. |
+| `training.no_episode_ended` | Warning | A behavior has trained for a long time and none of its episodes has ended, so there is no reward to show. | Call end_episode() when an attempt succeeds or fails, or set Max Decisions on the agent. |
 | `training.session_not_started` | Error | A behavior's training session could not start (for example its algorithm cannot train the agent's actions), so nothing trains. | Read the reason in the message: pick an algorithm that supports the agent's actions (SAC trains continuous actions only), or fix the setting it names. |
 | `training.would_finish` | Info | The scene check found that this training would finish (for example a goal is already met). | Nothing to fix: it tells you what a real run would do. |
 

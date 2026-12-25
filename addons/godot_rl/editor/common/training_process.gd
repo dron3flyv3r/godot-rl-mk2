@@ -7,16 +7,14 @@ extends RefCounted
 ## and quit; kill() ends the process at once. Preloaded, no class_name.
 
 const DebugServerChannel := preload("res://addons/godot_rl/editor/common/debug_server_channel.gd")
+const RLProcessOutput := preload("res://addons/godot_rl/editor/common/process_output.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 signal message_received(message: RLDebugMessage)
-signal output_received(text: String)
 signal ended()
 
 ## The process's main scene: it reads the request from its command line and runs it (rl_launcher.gd, training side).
 const LAUNCHER_SCENE := "res://addons/godot_rl/training/Launch/rl_launcher.tscn"
-## The most output kept, in characters; older output is dropped.
-const OUTPUT_LIMIT := 1 << 20
 const READ_CHUNK := 65536
 
 var request: RLLaunchRequest
@@ -28,8 +26,8 @@ var pid := -1
 ## The Godot binary the process runs (this one by default) and the project it opens.
 var executable := OS.get_executable_path()
 var project := ProjectSettings.globalize_path("res://")
-## What the process printed so far (the newest OUTPUT_LIMIT characters).
-var output := ""
+## What the process printed so far.
+var output := RLProcessOutput.new()
 var _pipes: Array[FileAccess] = []
 var _ended := false
 
@@ -56,7 +54,7 @@ func start(request_: RLLaunchRequest) -> bool:
 	_ended = false
 	if channel.port == 0:
 		channel.listen()
-	output = ""
+	output = RLProcessOutput.new()
 	var started := OS.execute_with_pipe(executable, arguments(request_), false)
 	if started.is_empty():
 		pid = -1
@@ -69,6 +67,11 @@ func start(request_: RLLaunchRequest) -> bool:
 
 func is_running() -> bool:
 	return pid > 0 and OS.is_process_running(pid)
+
+
+## How the process ended (0: well); -1 while it runs.
+func exit_code() -> int:
+	return OS.get_process_exit_code(pid)
 
 
 ## True until poll() has reported the end of a started process. A process can end between two polls, so whoever polls goes
@@ -84,7 +87,8 @@ func poll() -> void:
 		_ended = true
 		channel.poll()
 		_read_output()
-		status.process_ended()
+		output.finish()
+		status.process_ended(exit_code())
 		ended.emit()
 
 
@@ -111,13 +115,11 @@ func close() -> void:
 
 ## Reads what the pipes hold now; a process whose output nobody reads would stop when the pipe is full.
 func _read_output() -> void:
-	for pipe in _pipes:
-		var bytes := pipe.get_buffer(READ_CHUNK)
+	for source in _pipes.size():
+		var bytes := _pipes[source].get_buffer(READ_CHUNK)
 		while not bytes.is_empty():
-			var text := bytes.get_string_from_utf8()
-			output = (output + text).right(OUTPUT_LIMIT)
-			output_received.emit(text)
-			bytes = pipe.get_buffer(READ_CHUNK)
+			output.add(source, bytes)
+			bytes = _pipes[source].get_buffer(READ_CHUNK)
 
 
 func _on_received(message: RLDebugMessage) -> void:

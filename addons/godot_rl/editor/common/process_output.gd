@@ -1,7 +1,8 @@
 @tool
 extends RefCounted
 ## What a process printed (the newest LIMIT characters), in whole lines: each source (its standard output, its errors)
-## is held back until its line ends, so two sources never share a line and no character is cut. Preloaded, no class_name.
+## is held back until its line ends, so two sources never share a line and no character is cut. A terminal's colour codes
+## are left out. Preloaded, no class_name.
 
 ## The most text kept, in characters; older text is dropped.
 const LIMIT := 1 << 20
@@ -11,10 +12,14 @@ const CARRIAGE_RETURN := 0x0D
 const LONGEST_HELD := 1 << 16
 ## A line that starts an error, also one a worker printed.
 const ERROR_LINE := "^(worker \\d+: )?((USER )?(SCRIPT )?ERROR:|FATAL:|Fatal error\\.|Unhandled exception)"
+## What a terminal reads as a colour or a style.
+const STYLE_CODE := "\\x1b\\[[0-9;]*m"
 
 var text := ""
 ## Source -> the bytes of its line that has not ended yet.
 var _unfinished := {}
+
+static var _style_code := RegEx.create_from_string(STYLE_CODE)
 static var _error_line := RegEx.create_from_string(ERROR_LINE)
 
 
@@ -87,4 +92,5 @@ func _append(bytes: PackedByteArray) -> void:
 	while zero >= 0:
 		bytes[zero] = 0x20
 		zero = bytes.find(0, zero + 1)
-	text = (text + bytes.get_string_from_utf8().replace("\r\n", "\n").replace("\r", "\n")).right(LIMIT)
+	var printed := _style_code.sub(bytes.get_string_from_utf8(), "", true)
+	text = (text + printed.replace("\r\n", "\n").replace("\r", "\n")).right(LIMIT)

@@ -6,8 +6,8 @@ extends Node
 ## stop_training(). When a session ends, its agents play the model it wrote. Children that are RLAcademyModule nodes add
 ## to training (a curriculum, stop conditions).
 ## Training runs in C#: the Academy makes the engine (AcademyRunner.cs) its first child when it enters
-## the tree. Without .NET it reports academy.needs_dotnet once and does nothing; the agents play as
-## their behaviors say.
+## the tree. Without .NET it does nothing, and the agents play as their behaviors say; in the editor it reports
+## academy.needs_dotnet once.
 
 const AcademyContract := preload("res://addons/godot_rl/runtime/training/academy_contract.gd")
 const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
@@ -108,8 +108,9 @@ func set_time_scale(scale: float) -> void:
 ## The engine child (one added before the Academy entered the tree is kept), connected to this node's signals.
 func _find_or_make_engine() -> Node:
 	if not ClassDB.class_exists(&"CSharpScript"):
-		RLLog.error_once(NEEDS_DOTNET, "Training needs the .NET build of Godot; the agents play as their behaviors say.",
-				str(get_path()))
+		if OS.has_feature("editor"):
+			RLLog.error_once(NEEDS_DOTNET, "Training needs the .NET build of Godot; the agents play as their behaviors say.",
+					str(get_path()))
 		return null
 	var runner: Node = null
 	for child in get_children():

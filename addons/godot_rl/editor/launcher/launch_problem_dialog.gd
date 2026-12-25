@@ -8,6 +8,7 @@ const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 const RLProcessOutput := preload("res://addons/godot_rl/editor/common/process_output.gd")
 const CheckAdvice := preload("res://addons/godot_rl/editor/launcher/check/check_advice.gd")
+const OutputBox := preload("res://addons/godot_rl/editor/ui/output_box.gd")
 const DialogFit := preload("res://addons/godot_rl/editor/ui/dialog_fit.gd")
 const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labels.gd")
 const LaunchProblemText := preload("res://addons/godot_rl/editor/launcher/launch_problem_text.gd")
@@ -17,14 +18,10 @@ const FIX_PREFIX := "Fix: "
 const OUTPUT_CAPTION := "Output of the game, last lines"
 const COPY := "Copy Output"
 const WIDTH_IN_LINES := 36.0
-const MAX_OUTPUT_LINES := 200
-const VISIBLE_OUTPUT_LINES := 12
-## Lines kept in view above the error the output is scrolled to.
-const LINES_ABOVE_ERROR := 2
 
 var lead := Label.new()
 var details := Label.new()
-var output_box := RichTextLabel.new()
+var output_box := OutputBox.new()
 var checkpoint := Label.new()
 var copy_button: Button
 var _content := VBoxContainer.new()
@@ -40,9 +37,6 @@ func _init() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var caption := Label.new()
 	caption.text = OUTPUT_CAPTION
-	output_box.selection_enabled = true
-	output_box.context_menu_enabled = true
-	output_box.focus_mode = Control.FOCUS_CLICK
 	_output_part.add_child(caption)
 	_output_part.add_child(output_box)
 	for part: Control in [lead, details, _output_part, checkpoint]:
@@ -65,7 +59,7 @@ func show_reason(reason: String) -> void:
 func show_report(report: RLSceneCheckReport, output: RLProcessOutput = null) -> void:
 	title = "%s: %s" % [TITLE, LaunchLabels.scene_name(report.scene)] if not report.scene.is_empty() else TITLE
 	_tell(report.diagnostics)
-	var tells_more := output != null and RLProcessOutput.last_error(output.tail(MAX_OUTPUT_LINES)) >= 0
+	var tells_more := output != null and RLProcessOutput.last_error(output.tail(OutputBox.MAX_LINES)) >= 0
 	_open(output if tells_more else null, "")
 
 
@@ -113,25 +107,7 @@ func _open(output: RLProcessOutput, last_checkpoint: String) -> void:
 		part.update_minimum_size()
 	lead.add_theme_font_override(&"font", RLTheme.bold_font(lead))
 	if _output_part.visible:
-		_show_output(output.tail(MAX_OUTPUT_LINES))
+		output_box.show_output(output)
 	if not visible:
 		popup_centered()
 	DialogFit.fit_later(self)
-
-
-func _show_output(lines: PackedStringArray) -> void:
-	var mono := RLTheme.mono_font(output_box)
-	output_box.add_theme_font_override(&"normal_font", mono)
-	output_box.custom_minimum_size.y = RLTheme.line_height(output_box, mini(lines.size(), VISIBLE_OUTPUT_LINES) + 1.0)
-	output_box.clear()
-	var errors := RLProcessOutput.error_lines(lines)
-	for i in lines.size():
-		if i > 0:
-			output_box.newline()
-		if errors[i]:
-			output_box.push_color(RLTheme.error(output_box))
-		output_box.add_text(lines[i])
-		if errors[i]:
-			output_box.pop()
-	var error := RLProcessOutput.last_error(lines)
-	output_box.scroll_to_paragraph.call_deferred(maxi((error if error >= 0 else lines.size()) - LINES_ABOVE_ERROR, 0))

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Export without .NET.** Export a game with trained agents to the web, or to any other preset, straight from the .NET editor:
+  **Project > Tools > GodotRL: Export without .NET…**. You no longer copy files to a second project. It needs the standard Godot of
+  the same version. See [Ship your game, also to the web](docs/systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
+
 ## 0.2.1
 
 Fixes for what gets in the way first: lost runs, silent crashes, and a setting with a misleading name.

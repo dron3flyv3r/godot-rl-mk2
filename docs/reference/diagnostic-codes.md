@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -248,6 +248,20 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `field.readonly` | Error | A C# field that training writes is readonly. | Remove 'readonly' from the field. |
 | `field.slow_access` | Info | A C# field set is read through reflection, which works but allocates at every decision. | Nothing is wrong; for speed, use a struct of public fields so the fast path is taken. |
 | `field.unsupported_type` | Error | A C# field has a type no value kind supports. | Use one of the supported types the message lists. |
+
+### game_export
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `game_export.build_csharp_first` | Error | Godot does not know the classes of the project's C# scripts, so the export cannot replace them. | Build the C# project (the Build button), then export again. |
+| `game_export.call_does_nothing` | Warning | A game script calls a method that a C# training type has; in the exported game it does nothing. | If the call is on a training node, make sure the game does not need its answer. |
+| `game_export.copy_failed` | Error | A file could not be copied to the folder the export is made from. | Check that the disk is not full and that the file can be read, then export again. |
+| `game_export.game_csharp` | Error | A C# script of the game cannot run without .NET. | Write the script in GDScript, or add it to the preset's Exclude filter if the game does not need it. |
+| `game_export.godot_failed` | Error | Godot could not export the preset. | Read the error in the output, fix it, and export again. |
+| `game_export.no_path` | Error | The preset does not say where the exported game goes. | Set the Export Path of the preset in Project > Export. |
+| `game_export.not_started` | Error | The standard Godot could not be started. | Choose the standard Godot of this editor's version in the export dialog. |
+| `game_export.stand_ins` | Info | The game's scenes or scripts use C# training types; the exported game gets empty classes in their place. | Nothing to fix: a game without .NET plays models, it does not train. |
+| `game_export.train_mode` | Warning | A behavior of the game is in Train mode, so its agents act at random in the exported game. | Set the behavior's Mode to Inference and give it a model. Leave it if only a training scene uses it. |
 
 ### inference
 

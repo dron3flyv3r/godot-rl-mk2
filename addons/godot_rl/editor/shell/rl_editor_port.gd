@@ -107,6 +107,16 @@ func edit_script(_path: String, _line: int) -> bool:
 	return false
 
 
+## True when open_export_window() can open Godot's Export window.
+func has_export_window() -> bool:
+	return false
+
+
+## Opens Godot's own Export window (Project > Export), where presets are set up.
+func open_export_window() -> void:
+	pass
+
+
 func has_output_panel() -> bool:
 	return false
 
@@ -120,6 +130,16 @@ func show_output() -> bool:
 ## editor).
 func project_state(key: RLUiStateKey) -> Variant:
 	return key.default
+
+
+## The value of a setting of this computer, the same in every project (EditorSettings); the key's default before it was set.
+func computer_setting(key: RLUiStateKey) -> Variant:
+	return key.default
+
+
+## Keeps a setting of this computer (nothing without an editor).
+func set_computer_setting(_key: RLUiStateKey, _value: Variant) -> void:
+	pass
 
 
 ## Keeps a per-user UI setting of this project (nothing without an editor).

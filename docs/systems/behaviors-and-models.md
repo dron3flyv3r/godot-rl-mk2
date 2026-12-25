@@ -259,33 +259,43 @@ The **Network** tab draws the model's layers. **Use for behavior…** opens the 
 
 A game for desktop needs nothing extra: export it as usual. Agents play models with GDScript, so no .NET is needed.
 
-Godot 4 cannot export a C# project to the web. For a web game, make a GDScript-only project:
+The .NET editor cannot export to the web, and its desktop exports carry .NET along. **Export without .NET** does both without it:
 
-1. Make a new project. Copy `addons/godot_rl/runtime`, `addons/godot_rl/editor`, `addons/godot_rl/plugin.cfg` and
-   `addons/godot_rl/plugin.gd`, keeping their paths.
-2. Turn the plugin on in **Project > Project Settings > Plugins**. It imports `.rlmodel` files.
-3. Copy your play scenes, their scripts, the behavior files and the models.
-4. Check that nothing you copied uses C#: no `.cs` script, and no behavior with an **Algorithm** or a C# **Network**.
-   Keep the algorithm in your training scene, as the Academy's **Default Algorithm**.
-5. Open the project in the standard Godot editor, not the .NET one, of the version you train with.
-6. Install the standard export templates of that version. Only they hold the **Web** templates.
-7. Add a **Web** preset in **Project > Export** and click **Export Project…**. Export to a folder outside the project, or
-   put an empty `.gdignore` file in the export folder, so the next export does not pack the last one.
-8. Open the game from a web server: click **Run in Browser** (the preset must be **Runnable**), or serve the folder and
-   open `http://localhost:8000/<name>.html`:
+1. Install the standard Godot, not the .NET one, of the version you train with, and its export templates (**Editor > Manage
+   Export Templates** in that Godot).
+2. In your own project, add a preset in **Project > Export**, such as **Web**, and set its **Export Path**. Export to a folder
+   outside the project, or put an empty `.gdignore` file in the export folder, so the next export does not pack the last one.
+3. Choose **Project > Tools > GodotRL: Export without .NET…**, pick the preset, and click **Export**.
+
+GodotRL finds the standard Godot on your PATH or beside the editor. If it does not, click **Choose…**.
+
+The dialog lists what is different in the exported game:
+
+- **Training types become empty stand-ins.** Your training scenes and an **Algorithm** on a behavior may stay in the project: they still
+  load, but nothing trains, and a method you call on one does nothing.
+- **A behavior in Train mode** acts at random in the game. Set its **Mode** to Inference and give it a model.
+- **Your own C# stops the export.** Write it in GDScript. If the game does not need the script, such as a test, add it to the
+  preset's exclude filter.
+
+Your project is not changed: the export is made from a copy.
+
+A browser does not open the game from disk. Put the folder on a web host such as itch.io, or serve it yourself and open
+`http://localhost:8000/<name>.html`:
 
 ```sh
 python3 -m http.server 8000 --directory <export folder>
 ```
 
-Leave your training scenes out of this project.
-
 <details>
-<summary><b>Read more:</b> why the standard editor and a web server</summary>
+<summary><b>Read more:</b> export from the command line</summary>
 
-The .NET editor cannot export to the web, even a project without C#. It says "Exporting to Web is currently not
-supported in Godot 4 when using C#/.NET". A browser does not load the `.wasm` and `.pck` files of a page opened from
-disk, so the game does not start. A web host such as itch.io serves them the right way.
+A build server can do the same. Build the C# project first:
+
+```sh
+godot-mono --headless --path . --script res://addons/godot_rl/editor/export/export_cli.gd -- Web
+```
+
+Add `--debug` for a debug build and `--godot=<path>` to name the standard Godot. It exits with 1 when the game was not exported.
 
 </details>
 

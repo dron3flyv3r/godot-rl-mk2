@@ -12,6 +12,11 @@ const UI_STATE_SECTION := "godot_rl"
 ## The editor setting (Run > Auto Save > Save Before Running) that has the editor's Play save every open scene first.
 const SAVE_BEFORE_RUNNING := "run/auto_save/save_before_running"
 
+## The entry of the Project menu that opens the Export window.
+const EXPORT_ITEM := "Export..."
+## Where the editor settings keep what computer_setting() reads.
+const COMPUTER_SETTINGS := "godot_rl/"
+
 var _inspector: EditorInspector
 var _filesystem: EditorFileSystem
 
@@ -107,6 +112,16 @@ func edit_script(path: String, line: int) -> bool:
 	return true
 
 
+func has_export_window() -> bool:
+	return _export_menu() != null
+
+
+func open_export_window() -> void:
+	var menu := _export_menu()
+	if menu != null:
+		menu.id_pressed.emit(menu.get_item_id(_item_of(menu, EXPORT_ITEM)))
+
+
 func has_output_panel() -> bool:
 	return EditorInterface.get_dock_by_name(OUTPUT_DOCK) != null
 
@@ -125,6 +140,32 @@ func project_state(key: RLUiStateKey) -> Variant:
 
 func set_project_state(key: RLUiStateKey, value: Variant) -> void:
 	EditorInterface.get_editor_settings().set_project_metadata(UI_STATE_SECTION, key.name, value)
+
+
+func computer_setting(key: RLUiStateKey) -> Variant:
+	var settings := EditorInterface.get_editor_settings()
+	var path := COMPUTER_SETTINGS + key.name
+	return settings.get_setting(path) if settings.has_setting(path) else key.default
+
+
+func set_computer_setting(key: RLUiStateKey, value: Variant) -> void:
+	EditorInterface.get_editor_settings().set_setting(COMPUTER_SETTINGS + key.name, value)
+
+
+## The editor's menu with the Export entry, or null. Godot offers no method that opens its Export window.
+func _export_menu() -> PopupMenu:
+	for bar in EditorInterface.get_base_control().find_children("*", "MenuBar", true, false):
+		for menu in bar.get_children():
+			if menu is PopupMenu and _item_of(menu, EXPORT_ITEM) >= 0:
+				return menu
+	return null
+
+
+func _item_of(menu: PopupMenu, text: String) -> int:
+	for i in menu.item_count:
+		if menu.get_item_text(i) == text:
+			return i
+	return -1
 
 
 func _on_filesystem_changed() -> void:

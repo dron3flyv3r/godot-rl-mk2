@@ -8,6 +8,7 @@ extends RefCounted
 
 const DebugServerChannel := preload("res://addons/godot_rl/editor/common/debug_server_channel.gd")
 const RLProcessOutput := preload("res://addons/godot_rl/editor/common/process_output.gd")
+const RLPipedProcess := preload("res://addons/godot_rl/editor/common/piped_process.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
 signal message_received(message: RLDebugMessage)
@@ -15,25 +16,30 @@ signal ended()
 
 ## The process's main scene: it reads the request from its command line and runs it (rl_launcher.gd, training side).
 const LAUNCHER_SCENE := "res://addons/godot_rl/training/Launch/rl_launcher.tscn"
-const READ_CHUNK := 65536
 
 var request: RLLaunchRequest
 ## False opens the game's window (to watch a run or play a model); true runs without one, as fast as the machine allows.
 var headless := true
 var channel := DebugServerChannel.new()
 var status := RLLauncherStatus.new()
-var pid := -1
+var pid: int:
+	get:
+		return _process.pid
 ## The Godot binary the process runs (this one by default) and the project it opens.
 var executable := OS.get_executable_path()
 var project := ProjectSettings.globalize_path("res://")
 ## What the process printed so far.
-var output := RLProcessOutput.new()
-var _pipes: Array[FileAccess] = []
-var _ended := false
+var output: RLProcessOutput:
+	get:
+		return _process.output
+var _process: RLPipedProcess
 
 
-func _init() -> void:
+## `process` runs the game; a test gives one of its own.
+func _init(process: RLPipedProcess = null) -> void:
+	_process = process if process != null else RLPipedProcess.new()
 	channel.received.connect(_on_received)
+	_process.ended.connect(_on_ended)
 
 
 ## The command line of the process for `request_`.
@@ -51,45 +57,32 @@ func arguments(request_: RLLaunchRequest) -> PackedStringArray:
 ## Starts the process; false when it could not start.
 func start(request_: RLLaunchRequest) -> bool:
 	request = request_
-	_ended = false
 	if channel.port == 0:
 		channel.listen()
-	output = RLProcessOutput.new()
-	var started := OS.execute_with_pipe(executable, arguments(request_), false)
-	if started.is_empty():
-		pid = -1
+	if not _process.start(executable, arguments(request_)):
 		return false
-	pid = started["pid"]
-	_pipes = [started["stdio"], started["stderr"]]
 	status.started(request_)
 	return true
 
 
 func is_running() -> bool:
-	return pid > 0 and OS.is_process_running(pid)
+	return _process.is_running()
 
 
 ## How the process ended (0: well); -1 while it runs.
 func exit_code() -> int:
-	return OS.get_process_exit_code(pid)
+	return _process.exit_code()
 
 
 ## True until poll() has reported the end of a started process. A process can end between two polls, so whoever polls goes
 ## on until this is false, not until is_running() is.
 func needs_polling() -> bool:
-	return pid > 0 and not _ended
+	return _process.needs_polling()
 
 
 func poll() -> void:
 	channel.poll()
-	_read_output()
-	if needs_polling() and not is_running():
-		_ended = true
-		channel.poll()
-		_read_output()
-		output.finish()
-		status.process_ended(exit_code())
-		ended.emit()
+	_process.poll()
 
 
 func send(command: RLDebugCommand) -> bool:
@@ -102,24 +95,19 @@ func stop() -> bool:
 
 
 func kill() -> void:
-	if is_running():
-		OS.kill(pid)
+	_process.kill()
 
 
 func close() -> void:
 	channel.close()
-	for pipe in _pipes:
-		pipe.close()
-	_pipes.clear()
+	_process.close()
 
 
-## Reads what the pipes hold now; a process whose output nobody reads would stop when the pipe is full.
-func _read_output() -> void:
-	for source in _pipes.size():
-		var bytes := _pipes[source].get_buffer(READ_CHUNK)
-		while not bytes.is_empty():
-			output.add(source, bytes)
-			bytes = _pipes[source].get_buffer(READ_CHUNK)
+## The last reports may have arrived while the process ended.
+func _on_ended() -> void:
+	channel.poll()
+	status.process_ended(exit_code())
+	ended.emit()
 
 
 func _on_received(message: RLDebugMessage) -> void:

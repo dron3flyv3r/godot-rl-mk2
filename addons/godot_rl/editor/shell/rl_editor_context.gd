@@ -236,6 +236,19 @@ func open_script(path: String, line: int) -> bool:
 	return editor.edit_script(path, line)
 
 
+## Shows the file a problem names ("res://game/menu.gd:42", the line only for a script): a script in the script editor, a
+## resource in the Inspector, anything else in the FileSystem dock.
+func open_place(place: String) -> void:
+	var line := place.get_slice(":", 2) if place.get_slice_count(":") > 2 else ""
+	var path := place.trim_suffix(":" + line) if line.is_valid_int() else place
+	if path.get_extension() in ["gd", "cs"]:
+		open_script(path, line.to_int())
+	elif path.get_extension() == "tres":
+		inspect(load(path))
+	else:
+		show_in_filesystem(path)
+
+
 ## Brings the editor's Output panel forward; false without one.
 func show_output() -> bool:
 	return editor.show_output()

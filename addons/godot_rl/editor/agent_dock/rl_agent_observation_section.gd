@@ -3,7 +3,7 @@ class_name RLAgentObservationSection
 extends RLInspectedAgentSection
 ## What the agent observes: each value as the agent gave it, with a bar of where it sits in its declared range. A value
 ## outside its range (or not a number) is drawn in the editor's warning colour and named below; the policy gets it
-## clamped. A tensor input is one row with the lowest and highest value it holds.
+## clamped. A tensor input is one row with the lowest and highest value it holds, and an image one row with its size.
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const RLMonoLabel := preload("res://addons/godot_rl/editor/ui/mono_label.gd")
@@ -75,9 +75,17 @@ func update(state: RLAgentState) -> void:
 		_bars[i].set_fill(clampf(0.0, low, high), value, low, high)
 		_flag(i, outside, ranges, low, high)
 	for t in state.tensors.size():
-		_show_tensor(count + t, state.tensors[t], outside, ranges)
+		if state.tensors[t].is_image:
+			_show_image(count + t, state.tensors[t])
+		else:
+			_show_tensor(count + t, state.tensors[t], outside, ranges)
 	_show_note(outside, ranges)
 	_style()
+
+
+func _show_image(row: int, tensor: RLObservedTensor) -> void:
+	_values[row].show_text("%s image" % _size_text(tensor.shape))
+	_bars[row].modulate = Color.TRANSPARENT
 
 
 func _show_tensor(row: int, tensor: RLObservedTensor, outside: PackedStringArray, ranges: PackedStringArray) -> void:
@@ -103,7 +111,7 @@ func reset() -> void:
 func _row_names_of(state: RLAgentState) -> PackedStringArray:
 	var names := state.observation_labels.slice(0, mini(state.observation_labels.size(), state.observation_raw.size()))
 	for tensor in state.tensors:
-		names.append("%s %s" % [tensor.name, _shape_text(tensor.shape)])
+		names.append(tensor.name if tensor.is_image else "%s [%s]" % [tensor.name, _size_text(tensor.shape)])
 	return names
 
 
@@ -163,8 +171,5 @@ func _style() -> void:
 		_note.add_theme_color_override(&"font_color", warning)
 
 
-static func _shape_text(shape: PackedInt32Array) -> String:
-	var parts := PackedStringArray()
-	for size in shape:
-		parts.append(str(size))
-	return "[%s]" % "×".join(parts)
+static func _size_text(shape: PackedInt32Array) -> String:
+	return "×".join(Array(shape).map(str))

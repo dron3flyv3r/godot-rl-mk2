@@ -51,6 +51,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"binding.observation_size": "Play a model trained with this agent's observations, or train again after you changed what the agent observes.",
 	&"binding.range_rescaled": "Train again with the agent's range, or set the range back to the one the model was trained with.",
 	&"bridge.conflicting_metric": "Declare the metric once (a static RLMetric) and record through it.",
+	&"camera.no_rendering": "Run the game with a window: start training with Train, not with Train headless or --headless. On a computer without a screen, start it inside a virtual display such as Xvfb.",
 	&"catalog.algorithm_constructor": "Add 'public MyAlgorithm(MyConfig config, AlgorithmSetup setup)' (in code that extends GodotRL).",
 	&"catalog.algorithm_traits": "Add the Traits field (in code that extends GodotRL).",
 	&"catalog.bad_declaration": "Put [Layer] on a non-abstract LayerModule or RecurrentLayerModule with a (settings, ShapeList inputs) constructor, and [Op] on a non-abstract class (in code that extends GodotRL).",

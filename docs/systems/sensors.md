@@ -440,6 +440,35 @@ It also has **Auto Collect**, from `RLSensor3D`.
 - **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether the grid sees physics bodies, such as walls, characters and a GridMap. A SoftBody3D is never seen.
 - **Rotates With Agent** (`rotates_with_agent`, default `true`): On: the grid turns and tilts with the agent, so up in the picture is where the sensor faces. Off: the grid keeps the world's directions, so up in the picture is always the world's -Z.
 - **Debug Draw** (`debug_draw`, default `false`): Draw the grid: in the editor, and while the game runs (cells with something in them are filled, one color per group).
+## RLCameraSensor2D
+
+It also has **Auto Collect**, from `RLSensor2D`.
+
+<!-- api: RLCameraSensor2D -->
+**Settings in the Inspector**
+
+- **Image Size** (`image_size`, default `Vector2i(64, 64)`): The picture's width and height in pixels. Small pictures train much faster: 64 x 64 is enough for many games.
+- **Color** (`color`, default `RGB`): What each pixel holds: RGB (three numbers) or grayscale (one number, a third of the data).
+- **Stacked Frames** (`stacked_frames`, default `1`): How many pictures the agent sees at once: this one and the ones of its last decisions, the oldest first.
+- **Zoom** (`zoom`, default `Vector2(0.1, 0.1)`): How close the camera is. At 1, one picture pixel is one game pixel; 0.1 shows an area ten times as wide and as high.
+- **Rotates With Agent** (`rotates_with_agent`, default `true`): Turn the picture with the sensor, so the way it points (+X) is always to the right. Off: the picture stays upright.
+- **Cull Mask** (`cull_mask`): The visibility layers the camera sees.
+<!-- /api -->
+
+## RLCameraSensor3D
+
+It also has **Auto Collect**, from `RLSensor3D`.
+
+<!-- api: RLCameraSensor3D -->
+**Settings in the Inspector**
+
+- **Image Size** (`image_size`, default `Vector2i(64, 64)`): The picture's width and height in pixels. Small pictures train much faster: 64 x 64 is enough for many games.
+- **Color** (`color`, default `RGB`): What each pixel holds: RGB (three numbers) or grayscale (one number, a third of the data).
+- **Stacked Frames** (`stacked_frames`, default `1`): How many pictures the agent sees at once: this one and the ones of its last decisions, the oldest first.
+- **Fov** (`fov`, default `75.0`): The angle the camera sees from bottom to top, in degrees.
+- **Near** (`near`, default `0.05`): Things nearer than this are not drawn, in meters.
+- **Far** (`far`, default `4000.0`): Things farther than this are not drawn, in meters.
+- **Cull Mask** (`cull_mask`): The render layers the camera sees.
 <!-- /api -->
 
 ## RLTeamSensor2D

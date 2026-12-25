@@ -1,23 +1,22 @@
 using Godot;
-using GodotRL.Bridge;
+using GodotRL.Discovery;
 
 namespace GodotRL.MultiProcess;
 
 /// <summary>
-/// Whether a scene holds a sensor that reads drawn pixels, of either language
-/// (<see cref="RLContract.Sensor.NeedsRendering"/>). Its workers then need rendering (<c>WorkerArgs.NeedsRendering</c>).
-/// Read once, when the run's route is made.
+/// Whether a scene holds a sensor that reads drawn pixels, of either language, also in the game scene its arena copies
+/// will copy (<c>runtime/sensors/rendering_sensors.gd</c>). Its workers then need rendering
+/// (<c>WorkerArgs.NeedsRendering</c>). Read once, when the run's route is made.
 /// </summary>
 internal static class RenderingSensors
 {
-    public static bool In(Node root)
+    /// <summary>The script and the method C# calls.</summary>
+    [GdMirror(Bridge.Script, Member = "RLBridge")]
+    public static class Bridge
     {
-        if (IsRenderingSensor(root)) return true;
-        foreach (var child in root.GetChildren())
-            if (In(child)) return true;
-        return false;
+        public const string Script = "res://addons/godot_rl/runtime/sensors/rendering_sensors.gd";
+        public const string AreBelow = "are_below";
     }
 
-    static bool IsRenderingSensor(Node node) =>
-        node.HasMethod(RLContract.Sensor.NeedsRendering) && node.Call(RLContract.Sensor.NeedsRendering).AsBool();
+    public static bool In(Node root) => GD.Load<Script>(Bridge.Script).Call(Bridge.AreBelow, root).AsBool();
 }

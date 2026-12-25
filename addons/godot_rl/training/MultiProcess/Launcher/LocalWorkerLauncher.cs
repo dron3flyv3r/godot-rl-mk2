@@ -5,8 +5,8 @@ using GodotRL.Distributed.Launch;
 namespace GodotRL.MultiProcess.Launcher;
 
 /// <summary>
-/// Starts workers as headless Godot processes of this machine. It cannot start workers that render (no sensor needs one
-/// yet): such a request is refused, so the learner can report it, instead of opening windows nobody asked for.
+/// Starts workers as headless Godot processes of this machine. It cannot start workers that render (a camera sensor
+/// needs one): such a request is refused, so the learner can report it, instead of opening windows nobody asked for.
 /// </summary>
 public sealed class LocalWorkerLauncher(WorkerLaunchContext context, string executable, string[] extraArguments) : IWorkerLauncher
 {

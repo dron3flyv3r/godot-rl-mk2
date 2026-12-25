@@ -261,7 +261,7 @@ public partial class AcademyRunner : Node
     RunSettings RunSettingsFor(SeedSequence seeds)
     {
         _runFolder = WritesNothing || !_launch.WritesRun ? null
-            : ResumeFrom ?? Path.Combine(ProjectSettings.GlobalizePath(_settings.RunsFolder), DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            : ResumeFrom ?? ProjectSettings.GlobalizePath(_settings.RunsFolder).PathJoin(DateTime.Now.ToString("yyyyMMdd_HHmmss"));
         return new RunSettings(seeds, JoinsLearner ? null : _settings.TotalSteps, _runFolder, ResumeFrom is not null, _runState,
             _settings.ProgressEpisodes, _settings.PrintProgress, _launch.IsCheck, _settings.Seed, _launch.RunName ?? "", SceneOf(),
             _settings.DefaultAlgorithm, _settings.CheckpointEvery);

@@ -284,7 +284,7 @@ internal sealed class SessionSet : IDisposable
         var factory = algorithm.ToCore(problems);
         var components = ComponentsFor(plan.Name, _modules, problems);
         var network = Networks.BehaviorNetwork.SourceOf(plan.Behavior.Network, problems);
-        var folder = _settings.RunFolder is { } run ? FolderOf(Path.Combine(run, plan.Name)) : null;
+        var folder = _settings.RunFolder is { } run ? FolderOf(run.PathJoin(plan.Name)) : null;
         var start = folder is { IsResumed: true } ? null : components.Start?.Read(problems);
         scoped.AddRange(problems);
         if (_selfPlay?.Failed == true) return null;

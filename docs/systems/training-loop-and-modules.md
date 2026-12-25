@@ -16,7 +16,7 @@ public sealed class RewardPrinter : TrainingCallback
 
 - **Basic:** [run code during training](#run-code-during-training) · [add it to your scene](#add-it-to-your-scene) · [start training from a script](#start-training-from-a-script) · [check or play a scene](#check-or-play-a-scene) · [resume a run](#resume-a-run) · [train from the command line](#train-from-the-command-line)
 - **Advanced:** [end a run](#end-a-run) · [record a number](#record-a-number) · [add a section to the run](#add-a-section-to-the-run) · [change a setting while training](#change-a-setting-while-training) · [keep state across a resume](#keep-state-across-a-resume) · [train without Godot](#train-without-godot) · [follow the loop](#follow-the-loop) · [add a launch mode](#add-a-launch-mode) · [add an extension](#add-an-extension) · [test an extension](#test-an-extension)
-- **Fix a problem:** [the callback never runs](#the-callback-never-runs) · [`--rl-scene` gives a script error](#--rl-scene-gives-a-script-error) · [the launchers pile up](#the-launchers-pile-up)
+- **Fix a problem:** [the callback never runs](#the-callback-never-runs) · [the launchers pile up](#the-launchers-pile-up)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
 ---
@@ -179,10 +179,10 @@ Training continues from the newest checkpoint and writes into the same folder.
 
 ## Train from the command line
 
-Run the launcher scene and name your scene after `--`. The quotes around the path are part of the value:
+Run the launcher scene and name your scene after `--`:
 
 ```sh
-godot --headless --fixed-fps 60 --path . res://addons/godot_rl/training/Launch/rl_launcher.tscn -- '--rl-scene="res://train.tscn"'
+godot --headless --fixed-fps 60 --path . res://addons/godot_rl/training/Launch/rl_launcher.tscn -- --rl-scene=res://train.tscn
 ```
 
 The process quits when the run ends, with exit code 0 when it went well.
@@ -774,14 +774,6 @@ public static TrainResult TrainWithSoftsign(string folder)
 - The C# project was not built, or the class has no `[GlobalClass]`.
 - Its **Behaviors** list names other behaviors.
 - You overrode `OnProgress` and too few episodes have ended.
-
-## `--rl-scene` gives a script error
-
-Each value on the command line is written as a Godot value, so a path needs its quotes.
-
-❌ `--rl-scene=res://train.tscn`
-
-✅ `'--rl-scene="res://train.tscn"'`
 
 ## The launchers pile up
 

@@ -38,6 +38,16 @@ class RLArgs:
 	## Every key travels as --rl-<key with dashes>=<value>.
 	const PREFIX := "--rl-"
 
+	## A value as text without quotes or spaces, which Windows takes out of a command line.
+	static func encode(value: Variant) -> String:
+		return var_to_str(value).uri_encode()
+
+	## The value of encode(), of a Godot literal typed by hand, or of plain text such as a path.
+	static func decode(text: String) -> Variant:
+		var plain := text.uri_file_decode()
+		var value: Variant = str_to_var(plain)
+		return value if value != null else plain
+
 
 ## What the launch does with the scene: an RLTrainMode unless you set another.
 var mode: RLLaunchMode = RLTrainMode.new()
@@ -183,13 +193,13 @@ func to_args() -> PackedStringArray:
 	var args := PackedStringArray()
 	var data := to_dict()
 	for key in data:
-		args.append("%s%s=%s" % [RLArgs.PREFIX, String(key).replace("_", "-"), var_to_str(data[key])])
+		args.append("%s%s=%s" % [RLArgs.PREFIX, String(key).replace("_", "-"), RLArgs.encode(data[key])])
 	return args
 
 
 ## The request in `args`; null when they name no scene.
 ##
-## Each value is a Godot literal (str_to_var), so a string needs its quotes.
+## A value typed by hand may be a Godot literal or plain text: --rl-scene=res://train.tscn.
 static func from_args(args: PackedStringArray) -> RLLaunchRequest:
 	var data := {}
 	var keys := {}
@@ -201,7 +211,7 @@ static func from_args(args: PackedStringArray) -> RLLaunchRequest:
 			continue
 		var name := arg.substr(RLArgs.PREFIX.length(), arg.find("=") - RLArgs.PREFIX.length())
 		if keys.has(name):
-			data[keys[name]] = str_to_var(arg.substr(arg.find("=") + 1))
+			data[keys[name]] = RLArgs.decode(arg.substr(arg.find("=") + 1))
 	if String(data.get(RLKeys.SCENE, "")).is_empty():
 		return null
 	return from_dict(data)

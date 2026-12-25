@@ -67,7 +67,7 @@ func process_ended(exit_code_ := 0) -> void:
 		return
 	exit_code = exit_code_
 	problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, ENDED_EARLY, request.scene if request != null else "",
-			"The game closed %s (exit code %d)." % [_when_it_closed(), exit_code]))
+			"The game closed %s (exit code %s)." % [_when_it_closed(), exit_code_text(exit_code)]))
 	_enter(RLLauncherState.PROBLEM)
 
 
@@ -112,6 +112,11 @@ func is_launch_problem() -> bool:
 func is_news() -> bool:
 	return request != null and state == RLLauncherState.PROBLEM and check == null and not was_stopped_by_user() \
 			and (exit_code != 0 or has_failed())
+
+
+## An exit code as people look it up: a crash on Windows is a negative number, known by its hexadecimal form (0xC0000005).
+static func exit_code_text(code: int) -> String:
+	return str(code) if code >= 0 else "0x%08X" % (code & 0xFFFFFFFF)
 
 
 ## A behavior's training failed.

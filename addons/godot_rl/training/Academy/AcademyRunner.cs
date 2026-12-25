@@ -269,7 +269,8 @@ public partial class AcademyRunner : Node
     {
         string run = NewRunFolder();
         LongTermFolder.CopyTo(saved, run);
-        _continuedFrom = $"{Path.GetFileName(earlier)}, {LongTermFolder.TrainedAt(saved):d\\.hh\\:mm\\:ss}";
+        var trained = LongTermFolder.TrainedAt(saved)!.Value;
+        _continuedFrom = $"{Path.GetFileName(earlier)} at {(int)trained.TotalHours}:{trained:mm\\:ss}";
         return run;
     }
 

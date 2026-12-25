@@ -28,6 +28,10 @@ var title := "":
 			_title.text = value
 			_title.visible = not value.is_empty()
 
+## Whether a long line goes on below. A window that opens as small as its content needs it off: a line that wraps does
+## not know its height before it has a width.
+var wraps := true
+
 var _title: Label
 var _body: VBoxContainer
 var _lines: Array[RLLine] = []
@@ -78,7 +82,7 @@ func title_label() -> Label:
 
 func _make_label() -> Label:
 	var label := Label.new()
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 

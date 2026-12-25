@@ -142,8 +142,13 @@ func models() -> Array[RLRunModel]:
 
 ## The checkpoint files, oldest update first.
 func checkpoints() -> PackedStringArray:
+	return checkpoints_in(path)
+
+
+## The checkpoint files of the behavior folder `behavior_folder`, oldest update first.
+static func checkpoints_in(behavior_folder: String) -> PackedStringArray:
 	var by_update := {}
-	var folder := of(CHECKPOINTS)
+	var folder := behavior_folder.path_join(CHECKPOINTS)
 	if DirAccess.dir_exists_absolute(folder):
 		for file in DirAccess.get_files_at(folder):
 			var update: Variant = number_between(file, CHECKPOINT_PREFIX, CHECKPOINT_EXTENSION)
@@ -155,6 +160,20 @@ func checkpoints() -> PackedStringArray:
 	for update in updates_:
 		paths.append(by_update[update])
 	return paths
+
+
+## The folders of the run's long-term checkpoints, newest first; one still being written is left out.
+func long_term_folders() -> PackedStringArray:
+	var folder := run_path().path_join(LONG_TERM)
+	if not DirAccess.dir_exists_absolute(folder):
+		return PackedStringArray()
+	var trained: Array[int] = []
+	for name in DirAccess.get_directories_at(folder):
+		if name.is_valid_int():
+			trained.append(name.to_int())
+	trained.sort()
+	trained.reverse()
+	return PackedStringArray(trained.map(func(seconds: int) -> String: return folder.path_join(str(seconds))))
 
 
 ## The newest checkpoint (where a resume continues), or empty.

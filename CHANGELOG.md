@@ -30,6 +30,7 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 
 - **Training starts on Windows.** Nothing in the **Train** menu worked there: Windows took the quotes out of the arguments a run is started
   with, so the game reported that the command line names no scene (`launch.no_scene`).
+- A resumed run no longer counts the time before the resume twice.
 - Run folder paths no longer mix `\` and `/` on Windows.
 - `--rl-scene=res://train.tscn` works on the command line without extra quotes.
 - A checkpoint that cannot be written, on a full disk for example, no longer ends the run. It gives a warning

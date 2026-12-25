@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using GodotRL.Models;
 using GodotRL.Discovery;
 using GodotRL.Distributed.Layout;
 using GodotRL.Training.Session;
@@ -153,7 +154,7 @@ public sealed class LayoutCache(string path)
         if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
         string temp = Path + ".tmp";
         using (var stream = File.Create(temp))
-        using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        using (var json = new Utf8JsonWriter(stream, JsonText.Indented))
         {
             json.WriteStartObject();
             json.WriteNumber(Keys.Version, Format.Version);

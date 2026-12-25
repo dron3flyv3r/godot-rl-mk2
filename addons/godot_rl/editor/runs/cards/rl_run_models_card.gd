@@ -6,14 +6,14 @@ extends RLRunCard
 ## ...), in the actions' order; an action that cannot run now is disabled with the reason as its tooltip. The rows are
 ## made again only when the run's files change; the rewards follow the run as it trains, the buttons the launcher.
 
-const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const RLRunCheckpoint := preload("res://addons/godot_rl/editor/common/run_checkpoint.gd")
+const CheckpointWords := preload("res://addons/godot_rl/editor/runs/checkpoint_words.gd")
 const RLModelRow := preload("res://addons/godot_rl/editor/runs/model_row.gd")
 const RLModelTable := preload("res://addons/godot_rl/editor/runs/cards/model_table.gd")
 const RLActionBar := preload("res://addons/godot_rl/editor/ui/action_bar.gd")
 const ViewCatalog := preload("res://addons/godot_rl/editor/shell/view_catalog.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 
-const CHECKPOINT := "Checkpoint"
 const UNKNOWN := "—"
 
 var table: RLModelTable
@@ -69,15 +69,15 @@ func show(entry: RLRunEntry) -> void:
 		_update_buttons()
 
 
-## The run's model files (its kinds in order, those listed on this card), then its checkpoints, oldest update first.
+## The run's model files (its kinds in order, those listed on this card), then its checkpoints, oldest update
+## first, then the long-term ones, newest first.
 static func rows_of(entry: RLRunEntry) -> Array[RLModelRow]:
 	var found: Array[RLModelRow] = []
 	for model in entry.run.models():
 		if model.kind.is_listed_in_models_card():
 			found.append(RLModelRow.of_model(entry, model))
-	for path in entry.run.checkpoints():
-		var update: Variant = RLRunFolder.number_between(path.get_file(), RLRunFolder.CHECKPOINT_PREFIX, RLRunFolder.CHECKPOINT_EXTENSION)
-		found.append(RLModelRow.of_checkpoint(entry, path, int(update)))
+	for checkpoint in RLRunCheckpoint.rolling_of(entry.run) + RLRunCheckpoint.long_term_of(entry.run):
+		found.append(RLModelRow.of_checkpoint(entry, checkpoint))
 	return found
 
 
@@ -115,7 +115,10 @@ func _update_buttons() -> void:
 
 
 static func _kind_text(row: RLModelRow) -> String:
-	return "%s · update %d" % [CHECKPOINT, row.update] if row.is_checkpoint() else row.model.label()
+	if not row.is_checkpoint():
+		return row.model.label()
+	var label := CheckpointWords.label(row.checkpoint)
+	return "%s · %s" % [label, CheckpointWords.trained(row.checkpoint)] if row.checkpoint.is_long_term else label
 
 
 static func _reward_text(row: RLModelRow, progress: RLRunProgress) -> String:

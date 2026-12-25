@@ -419,7 +419,7 @@ public static class GoldenWriter
         var layout = model.Header.Actions.Layout;
         int observationSize = model.Header.Observations.TotalSize;
         using var stream = File.Create(path);
-        using var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        using var w = new Utf8JsonWriter(stream, JsonText.Indented);
         w.WriteStartObject();
         w.WriteNumber("golden_version", Version);
         w.WriteString("name", NameOf(path));

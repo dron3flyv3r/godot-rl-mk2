@@ -148,6 +148,7 @@ A run is not expected to repeat when:
 - **Workers** or **Copies Per Worker** is **Auto**,
 - an `RLEvaluation` has a **Time Limit**,
 - **Sync** streams the steps,
+- it runs on another operating system or processor, whose math functions round the last digit differently,
 - a worker was lost. The **Workers** tab then marks the run as not reproducible.
 
 ## Train several behaviors

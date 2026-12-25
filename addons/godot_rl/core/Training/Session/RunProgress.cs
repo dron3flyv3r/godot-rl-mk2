@@ -44,7 +44,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
     /// <summary>Episodes ended in training (not in preflight), across resumes.</summary>
     public long Episodes { get; private set; }
     /// <summary>Wall time spent training, across resumes.</summary>
-    public TimeSpan Elapsed => _elapsedBefore + (_context?.Elapsed ?? TimeSpan.Zero);
+    public TimeSpan Elapsed => _context?.Elapsed ?? _elapsedBefore;
     /// <summary>The last update's speed; null before the first update.</summary>
     public float? StepsPerSecond { get; private set; }
     /// <summary>The mean reward of the current lesson's recent episodes; null before one ended.</summary>

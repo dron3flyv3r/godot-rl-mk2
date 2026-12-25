@@ -197,6 +197,9 @@ A stopped run keeps its model and a checkpoint, so you can resume it.
 Choose **Resume last run** or **Resume from checkpoint…** in the **Train** menu. The run goes on in the same folder, with
 its step count and its seed.
 
+**Resume from checkpoint…** also lists each run's long-term checkpoints, with how long the run had trained. Pick one to go back to that
+point: the button then says **Start New Run**, and the old run stays as it is. The **Models** card of a run has the same buttons.
+
 Steps already trained count towards **Total Steps**. To train a finished run longer, raise **Total Steps** first, and switch
 off a reward goal it has already met.
 
@@ -211,8 +214,8 @@ A checkpoint is written every 10 minutes, and when a run ends or is stopped. The
 **Checkpoint Every** on the academy, and how many in **Keep Checkpoints**; a time of 0 leaves only the one at the end.
 
 Every 90 minutes of training, a run also saves a **long-term** checkpoint. It is never deleted, so you can go back to an earlier
-point of the run. Change the time in **Long Term Every**; 0 saves none. Going on from one starts a new run, and the old run stays as it
-is. The new run's charts begin at that point.
+point of the run. Change the time in **Long Term Every**; 0 saves none. [Going on from one](#resume-a-run) starts a new run, whose charts begin at that
+point.
 
 `model.rlmodel` is rewritten after every policy update, but a model is not enough to resume from.
 

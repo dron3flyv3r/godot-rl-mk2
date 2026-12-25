@@ -103,7 +103,8 @@ static func play(scene_: String) -> RLLaunchRequest:
 
 
 ## A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs
-## folder, the one that holds a folder for each behavior.
+## folder, the one that holds a folder for each behavior. The folder of a long-term checkpoint
+## (checkpoints/long_term/<seconds> in a run folder) starts a new run from it instead.
 static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
 	var request := train(scene_)
 	request.resume_from = run_folder

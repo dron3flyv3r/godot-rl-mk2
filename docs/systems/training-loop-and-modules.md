@@ -841,7 +841,7 @@ What to do with a scene, and with which settings.
 - `train(scene: String) -> RLLaunchRequest`: A request that trains `scene_`.
 - `preflight(scene: String, ticks := 200) -> RLLaunchRequest`: A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
 - `play(scene: String) -> RLLaunchRequest`: A request that runs `scene_` without training: the agents play their model or heuristic.
-- `resume(scene: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior.
+- `resume(scene: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior. The folder of a long-term checkpoint (checkpoints/long_term/&lt;seconds> in a run folder) starts a new run from it instead.
 - `play_sides(scene: String, players: Array[RLSidePlayer]) -> RLLaunchRequest`: A request that plays the matches of `scene_` at normal speed with `players` on the sides they name.
 - `to_args() -> PackedStringArray`: The request as command-line arguments, for after the "--" of a Godot command line.
 - `from_args(args: PackedStringArray) -> RLLaunchRequest`: The request in `args`; null when they name no scene.

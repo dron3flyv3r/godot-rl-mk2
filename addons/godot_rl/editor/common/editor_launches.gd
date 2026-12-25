@@ -19,7 +19,8 @@ static func train(context: RLEditorContext, scene: String, headless := false) ->
 	return start(context, RLLaunchRequest.train(scene), headless)
 
 
-## Continues the run in `run_folder` (a run folder of the runs library) from its newest checkpoint, in a game window.
+## Goes on from `run_folder` in a game window: a run folder of the runs library continues from its newest checkpoint, a
+## long-term checkpoint's folder starts a new run.
 static func resume(context: RLEditorContext, scene: String, run_folder: String) -> bool:
 	return start(context, RLLaunchRequest.resume(scene, run_folder), false)
 

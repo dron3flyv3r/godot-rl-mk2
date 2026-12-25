@@ -87,7 +87,7 @@ public sealed class RunFolder
     /// </summary>
     public void WriteRunJson(RunStatus status, FinishReason? finish = null) => WriteAtomic(RunJson, stream =>
     {
-        using var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        using var json = new Utf8JsonWriter(stream, JsonText.Indented);
         json.WriteStartObject();
         json.WriteString(StatusKeys.Status, IdOf(status));
         json.WriteString(StatusKeys.Updated, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));

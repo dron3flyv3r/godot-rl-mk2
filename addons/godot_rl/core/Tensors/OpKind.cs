@@ -18,10 +18,16 @@ public enum OpTraits : byte
     NotDifferentiable = 4,
 }
 
-/// <summary>An op's CPU kernel over a whole tensor (Map family): one call per tensor, never per element.</summary>
+/// <summary>
+/// An op's CPU kernel over many values (Map family), never one call per element. Each output must depend on its own input
+/// only: a large tensor is handed over in parts, from several threads.
+/// </summary>
 public delegate void CpuMap(ReadOnlySpan<float> x, Span<float> o, in OpArgs args);
 
-/// <summary>An op's CPU kernel over two same-shaped operands (Binary family); the device handles broadcasting.</summary>
+/// <summary>
+/// An op's CPU kernel over two same-shaped operands (Binary family); the device handles broadcasting. Called for parts of
+/// large tensors from several threads, like <see cref="CpuMap"/>.
+/// </summary>
 public delegate void CpuBinary(ReadOnlySpan<float> a, ReadOnlySpan<float> b, Span<float> o);
 
 /// <summary>Writes the gradient of each input from the output gradient, in tensor ops.</summary>

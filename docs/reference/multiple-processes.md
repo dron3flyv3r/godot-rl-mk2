@@ -480,7 +480,7 @@ public static Hello SendHello(Hello hello)
 ```
 <!-- /snippet -->
 
-`FramedChannel` closes on a frame over `WireProtocol.MaxFrameBytes` (64 MiB) or one it cannot decode. These messages belong
+`FramedChannel` closes on a frame over `WireProtocol.MaxFrameBytes` (512 MiB) or one it cannot decode. These messages belong
 to the plugin: your code talks on [module channels](#send-messages).
 
 <details>

@@ -26,7 +26,8 @@ public readonly record struct StorageStatus(int NewSteps, long Stored, int Updat
 
 /// <summary>
 /// A store of experience an algorithm samples from. Subclass it outside the plugin for prioritized replay,
-/// n-step returns or episodic memory: the trainer reads only this surface.
+/// n-step returns or episodic memory: the trainer reads only this surface. Keep the steps in a
+/// <see cref="StepTable.Stored"/> table, which holds images as bytes.
 /// </summary>
 public abstract class ExperienceStore : IStateful
 {
@@ -80,7 +81,7 @@ public sealed class Rollout : ExperienceStore
 
     public override LearningMode Learning => LearningMode.OnPolicy;
     /// <summary>Made on first use, after the trainer froze the spec.</summary>
-    public override StepTable Steps => _steps ??= new StepTable(Spec, _stepsPerUpdate);
+    public override StepTable Steps => _steps ??= StepTable.Stored(Spec, _stepsPerUpdate);
     public override long Count => _steps?.Count ?? 0;
     public override int StepsPerUpdate => _stepsPerUpdate;
     public override void Add(StepTable closedSteps) => Steps.Append(closedSteps);

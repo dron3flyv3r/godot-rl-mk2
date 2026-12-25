@@ -47,7 +47,7 @@ internal sealed class LoneTeams
     int FrameOf(ReadOnlySpan<float> observation)
     {
         int frame = _log.Add(tick: 0);
-        observation.CopyTo(_log.Frames.Row(_log.Spec.Observations(0), frame));
+        _log.Frames.WriteRow(_log.Spec.Observations(0), frame, observation);
         _log.Frames.Row(_log.Spec.Plays(0), frame)[0] = 1;
         return frame;
     }

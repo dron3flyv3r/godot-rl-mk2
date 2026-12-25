@@ -8,7 +8,7 @@ public static class Std
 {
     public static class Columns
     {
-        public static readonly StepColumn<float> Observation = StepColumn<float>.SpecWidth("observation");
+        public static readonly StepColumn<float> Observation = StepColumn.OfObservation("observation");
         public static readonly StepColumn<float> Action = StepColumn<float>.SpecWidth("action");
         public static readonly StepColumn<byte> Mask = StepColumn<byte>.SpecWidth("mask");
         public static readonly StepColumn<float> Reward = new("reward");
@@ -17,8 +17,8 @@ public static class Std
         public static readonly StepColumn<int> Source = new("source");
         public static readonly StepColumn<byte> Start = new("start");
         public static readonly StepColumn<float> State = StepColumn<float>.SpecWidth("state");
-        public static readonly StepColumn<float> NextObservation = StepColumn<float>.SpecWidth("next_observation");
-        public static readonly StepColumn<float> FinalObservation = StepColumn<float>.SpecWidth("final_observation");
+        public static readonly StepColumn<float> NextObservation = StepColumn.OfObservation("next_observation");
+        public static readonly StepColumn<float> FinalObservation = StepColumn.OfObservation("final_observation");
         public static readonly StepColumn<byte> MemoryReset = new("memory_reset");
         public static readonly StepColumn<int> Binding = new("binding");
         public static readonly StepColumn<float> LogProb = new("log_prob");

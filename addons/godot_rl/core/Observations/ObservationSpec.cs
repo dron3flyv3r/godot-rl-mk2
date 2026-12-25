@@ -46,6 +46,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
             offset += ShapeOf(_inputs[i]).Size;
         }
         TotalSize = offset;
+        ImageRanges = RangesOfImages();
     }
 
     public static ObservationSpec Vector(int size, IReadOnlyList<string>? names = null) => new(size, names);
@@ -64,6 +65,22 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
 
     /// <summary>Floats in one flat observation, all inputs together.</summary>
     public int TotalSize { get; }
+
+    /// <summary>Where the images are in one flat observation, in order; images side by side are one range.</summary>
+    public IReadOnlyList<ValueRange> ImageRanges { get; }
+
+    ValueRange[] RangesOfImages()
+    {
+        var ranges = new List<ValueRange>();
+        for (int i = 0; i < _inputs.Length; i++)
+        {
+            if (!_inputs[i].IsImage) continue;
+            var range = new ValueRange(_offsets[i], ShapeOf(_inputs[i]).Size);
+            if (ranges.Count > 0 && ranges[^1].End == range.Start) ranges[^1] = ranges[^1] with { Count = ranges[^1].Count + range.Count };
+            else ranges.Add(range);
+        }
+        return ranges.ToArray();
+    }
 
     int IndexOf(ObservationKey input)
     {

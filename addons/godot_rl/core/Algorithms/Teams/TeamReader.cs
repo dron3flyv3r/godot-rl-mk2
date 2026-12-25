@@ -8,7 +8,8 @@ namespace GodotRL.Algorithms.Teams;
 
 /// <summary>
 /// Turns team frames into what a critic reads (<see cref="TeamView"/>). It scales observations by their running mean and
-/// standard deviation, per role and apart from the policies' own scaling, over the frames the critic learned from.
+/// standard deviation, per role and apart from the policies' own scaling, over the frames the critic learned from. Images
+/// stay as they are.
 /// </summary>
 public sealed class TeamReader : IStateful
 {
@@ -16,6 +17,7 @@ public sealed class TeamReader : IStateful
 
     readonly TeamSpec _spec;
     readonly RunningMeanStd[]? _scaling;
+    readonly ScaledValues[] _scaled;
     readonly int _ownFirst;
 
     public TeamReader(TeamSpec spec, bool scales)
@@ -24,10 +26,12 @@ public sealed class TeamReader : IStateful
         _spec = spec;
         Encodings = new ActionEncoding[spec.Roles.Count];
         if (scales) _scaling = new RunningMeanStd[spec.Roles.Count];
+        _scaled = new ScaledValues[spec.Roles.Count];
         for (int r = 0; r < spec.Roles.Count; r++)
         {
             Encodings[r] = new ActionEncoding(spec.Roles[r].Actions);
-            if (_scaling is not null) _scaling[r] = new RunningMeanStd(spec.Roles[r].Observation.TotalSize);
+            _scaled[r] = new ScaledValues(spec.Roles[r].Observation);
+            if (_scaling is not null) _scaling[r] = new RunningMeanStd(_scaled[r].Count);
             if (r < spec.Own) _ownFirst += spec.Roles[r].Slots;
         }
     }
@@ -41,12 +45,16 @@ public sealed class TeamReader : IStateful
         if (_scaling is null) return;
         for (int r = 0; r < _scaling.Length; r++)
         {
-            int size = _scaling[r].Size, members = 0;
+            int size = _scaled[r].Width, slots = _spec.Roles[r].Slots, members = 0;
             var plays = frames.Column(_spec.Plays(r));
-            var all = frames.Column(_spec.Observations(r));
-            var seen = new float[all.Length];
+            var observation = new float[size];
+            var seen = new float[plays.Length * _scaled[r].Count];
             for (int m = 0; m < plays.Length; m++)
-                if (plays[m] != 0) all.Slice(m * size, size).CopyTo(seen.AsSpan(members++ * size));
+            {
+                if (plays[m] == 0) continue;
+                frames.ReadRow(_spec.Observations(r), m / slots, observation, first: m % slots * size);
+                _scaled[r].Gather(observation, seen.AsSpan(members++ * _scaled[r].Count));
+            }
             _scaling[r].Update(seen, members);
         }
     }
@@ -79,13 +87,14 @@ public sealed class TeamReader : IStateful
             for (int i = 0; i < count; i++)
             {
                 var plays_ = frames.Row(_spec.Plays(r), rows[i]);
-                var saw = frames.Row(_spec.Observations(r), rows[i]);
                 var did = frames.Row(_spec.Actions(r), rows[i]);
                 for (int s = 0; s < role.Slots; s++)
                 {
                     if (plays_[s] == 0) continue;
                     playing.Values[i * _spec.Slots + first + s] = 1f;
-                    Scale(r, saw.Slice(s * size, size), seen.Values.Slice((i * role.Slots + s) * size, size));
+                    var saw = seen.Values.Slice((i * role.Slots + s) * size, size);
+                    frames.ReadRow(_spec.Observations(r), rows[i], saw, first: s * size);
+                    Scale(r, saw);
                     Encodings[r].Write(did.Slice(s * values, values), done.Values.Slice((i * role.Slots + s) * encoded, encoded));
                 }
             }
@@ -94,17 +103,15 @@ public sealed class TeamReader : IStateful
         return new TeamView(count, observations, actions, plays, viewer);
     }
 
-    void Scale(int role, ReadOnlySpan<float> raw, Span<float> scaled)
+    void Scale(int role, Span<float> observation)
     {
-        if (_scaling is null)
-        {
-            raw.CopyTo(scaled);
-            return;
-        }
+        if (_scaling is null) return;
         var mean = _scaling[role].Mean;
         var variance = _scaling[role].Variance;
-        for (int i = 0; i < raw.Length; i++)
-            scaled[i] = Math.Clamp((float)((raw[i] - mean[i]) / Math.Sqrt(variance[i] + Epsilon)), -Clip, Clip);
+        int place = 0;
+        foreach (var range in _scaled[role].Ranges)
+            for (int i = range.Start; i < range.End; i++, place++)
+                observation[i] = Math.Clamp((float)((observation[i] - mean[place]) / Math.Sqrt(variance[place] + Epsilon)), -Clip, Clip);
     }
 
     public void Save(StateWriter w)

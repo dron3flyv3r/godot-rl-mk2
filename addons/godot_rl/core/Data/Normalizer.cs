@@ -28,7 +28,7 @@ public sealed class RunningMeanStd : IStateful, ISyncedStatistic
 
     public RunningMeanStd(int size)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(size);
         _mean = new double[size];
         _variance = new double[size];
         _count = new double[size];
@@ -155,7 +155,8 @@ public enum NormalizeScope : byte { PerValue, PerChannel }
 
 /// <summary>
 /// <c>clamp((x - mean) · invStd, -clip, clip)</c> in float, the exported nodes' exact arithmetic. Statistics
-/// update on decision observations only, never on final observations.
+/// update on decision observations only, never on final observations. Images are on a fixed scale already and stay as they
+/// are: the statistics, a run's exported nodes and what a model hands on leave them out.
 /// </summary>
 public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISyncedStatistic
 {
@@ -169,6 +170,8 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
     const double ConstantVariance = 1e-5;
 
     RunningMeanStd? _statistics;
+    ScaledValues? _scaled;
+    float[] _observed = [];
     float[] _mean = [];
     float[] _invStd = [];
     bool _stale = true;
@@ -178,14 +181,19 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
     public float Clip { get; }
     public double Epsilon { get; init; } = 1e-8;
     public NormalizeScope Scope { get; init; } = NormalizeScope.PerValue;
-    public RunningMeanStd Statistics => _statistics ?? throw new InvalidOperationException("The normalizer is not set up yet.");
+    /// <summary>One entry per scaled value: every value of the observation but the images'.</summary>
+    public RunningMeanStd Statistics => _statistics ?? throw NotSetUp();
+    ScaledValues Scaled => _scaled ?? throw NotSetUp();
+
+    static InvalidOperationException NotSetUp() => new("The normalizer is not set up yet.");
 
     public override void Setup(TransformSetup setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
         if (Scope != NormalizeScope.PerValue)
             throw DiagnosticException.Of(ScopeUnsupported, "scope", "Per-channel normalization is not supported yet; use PerValue.");
-        int size = setup.Observation.TotalSize;
+        _scaled = new ScaledValues(setup.Observation);
+        int size = _scaled.Count;
         _statistics = new RunningMeanStd(size);
         _mean = new float[size];
         _invStd = new float[size];
@@ -198,7 +206,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         var values = decisions.Column(column);
         if (ReferenceEquals(column, Std.Columns.Observation))
         {
-            Statistics.Update(values, decisions.Count);
+            Statistics.Update(ScaledOnly(values, decisions.Count), decisions.Count);
             _stale = true;
         }
         Apply(values);
@@ -208,8 +216,9 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(input);
+        if (input.IsImage) return GraphFragment.Unchanged(input);
         Refresh();
-        int offset = spec.OffsetOf(input), size = spec.ShapeOf(input).Size;
+        int offset = Scaled.PlaceOf(spec.OffsetOf(input))!.Value, size = spec.ShapeOf(input).Size;
         string id = NodeId(input);
         var mean = Node(id + MeanSuffix, new ConstantSettings(size));
         var invStd = Node(id + InvStdSuffix, new ConstantSettings(size));
@@ -241,6 +250,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         ArgumentNullException.ThrowIfNull(model);
         foreach (var input in model.SavedInputs)
         {
+            if (input.IsImage) continue;
             string id = NodeId(input);
             if (model.Take(id)?.Settings is not MapSettings { Low: var low, High: var high } || low != -Clip || high != Clip) return false;
             var mean = model.TakeValues(id + MeanSuffix);
@@ -249,8 +259,9 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
             for (int i = 0; i < mean.Length; i++)
             {
                 if (model.TodayOf(input, i) is not { } value) continue;
+                if (Scaled.PlaceOf(value) is not { } place) return false;
                 double variance = Math.Max(0.0, 1.0 / ((double)invStd[i] * invStd[i]) - Epsilon);
-                Statistics.Carry(value, mean[i], variance, CountOf(variance));
+                Statistics.Carry(place, mean[i], variance, CountOf(variance));
             }
         }
         _stale = true;
@@ -304,12 +315,28 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
     void Apply(Span<float> values)
     {
         Refresh();
-        int size = _mean.Length;
-        for (int k = 0; k < values.Length; k++)
+        int width = Scaled.Width;
+        for (int row = 0; row < values.Length; row += width)
         {
-            int i = k % size;
-            values[k] = Math.Clamp((values[k] - _mean[i]) * _invStd[i], -Clip, Clip);
+            int place = 0;
+            foreach (var range in Scaled.Ranges)
+            {
+                var part = values.Slice(row + range.Start, range.Count);
+                for (int i = 0; i < part.Length; i++, place++)
+                    part[i] = Math.Clamp((part[i] - _mean[place]) * _invStd[place], -Clip, Clip);
+            }
         }
+    }
+
+    /// <summary>The scaled values of every row; the rows themselves when that is all of them.</summary>
+    ReadOnlySpan<float> ScaledOnly(ReadOnlySpan<float> values, int rows)
+    {
+        var scaled = Scaled;
+        if (scaled.Count == scaled.Width) return values;
+        if (_observed.Length < rows * scaled.Count) _observed = new float[Math.Max(rows * scaled.Count, 2 * _observed.Length)];
+        for (int row = 0; row < rows; row++)
+            scaled.Gather(values.Slice(row * scaled.Width, scaled.Width), _observed.AsSpan(row * scaled.Count));
+        return _observed.AsSpan(0, rows * scaled.Count);
     }
 
     void Refresh()

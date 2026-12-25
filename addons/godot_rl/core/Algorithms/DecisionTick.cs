@@ -21,7 +21,7 @@ internal sealed class DecisionTick
     readonly AlgorithmHost _host;
     readonly StepLog _log;
     readonly Algorithm _algorithm;
-    readonly StepTransform[] _transforms;
+    readonly StepTransform[] _stepReaders;
     readonly ObservationTransform[] _observers;
     readonly TrainerCounters _counters;
     readonly Rng _rng;
@@ -45,7 +45,7 @@ internal sealed class DecisionTick
         _host = host;
         _log = log;
         _algorithm = algorithm;
-        _transforms = transforms;
+        _stepReaders = Array.FindAll(transforms, transform => transform.ReadsClosedSteps);
         _observers = observers;
         _counters = counters;
         _rng = rng;
@@ -175,10 +175,10 @@ internal sealed class DecisionTick
 
     void TransformClosedSteps(int closed)
     {
-        if (closed == 0 || _transforms.Length == 0) return;
+        if (closed == 0 || _stepReaders.Length == 0) return;
         var rows = _closedRows.AsSpan(0, closed);
         _closedSteps.Gather(_log.Steps, rows);
-        foreach (var transform in _transforms) transform.OnSteps(_closedSteps);
+        foreach (var transform in _stepReaders) transform.OnSteps(_closedSteps);
         _log.Steps.CopyRows(_closedSteps, _identity.AsSpan(0, closed), rows);
     }
 

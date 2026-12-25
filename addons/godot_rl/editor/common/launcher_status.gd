@@ -106,11 +106,22 @@ func is_launch_problem() -> bool:
 	return state == RLLauncherState.PROBLEM and (check == null or is_launch_failure(check))
 
 
-## A launch ended in a problem nobody has heard of yet. A game the user closed (it exits with 0) is no news to them, and a
-## launch that could not run its scene has sent its own report.
+## A launch crashed or its training failed, which its user has to hear. Not so a run they stopped, a game they closed (it
+## exits with 0), or one that trained to its end with errors reported; and a launch that could not run its scene has sent
+## its own report.
 func is_news() -> bool:
-	var was_closed := exit_code == 0 and problems.any(func(problem: RLDiagnostic) -> bool: return problem.code == ENDED_EARLY)
-	return request != null and state == RLLauncherState.PROBLEM and check == null and not was_closed
+	return request != null and state == RLLauncherState.PROBLEM and check == null and not was_stopped_by_user() \
+			and (exit_code != 0 or has_failed())
+
+
+## A behavior's training failed.
+func has_failed() -> bool:
+	return problems.any(func(problem: RLDiagnostic) -> bool: return problem.code == SESSION_FAILED)
+
+
+## The game's process ended before its run did.
+func ended_early() -> bool:
+	return problems.any(func(problem: RLDiagnostic) -> bool: return problem.code == ENDED_EARLY)
 
 
 ## A behavior trained in this launch.
@@ -140,6 +151,8 @@ func _on_status(next: RLAcademyStatus, paused_: bool) -> void:
 		_enter(RLLauncherState.TRAINING)
 	if not next.finished or state == RLLauncherState.CHECKING:
 		return
+	# A game sends its last status more than once: each says all of its problems.
+	problems.clear()
 	for session in next.sessions:
 		if session.state == RLSessionStatus.RLSessionState.FAILED or session.finish in [RLSessionStatus.FinishKind.FAILED, RLSessionStatus.FinishKind.DIVERGED]:
 			problems.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, SESSION_FAILED, session.behavior, session.finish_detail))

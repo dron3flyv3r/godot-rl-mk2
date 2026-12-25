@@ -36,7 +36,6 @@ public partial class AcademyRunner : Node
         "A behavior's training stopped with an error during the scene check, so the real run would stop too.",
         "Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message.");
 
-    readonly EngineSpeed _speed = new();
     readonly AgentRegistry _registry = new();
     readonly RunState _runState = new();
     readonly DiagnosticList _diagnostics = new();
@@ -52,7 +51,7 @@ public partial class AcademyRunner : Node
     bool _scanned;
     bool _gameStopped;
     int _reported;
-    IDisposable? _speedScope;
+    EngineSpeed.Scope? _speedScope;
     SessionSet? _sessions;
     ParamProviders? _providers;
     TrainingAgentsCheck _trainingAgents = new(isSceneCheck: false);
@@ -133,7 +132,7 @@ public partial class AcademyRunner : Node
         bool trains = _sessions is { AnyActive: true };
         if (trains == _speedScope is not null) return;
         _speedScope?.Dispose();
-        _speedScope = trains ? _speed.Apply(_settings.TimeScale) : null;
+        _speedScope = trains ? EngineSpeed.Apply(_settings.TimeScale) : null;
     }
 
     /// <summary>
@@ -176,9 +175,7 @@ public partial class AcademyRunner : Node
     public void SetTimeScale(float scale)
     {
         _settings = _settings with { TimeScale = scale };
-        if (_speedScope is null) return;
-        _speedScope.Dispose();
-        _speedScope = _speed.Apply(scale);
+        _speedScope?.Change(scale);
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ namespace GodotRL.State;
 
 /// <summary>
 /// The .rlckpt file: <c>"GDRLCKPT"</c>, u16 version, signature JSON, framework version, one state blob.
-/// Written to <c>path.tmp</c> and moved, so a crash never corrupts the last good file.
+/// Written as an <see cref="AtomicFile"/>, so a crash never corrupts the last good file.
 /// Sections are length-prefixed: u32 signature length, u16 framework length, u32 blob length (little-endian).
 /// </summary>
 public static class CheckpointFile
@@ -32,22 +32,11 @@ public static class CheckpointFile
         byte[] signatureJson = SignatureBytes.Of(signature);
         byte[] framework = Encoding.UTF8.GetBytes(FrameworkVersion);
 
-        string temporary = path + ".tmp";
-        try
-        {
-            WriteParts(temporary, signatureJson, framework, blob);
-            File.Move(temporary, path, overwrite: true);
-        }
-        catch
-        {
-            File.Delete(temporary);
-            throw;
-        }
+        AtomicFile.Write(path, stream => WriteParts(stream, signatureJson, framework, blob));
     }
 
-    static void WriteParts(string path, byte[] signatureJson, byte[] framework, byte[] blob)
+    static void WriteParts(Stream stream, byte[] signatureJson, byte[] framework, byte[] blob)
     {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
         Span<byte> number = stackalloc byte[4];
         stream.Write(Magic);
         BinaryPrimitives.WriteUInt16LittleEndian(number, FormatVersion);

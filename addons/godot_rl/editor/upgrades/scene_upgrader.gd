@@ -16,6 +16,8 @@ func _init(port: RLEditorPort) -> void:
 	for script in GlobalClasses.of_kind(RLSceneUpgrade):
 		_upgrades.append(script.new())
 	_port.edited_scene_changed.connect(upgrade_edited_scene)
+	# The plugin may be enabled with a scene open.
+	upgrade_edited_scene.call_deferred()
 
 
 func upgrade_edited_scene() -> void:

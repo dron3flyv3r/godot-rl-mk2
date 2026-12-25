@@ -47,9 +47,8 @@ internal sealed class RunState
         var writer = new StateWriter();
         Tree.Save(writer);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = path + ".tmp";
-        File.WriteAllBytes(temporary, writer.ToBytes());
-        File.Move(temporary, path, overwrite: true);
+        byte[] state = writer.ToBytes();
+        AtomicFile.Write(path, stream => stream.Write(state));
     }
 
     /// <summary>False when there is no file; a file that does not fit the tree is reported in <paramref name="diagnostics"/>.</summary>

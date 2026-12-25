@@ -8,6 +8,7 @@ const LaunchLabels := preload("res://addons/godot_rl/editor/launcher/launch_labe
 
 const NOT_STARTED := "Training did not start"
 const STOPPED := "Training stopped"
+const ENDED_WITH_ERRORS := "Training ended with errors"
 const CHECK_STOPPED := "Scene check stopped"
 const LAST_CHECKPOINT := "Last checkpoint: update %d, %s. To go on from it, choose Train > Resume last run."
 
@@ -15,7 +16,9 @@ const LAST_CHECKPOINT := "Last checkpoint: update %d, %s. To go on from it, choo
 static func title(launcher: RLLauncherStatus) -> String:
 	if launcher.request != null and launcher.request.mode.is_check():
 		return CHECK_STOPPED
-	return STOPPED if launcher.has_trained() else NOT_STARTED
+	if not launcher.has_trained():
+		return NOT_STARTED
+	return STOPPED if launcher.ended_early() or launcher.has_failed() else ENDED_WITH_ERRORS
 
 
 ## The run's newest checkpoint and how to go on from it; empty when it has none.

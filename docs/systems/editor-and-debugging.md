@@ -67,9 +67,9 @@ summary, with nothing to fix.
 
 ## When a launch fails
 
-A game that crashes, before or during training, opens a dialog. It says when the game closed, shows the last lines it
-printed with the errors in red, and names the checkpoint you can go on from. **Copy Output** copies everything the game
-printed, for a bug report.
+A game that **Train** started and that crashes, before or during training, opens a dialog. It says when the game closed, shows the last lines it
+printed with the errors in red, and names the checkpoint you can go on from. **Copy Output** copies all of the
+output the editor kept (about the last million characters), for a bug report.
 
 If you close the game's window yourself, no dialog opens. The status next to the **Train** menu says that the run stopped;
 click it to see the same dialog.

@@ -10,8 +10,8 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 
 - **Checkpoints during a run.** A run saves one every 10 minutes, so you can resume it after a crash. Change the time in
   **Checkpoint Every** on the academy; 0 turns it off.
-- **A crash shows what the game printed.** When the game crashes, before or during training, a dialog shows its last lines
-  with the errors in red, and names the checkpoint to go on from. **Copy Output** copies all of it. See
+- **A crash shows what the game printed.** When a game started with **Train** crashes, a dialog shows its last lines
+  with the errors in red, and names the checkpoint to go on from. **Copy Output** copies the output. See
   [When a launch fails](docs/systems/editor-and-debugging.md#when-a-launch-fails).
 - **A warning when no episode ends.** A run says so after 100,000 steps without one finished episode
   (`training.no_episode_ended`). **Check scene** mentions it too.
@@ -21,7 +21,8 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 ### Changed
 
 - **Max Steps is now Max Decisions** (`max_decisions`), because that is what it counts.
-- **Time Scale counts only while something trains.** A scene you play for fun runs at normal speed, also with an academy in it.
+- **Time Scale counts only while something trains.** A scene you play for fun runs at normal speed, also with an academy in it. It now
+  multiplies the game's own `Engine.time_scale` instead of replacing it.
 
 ### Fixed
 
@@ -36,6 +37,7 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
   old name. An instance of a scene you have not opened yet shows 0 in the Inspector.
 - **Rename `max_steps` to `max_decisions` in your scripts.** The old name still works in a running game in this version. In an
   editor (`@tool`) script it always reads -1.
+- **Animation tracks and tweens on `max_steps`** need the new name too. Opening the scene does not change them.
 - **In an Agent dock section of your own, `state.max_steps` is now `state.max_decisions`.**
 - **If you ran a game faster with the academy's Time Scale without training**, set `Engine.time_scale` yourself.
 

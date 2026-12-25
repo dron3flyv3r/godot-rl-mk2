@@ -6,25 +6,25 @@ extends RefCounted
 ## Exact for a box, a sphere, a convex shape, and a cylinder or capsule that stands upright. cover() says false for the
 ## others (a mesh, a height map, a round shape lying down): the engine places those (engine_cover_3d.gd).
 
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 
 ## How far an axis may lean and still count as upright.
 const LEAN := 1e-3
 
-var _grid: GridCells
+var _grid: RLGridCells
 var _cells_per_meter := 1.0
 var _center := Vector2.ZERO
 var _half_height := 0.5
 
 
-func _init(grid: GridCells) -> void:
+func _init(grid: RLGridCells) -> void:
 	_grid = grid
 
 
 func configure(grid_size: Vector2i, cell_size: float, cell_height: float) -> void:
 	_cells_per_meter = 1.0 / cell_size
 	_center = Vector2(grid_size) / 2.0
-	_half_height = cell_height * (0.5 - GridCells.TOUCH)
+	_half_height = cell_height * (0.5 - RLGridCells.TOUCH)
 
 
 ## `to_grid` takes a point of the shape to the grid: meters from its centre, X to the right, Y up, Z to the back.

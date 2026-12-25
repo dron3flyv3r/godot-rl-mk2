@@ -3,11 +3,11 @@ extends RefCounted
 ## Puts one 2D collision shape, as the physics server holds it, into the cells it covers. Exact for every shape.
 ## Preloaded, no class_name.
 
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 
 
 ## `to_cells` takes a point of the shape to cells; `grid_size` is (columns, rows).
-static func cover(grid: GridCells, grid_size: Vector2i, shape: RID, to_cells: Transform2D, channels: PackedInt32Array) -> void:
+static func cover(grid: RLGridCells, grid_size: Vector2i, shape: RID, to_cells: Transform2D, channels: PackedInt32Array) -> void:
 	var data: Variant = PhysicsServer2D.shape_get_data(shape)
 	match PhysicsServer2D.shape_get_type(shape):
 		PhysicsServer2D.SHAPE_CONVEX_POLYGON:
@@ -28,7 +28,7 @@ static func cover(grid: GridCells, grid_size: Vector2i, shape: RID, to_cells: Tr
 					to_cells.basis_xform(-data[0]), channels)
 
 
-static func _cover_rectangle(grid: GridCells, half: Vector2, to_cells: Transform2D, channels: PackedInt32Array) -> void:
+static func _cover_rectangle(grid: RLGridCells, half: Vector2, to_cells: Transform2D, channels: PackedInt32Array) -> void:
 	var x := to_cells.x * half.x
 	var y := to_cells.y * half.y
 	var center := to_cells.origin
@@ -38,7 +38,7 @@ static func _cover_rectangle(grid: GridCells, half: Vector2, to_cells: Transform
 
 
 ## A capsule stands along its own Y axis: a rectangle with a circle at each end.
-static func _cover_capsule(grid: GridCells, height: float, radius: float, to_cells: Transform2D, channels: PackedInt32Array) -> void:
+static func _cover_capsule(grid: RLGridCells, height: float, radius: float, to_cells: Transform2D, channels: PackedInt32Array) -> void:
 	var half_middle := height / 2.0 - radius
 	if half_middle > 0.0:
 		_cover_rectangle(grid, Vector2(radius, half_middle), to_cells, channels)
@@ -46,13 +46,13 @@ static func _cover_capsule(grid: GridCells, height: float, radius: float, to_cel
 		grid.cover_ellipse(to_cells.origin + to_cells.y * end, to_cells.x * radius, to_cells.y * radius, channels)
 
 
-static func _cover_lines(grid: GridCells, ends: PackedVector2Array, channels: PackedInt32Array) -> void:
+static func _cover_lines(grid: RLGridCells, ends: PackedVector2Array, channels: PackedInt32Array) -> void:
 	for i in range(0, ends.size() - 1, 2):
 		grid.cover_polygon(ends.slice(i, i + 2), channels)
 
 
 ## A world boundary has no end: the part of it that can reach the grid is a rectangle.
-static func _cover_half_plane(grid: GridCells, grid_size: Vector2i, on_border: Vector2, along: Vector2, inward: Vector2,
+static func _cover_half_plane(grid: RLGridCells, grid_size: Vector2i, on_border: Vector2, along: Vector2, inward: Vector2,
 		channels: PackedInt32Array) -> void:
 	var center := Vector2(grid_size) / 2.0
 	var side := along.normalized()

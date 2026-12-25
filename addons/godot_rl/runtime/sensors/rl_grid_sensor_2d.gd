@@ -8,7 +8,7 @@ extends RLSensor2D
 ## sensor is at the centre, its forward direction (+X) is up in the picture, and the body it sits under is left out.
 ## [RLConvNetwork] is the network for it.
 
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 const GridColors := preload("res://addons/godot_rl/runtime/sensors/grid_colors.gd")
 const MovedBodies := preload("res://addons/godot_rl/runtime/sensors/moved_bodies.gd")
 const ObjectSearch := preload("res://addons/godot_rl/runtime/sensors/object_search.gd")
@@ -46,11 +46,14 @@ const ShapeOutline2D := preload("res://addons/godot_rl/runtime/sensors/shape_out
 		set_notify_transform(value)
 		queue_redraw()
 
-var _grid := GridCells.new()
+var _grid := RLGridCells.new()
 var _search := ObjectSearch.new()
 var _area := RectangleShape2D.new()
 var _query := PhysicsShapeQueryParameters2D.new()
 var _prepared := false
+## Where it last looked from: the drawing stays there until the next look, so the filled cells lie over what was in them.
+var _looked_from := Transform2D()
+var _has_looked := false
 
 
 func _notification(what: int) -> void:
@@ -87,12 +90,14 @@ func _write(obs: RLObservationWriter) -> void:
 
 ## The key _write() writes for the grid size and groups set now (RLObservationDeclaration).
 func _declare(declaration: RLObservationDeclaration) -> void:
-	declaration.add(GridCells.key_for(grid_size, detect_groups))
+	declaration.add(RLGridCells.key_for(grid_size, detect_groups))
 
 
 func _look() -> void:
 	var cells_to_world := _cells_to_world()
 	var world_to_cells := cells_to_world.affine_inverse()
+	_looked_from = cells_to_world
+	_has_looked = true
 	_area.size = Vector2(grid_size) * cell_size
 	_query.transform = Transform2D(cells_to_world.x.angle(), global_position)
 	_query.collision_mask = collision_mask
@@ -140,6 +145,11 @@ func _cells_to_world() -> Transform2D:
 	return Transform2D(column, row, global_position - (column * grid_size.x + row * grid_size.y) / 2.0)
 
 
+## What the drawing shows is where the last look was; before the first one, and in the editor, where the grid is now.
+func _drawing_to_world() -> Transform2D:
+	return _looked_from if _has_looked else _cells_to_world()
+
+
 ## The physics body this sensor sits under, which its picture leaves out.
 func _own_bodies() -> Array[RID]:
 	var cursor := get_parent()
@@ -154,8 +164,8 @@ func _draw() -> void:
 	if not debug_draw:
 		return
 	_grid.configure(grid_size, detect_groups)
-	draw_set_transform_matrix(global_transform.affine_inverse() * _cells_to_world())
-	var channel_count := GridCells.channel_count_of(detect_groups)
+	draw_set_transform_matrix(global_transform.affine_inverse() * _drawing_to_world())
+	var channel_count := RLGridCells.channel_count_of(detect_groups)
 	for row in grid_size.y:
 		for column in grid_size.x:
 			for channel in channel_count:

@@ -3,7 +3,7 @@ extends RefCounted
 ## The debug drawing of RLGridSensor3D: the grid's lines, and a tile in every cell that has something in it, one color per
 ## channel. Preloaded, no class_name.
 
-const GridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
+const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.gd")
 const GridColors := preload("res://addons/godot_rl/runtime/sensors/grid_colors.gd")
 
 var _instance: MeshInstance3D
@@ -11,7 +11,7 @@ var _mesh := ImmediateMesh.new()
 
 
 ## Draws `grid`, in cells on the XZ plane, below `sensor`; place() puts it where the grid is.
-func draw(sensor: Node3D, grid: GridCells, size: Vector2i, channel_count: int) -> void:
+func draw(sensor: Node3D, grid: RLGridCells, size: Vector2i, channel_count: int) -> void:
 	if _instance == null:
 		_make_instance(sensor)
 	_mesh.clear_surfaces()
@@ -34,7 +34,7 @@ func clear() -> void:
 	_mesh.clear_surfaces()
 
 
-func _add_tiles(grid: GridCells, size: Vector2i, channel_count: int) -> void:
+func _add_tiles(grid: RLGridCells, size: Vector2i, channel_count: int) -> void:
 	var has_tiles := false
 	for row in size.y:
 		for column in size.x:

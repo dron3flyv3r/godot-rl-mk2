@@ -407,6 +407,41 @@ It also has **Auto Collect**, from `RLSensor3D`.
 - **Debug Draw** (`debug_draw`, default `false`): Draw the rays: in the editor, and while the game runs (red up to a hit, green on a miss).
 <!-- /api -->
 
+## RLGridSensor2D
+
+It also has **Auto Collect**, from `RLSensor2D`.
+
+<!-- api: RLGridSensor2D -->
+**Settings in the Inspector**
+
+- **Cell Size** (`cell_size`, default `32.0`): How wide and high each cell is, in pixels. A tile of the same size as the cell fits one cell when they line up.
+- **Grid Size** (`grid_size`, default `Vector2i(20, 20)`): How many cells the grid has: columns (across) and rows (from front to back).
+- **Detect Groups** (`detect_groups`): Node groups to tell apart, such as wall and enemy. Each is one channel: whether a body or area that is itself in that group is in the cell. Empty: one channel for everything on the collision mask.
+- **Collision Mask** (`collision_mask`, default `1`): The physics layers the grid sees.
+- **Collide With Areas** (`collide_with_areas`, default `false`): Whether the grid sees areas. Turn it on to see an Area2D such as a pickup.
+- **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether the grid sees physics bodies, such as walls, characters and tiles.
+- **Rotates With Agent** (`rotates_with_agent`, default `true`): On: the grid turns with the agent, so up in the picture is where the sensor faces. Off: the grid keeps the world's directions, so up in the picture is always the world's +X.
+- **Debug Draw** (`debug_draw`, default `false`): Draw the grid: in the editor, and while the game runs (cells with something in them are filled, one color per group).
+<!-- /api -->
+
+## RLGridSensor3D
+
+It also has **Auto Collect**, from `RLSensor3D`.
+
+<!-- api: RLGridSensor3D -->
+**Settings in the Inspector**
+
+- **Cell Size** (`cell_size`, default `1.0`): How wide and deep each cell is, in meters.
+- **Cell Height** (`cell_height`, default `1.0`): How high the cells are, half above and half below the sensor. Only what is between counts, so keep the floor out of it.
+- **Grid Size** (`grid_size`, default `Vector2i(20, 20)`): How many cells the grid has: columns (across) and rows (from front to back).
+- **Detect Groups** (`detect_groups`): Node groups to tell apart, such as wall and enemy. Each is one channel: whether a body or area that is itself in that group is in the cell. Empty: one channel for everything on the collision mask.
+- **Collision Mask** (`collision_mask`, default `1`): The physics layers the grid sees.
+- **Collide With Areas** (`collide_with_areas`, default `false`): Whether the grid sees areas. Turn it on to see an Area3D such as a pickup.
+- **Collide With Bodies** (`collide_with_bodies`, default `true`): Whether the grid sees physics bodies, such as walls, characters and a GridMap. A SoftBody3D is never seen.
+- **Rotates With Agent** (`rotates_with_agent`, default `true`): On: the grid turns and tilts with the agent, so up in the picture is where the sensor faces. Off: the grid keeps the world's directions, so up in the picture is always the world's -Z.
+- **Debug Draw** (`debug_draw`, default `false`): Draw the grid: in the editor, and while the game runs (cells with something in them are filled, one color per group).
+<!-- /api -->
+
 ## RLTeamSensor2D
 
 It also has **Auto Collect**, from `RLSensor2D`.

@@ -152,6 +152,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"game_export.not_started": "Choose the standard Godot of this editor's version in the export dialog.",
 	&"game_export.stand_ins": "Nothing to fix: a game without .NET plays models, it does not train.",
 	&"game_export.train_mode": "Set the behavior's Mode to Inference and give it a model. Leave it if only a training scene uses it.",
+	&"grid.too_many_objects": "Make the grid smaller, or give the objects it should see a collision layer of their own and set the sensor's collision_mask to it.",
 	&"inference.bad_weights": "Export the model again from its run.",
 	&"inference.mismatch": "Export the model again from its run; if it persists, this points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"inference.no_kernel": "Play the model in the .NET build, or train it with layers the GDScript runtime supports (the export warns about them).",

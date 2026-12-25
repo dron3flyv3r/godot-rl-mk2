@@ -1,11 +1,11 @@
 using System;
-using System.Numerics;
+using System.Runtime.InteropServices;
 using GodotRL.NN.Layers;
 using GodotRL.Tensors;
 
 namespace GodotRL.Inference.Kernels;
 
-/// <summary><c>y = act(x·W + b)</c>, W <c>[in, out]</c>; SIMD over rows.</summary>
+/// <summary><c>y = act(x·W + b)</c>, W <c>[in, out]</c>. The weights are packed once, when the kernel is made.</summary>
 public static class LinearKernel
 {
     public static IInferenceKernel Create(LinearSettings settings, KernelContext context)
@@ -15,45 +15,38 @@ public static class LinearKernel
         int inputs = context.InputSize;
         var weight = context.Weights(LinearLayer.Weight, inputs * settings.Units);
         var bias = settings.Bias ? context.Weights(LinearLayer.Bias, settings.Units) : ReadOnlyMemory<float>.Empty;
-        return new Kernel(inputs, settings.Units, weight, bias, settings.Activation);
+        var packedWeight = new float[Panels.Size(inputs, settings.Units)];
+        var packedBias = new float[Panels.Size(1, settings.Units)];
+        Panels.Pack(weight.Span, inputs, settings.Units, packedWeight);
+        Panels.PackAdded(bias.Span, settings.Units, packedBias);
+        return new Kernel(inputs, settings.Units, packedWeight, packedBias, settings.Activation);
     }
 
     /// <summary>The training GEMM's arithmetic: each output a fused multiply-add chain over the inputs in order, then the bias.</summary>
-    sealed class Kernel(int inputs, int units, ReadOnlyMemory<float> weight, ReadOnlyMemory<float> bias, OpKind? activation) : IInferenceKernel
+    sealed class Kernel(int inputs, int units, float[] weight, float[] bias, OpKind? activation) : IInferenceKernel
     {
+        readonly MicroWalk _walk = new() { RowStride = inputs, Step = 1, PanelStep = MicroKernel.Width, Terms = inputs };
+
         public int OutputSize => units;
 
         public void Run(ReadOnlySpan<float> input, Span<float> output, int rows)
         {
-            var w = weight.Span;
-            for (int r = 0; r < rows; r++)
-                Row(input.Slice(r * inputs, inputs), w, output.Slice(r * units, units));
-            if (!bias.IsEmpty)
-                for (int r = 0; r < rows; r++)
-                {
-                    var y = output.Slice(r * units, units);
-                    Ops.Add.CpuBinary!(y, bias.Span, y);
-                }
-            if (activation is { } act) act.CpuMap!(output[..(rows * units)], output[..(rows * units)], default);
+            var y = output[..(rows * units)];
+            for (int r = 0; r < rows; r++) Row(input.Slice(r * inputs, inputs), y.Slice(r * units, units));
+            if (activation is { } act) act.CpuMap!(y, y, default);
         }
 
-        void Row(ReadOnlySpan<float> x, ReadOnlySpan<float> w, Span<float> y)
+        void Row(ReadOnlySpan<float> x, Span<float> y)
         {
-            int width = Vector<float>.Count;
-            int j = 0;
-            if (Vector.IsHardwareAccelerated)
-                for (; j + width <= units; j += width)
-                {
-                    Vector<float> sum = default;
-                    for (int p = 0; p < inputs; p++)
-                        sum = Vector.FusedMultiplyAdd(new Vector<float>(x[p]), new Vector<float>(w.Slice(p * units + j, width)), sum);
-                    sum.CopyTo(y[j..]);
-                }
-            for (; j < units; j++)
+            int width = MicroKernel.Width;
+            Span<float> partial = stackalloc float[width];
+            for (int panel = 0, first = 0; first < units; panel++, first += width)
             {
-                float sum = 0f;
-                for (int p = 0; p < inputs; p++) sum = MathF.FusedMultiplyAdd(x[p], w[p * units + j], sum);
-                y[j] = sum;
+                bool isWhole = first + width <= units;
+                var into = isWhole ? y[first..] : partial;
+                MicroKernel.OneRow(ref MemoryMarshal.GetReference(x), ref weight[panel * inputs * width],
+                                   ref MemoryMarshal.GetReference(into), _walk, accumulate: false, PanelRow.Read(bias.AsSpan(first, width)));
+                if (!isWhole) partial[..(units - first)].CopyTo(y[first..]);
             }
         }
     }

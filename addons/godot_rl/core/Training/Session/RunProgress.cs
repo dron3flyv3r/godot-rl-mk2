@@ -25,13 +25,14 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
     public static class Keys
     {
         public const string Section = RunProgress.Section, Steps = "steps", Budget = "budget", Updates = "updates",
-            Episodes = "episodes", ElapsedSeconds = "elapsed_seconds", StepsPerSecond = "steps_per_second", Reward = "reward",
+            Episodes = "episodes", ElapsedSeconds = "elapsed_seconds", CheckpointSeconds = "checkpoint_seconds", StepsPerSecond = "steps_per_second", Reward = "reward",
             EvaluationReward = "evaluation_reward", BestReward = "best_reward", BestStep = "best_step", Lesson = "lesson", Lessons = "lessons";
     }
 
     TrainingContext? _context;
     ProgressReading? _seenBest;
     TimeSpan _elapsedBefore;
+    TimeSpan? _checkpointAt;
 
     public static readonly RunSectionKey SectionKey = new(Section);
 
@@ -81,6 +82,8 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
         BestStep = ctx.Clock.Steps;
     }
 
+    public override void OnCheckpoint(int update, string path, TrainingContext ctx) => _checkpointAt = Elapsed;
+
     public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
     {
         metadata[ModelOrigin.Steps] = ctx.Clock.Steps.ToString(CultureInfo.InvariantCulture);
@@ -94,6 +97,7 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
         json.WriteNumber(Keys.Updates, Updates);
         json.WriteNumber(Keys.Episodes, Episodes);
         json.WriteNumber(Keys.ElapsedSeconds, Elapsed.TotalSeconds);
+        if (_checkpointAt is { } saved) json.WriteNumber(Keys.CheckpointSeconds, saved.TotalSeconds);
         if (StepsPerSecond is { } speed) json.WriteNumber(Keys.StepsPerSecond, speed);
         if (Reward is { } reward) json.WriteNumber(Keys.Reward, reward);
         if (EvaluationReward is { } evaluated) json.WriteNumber(Keys.EvaluationReward, evaluated);
@@ -121,5 +125,6 @@ public sealed class RunProgress : TrainingCallback, IStateful, IRunSection
         Episodes = r.Long("episodes");
         BestStep = r.Long("best_step");
         _elapsedBefore = TimeSpan.FromSeconds(r.Double("elapsed_seconds"));
+        _checkpointAt = _elapsedBefore;
     }
 }

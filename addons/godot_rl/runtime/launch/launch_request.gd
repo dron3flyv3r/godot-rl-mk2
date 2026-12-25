@@ -42,11 +42,17 @@ class RLArgs:
 	static func encode(value: Variant) -> String:
 		return var_to_str(value).uri_encode()
 
-	## The value of encode(), of a Godot literal typed by hand, or of plain text such as a path.
+	## The value of encode(), or of a Godot literal typed by hand.
 	static func decode(text: String) -> Variant:
 		var plain := text.uri_file_decode()
 		var value: Variant = str_to_var(plain)
 		return value if value != null else plain
+
+	## decode() for a value that is text: without quotes it is plain text, also when it begins like a number.
+	static func decode_text(text: String) -> String:
+		var plain := text.uri_file_decode()
+		var is_quoted := plain.length() >= 2 and plain.begins_with("\"") and plain.ends_with("\"")
+		return str(str_to_var(plain)) if is_quoted else plain
 
 
 ## What the launch does with the scene: an RLTrainMode unless you set another.
@@ -207,12 +213,15 @@ static func from_args(args: PackedStringArray) -> RLLaunchRequest:
 	var key_names: Script = RLKeys
 	for key in key_names.get_script_constant_map().values():
 		keys[String(key).replace("_", "-")] = key
+	var defaults := RLLaunchRequest.new()
 	for arg in args:
 		if not arg.begins_with(RLArgs.PREFIX) or not arg.contains("="):
 			continue
 		var name := arg.substr(RLArgs.PREFIX.length(), arg.find("=") - RLArgs.PREFIX.length())
 		if keys.has(name):
-			data[keys[name]] = RLArgs.decode(arg.substr(arg.find("=") + 1))
+			var key: StringName = keys[name]
+			var text := arg.substr(arg.find("=") + 1)
+			data[key] = RLArgs.decode_text(text) if defaults.get(key) is String else RLArgs.decode(text)
 	if String(data.get(RLKeys.SCENE, "")).is_empty():
 		return null
 	return from_dict(data)

@@ -1,6 +1,7 @@
 @tool
 extends ConfirmationDialog
-## The list a Resume from checkpoint entry shows: the runs of the scene that kept a checkpoint (newest first), and under
+## The list a Resume from checkpoint entry shows: the runs of the scene that kept a checkpoint (newest first), one row for
+## all behaviors of a run, because they go on together, and under
 ## each the checkpoints to go on from: its newest, which goes on in the same run, and its long-term ones, which start a
 ## new run. The button and the note say which it is. Confirming emits chosen(checkpoint). Preloaded, no class_name.
 
@@ -39,12 +40,15 @@ func _init() -> void:
 	confirmed.connect(_confirm)
 
 
-## Lists `runs` (those with a checkpoint); the newest checkpoint of the first is chosen, and only that run is open.
+## Lists `runs` (those with a checkpoint, a folder for each behavior); the newest checkpoint of the first is chosen, and only that run is open.
 func set_runs(runs: Array[RLRunFolder]) -> void:
 	tree.clear()
 	var root := tree.create_item()
+	var behaviors_of := {}
 	for run in runs:
-		_add_run(root, run)
+		behaviors_of.get_or_add(run.run_path(), [] as Array[RLRunFolder]).append(run)
+	for behaviors: Array[RLRunFolder] in behaviors_of.values():
+		_add_run(root, behaviors)
 	if not runs.is_empty():
 		root.get_first_child().get_first_child().select(RLColumn.NAME)
 	_show_choice()
@@ -55,15 +59,19 @@ func selected_checkpoint() -> RLRunCheckpoint:
 	return item.get_metadata(RLColumn.NAME) if item != null else null
 
 
-func _add_run(root: TreeItem, run: RLRunFolder) -> void:
+func _add_run(root: TreeItem, behaviors: Array[RLRunFolder]) -> void:
+	var run := behaviors[0]
+	var is_alone := behaviors.size() == 1
+	var names := ", ".join(behaviors.map(func(behavior: RLRunFolder) -> String: return behavior.behavior))
 	var reward: Variant = (run.section(RLRunProgress) as RLRunProgress).reward
-	var item := _add_row(root, "%s · %s" % [run.run_path().get_file(), run.behavior], "" if reward == null else "reward %.2f" % float(reward))
-	item.set_tooltip_text(RLColumn.NAME, run.path)
+	var item := _add_row(root, "%s · %s" % [run.run_path().get_file(), names], "reward %.2f" % float(reward) if is_alone and reward != null else "")
+	item.set_tooltip_text(RLColumn.NAME, run.run_path())
 	for column: int in RLColumn.values():
 		item.set_selectable(column, false)
 	item.collapsed = item != root.get_first_child()
 	for checkpoint: RLRunCheckpoint in RLRunCheckpoint.starts_of(run):
-		var row := _add_row(item, CheckpointWords.label(checkpoint, CheckpointWords.NEWEST), CheckpointWords.trained(checkpoint))
+		var label := CheckpointWords.label(checkpoint, CheckpointWords.NEWEST) if is_alone else CheckpointWords.kind(checkpoint, CheckpointWords.NEWEST)
+		var row := _add_row(item, label, CheckpointWords.trained(checkpoint))
 		row.set_metadata(RLColumn.NAME, checkpoint)
 
 

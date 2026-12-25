@@ -41,7 +41,11 @@ public sealed class LongTermInterval : TrainingCallback
         if (ctx.Folder is { } folder) _checkpoints.Join(_behavior, folder);
     }
 
-    public override void AfterUpdate(in UpdateInfo update, TrainingContext ctx)
+    /// <summary>
+    /// Every behavior is polled about once a second, also one whose agents are gone and that no longer updates, so the
+    /// parts of a checkpoint are saved within moments of each other.
+    /// </summary>
+    public override void OnPoll(TrainingContext ctx)
     {
         long passed = Passed(ctx);
         if (passed > _passed)
@@ -49,13 +53,8 @@ public sealed class LongTermInterval : TrainingCallback
             _passed = passed;
             Try(() => _checkpoints.Begin(Interval * passed));
         }
-        if (_checkpoints.Needs(_behavior)) ctx.RequestCheckpoint();
-    }
-
-    public override void OnCheckpoint(int update, string path, TrainingContext ctx)
-    {
-        if (!_checkpoints.Needs(_behavior)) return;
-        Try(() => _checkpoints.Add(_behavior, update, to => ctx.WriteStateTo(to, StateContents.WithoutExperience)));
+        if (_checkpoints.Needs(_behavior))
+            Try(() => _checkpoints.Add(_behavior, ctx.Clock.Updates, to => ctx.WriteStateTo(to, StateContents.WithoutExperience)));
     }
 
     public override void OnFinished(FinishReason why, TrainingContext ctx) => Try(() => _checkpoints.Leave(_behavior));

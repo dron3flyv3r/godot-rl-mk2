@@ -6,7 +6,7 @@ namespace GodotRL.Training.Session;
 
 /// <summary>
 /// Puts together the long-term checkpoints of one run (<see cref="LongTermFolder"/>), which are never deleted. Its behaviors
-/// update at different moments, so a checkpoint is begun by the first and is whole once each has added its part; the run
+/// are asked one after the other, so a checkpoint is begun by the first and is whole once each has added its part; the run
 /// state (<paramref name="writeRunState"/>, given the path) closes it.
 /// </summary>
 public sealed class LongTermCheckpoints(string run, Action<string> writeRunState)
@@ -26,14 +26,14 @@ public sealed class LongTermCheckpoints(string run, Action<string> writeRunState
     /// <summary>The checkpoint being put together still needs this behavior's part.</summary>
     public bool Needs(string behavior) => _owing.Contains(behavior);
 
-    /// <summary>Begins the checkpoint of <paramref name="trained"/>, unless one is not whole yet or this one exists.</summary>
+    /// <summary>Begins the checkpoint of <paramref name="trained"/>, unless it is begun or exists. One that is still not whole by now is given up.</summary>
     public void Begin(TimeSpan trained)
     {
         string path = LongTermFolder.PathOf(run, trained);
-        if (_path is not null || Directory.Exists(path)) return;
-        string unfinished = LongTermFolder.UnfinishedPathOf(path);
-        if (Directory.Exists(unfinished)) Directory.Delete(unfinished, recursive: true);
-        Directory.CreateDirectory(unfinished);
+        if (_path == path || Directory.Exists(path)) return;
+        Abandon();
+        LongTermFolder.DeleteUnfinished(run);
+        Directory.CreateDirectory(LongTermFolder.UnfinishedPathOf(path));
         _path = path;
         _owing.UnionWith(_training.Keys);
         foreach (var (behavior, folder) in _ended) AddLastOf(behavior, folder);

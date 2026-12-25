@@ -115,6 +115,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `checkpoint.format` | Error | A checkpoint file cannot be read (it is damaged, or from another version). | Resume from another checkpoint of the run, or start a new run. |
 | `checkpoint.none` | Error | The run has no checkpoint to resume from. | Resume a run that saved a checkpoint, or start a new run with Train. |
+| `checkpoint.not_copied` | Error | The long-term checkpoint could not be copied to a new run folder, so no run started. | Read the message: it names the file. Check that the checkpoint still exists, and that the Runs Folder has free space and may be written to. |
 | `checkpoint.not_written` | Warning | A checkpoint could not be written, so the run cannot be resumed from this point. Training goes on. | Free some disk space, or pick another Runs Folder on the Academy that GodotRL may write to. The next checkpoint is tried as usual. |
 
 ### codegen

@@ -15,7 +15,12 @@ const START_NEW_RUN := "Start New Run"
 
 ## "Newest · update 1,310" or "Long-term · update 846"; `rolling` names one that is not long-term.
 static func label(checkpoint: RLRunCheckpoint, rolling := ROLLING) -> String:
-	return "%s · update %s" % [LONG_TERM if checkpoint.is_long_term else rolling, RunText.count(checkpoint.update)]
+	return "%s · update %s" % [kind(checkpoint, rolling), RunText.count(checkpoint.update)]
+
+
+## label() without the update, which differs between the behaviors of a run.
+static func kind(checkpoint: RLRunCheckpoint, rolling := ROLLING) -> String:
+	return LONG_TERM if checkpoint.is_long_term else rolling
 
 
 ## "3 h 00 m"; empty when it is not known how long the run had trained.

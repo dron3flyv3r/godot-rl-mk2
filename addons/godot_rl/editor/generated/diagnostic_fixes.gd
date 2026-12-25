@@ -64,6 +64,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"catalog.unknown_id": "Use a kind that exists; one from an extension needs that extension installed.",
 	&"checkpoint.format": "Resume from another checkpoint of the run, or start a new run.",
 	&"checkpoint.none": "Resume a run that saved a checkpoint, or start a new run with Train.",
+	&"checkpoint.not_copied": "Read the message: it names the file. Check that the checkpoint still exists, and that the Runs Folder has free space and may be written to.",
 	&"checkpoint.not_written": "Free some disk space, or pick another Runs Folder on the Academy that GodotRL may write to. The next checkpoint is tried as usual.",
 	&"codegen.bad_diagnostic_description": "Write both: '## Error: <what went wrong>' (or Info, Warning) and then '## Fix: <what to change>', right above the const.",
 	&"codegen.bad_leaf_line": "Write it as '#leaf <Class> extends <Base> [key=value ...]'.",

@@ -88,3 +88,8 @@ func error_count() -> int:
 		if diagnostic.severity == RLDiagnostic.RLSeverity.ERROR:
 			count += 1
 	return count
+
+
+## An error ended the run before anything trained.
+func could_not_start() -> bool:
+	return finished and sessions.is_empty() and error_count() > 0

@@ -33,8 +33,53 @@ public static class LongTermFolder
     public static TimeSpan? TrainedAt(string path) =>
         long.TryParse(Path.GetFileName(path), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) ? TimeSpan.FromSeconds(seconds) : null;
 
-    /// <summary>Copies the checkpoint to <paramref name="run"/>, a new run folder.</summary>
-    public static void CopyTo(string path, string run)
+    /// <summary>
+    /// Copies the checkpoint to a new run folder and returns it. <paramref name="newRun"/> names a folder that does not exist
+    /// yet, and is asked again when another run took it meanwhile. The folder appears whole or, when a write fails, not at all.
+    /// </summary>
+    public static string CopyToNew(string path, Func<string> newRun)
+    {
+        ArgumentNullException.ThrowIfNull(newRun);
+        string unfinished = $"{newRun()}.{Environment.ProcessId}{UnfinishedSuffix}";
+        try
+        {
+            Copy(path, unfinished);
+            while (true)
+            {
+                string run = newRun();
+                try
+                {
+                    Directory.Move(unfinished, run);
+                    return run;
+                }
+                catch (IOException) when (Directory.Exists(run)) { }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            DeleteIfThere(unfinished);
+            throw;
+        }
+    }
+
+    /// <summary>Deletes what checkpoints of <paramref name="run"/> that were cut short, by a crash for example, left behind.</summary>
+    internal static void DeleteUnfinished(string run)
+    {
+        string folder = Path.Combine(run, RunFolder.LongTerm);
+        if (!Directory.Exists(folder)) return;
+        foreach (string unfinished in Directory.GetDirectories(folder, "*" + UnfinishedSuffix)) Directory.Delete(unfinished, recursive: true);
+    }
+
+    static void DeleteIfThere(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    static void Copy(string path, string run)
     {
         foreach (string file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
         {

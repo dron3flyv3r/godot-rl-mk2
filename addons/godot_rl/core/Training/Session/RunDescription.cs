@@ -43,6 +43,17 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     /// <summary>When the run was made (UTC); a resumed run keeps its first start, one that goes on from another run has its own.</summary>
     public DateTime Started { get; private set; } = DateTime.UtcNow;
 
+    bool _wentOnFromAnother;
+
+    /// <summary>
+    /// The checkpoint a new run goes on from describes the run it came from. One of its own after the first update makes a
+    /// resume find this run's name, start and origin.
+    /// </summary>
+    public override void OnTrainingStarted(TrainingContext ctx)
+    {
+        if (_wentOnFromAnother) ctx.RequestCheckpoint();
+    }
+
     public override void OnExport(IDictionary<string, string> metadata, TrainingContext ctx)
     {
         metadata[ModelOrigin.Behavior] = Behavior;
@@ -82,7 +93,11 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
     {
         string name = r.Text("name"), from = r.Has("from") ? r.Text("from") : "";
         var started = new DateTime(r.Long("started_ticks"), DateTimeKind.Utc);
-        if (From.Length > 0) return;
+        if (From.Length > 0)
+        {
+            _wentOnFromAnother = true;
+            return;
+        }
         RunName = name;
         From = from;
         Started = started;

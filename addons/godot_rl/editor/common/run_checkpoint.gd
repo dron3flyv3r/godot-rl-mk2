@@ -22,8 +22,9 @@ static func rolling_of(run_: RLRunFolder) -> Array[RefCounted]:
 	var found: Array[RefCounted] = []
 	for file in run_.checkpoints():
 		found.append(_of_file(run_, file, run_.run_path()))
-	if not found.is_empty():
-		found.back().trained_seconds = (run_.section(RLRunProgress) as RLRunProgress).elapsed_seconds
+	var saved_at: Variant = (run_.section(RLRunProgress) as RLRunProgress).checkpoint_seconds
+	if not found.is_empty() and saved_at != null:
+		found.back().trained_seconds = saved_at
 	return found
 
 

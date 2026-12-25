@@ -14,6 +14,7 @@ class RLKeys:
 	const UPDATES := "updates"
 	const EPISODES := "episodes"
 	const ELAPSED_SECONDS := "elapsed_seconds"
+	const CHECKPOINT_SECONDS := "checkpoint_seconds"
 	const STEPS_PER_SECOND := "steps_per_second"
 	const REWARD := "reward"
 	const EVALUATION_REWARD := "evaluation_reward"
@@ -28,6 +29,8 @@ var budget: Variant = null
 var updates := 0
 var episodes := 0
 var elapsed_seconds := 0.0
+## How long the run had trained when its newest checkpoint was saved; null before one, and in runs of older versions.
+var checkpoint_seconds: Variant = null
 var steps_per_second: Variant = null
 ## Mean reward of the current lesson's recent episodes.
 var reward: Variant = null
@@ -51,6 +54,7 @@ func read(data: Dictionary) -> void:
 	updates = int(data.get(RLKeys.UPDATES, 0))
 	episodes = int(data.get(RLKeys.EPISODES, 0))
 	elapsed_seconds = float(data.get(RLKeys.ELAPSED_SECONDS, 0.0))
+	checkpoint_seconds = number_or_null(data.get(RLKeys.CHECKPOINT_SECONDS))
 	steps_per_second = number_or_null(data.get(RLKeys.STEPS_PER_SECOND))
 	reward = number_or_null(data.get(RLKeys.REWARD))
 	evaluation_reward = number_or_null(data.get(RLKeys.EVALUATION_REWARD))

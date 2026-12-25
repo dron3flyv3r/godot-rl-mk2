@@ -5,7 +5,7 @@ extends Node
 ##
 ## As the main scene of a process (rl_launcher.tscn, the request on the command line) it quits when the run ends: with the code the run decides when it
 ## does (a worker of a multi-process run: 0 stopped, 1 error, 3 refused), else 0 when it went well, 1 when a preflight found
-## errors or the scene could not run. start() runs a request under any parent, in this process.
+## errors, the scene could not run or an error ended the run before anything trained. start() runs a request under any parent, in this process.
 
 const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
 const SideCasting := preload("res://addons/godot_rl/runtime/launch/side_casting.gd")
@@ -90,7 +90,7 @@ func _finish(check: RLSceneCheckReport) -> void:
 	ended.emit(check)
 	if not _quits:
 		return
-	var failed := not problems.is_empty() or (check != null and not check.passed)
+	var failed := not problems.is_empty() or (check != null and not check.passed) or _could_not_start()
 	var code: Variant = _run_exit_code()
 	# The debugger sends what is queued on its next poll: give it two frames.
 	await get_tree().process_frame
@@ -107,6 +107,12 @@ func _run_exit_code() -> Variant:
 		if status != null and status.exit_code != null:
 			return status.exit_code
 	return null
+
+
+func _could_not_start() -> bool:
+	if scene_root == null or not is_instance_valid(scene_root):
+		return false
+	return _academies(scene_root).any(func(academy: RLAcademy) -> bool: return academy.status() != null and academy.status().could_not_start())
 
 
 static func _academies(node: Node) -> Array[RLAcademy]:

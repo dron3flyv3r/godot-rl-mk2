@@ -36,6 +36,10 @@ public partial class AcademyRunner : Node
         "A behavior's training stopped with an error during the scene check, so the real run would stop too.",
         "Read the message: it names the error. Fix that part; if it is none of yours, report it with the full message.");
 
+    static readonly DiagnosticCode CheckpointNotCopied = new("checkpoint.not_copied", Severity.Error,
+        "The long-term checkpoint could not be copied to a new run folder, so no run started.",
+        "Read the message: it names the file. Check that the checkpoint still exists, and that the Runs Folder has free space and may be written to.");
+
     readonly AgentRegistry _registry = new();
     readonly RunState _runState = new();
     readonly DiagnosticList _diagnostics = new();
@@ -223,7 +227,12 @@ public partial class AcademyRunner : Node
         if (_launch.TotalSteps is { } totalSteps) _settings = _settings with { TotalSteps = totalSteps };
         if (_launch.RunsFolder is { } runsFolder) _settings = _settings with { RunsFolder = runsFolder };
         if (_launch.WritesRun) ResumeFrom ??= _launch.ResumeFrom;
-        if (ResumeFrom is { } saved && LongTermFolder.RunOf(saved) is { } earlier) ResumeFrom = NewRunFrom(saved, earlier);
+        if (ResumeFrom is { } saved && LongTermFolder.RunOf(saved) is { } earlier && !TryNewRunFrom(saved, earlier))
+        {
+            _stopped = true;
+            Report();
+            return;
+        }
         var routeSetup = new RouteSetup(_diagnostics, _launch.Mode, _launch.IsCheck, SceneOf(), _launch.WorkerArgs, _launch.Workers,
             _launch.Recalibrate);
         _settings = _settings with { Seed = routeSetup.Worker?.Seed ?? SeedOfRun() };
@@ -262,16 +271,32 @@ public partial class AcademyRunner : Node
         return resumed ?? RunSeed.Resolve(_settings.Seed);
     }
 
-    string NewRunFolder() => ProjectSettings.GlobalizePath(_settings.RunsFolder).PathJoin(DateTime.Now.ToString("yyyyMMdd_HHmmss"));
-
-    /// <summary>A new run that starts as a copy of the long-term checkpoint <paramref name="saved"/> of the run <paramref name="earlier"/>.</summary>
-    string NewRunFrom(string saved, string earlier)
+    /// <summary>Named after the time; a second later while a run has that name.</summary>
+    string NewRunFolder()
     {
-        string run = NewRunFolder();
-        LongTermFolder.CopyTo(saved, run);
+        string runs = ProjectSettings.GlobalizePath(_settings.RunsFolder);
+        for (var time = DateTime.Now; ; time = time.AddSeconds(1))
+        {
+            string run = runs.PathJoin(time.ToString("yyyyMMdd_HHmmss"));
+            if (!Directory.Exists(run)) return run;
+        }
+    }
+
+    /// <summary>Resumes a new run that starts as a copy of the long-term checkpoint <paramref name="saved"/> of the run <paramref name="earlier"/>.</summary>
+    bool TryNewRunFrom(string saved, string earlier)
+    {
+        try
+        {
+            ResumeFrom = LongTermFolder.CopyToNew(saved, NewRunFolder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _diagnostics.Error(CheckpointNotCopied, Name, e.Message);
+            return false;
+        }
         var trained = LongTermFolder.TrainedAt(saved)!.Value;
         _continuedFrom = $"{Path.GetFileName(earlier)} at {(int)trained.TotalHours}:{trained:mm\\:ss}";
-        return run;
+        return true;
     }
 
     RunSettings RunSettingsFor(SeedSequence seeds)

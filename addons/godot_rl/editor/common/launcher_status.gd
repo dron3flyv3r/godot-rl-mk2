@@ -106,12 +106,12 @@ func is_launch_problem() -> bool:
 	return state == RLLauncherState.PROBLEM and (check == null or is_launch_failure(check))
 
 
-## A launch crashed or its training failed, which its user has to hear. Not so a run they stopped, a game they closed (it
+## A launch crashed, could not start or its training failed, which its user has to hear. Not so a run they stopped, a game they closed (it
 ## exits with 0), or one that trained to its end with errors reported; and a launch that could not run its scene has sent
 ## its own report.
 func is_news() -> bool:
 	return request != null and state == RLLauncherState.PROBLEM and check == null and not was_stopped_by_user() \
-			and (exit_code != 0 or has_failed())
+			and (exit_code != 0 or has_failed() or (status != null and status.could_not_start()))
 
 
 ## An exit code as people look it up: a crash on Windows is a negative number, known by its hexadecimal form (0xC0000005).

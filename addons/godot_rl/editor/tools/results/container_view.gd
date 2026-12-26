@@ -2,7 +2,7 @@
 extends "res://addons/godot_rl/editor/tools/results/result_view.gd"
 ## A result made of others: its views are the children of `box`, one for each place in the tree. Preloaded, no class_name.
 
-const ResultViews := preload("res://addons/godot_rl/editor/tools/results/result_views.gd")
+const RLResultViews := preload("res://addons/godot_rl/editor/tools/results/result_views.gd")
 
 const BLANK_LINE := "\n\n"
 
@@ -10,11 +10,11 @@ var box: Container
 
 
 func show_views(trees: Array) -> void:
-	ResultViews.show_in(box, trees, source)
+	RLResultViews.show_in(box, trees, source)
 
 
-func views() -> Array[ResultViews.ResultView]:
-	return ResultViews.views_in(box)
+func views() -> Array[RLResultViews.RLResultView]:
+	return RLResultViews.views_in(box)
 
 
 ## The data of every part, a blank line between two.
@@ -34,11 +34,11 @@ func follow(sync: RLChartSync) -> void:
 
 func look_like(other: VBoxContainer) -> void:
 	var own := views()
-	var others: Array[ResultViews.ResultView] = other.views()
+	var others: Array[RLResultViews.RLResultView] = other.views()
 	for i in mini(own.size(), others.size()):
 		own[i].look_like(others[i])
 
 
 ## Whether one of the parts takes the height that is left.
 func any_fills_height() -> bool:
-	return views().any(func(view: ResultViews.ResultView) -> bool: return view.fills_height())
+	return views().any(func(view: RLResultViews.RLResultView) -> bool: return view.fills_height())

@@ -7,7 +7,7 @@ const LineChartResult := preload("res://addons/godot_rl/editor/tools/results/lin
 const RLChart := preload("res://addons/godot_rl/editor/ui/chart/rl_chart.gd")
 const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_series.gd")
 const ChartLegend := preload("res://addons/godot_rl/editor/ui/chart/chart_legend.gd")
-const NumberSeries := preload("res://addons/godot_rl/editor/ui/chart/number_series.gd")
+const RLNumberSeries := preload("res://addons/godot_rl/editor/ui/chart/number_series.gd")
 const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
 const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
@@ -42,12 +42,12 @@ func _show_tree() -> void:
 	if _lines.size() != _series.size():
 		_lines.clear()
 		for i in _series.size():
-			_lines.append(RLChartSeries.of("", RLTheme.run(self, i), NumberSeries.new()))
+			_lines.append(RLChartSeries.of("", RLTheme.run(self, i), RLNumberSeries.new()))
 		chart.set_series(_lines)
 	var points := 0
 	var left_out := 0
 	for i in _series.size():
-		var data := _lines[i].data as NumberSeries
+		var data := _lines[i].data as RLNumberSeries
 		data.show_points(_series[i][LineChartResult.RLKeys.X], _series[i][LineChartResult.RLKeys.Y])
 		_lines[i].label = _series[i][LineChartResult.RLKeys.NAME]
 		points += data.size()

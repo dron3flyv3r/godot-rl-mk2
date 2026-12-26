@@ -10,6 +10,6 @@ var label := ""
 
 static func of(form: Dictionary) -> RefCounted:
 	var action: RefCounted = load("res://addons/godot_rl/editor/tools/tool_action.gd").new()
-	action.name = form[Keys.Page.NAME]
-	action.label = form.get(Keys.Page.LABEL, action.name)
+	action.name = form[Keys.RLPage.NAME]
+	action.label = form.get(Keys.RLPage.LABEL, action.name)
 	return action

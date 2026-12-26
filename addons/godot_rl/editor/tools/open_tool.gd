@@ -104,9 +104,11 @@ func cancel() -> void:
 	_send(&"Cancel", [])
 
 
-## Sends what waits: the owner leaves the screen, so nothing polls.
+## Sends what waits and reads what is saved: the owner leaves the screen, so nothing polls.
 func flush() -> void:
 	_edits.flush()
+	if handle != null:
+		_read_saved()
 
 
 func _open_when_possible(delta: float) -> void:
@@ -136,7 +138,9 @@ func _read_saved() -> void:
 		saved_changed.emit()
 
 
+## Reads what is saved once more: a page of the tool's own changes options without a word, also in the middle of a run.
 func _let_go() -> void:
+	_read_saved()
 	_edits.clear()
 	moment = null
 	released.emit()

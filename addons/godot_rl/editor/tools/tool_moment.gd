@@ -27,16 +27,16 @@ var actions: Array[RLToolAction] = []
 
 static func of(form: Dictionary) -> RefCounted:
 	var moment: RefCounted = load("res://addons/godot_rl/editor/tools/tool_moment.gd").new()
-	moment.phase = RLPhase[String(form[Keys.Page.PHASE]).to_upper()]
-	moment.reason = form.get(Keys.Page.REASON, "")
-	moment.fraction = form.get(Keys.Page.FRACTION, 0.0)
-	moment.progress_text = form.get(Keys.Page.PROGRESS_TEXT, "")
-	moment.problems.assign(form.get(Keys.Page.PROBLEMS, []).map(RLDiagnostic.from_dict))
-	moment.result = _tree_in(form, Keys.Page.RESULT)
-	moment.action_result = _tree_in(form, Keys.Page.ACTION_RESULT)
-	moment.inputs.assign(form.get(Keys.Page.INPUTS, []).map(RLToolInput.of))
-	moment.options.assign(form.get(Keys.Page.OPTIONS, []).map(RLToolOption.of))
-	moment.actions.assign(form.get(Keys.Page.ACTIONS, []).map(RLToolAction.of))
+	moment.phase = RLPhase[String(form[Keys.RLPage.PHASE]).to_upper()]
+	moment.reason = form.get(Keys.RLPage.REASON, "")
+	moment.fraction = form.get(Keys.RLPage.FRACTION, 0.0)
+	moment.progress_text = form.get(Keys.RLPage.PROGRESS_TEXT, "")
+	moment.problems.assign(form.get(Keys.RLPage.PROBLEMS, []).map(RLDiagnostic.from_dict))
+	moment.result = _tree_in(form, Keys.RLPage.RESULT)
+	moment.action_result = _tree_in(form, Keys.RLPage.ACTION_RESULT)
+	moment.inputs.assign(form.get(Keys.RLPage.INPUTS, []).map(RLToolInput.of))
+	moment.options.assign(form.get(Keys.RLPage.OPTIONS, []).map(RLToolOption.of))
+	moment.actions.assign(form.get(Keys.RLPage.ACTIONS, []).map(RLToolAction.of))
 	return moment
 
 

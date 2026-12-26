@@ -16,7 +16,7 @@ const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_seri
 const RLChartMarker := preload("res://addons/godot_rl/editor/ui/chart/chart_marker.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const RLChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
-const ChartAxes := preload("res://addons/godot_rl/editor/ui/chart/chart_axes.gd")
+const RLChartAxes := preload("res://addons/godot_rl/editor/ui/chart/chart_axes.gd")
 const ChartTooltip := preload("res://addons/godot_rl/editor/ui/chart/chart_tooltip.gd")
 const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
@@ -92,7 +92,7 @@ var _stack_tops: Array[PackedFloat32Array] = []
 var _stack_bases: Array[PackedFloat32Array] = []
 ## Where each marker's label is drawn (in marker order); an empty rect when it is out of view or has no room.
 var _marker_labels: Array[Rect2] = []
-var _axes := ChartAxes.new()
+var _axes := RLChartAxes.new()
 var _hover_values := PackedFloat32Array()
 var _hovering := false
 var _hover_x := 0.0
@@ -174,7 +174,7 @@ func smoothed_line(index: int) -> PackedVector2Array:
 
 
 ## The ticks and labels of both axes.
-func axes() -> ChartAxes:
+func axes() -> RLChartAxes:
 	_layout()
 	return _axes
 

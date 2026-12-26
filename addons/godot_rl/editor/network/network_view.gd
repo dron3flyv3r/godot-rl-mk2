@@ -1,7 +1,7 @@
 @tool
 extends VBoxContainer
 ## The one view of a network, read-only, wherever the editor shows one (a run's Network tab, a model's Network tab,
-## Show network from the Inspector; Analyze's network analysis later): a toolbar (the Actor / Critic switch when the
+## Show network from the Inspector): a toolbar (the Actor / Critic switch when the
 ## network has more than one stream, the script's name, Expand all, Collapse all, Fit; on two lines when narrow), the
 ## drawing (NetworkCanvas) and a side panel of RLNetworkCards (the selected layer, the network) over a note and Open
 ## script, beside the drawing or, on a narrow view, under it. The drawing starts at its own size, so its texts are the editor's. Modules start closed;

@@ -3,7 +3,7 @@ extends RefCounted
 ## The fields that cross between the Tools page and C#. Written in C# by GodotRL.Tools.ToolBridge and OpenToolHandle, which say what each holds.
 
 
-class Toolbox:
+class RLToolbox:
 	const TOOLS := "tools"
 	const PROBLEMS := "problems"
 	const ID := "id"
@@ -17,7 +17,7 @@ class Toolbox:
 	const STUBBORN := "stubborn_tools"
 
 
-class Subject:
+class RLSubject:
 	const RUN_FOLDER := "run_folder"
 	const MODEL_PATH := "model_path"
 	const SHOWN_RUNS := "shown_runs"
@@ -25,7 +25,7 @@ class Subject:
 	const PROJECT_FOLDER := "project_folder"
 
 
-class Page:
+class RLPage:
 	const PHASE := "phase"
 	const REASON := "reason"
 	const FRACTION := "fraction"

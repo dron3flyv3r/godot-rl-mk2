@@ -2,7 +2,7 @@
 @abstract
 class_name RLModelTab
 extends RLTabView
-## A tab of the model view on the Models page (Details; Analyze later): one way of looking at the selected model. The
+## A tab of the model view on the Models page (Details, Network, Tools): one way of looking at the selected model. The
 ## view makes every RLModelTab it finds (one new class_name file adds a tab), orders them by order(), lists a tab only
 ## while is_relevant() holds, and hands it the model (show) whenever another is selected. context.show_model(path, tab,
 ## target) opens a tab at a target of its own (focus).

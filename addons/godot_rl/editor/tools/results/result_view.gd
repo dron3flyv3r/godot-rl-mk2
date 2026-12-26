@@ -4,13 +4,13 @@ extends VBoxContainer
 ## finds it by that name. _show_tree() is called for the first tree and for every later one of the same kind, so a view
 ## changes its controls and keeps what the user did (a zoom, a sorting, a place scrolled to). Preloaded, no class_name.
 
-const ResultSource := preload("res://addons/godot_rl/editor/tools/results/result_source.gd")
+const RLResultSource := preload("res://addons/godot_rl/editor/tools/results/result_source.gd")
 const RLChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
 
 ## The kind of the tree the view was made for.
 var kind := ""
 ## Set before the first show_result().
-var source: ResultSource
+var source: RLResultSource
 ## The tree shown now.
 var tree := {}
 

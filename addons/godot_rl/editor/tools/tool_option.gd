@@ -23,16 +23,16 @@ var candidates: Array[RLToolCandidate] = []
 
 static func of(form: Dictionary) -> RefCounted:
 	var option: RefCounted = load("res://addons/godot_rl/editor/tools/tool_option.gd").new()
-	option.name = form[Keys.Page.NAME]
-	option.label = form.get(Keys.Page.LABEL, option.name)
-	option.help = form.get(Keys.Page.HELP, "")
-	option.control = StringName(form[Keys.Page.CONTROL])
-	option.value = form.get(Keys.Page.VALUE)
-	option.min_value = form.get(Keys.Page.MIN)
-	option.max_value = form.get(Keys.Page.MAX)
-	option.is_whole = form.get(Keys.Page.IS_WHOLE, false)
-	option.is_optional = form.get(Keys.Page.IS_OPTIONAL, false)
-	option.candidates.assign(form.get(Keys.Page.CANDIDATES, []).map(RLToolCandidate.of))
+	option.name = form[Keys.RLPage.NAME]
+	option.label = form.get(Keys.RLPage.LABEL, option.name)
+	option.help = form.get(Keys.RLPage.HELP, "")
+	option.control = StringName(form[Keys.RLPage.CONTROL])
+	option.value = form.get(Keys.RLPage.VALUE)
+	option.min_value = form.get(Keys.RLPage.MIN)
+	option.max_value = form.get(Keys.RLPage.MAX)
+	option.is_whole = form.get(Keys.RLPage.IS_WHOLE, false)
+	option.is_optional = form.get(Keys.RLPage.IS_OPTIONAL, false)
+	option.candidates.assign(form.get(Keys.RLPage.CANDIDATES, []).map(RLToolCandidate.of))
 	return option
 
 

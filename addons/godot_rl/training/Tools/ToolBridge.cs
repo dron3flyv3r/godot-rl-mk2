@@ -13,7 +13,7 @@ namespace GodotRL.Tools;
 [Tool]
 public partial class ToolBridge : Node, ISerializationListener
 {
-    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "Toolbox")]
+    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "RLToolbox")]
     public static class Keys
     {
         /// <summary>Toolbox: an Array of tools in display order, and an Array of RLDiagnostic forms.</summary>
@@ -29,7 +29,7 @@ public partial class ToolBridge : Node, ISerializationListener
     }
 
     /// <summary>The keys of the Dictionary that says what a page is open on.</summary>
-    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "Subject")]
+    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "RLSubject")]
     public static class SubjectKeys
     {
         /// <summary>Absolute paths; "" or absent when there is none. <c>shown_runs</c> is a PackedStringArray of run folders.</summary>

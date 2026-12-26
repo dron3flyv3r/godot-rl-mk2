@@ -5,7 +5,7 @@ extends Control
 ## where they fit. The cells are one small picture stretched over the grid, so thousands cost no more than ten. Preloaded, no
 ## class_name.
 
-const ColorScale := preload("res://addons/godot_rl/editor/ui/chart/color_scale.gd")
+const RLColorScale := preload("res://addons/godot_rl/editor/ui/chart/color_scale.gd")
 const ChartText := preload("res://addons/godot_rl/editor/ui/chart/chart_text.gd")
 const ChartTooltip := preload("res://addons/godot_rl/editor/ui/chart/chart_tooltip.gd")
 const RLChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
@@ -32,7 +32,7 @@ const EMPTY := "no value"
 var _rows := PackedStringArray()
 var _columns := PackedStringArray()
 var _values := PackedFloat32Array()
-var _kind := ColorScale.RLKind.SEQUENTIAL
+var _kind := RLColorScale.RLKind.SEQUENTIAL
 var _row_count := 0
 var _column_count := 0
 var _range := Vector2.ZERO
@@ -51,14 +51,14 @@ func _init() -> void:
 
 
 ## Either list of labels may be empty: the cells are then counted from the values.
-func show_values(rows: PackedStringArray, columns: PackedStringArray, values: PackedFloat32Array, kind: ColorScale.RLKind) -> void:
+func show_values(rows: PackedStringArray, columns: PackedStringArray, values: PackedFloat32Array, kind: RLColorScale.RLKind) -> void:
 	_rows = rows
 	_columns = columns
 	_values = values
 	_kind = kind
 	_column_count = columns.size() if not columns.is_empty() else ceili(float(values.size()) / maxi(rows.size(), 1))
 	_row_count = rows.size() if not rows.is_empty() else ceili(float(values.size()) / maxi(_column_count, 1))
-	_range = ColorScale.range_of(values, kind)
+	_range = RLColorScale.range_of(values, kind)
 	_measure()
 
 
@@ -83,7 +83,7 @@ func value_at(row: int, column: int) -> float:
 ## The colour a cell is drawn in; clear for an empty one.
 func color_at(row: int, column: int) -> Color:
 	var value := value_at(row, column)
-	return Color(0, 0, 0, 0) if is_nan(value) else _colors[ColorScale.step_of(value, _range)]
+	return Color(0, 0, 0, 0) if is_nan(value) else _colors[RLColorScale.step_of(value, _range)]
 
 
 ## The cell under a point as (column, row), or (-1, -1).
@@ -151,7 +151,7 @@ func _hover(cell: Vector2i) -> void:
 func _measure() -> void:
 	_picture_is_old = true
 	_hovered = Vector2i(-1, -1)
-	_colors = ColorScale.colors(self, _kind)
+	_colors = RLColorScale.colors(self, _kind)
 	_row_label_width = ChartText.widest(self, _rows)
 	_column_label_width = ChartText.widest(self, _columns)
 	_cell_text_width = 0.0
@@ -212,7 +212,7 @@ func _paint() -> void:
 		for x in pixels.x:
 			@warning_ignore("integer_division")
 			var value := value_at(row, x * _column_count / pixels.x)
-			picture[y * pixels.x + x] = 0 if is_nan(value) else steps[ColorScale.step_of(value, _range)]
+			picture[y * pixels.x + x] = 0 if is_nan(value) else steps[RLColorScale.step_of(value, _range)]
 	_picture = ImageTexture.create_from_image(
 			Image.create_from_data(pixels.x, pixels.y, false, Image.FORMAT_RGBA8, picture.to_byte_array()))
 
@@ -256,7 +256,7 @@ func _draw_values(grid: Rect2) -> void:
 			var text := NumberText.short(value)
 			var middle := grid.position + cell * (Vector2(column, row) + Vector2(0.5, 0.5))
 			ChartText.draw(self, middle - Vector2(ChartText.width(self, text), line) * 0.5, text,
-					ColorScale.readable_on(color_at(row, column), inks))
+					RLColorScale.readable_on(color_at(row, column), inks))
 
 
 func _draw_legend(grid: Rect2) -> void:

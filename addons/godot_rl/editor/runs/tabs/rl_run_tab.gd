@@ -2,7 +2,7 @@
 @abstract
 class_name RLRunTab
 extends RLTabView
-## A tab of the run view on the Runs page (Charts, Workers, Overview; Analyze later): one way of looking at the chosen
+## A tab of the run view on the Runs page (Charts, Workers, Overview, Network, Tools): one way of looking at the chosen
 ## run. The run view makes every RLRunTab it finds (one new class_name file adds a tab), orders them by order(), lists a
 ## tab only while is_relevant() holds for the chosen run, and hands the tab the run (show) whenever it is chosen or moved.
 ## context.show_run(path, tab, target) opens a tab at a target of its own (focus). A tab builds its controls once and

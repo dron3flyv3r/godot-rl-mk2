@@ -19,8 +19,12 @@ const ASCENDING := " ▲"
 const DESCENDING := " ▼"
 const YES := "Yes"
 const NO := "No"
-## What a column of fractions keeps room for.
+## What a column of fractions keeps room for in a table of more than MOST_MEASURED rows, where writing each number just to measure it
+## takes too long.
 const WIDEST_FRACTION := "-0.0001234"
+const MOST_MEASURED := 200
+## The room beside a cell's text, in text lines.
+const PADDING_LINES := 0.8
 ## The narrowest a column of text gets, and the widest it asks for, in text lines.
 const WIDEST_TEXT_LINES := 14.0
 const NARROW_TEXT_LINES := 5.0
@@ -29,6 +33,8 @@ var _titles := PackedStringArray()
 var _rows := []
 var _clickable := false
 var _numeric: Array[bool] = []
+## The width each column asked for so far: a followed table's columns do not jump when a number gets shorter.
+var _widths := PackedFloat32Array()
 var _sorted_by := -1
 var _descending := false
 var _order := PackedInt32Array()
@@ -82,6 +88,7 @@ func show_rows(titles: PackedStringArray, rows: Array, clickable: bool) -> void:
 		_picked = -1
 		_bar.set_value_no_signal(0.0)
 		_grid.columns = maxi(titles.size(), 1)
+		_forget_widths()
 	if _picked >= rows.size():
 		_picked = -1
 	_sort()
@@ -141,6 +148,7 @@ static func text_of(cell: Variant) -> String:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
+		_forget_widths()
 		_style_columns()
 		_fit()
 
@@ -211,7 +219,8 @@ func _style_columns() -> void:
 	var line := RLTheme.line_height(self)
 	_least_width = 0
 	for column in _titles.size():
-		var width := _width_of(column) + line
+		_widths[column] = maxf(_widths[column], _width_of(column) + line * PADDING_LINES)
+		var width := _widths[column]
 		_grid.set_column_expand(column, not _numeric[column] or not _numeric.has(false))
 		_grid.set_column_clip_content(column, true)
 		_grid.set_column_title_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT if _numeric[column] else HORIZONTAL_ALIGNMENT_LEFT)
@@ -220,6 +229,11 @@ func _style_columns() -> void:
 		_least_width += least
 		_grid.set_column_expand_ratio(column, ceili(minf(width / line, WIDEST_TEXT_LINES)))
 	_show_titles()
+
+
+func _forget_widths() -> void:
+	_widths.clear()
+	_widths.resize(_titles.size())
 
 
 func _show_titles() -> void:
@@ -241,11 +255,8 @@ func _widest_text(column: int) -> String:
 	var widest := ""
 	for row: Array in _rows:
 		var cell: Variant = row[column]
-		if cell is float:
-			widest = WIDEST_FRACTION if widest.length() < WIDEST_FRACTION.length() else widest
-		else:
-			var text: String = text_of(cell) if not cell is String else cell
-			widest = text if text.length() > widest.length() else widest
+		var text := WIDEST_FRACTION if cell is float and _rows.size() > MOST_MEASURED else text_of(cell)
+		widest = text if text.length() > widest.length() else widest
 	return widest
 
 

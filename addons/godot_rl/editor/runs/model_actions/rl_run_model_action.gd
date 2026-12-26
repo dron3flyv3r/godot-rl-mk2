@@ -2,8 +2,8 @@
 @abstract
 class_name RLRunModelAction
 extends RLAction
-## A button on a row of the Models card of a run's Overview tab (Use… on a model, Resume on a checkpoint; Analyze
-## later). Every row has an ActionBar of every action found, by order(); an action shows on the rows it is_shown() for.
+## A button on a row of the Models card of a run's Overview tab (Use… on a model, Resume on a checkpoint).
+## Every row has an ActionBar of every action found, by order(); an action shows on the rows it is_shown() for.
 ## A new action is one new class_name file. An action that changes what is on disk emits files_changed(), and every
 ## page reads again.
 

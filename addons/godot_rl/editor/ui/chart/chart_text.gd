@@ -5,6 +5,8 @@ extends RefCounted
 
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const ELLIPSIS := "…"
+## A room that was measured for a text comes back a hair smaller after adding and taking away the gaps beside it.
+const HAIR := 0.5
 
 
 static func width(control: Control, text: String) -> float:
@@ -22,7 +24,7 @@ static func widest(control: Control, texts: PackedStringArray) -> float:
 
 ## `text`, or as much of its start as fits in `room` pixels with an ellipsis after it.
 static func fitted(control: Control, text: String, room: float) -> String:
-	if width(control, text) <= room:
+	if width(control, text) <= room + HAIR:
 		return text
 	var fits := 0
 	var too_long := text.length()

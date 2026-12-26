@@ -59,6 +59,5 @@ static class ToolboxForm
     static string SourceOf(RLToolKind tool) =>
         tool.IsBuiltin ? "" : tool.ToolType.Assembly == typeof(ToolBridge).Assembly ? FromTheProject : tool.ToolType.Assembly.GetName().Name ?? "";
 
-    static IEnumerable<Diagnostic> Problems() =>
-        [.. Catalog<RLToolKind>.Problems.All, .. Catalog<ToolInputKind>.Problems.All, .. Catalog<ToolOptionKind>.Problems.All, .. Catalog<ToolGroup>.Problems.All, .. OwnViews.Current.Problems];
+    static IEnumerable<Diagnostic> Problems() => [.. ToolboxProblems.All, .. OwnViews.Current.Problems];
 }

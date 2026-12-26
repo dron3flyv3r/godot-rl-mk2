@@ -3,7 +3,7 @@ extends Control
 ## How many values fall in each bin: a bar between every two neighbouring edges, with the bin under the pointer read out.
 ## Preloaded, no class_name.
 
-const ChartAxes := preload("res://addons/godot_rl/editor/ui/chart/chart_axes.gd")
+const RLChartAxes := preload("res://addons/godot_rl/editor/ui/chart/chart_axes.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const ChartTooltip := preload("res://addons/godot_rl/editor/ui/chart/chart_tooltip.gd")
 const RLChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
@@ -21,7 +21,7 @@ const GAP_FROM_WIDTH := 4.0
 var _edges := PackedFloat32Array()
 var _drawn_edges := PackedFloat32Array()
 var _counts := PackedFloat32Array()
-var _axes := ChartAxes.new()
+var _axes := RLChartAxes.new()
 var _dirty := true
 var _hovered := -1
 
@@ -44,7 +44,7 @@ func bin_count() -> int:
 	return clampi(_edges.size() - 1, 0, _counts.size())
 
 
-func axes() -> ChartAxes:
+func axes() -> RLChartAxes:
 	_layout()
 	return _axes
 

@@ -11,7 +11,7 @@ static class ParameterPicture
     public static Result Of(ParameterValues parameter)
     {
         var histogram = new Card(parameter.Title, Histogram.Of([.. parameter.Values])) { Hint = parameter.ShapeText };
-        return CanBeRead(parameter) ? Result.Row(histogram, new Card($"{parameter.Title}, each value", MatrixOf(parameter)) { Hint = "Inputs down, units across" }) : histogram;
+        return CanBeRead(parameter) ? Result.Row(histogram, new Card(parameter.Title, MatrixOf(parameter)) { Hint = "inputs × units" }) : histogram;
     }
 
     static bool CanBeRead(ParameterValues parameter) => parameter.IsMatrix && parameter.Shape.All(side => side <= LargestSide);

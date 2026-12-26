@@ -19,14 +19,14 @@ var is_chart := false
 
 static func of(form: Dictionary) -> RefCounted:
 	var entry: RefCounted = load("res://addons/godot_rl/editor/tools/tool_entry.gd").new()
-	entry.id = form[Keys.Toolbox.ID]
-	entry.name = form[Keys.Toolbox.NAME]
-	entry.summary = form.get(Keys.Toolbox.SUMMARY, "")
-	entry.group = form.get(Keys.Toolbox.GROUP, "")
-	entry.group_label = form.get(Keys.Toolbox.GROUP_LABEL, "")
-	entry.missing = form.get(Keys.Toolbox.MISSING, "")
-	entry.source = form.get(Keys.Toolbox.SOURCE, "")
-	entry.is_chart = form.get(Keys.Toolbox.RUN_CHART, false)
+	entry.id = form[Keys.RLToolbox.ID]
+	entry.name = form[Keys.RLToolbox.NAME]
+	entry.summary = form.get(Keys.RLToolbox.SUMMARY, "")
+	entry.group = form.get(Keys.RLToolbox.GROUP, "")
+	entry.group_label = form.get(Keys.RLToolbox.GROUP_LABEL, "")
+	entry.missing = form.get(Keys.RLToolbox.MISSING, "")
+	entry.source = form.get(Keys.RLToolbox.SOURCE, "")
+	entry.is_chart = form.get(Keys.RLToolbox.RUN_CHART, false)
 	return entry
 
 

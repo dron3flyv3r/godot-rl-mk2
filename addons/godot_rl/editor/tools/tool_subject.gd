@@ -8,14 +8,14 @@ const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd"
 
 
 static func of_run(run: RLRunFolder, context: RLEditorContext) -> Dictionary:
-	return _made(context, {Keys.Subject.RUN_FOLDER: run.path, Keys.Subject.RUNS_FOLDER: _runs_folder_of(run)})
+	return _made(context, {Keys.RLSubject.RUN_FOLDER: run.path, Keys.RLSubject.RUNS_FOLDER: _runs_folder_of(run)})
 
 
 ## `run` is the run that kept the model; null for a model of the project.
 static func of_model(path: String, run: RLRunFolder, context: RLEditorContext) -> Dictionary:
-	var form := {Keys.Subject.MODEL_PATH: _absolute(path)}
+	var form := {Keys.RLSubject.MODEL_PATH: _absolute(path)}
 	if run != null:
-		form[Keys.Subject.RUNS_FOLDER] = _runs_folder_of(run)
+		form[Keys.RLSubject.RUNS_FOLDER] = _runs_folder_of(run)
 	return _made(context, form)
 
 
@@ -23,12 +23,12 @@ static func of_shown(runs: Array[RLRunFolder], context: RLEditorContext) -> Dict
 	var folders := PackedStringArray()
 	for run in runs:
 		folders.append(run.path)
-	return _made(context, {Keys.Subject.SHOWN_RUNS: folders})
+	return _made(context, {Keys.RLSubject.SHOWN_RUNS: folders})
 
 
 static func _made(context: RLEditorContext, form: Dictionary) -> Dictionary:
-	form[Keys.Subject.PROJECT_FOLDER] = _absolute(context.project_root)
-	form.get_or_add(Keys.Subject.RUNS_FOLDER, _absolute(context.runs.root))
+	form[Keys.RLSubject.PROJECT_FOLDER] = _absolute(context.project_root)
+	form.get_or_add(Keys.RLSubject.RUNS_FOLDER, _absolute(context.runs.root))
 	return form
 
 

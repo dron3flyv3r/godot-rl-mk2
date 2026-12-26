@@ -7,7 +7,7 @@ namespace GodotRL.Tools;
 /// <summary>One open tool as the page sees it. Main thread only; every call returns at once.</summary>
 public partial class OpenToolHandle : RefCounted
 {
-    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "Page")]
+    [GdMirror("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd", Member = "RLPage")]
     public static class Keys
     {
         /// <summary><c>phase</c> is a <see cref="ToolPhase"/> name in snake_case; <c>result</c> and <c>action_result</c> are result trees or absent; the

@@ -42,7 +42,7 @@ func _show_tone() -> void:
 	_icon.texture = RLTheme.icon_or_null(self, ICONS.get(_tone, &""))
 	_icon.visible = _icon.texture != null
 	if _icon.visible:
-		_icon.custom_minimum_size.y = _label.get_theme_stylebox(&"normal").get_minimum_size().y + RLTheme.line_height(self)
+		_icon.custom_minimum_size.y = get_theme_stylebox(&"normal", &"Label").get_minimum_size().y + RLTheme.line_height(self)
 
 
 func _color() -> Color:

@@ -55,6 +55,7 @@ func show_runs(shown: Array[RLRunEntry]) -> void:
 		tool.changed.connect(_refresh)
 	elif tool.subject != subject:
 		# The inputs the tool took by itself were the runs of before.
+		tool.close()
 		tool.saved = entry.options
 		tool.reopen(subject)
 

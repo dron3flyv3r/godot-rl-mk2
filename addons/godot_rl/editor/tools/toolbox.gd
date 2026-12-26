@@ -12,9 +12,9 @@ var problems: Array[RLDiagnostic] = []
 
 static func of(form: Dictionary) -> RefCounted:
 	var toolbox: RefCounted = load("res://addons/godot_rl/editor/tools/toolbox.gd").new()
-	for tool_form: Dictionary in form.get(Keys.Toolbox.TOOLS, []):
+	for tool_form: Dictionary in form.get(Keys.RLToolbox.TOOLS, []):
 		toolbox.tools.append(RLToolEntry.of(tool_form))
-	for problem: Dictionary in form.get(Keys.Toolbox.PROBLEMS, []):
+	for problem: Dictionary in form.get(Keys.RLToolbox.PROBLEMS, []):
 		toolbox.problems.append(RLDiagnostic.from_dict(problem))
 	return toolbox
 

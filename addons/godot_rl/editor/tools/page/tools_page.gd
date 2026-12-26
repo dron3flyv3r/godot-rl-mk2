@@ -40,6 +40,9 @@ var _port: RLToolPort
 var _memory: RLToolMemory
 var _save_later: RLDebounce
 var _side := VBoxContainer.new()
+## Between the side and the tool: one stands while they are beside each other, the other lies while the tool is under the side.
+var _line_beside := VSeparator.new()
+var _line_under := HSeparator.new()
 var _subject := {}
 ## Grows when the files of the same subject were written again.
 var _version := 0
@@ -58,7 +61,8 @@ func _init(context: RLEditorContext) -> void:
 	_side.add_child(pickers)
 	_side.add_child(toolbox_list)
 	body.add_child(_side)
-	body.add_child(VSeparator.new())
+	body.add_child(_line_beside)
+	body.add_child(_line_under)
 	panel = RLToolPanel.new(context)
 	body.add_child(panel)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -149,12 +153,15 @@ func _replace_tool(tool_id: String) -> void:
 		_save()
 		tool.changed.disconnect(_on_tool_changed)
 		tool.saved_changed.disconnect(_save_later.request)
+		tool.released.disconnect(_save)
 	tool = RLOpenTool.new(_port, tool_id, _subject, _memory.saved_of(tool_id))
 	pickers.show_tool(null)
 	pickers.show_tool(tool)
 	panel.show_tool(tool, toolbox.entry_of(tool_id))
 	tool.changed.connect(_on_tool_changed)
 	tool.saved_changed.connect(_save_later.request)
+	# A build may take the editor along, so nothing waits to be saved.
+	tool.released.connect(_save)
 
 
 func _on_tool_changed() -> void:
@@ -169,9 +176,7 @@ func _save() -> void:
 		_memory.save(tool.tool_id, tool.saved)
 
 
-## The build may take the editor along, so nothing waits to be saved.
 func _on_unloading() -> void:
-	_save()
 	_look_in = 0.0
 
 
@@ -186,6 +191,8 @@ func _arrange() -> void:
 	var is_narrow := body.size.x < WIDE_EM * em
 	if body.vertical != is_narrow:
 		body.vertical = is_narrow
+	_line_beside.visible = not is_narrow
+	_line_under.visible = is_narrow
 	_side.custom_minimum_size.x = 0.0 if is_narrow else SIDE_WIDTH_EM * em
 	toolbox_list.custom_minimum_size.y = RLTheme.line_height(self, TOOLBOX_LINES) if is_narrow else 0.0
 

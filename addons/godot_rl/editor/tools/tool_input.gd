@@ -16,11 +16,11 @@ var chosen := PackedStringArray()
 
 static func of(form: Dictionary) -> RefCounted:
 	var input: RefCounted = load("res://addons/godot_rl/editor/tools/tool_input.gd").new()
-	input.name = form[Keys.Page.NAME]
-	input.label = form.get(Keys.Page.LABEL, input.name)
-	input.is_list = form.get(Keys.Page.IS_LIST, false)
-	input.candidates.assign(form.get(Keys.Page.CANDIDATES, []).map(RLToolCandidate.of))
-	input.chosen = PackedStringArray(form.get(Keys.Page.CHOSEN, []))
+	input.name = form[Keys.RLPage.NAME]
+	input.label = form.get(Keys.RLPage.LABEL, input.name)
+	input.is_list = form.get(Keys.RLPage.IS_LIST, false)
+	input.candidates.assign(form.get(Keys.RLPage.CANDIDATES, []).map(RLToolCandidate.of))
+	input.chosen = PackedStringArray(form.get(Keys.RLPage.CHOSEN, []))
 	return input
 
 

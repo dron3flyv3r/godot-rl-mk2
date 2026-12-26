@@ -11,6 +11,6 @@ var label := ""
 
 static func of(form: Dictionary) -> RefCounted:
 	var candidate: RefCounted = load("res://addons/godot_rl/editor/tools/tool_candidate.gd").new()
-	candidate.key = form[Keys.Page.KEY]
-	candidate.label = form.get(Keys.Page.LABEL, candidate.key)
+	candidate.key = form[Keys.RLPage.KEY]
+	candidate.label = form.get(Keys.RLPage.LABEL, candidate.key)
 	return candidate

@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace GodotRL.Tools;
@@ -6,6 +5,23 @@ namespace GodotRL.Tools;
 /// <summary>A place in an own view that shows one result at a time. Made by <see cref="ToolPage{TTool}.Slot"/>.</summary>
 public sealed class ResultSlot
 {
-    public Control Control => throw new NotImplementedException();
-    public void Show(Result result) => throw new NotImplementedException();
+    readonly OwnPage _page;
+    Control? _shown;
+
+    internal ResultSlot(OwnPage page)
+    {
+        _page = page;
+        Control = page.Own(new MarginContainer());
+    }
+
+    public Control Control { get; }
+
+    public void Show(Result result)
+    {
+        if (!GodotObject.IsInstanceValid(Control)) return;
+        var next = _page.Place(result);
+        if (_shown is not null) OwnedControls.Retire(_shown);
+        Control.AddChild(next);
+        _shown = next;
+    }
 }

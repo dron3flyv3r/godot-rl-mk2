@@ -615,6 +615,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `tool.no_control` | Warning | A tool has an [Option] whose type has no control, so its page does not show it. | Mark it [Option(Hidden = true)] and edit it from the tool's own view. |
 | `tool.no_input_kind` | Error | A tool has an [Input] of a type the Tools tab cannot load. | Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type. |
 | `tool.no_option_kind` | Error | A tool has an [Option] of a type the Tools tab cannot show. | Use a number, bool, enum, text or another type that has an option kind, or write a public ToolOptionKind for your type. |
+| `tool.no_result_view` | Warning | A tool showed a result of its own type that has no view, so only the type's name is shown. | Write a public class that derives from RLResultView of that type, or show a built-in result, then build. |
 | `tool.not_a_tool` | Error | [RLTool] is on a class that cannot be a tool. | Put [RLTool] on a non-abstract, non-generic class that derives from RLTool. |
 | `tool.option_bad_value` | Warning | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
 | `tool.option_out_of_range` | Warning | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
@@ -622,6 +623,10 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `tool.storage_not_saved` | Error | A tool could not save what it keeps for this run or model. | Check that the disk is not full and that the runs folder can be written to. |
 | `tool.storage_unreadable` | Warning | What a tool saved earlier cannot be read, so the tool starts without it. | Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool. |
 | `tool.threw` | Error | A tool stopped with an error; the message holds it, with the file and line when they are known. | Fix the error in the tool's code and build. For a built-in tool, report it. |
+| `tool.two_views` | Error | Two views are made for the same tool or result, so neither is used. | Keep one of them and remove the other (or make it abstract), then build. |
+| `tool.view_no_constructor` | Error | A tool's own view has no public constructor without parameters, so it cannot be created. | Remove the constructor's parameters: a view gets what it needs in Build, then build. |
+| `tool.view_not_public` | Error | A tool's own view is not public, so it is not used. | Write 'public' before the class, and before the class it is inside of if there is one, then build. |
+| `tool.view_threw` | Error | A tool's own view stopped with an error, so the normal page is shown; the message holds the error, with the file and line when they are known. | Fix the error in the view's code and build. |
 
 ### tool_files
 

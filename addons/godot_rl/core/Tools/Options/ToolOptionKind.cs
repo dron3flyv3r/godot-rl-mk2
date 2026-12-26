@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
 using GodotRL.Config;
@@ -14,6 +16,9 @@ public abstract class ToolOptionKind : Descriptor
 {
     public abstract Type ValueType { get; }
     public abstract ToolOptionControl Control { get; }
+
+    /// <summary>For <see cref="ToolOptionControl.Number"/>: only whole numbers.</summary>
+    public bool IsWhole => ValueType.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IBinaryInteger<>));
 
     /// <summary>True for every type the kind can hold, when that is more than <see cref="ValueType"/> (any enum).</summary>
     internal virtual bool Takes(Type type) => type == ValueType;

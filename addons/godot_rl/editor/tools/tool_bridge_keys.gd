@@ -14,6 +14,7 @@ class Toolbox:
 	const MISSING := "missing"
 	const SOURCE := "source"
 	const RUN_CHART := "run_chart"
+	const STUBBORN := "stubborn_tools"
 
 
 class Subject:
@@ -32,6 +33,7 @@ class Page:
 	const PROBLEMS := "problems"
 	const RESULT := "result"
 	const ACTION_RESULT := "action_result"
+	const OWN_PAGE := "own_page"
 	const INPUTS := "inputs"
 	const OPTIONS := "options"
 	const ACTIONS := "actions"

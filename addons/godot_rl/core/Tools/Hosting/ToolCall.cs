@@ -31,7 +31,7 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
     {
         var shown = ResultTree.Of(result);
         _hasShown = true;
-        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown });
+        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown, ShownOpening = state.Inputs?.Opening ?? 0 });
     }
 
     public override void Report(double fraction, string text)

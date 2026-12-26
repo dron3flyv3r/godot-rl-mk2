@@ -30,9 +30,10 @@ sealed class StagedFiles : ToolFiles
         _aside = hidden + ".previous";
     }
 
-    public static StagedFiles Open(string folder, string toolId, CancellationToken cancellation) => Writing(folder, () =>
+    /// <param name="project">Where a relative <paramref name="folder"/> starts.</param>
+    public static StagedFiles Open(string folder, string project, string toolId, CancellationToken cancellation) => Writing(folder, () =>
     {
-        var files = new StagedFiles(TargetOf(folder), toolId, cancellation);
+        var files = new StagedFiles(TargetOf(folder, project), toolId, cancellation);
         files.RequireOwnTarget();
         Directory.CreateDirectory(files._staging);
         return files;
@@ -119,11 +120,11 @@ sealed class StagedFiles : ToolFiles
             .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
             .Where(name => name != FileManifest.FileName);
 
-    static string TargetOf(string folder)
+    static string TargetOf(string folder, string project)
     {
         if (string.IsNullOrWhiteSpace(folder) || folder.Contains("://"))
             throw DiagnosticException.Of(ToolFileCodes.BadFolder, folder, $"'{folder}' is not a folder on disk.");
-        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder, project));
         if (Path.GetDirectoryName(full) is null) throw DiagnosticException.Of(ToolFileCodes.BadFolder, folder, $"{full} is the root of a drive.");
         return Directory.Exists(full) ? new DirectoryInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full : full;
     }

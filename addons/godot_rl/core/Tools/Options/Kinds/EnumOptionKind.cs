@@ -26,8 +26,5 @@ public sealed class EnumOptionKind : ToolOptionKind
     internal override bool TryReadValue(JsonElement json, ToolOptionContext context, out object? value) =>
         SettingJson.TryReadEnum(json, EnumOf(context.Property), out value);
 
-    internal override SettingFault? FaultOf(object value, PropertyInfo property) =>
-        SettingRules.CheckEnum(SettingRules.LabelOf(property, property.GetCustomAttribute<OptionAttribute>(inherit: true)?.Label), EnumOf(property), value);
-
     static Type EnumOf(PropertyInfo property) => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
 }

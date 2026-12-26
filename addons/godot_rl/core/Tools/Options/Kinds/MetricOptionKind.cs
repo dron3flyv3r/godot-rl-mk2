@@ -14,7 +14,7 @@ public sealed class MetricOptionKind : ChoiceOptionKind<Metric>
     protected override IEnumerable<Metric> Choices(ToolOptionContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return OfAll(context.InputsOf<TrainingRun>().Select(run => run.Metrics));
+        return OfAll(context.Inputs.OfType<TrainingRun>().Select(run => run.Metrics));
     }
 
     protected override string KeyOf(Metric value) => value.Name;

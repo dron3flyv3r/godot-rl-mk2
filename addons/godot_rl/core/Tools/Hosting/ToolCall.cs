@@ -41,7 +41,7 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
         {
             ObjectDisposedException.ThrowIf(_ended, this);
             Cancellation.ThrowIfCancellationRequested();
-            var files = StagedFiles.Open(folder.Path, session.Kind.Id, Cancellation);
+            var files = StagedFiles.Open(folder.Path, session.ProjectFolder, session.Kind.Id, Cancellation);
             _files.Add(files);
             return files;
         }

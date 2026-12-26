@@ -1,5 +1,3 @@
-using System;
-using System.Reflection;
 using System.Text.Json;
 using GodotRL.Config;
 
@@ -24,8 +22,4 @@ public sealed class FloatsOptionKind : ToolOptionKind<float[]>
         value = row;
         return true;
     }
-
-    internal override SettingFault? FaultOf(object value, PropertyInfo property) =>
-        Array.TrueForAll((float[])value, float.IsFinite) ? null
-        : new SettingFault($"{SettingRules.LabelOf(property, null)} must hold finite numbers only.");
 }

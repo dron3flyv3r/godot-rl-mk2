@@ -18,11 +18,8 @@ public abstract class ToolOptionKind : Descriptor
     /// <summary>True for every type the kind can hold, when that is more than <see cref="ValueType"/> (any enum).</summary>
     internal virtual bool Takes(Type type) => type == ValueType;
 
-    /// <summary>What the rules shared with <c>[Hyper]</c> say about the value (limits, finite numbers), or null.</summary>
-    internal virtual SettingFault? FaultOf(object value, PropertyInfo property) => null;
-
-    /// <summary>As <see cref="FaultOf"/>, for a value that <see cref="TryReadValue"/> refused; null when the form itself is wrong.</summary>
-    internal virtual SettingFault? FaultOfRefused(JsonElement json, PropertyInfo property) => null;
+    /// <summary>What the rules shared with <c>[Hyper]</c> (limits) say of a value that <see cref="TryReadValue"/> refused; null when they allow it.</summary>
+    internal virtual SettingFault? FaultOf(JsonElement json, PropertyInfo property) => null;
 
     internal abstract IReadOnlyList<ToolCandidate> CandidatesOf(ToolOptionContext context);
     internal abstract JsonElement WriteValue(object value);

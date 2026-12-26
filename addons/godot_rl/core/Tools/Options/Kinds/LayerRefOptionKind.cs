@@ -15,7 +15,7 @@ public sealed class LayerRefOptionKind : ChoiceOptionKind<LayerRef>
     protected override IEnumerable<LayerRef> Choices(ToolOptionContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return Allowed(context.InputsOf<ModelNetwork>().FirstOrDefault()?.Layers ?? [], context.Property);
+        return Allowed(context.Inputs.OfType<ModelNetwork>().FirstOrDefault()?.Layers ?? [], context.Property);
     }
 
     protected override string KeyOf(LayerRef value) => value.Id;

@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -604,18 +604,30 @@ Every code GodotRL reports, what it means and how to fix it. See
 
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
-| `tool.storage_not_saved` | Error | A tool could not save what it keeps for this run or model. | Check that the disk is not full and that the runs folder can be written to. |
-| `tool.storage_unreadable` | Warning | What a tool saved earlier cannot be read, so the tool starts without it. | Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool. |
 | `tool.bad_action` | Error | A [ToolAction] method cannot be a button of the tool. | Write it as 'public Task Name(ToolRun run)', with a name no other action of the tool has. |
 | `tool.bad_group` | Error | A tool's Group is not a group of the toolbox. | Use Inspect, Explain, Compare, Export or a public class of your own that derives from ToolGroup, or leave Group out. |
 | `tool.bad_property` | Error | A tool's [Input] or [Option] property cannot be set by the Tools tab. | Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option]. |
+| `tool.load_failed` | Error | Something a tool works on (a model, a run) could not be loaded. | Check that the file is there and whole, or choose another one on the tool's page. |
 | `tool.no_constructor` | Error | A tool has no public constructor without parameters, so the Tools tab cannot create it. | Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property. |
 | `tool.no_control` | Warning | A tool has an [Option] whose type has no control, so its page does not show it. | Mark it [Option(Hidden = true)] and edit it from the tool's own view. |
 | `tool.no_input_kind` | Error | A tool has an [Input] of a type the Tools tab cannot load. | Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type. |
 | `tool.no_option_kind` | Error | A tool has an [Option] of a type the Tools tab cannot show. | Use a number, bool, enum, text or another type that has an option kind, or write a public ToolOptionKind for your type. |
 | `tool.not_a_tool` | Error | [RLTool] is on a class that cannot be a tool. | Put [RLTool] on a non-abstract, non-generic class that derives from RLTool. |
-| `tool.option_bad_value` | Error | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
-| `tool.option_out_of_range` | Error | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
+| `tool.option_bad_value` | Warning | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
+| `tool.option_out_of_range` | Warning | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
+| `tool.storage_not_saved` | Error | A tool could not save what it keeps for this run or model. | Check that the disk is not full and that the runs folder can be written to. |
+| `tool.storage_unreadable` | Warning | What a tool saved earlier cannot be read, so the tool starts without it. | Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool. |
+| `tool.threw` | Error | A tool stopped with an error; the message holds it, with the file and line when they are known. | Fix the error in the tool's code and build. For a built-in tool, report it. |
+
+### tool_files
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `tool_files.bad_folder` | Error | The output folder is not a folder on disk that files can be put in. | Choose a normal folder that is not a file or the root of a drive. |
+| `tool_files.bad_name` | Error | A tool named a file that would not be inside its output folder, or that uses a reserved name. | Use a relative name without '..' or ':' (in the tool's code). |
+| `tool_files.foreign_files` | Error | The output folder holds files this tool did not write; replacing the folder would delete them. | Choose an empty or new folder, or move those files somewhere else. |
+| `tool_files.outside_action` | Error | A tool tried to write files while it was only computing what to show. | Write files in a [ToolAction] method, not in Run or Prepare (in the tool's code). |
+| `tool_files.write_failed` | Error | The files could not be written; the folder is as it was before. | Check that the disk has room and that you may write to the folder, and close programs that use its files. |
 
 ### training
 

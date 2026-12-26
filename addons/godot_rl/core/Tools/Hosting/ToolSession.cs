@@ -42,6 +42,7 @@ public sealed partial class ToolSession : IDisposable
     }
 
     public RLToolKind Kind { get; }
+    internal string ProjectFolder => _options.ProjectFolder ?? Environment.CurrentDirectory;
     public ToolState State => _state;
 
     /// <summary>What can be chosen, as of the last look at the subject; empty until the first one.</summary>
@@ -142,6 +143,12 @@ public sealed partial class ToolSession : IDisposable
             _lookWanted = true;
             Wake();
         }
+    }
+
+    /// <summary>Ends when nothing is running or wanted: for a script or a test, which has no page to look at <see cref="State"/> again and again.</summary>
+    public async Task WhenIdle()
+    {
+        while (_work is { } work) await work.ConfigureAwait(false);
     }
 
     /// <summary>

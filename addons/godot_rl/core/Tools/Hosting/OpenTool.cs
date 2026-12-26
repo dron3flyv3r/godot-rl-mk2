@@ -16,12 +16,16 @@ sealed class OpenTool
     readonly ToolSchema _schema;
     readonly object[] _inputs;
     readonly Dictionary<string, object?> _defaults;
+    readonly InputReports _reports;
+    readonly IReadOnlyList<Diagnostic> _loadProblems;
+    IReadOnlyList<Diagnostic> _prepareProblems = [], _runProblems = [];
 
     public OpenTool(ToolSchema schema, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
     {
         _schema = schema;
         _inputs = loaded.SelectMany(values => values).Select(input => input.Value).ToArray();
-        Problems = loaded.SelectMany(values => values).SelectMany(input => input.Problems).ToArray();
+        _reports = new InputReports(loaded.SelectMany(values => values).Select(input => input.Diagnostics));
+        _loadProblems = _reports.TakeNew();
         Tool = (RLTool)Activator.CreateInstance(schema.ToolType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DoNotWrapExceptions, null, null, null)!;
         _defaults = schema.Options.ToDictionary(option => option.Name, option => option.Property.GetValue(Tool));
         foreach (var (entry, values) in schema.Inputs.Zip(loaded)) Set(entry.Property, InputValue(entry, values));
@@ -34,27 +38,30 @@ sealed class OpenTool
 
     public RLTool Tool { get; }
     public Availability Availability { get; }
-    public IReadOnlyList<Diagnostic> Problems { get; }
+    /// <summary>What loading the inputs, preparing and the last run reported.</summary>
+    public IReadOnlyList<Diagnostic> Problems => [.. _loadProblems, .. _prepareProblems, .. _runProblems];
     public IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> OptionCandidates { get; }
     public bool IsPrepared { get; set; }
 
     /// <summary>For each option the first that fits: the edit, the value it had, the class's default, the first candidate.</summary>
     public OptionSet Fit(IReadOnlyDictionary<string, OptionEdit> edits, IReadOnlyDictionary<string, JsonElement> before)
     {
-        var refused = new List<Diagnostic>();
+        var refused = new DiagnosticList();
         var settings = new List<OptionSetting>();
         foreach (var option in _schema.Options)
         {
             object? value;
             if (edits.TryGetValue(option.Name, out var edit))
             {
-                if (TryRead(option, edit.Value, out value)) { settings.Add(Setting(option, value)); continue; }
-                if (edit.FromUser)
-                    refused.Add(new Diagnostic(Severity.Warning, ToolSessionCodes.OptionRefused, option.Name, $"{option.Label} does not take {edit.Value}."));
+                if (ToolOptionCheck.TryRead(option, edit.Value, _inputs, edit.FromUser ? refused : new DiagnosticList(), out value))
+                {
+                    settings.Add(Setting(option, value));
+                    continue;
+                }
             }
             settings.Add(Setting(option, before.TryGetValue(option.Name, out var had) && TryRead(option, had, out value) ? value : DefaultOf(option)));
         }
-        return new OptionSet(settings, refused);
+        return new OptionSet(settings, refused.All);
     }
 
     public void SetOptions(OptionSet options)
@@ -64,6 +71,15 @@ sealed class OpenTool
 
     public Task Press(ToolActionEntry action, ToolRun run) => action.Method.CreateDelegate<Func<ToolRun, Task>>(Tool)(run);
 
+    /// <summary>Takes in what the inputs reported during a call that just ended (a storage that could not read its file) and gives it back.</summary>
+    public IReadOnlyList<Diagnostic> TakeReports(ToolCallKind call)
+    {
+        var reported = _reports.TakeNew();
+        if (call == ToolCallKind.Prepare) _prepareProblems = reported;
+        if (call == ToolCallKind.Run) _runProblems = reported;
+        return reported;
+    }
+
     object? DefaultOf(ToolOptionEntry option)
     {
         object? value = _defaults[option.Name];
@@ -72,12 +88,7 @@ sealed class OpenTool
         return OptionCandidates[option.Name] is [var first, ..] && TryRead(option, JsonSerializer.SerializeToElement(first.Key), out object? chosen) ? chosen : null;
     }
 
-    bool TryRead(ToolOptionEntry option, JsonElement json, out object? value)
-    {
-        value = null;
-        if (json.ValueKind == JsonValueKind.Null) return option.IsOptional;
-        return option.Kind.TryReadValue(json, ContextOf(option), out value) && value is not null;
-    }
+    bool TryRead(ToolOptionEntry option, JsonElement json, out object? value) => ToolOptionCheck.TryRead(option, json, _inputs, new DiagnosticList(), out value);
 
     ToolOptionContext ContextOf(ToolOptionEntry option) => new(option.Property, _inputs);
 

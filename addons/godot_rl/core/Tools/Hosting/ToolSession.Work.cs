@@ -38,14 +38,8 @@ public sealed partial class ToolSession
     IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> _optionCandidates = new Dictionary<string, IReadOnlyList<ToolCandidate>>();
     IReadOnlyDictionary<string, JsonElement> _values = new Dictionary<string, JsonElement>();
     IReadOnlyList<Diagnostic> _refusedOptions = [];
-    /// <summary>Why the last action failed: shown until the next one, also when the tool ran again since.</summary>
+    /// <summary>What went wrong in the last action: shown until the next one, also when the tool ran again since.</summary>
     IReadOnlyList<Diagnostic> _actionProblems = [];
-
-    /// <summary>Ends when nothing is running or wanted.</summary>
-    internal async Task WhenIdle()
-    {
-        while (_work is { } work) await work;
-    }
 
     /// <summary>Changes the state for what <paramref name="call"/> shows; ignored when it is cancelled or over.</summary>
     internal void Update(ToolCall call, Func<ToolState, ToolState> change)
@@ -317,6 +311,8 @@ public sealed partial class ToolSession
             _current = null;
             if (_closed) return;
             bool isAction = call.Kind == ToolCallKind.Action;
+            var reported = _open?.TakeReports(call.Kind) ?? [];
+            if (isAction) _actionProblems = reported;
             if (call.IsCancelled)
             {
                 _runWanted |= isAction;
@@ -324,15 +320,15 @@ public sealed partial class ToolSession
             }
             else if (failure is not null) Fail(call, ToolFailure.Of(failure, Kind));
             else if (isAction) _runWanted |= _state.Phase == ToolPhase.Acting;
-            else if (call.Kind == ToolCallKind.Run && _state.Phase == ToolPhase.Running) Publish(_state with { Phase = ToolPhase.Done });
+            else if (call.Kind == ToolCallKind.Run && _state.Phase == ToolPhase.Running) Publish(_state with { Phase = ToolPhase.Done, Problems = CurrentProblems() });
         }
     }
 
     /// <summary>A failed action does not run the tool again by itself, so its reason stays to be read.</summary>
     void Fail(ToolCall call, ToolFailure failure)
     {
-        var problems = CurrentProblems().Concat(failure.Problems).ToArray();
-        if (call.Kind == ToolCallKind.Action) _actionProblems = failure.Problems;
+        var problems = CurrentProblems().Union(failure.Problems).ToArray();
+        if (call.Kind == ToolCallKind.Action) _actionProblems = _actionProblems.Union(failure.Problems).ToArray();
         else _action = null;
         if (call.Kind is ToolCallKind.Open or ToolCallKind.Prepare)
         {

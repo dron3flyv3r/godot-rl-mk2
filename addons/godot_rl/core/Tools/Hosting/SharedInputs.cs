@@ -7,12 +7,12 @@ using GodotRL.Diagnostics;
 
 namespace GodotRL.Tools;
 
-/// <summary>A loaded value and what its loading reported. A session holds it for as long as it uses the value.</summary>
-sealed record LoadedInput(object Value, IReadOnlyList<Diagnostic> Problems);
+/// <summary>A loaded value and where it reports, while loading and after. A session holds it for as long as it uses the value.</summary>
+sealed record LoadedInput(object Value, DiagnosticList Diagnostics);
 
 /// <summary>
 /// Loads each value once for all sessions that use it at the same time. Values are held weakly: when the last session lets go, the
-/// value is garbage.
+/// value is garbage. A value that belongs to its tool (<see cref="ToolInputKind.IsShared"/>) is loaded for each session.
 /// </summary>
 static class SharedInputs
 {
@@ -22,17 +22,23 @@ static class SharedInputs
     public static async Task<LoadedInput> Load(ToolInputKind kind, ToolCandidate candidate, string stamp, string toolId, ToolSubject subject,
                                                CancellationToken cancellation)
     {
-        var slot = Enter(Source.Of(kind, candidate, stamp, toolId, subject));
+        LoadedInput LoadNow()
+        {
+            var diagnostics = new DiagnosticList();
+            object value = kind.LoadValue(candidate, new ToolLoadContext(toolId, subject, diagnostics, cancellation));
+            diagnostics.ThrowIfErrors();
+            return new LoadedInput(value, diagnostics);
+        }
+
+        if (!kind.IsShared) return LoadNow();
+        var slot = Enter(Source.Of(kind, candidate, stamp, subject));
         try
         {
             await slot.Turn.WaitAsync(cancellation);
             try
             {
                 if (slot.Loaded.TryGetTarget(out var shared)) return shared;
-                var diagnostics = new DiagnosticList();
-                object value = kind.LoadValue(candidate, new ToolLoadContext(toolId, subject, diagnostics, cancellation));
-                diagnostics.ThrowIfErrors();
-                var loaded = new LoadedInput(value, diagnostics.All);
+                var loaded = LoadNow();
                 slot.Loaded.SetTarget(loaded);
                 return loaded;
             }
@@ -63,10 +69,10 @@ static class SharedInputs
         public bool IsUnused => Users == 0 && !Loaded.TryGetTarget(out _);
     }
 
-    /// <summary>All a load may depend on. An input without a picker may be a service made for one tool (its storage), so tools do not share those.</summary>
-    sealed record Source(ToolInputKind Kind, string Key, string Stamp, string? ToolId, string? RunFolder, string? ModelPath, string ShownRuns)
+    /// <summary>All a shared load may depend on.</summary>
+    sealed record Source(ToolInputKind Kind, string Key, string Stamp, string? RunFolder, string? ModelPath, string? RunsFolder, string ShownRuns)
     {
-        public static Source Of(ToolInputKind kind, ToolCandidate candidate, string stamp, string toolId, ToolSubject subject) =>
-            new(kind, candidate.Key, stamp, kind.HasPicker ? null : toolId, subject.RunFolder, subject.ModelPath, string.Join('\n', subject.ShownRuns));
+        public static Source Of(ToolInputKind kind, ToolCandidate candidate, string stamp, ToolSubject subject) =>
+            new(kind, candidate.Key, stamp, subject.RunFolder, subject.ModelPath, subject.RunsFolder, string.Join('\n', subject.ShownRuns));
     }
 }

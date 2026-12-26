@@ -33,8 +33,6 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
     const byte ValueRecord = 1;
     const int ValueSize = 1 + 2 + 8 + 8 + 4;
 
-    static readonly Metric[] StandardOrder = [.. KeyIndex.Declared<Metric>()];
-
     readonly Dictionary<Metric, ushort> _ids = new();
     readonly byte[] _value = new byte[ValueSize];
     readonly Stopwatch _wall = new();
@@ -99,7 +97,7 @@ public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposa
         if (stream.Length == 0)
         {
             stream.Write(Magic);
-            foreach (var metric in StandardOrder) Define(stream, metric);
+            foreach (var metric in KeyIndex.Declared<Metric>()) Define(stream, metric);
         }
         else
         {

@@ -14,7 +14,7 @@ public sealed class ActionRefOptionKind : ChoiceOptionKind<ActionRef>
     protected override IEnumerable<ActionRef> Choices(ToolOptionContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.InputsOf<ModelNetwork>().FirstOrDefault() is { } model ? ActionsOf(model.Header.Actions) : [];
+        return context.Inputs.OfType<ModelNetwork>().FirstOrDefault() is { } model ? ActionsOf(model.Header.Actions) : [];
     }
 
     /// <summary>The name; an action without one has its place, which no name can look like.</summary>

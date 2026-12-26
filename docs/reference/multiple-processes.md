@@ -487,7 +487,7 @@ to the plugin: your code talks on [module channels](#send-messages).
 <summary><b>Read more:</b> every message</summary>
 
 Each is a `readonly record struct` implementing `IWireMessage<TSelf>` in `GodotRL.Distributed.Messages`, and codegen writes
-the id table (`WireDispatch`, `WireHandler`). `WireProtocol.Version` is 5. `Hello` and `Refused` keep their id and layout
+the id table (`WireDispatch`, `WireHandler`). `WireProtocol.Version` is 7. `Hello` and `Refused` keep their id and layout
 forever, so any two versions can refuse each other.
 
 | Id | Message | From | Carries |
@@ -504,6 +504,7 @@ forever, so any two versions can refuse each other.
 | 10 | `Module` | either | one module channel frame |
 | 11 | `SpecAnswer` | learner | request number, accepted or not, handle, the behavior's `SyncTerms`, or the refusal |
 | 12 | `BehaviorEnded` | learner | behavior handle, why it ended; the `Weights` that follow are its last |
+| 13 | `StepsRefused` | worker | behavior handle and the problems its trainer found in the game's steps; the learner ends the behavior |
 
 </details>
 

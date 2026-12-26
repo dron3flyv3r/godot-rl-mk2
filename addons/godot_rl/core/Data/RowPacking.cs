@@ -109,6 +109,14 @@ internal sealed class RowPacking
         }
     }
 
+    /// <summary>Whether every image value of a whole row is from 0 to 1.</summary>
+    public bool HoldsImages(ReadOnlySpan<float> row)
+    {
+        foreach (var run in _runs)
+            if (run.IsImage && !ImageBytes.AreImageValues(row.Slice(run.Value, run.Count))) return false;
+        return true;
+    }
+
     /// <summary>The first image value of <paramref name="values"/> (the row's from <paramref name="first"/> on) that is not from 0 to 1.</summary>
     public float FirstBadValue(ReadOnlySpan<float> values, int first)
     {

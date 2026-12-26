@@ -575,8 +575,8 @@ value that is infinite or not a number is an error (`observation.not_finite`): l
 ## The run fails with `steps.image_range`
 
 An image holds a value outside 0 to 1, usually a color from 0 to 255. Divide it by 255, or let `Image.convert()` do it as
-[above](#give-it-a-picture). The run ends, and the model is saved as it was. For numbers on another scale, use `tensor()` with a
-range.
+[above](#give-it-a-picture). The agent's training ends at that step, and its model and a checkpoint from before it are saved. With several cores the
+training window names the problem too. Other agents in the scene train on. For numbers on another scale, use `tensor()` with a range.
 
 ## The model no longer fits
 

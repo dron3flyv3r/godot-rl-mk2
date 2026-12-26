@@ -58,7 +58,12 @@ public sealed class WorkerRoute : IUpdateRoute, IProcessExit, IDisposable
         if (Client.ExitCode is { } code) session.Finish(ReasonFor(code));
     }
 
-    public void Close(TrainingSession session) => Client.Unlink(session);
+    /// <summary>A session that ended on its own steps told the learner; with nothing else left to collect, the learner's stop is waited for here.</summary>
+    public void Close(TrainingSession session)
+    {
+        Client.Unlink(session);
+        if (Client.HasOnlyEnded) WaitForExit();
+    }
 
     /// <summary>The handle the learner answered the session's <c>Spec</c> with; null before it did.</summary>
     public BehaviorHandle? HandleOf(TrainingSession session) =>

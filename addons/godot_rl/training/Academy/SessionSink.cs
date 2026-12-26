@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GodotRL.Actions;
+using GodotRL.Algorithms;
 using GodotRL.Bridge;
 using GodotRL.Curriculum;
 using GodotRL.Data;
@@ -143,6 +144,7 @@ internal sealed class SessionSink : IAgentSink
             if (_casting?.Takes(rows, row, IsStart(rows.AgentAt(row))) != true) _training.Add(row);
         table.Count = _training.Count;
         for (int at = 0; at < _training.Count; at++) FillRow(table, at, rows, _training[at]);
+        if (RecordsTeams) TellTeams(table, rows);
         if (_training.Count > 0) trainer.Decide(_batch);
         for (int at = 0; at < _training.Count; at++) table.Row(Std.Columns.Action, at).CopyTo(rows.Action(_training[at]));
         for (int at = 0; RecordsTeams && at < _training.Count; at++) _teams!.Acted(_role, rows.AgentAt(_training[at]), rows.Action(_training[at]));
@@ -182,7 +184,10 @@ internal sealed class SessionSink : IAgentSink
         evaluation.Decide(rows);
     }
 
-    /// <summary>A step that ends without a new decision, for the trainer at the next <see cref="EndSteps"/>.</summary>
+    /// <summary>
+    /// A step that ends without a new decision, for the trainer at the next <see cref="EndSteps"/>. What the trainer will refuse is
+    /// refused before the board sees it: other behaviors learn from what their teammates saw last.
+    /// </summary>
     void AddEnded(int agent, float reward, StepOutcome outcome, ReadOnlySpan<float> finalObservation)
     {
         RecordTeams();
@@ -193,23 +198,31 @@ internal sealed class SessionSink : IAgentSink
         rows.At(Std.Columns.Reward, row) = reward;
         rows.At(Std.Columns.Outcome, row) = outcome;
         finalObservation.CopyTo(rows.Row(Std.Columns.FinalObservation, row));
-        if (RecordsTeams) _teams!.Ended(_role, agent, outcome, finalObservation);
+        if (!RecordsTeams) return;
+        _session.Trainer?.Get<StepCheck>()?.Ended(rows, row);
+        _teams!.Ended(_role, agent, outcome, finalObservation);
     }
 
     void EndSteps()
     {
         var rows = _ended.Rows;
         if (rows.Count == 0) return;
-        for (int row = 0; _hasTeamColumns && row < rows.Count; row++)
-            (rows.At(TeamColumns.NextFrame, row), rows.At(TeamColumns.NextSlot, row)) = _teams!.NextOf(_role, rows.At(Std.Columns.Agent, row));
         try
         {
+            if (_hasTeamColumns) PlaceEnded(rows);
             if (_session.Trainer is { } trainer && _session.IsActive) trainer.EndSteps(_ended);
         }
         finally
         {
             rows.Count = 0;
         }
+    }
+
+    /// <summary>Where the team's frames go on after each ended step.</summary>
+    void PlaceEnded(StepTable rows)
+    {
+        for (int row = 0; row < rows.Count; row++)
+            (rows.At(TeamColumns.NextFrame, row), rows.At(TeamColumns.NextSlot, row)) = _teams!.NextOf(_role, rows.At(Std.Columns.Agent, row));
     }
 
     /// <summary>Row <paramref name="from"/> of the agents' rows as the trainer's row <paramref name="row"/>.</summary>
@@ -225,12 +238,27 @@ internal sealed class SessionSink : IAgentSink
         table.At(Std.Columns.Reward, row) = step.Reward;
         table.Row(Std.Columns.FinalObservation, row).Clear();
         table.At(Std.Columns.Start, row) = (byte)(step.Closed ? 0 : 1);
-        if (RecordsTeams)
+        if (agent < _continued.Count) _continued[agent] = ContinuedStep.None;
+    }
+
+    /// <summary>
+    /// Who decides goes to the board, and where its frames have them into <paramref name="table"/>. What the trainer will refuse is
+    /// refused here already: a team's frames are saved with the steps, so they stop with the tick before.
+    /// </summary>
+    void TellTeams(StepTable table, DecisionRows rows)
+    {
+        try { _session.Trainer?.Get<StepCheck>()?.Decisions(table); }
+        catch (DiagnosticException)
         {
-            var place = _teams!.Decides(_role, agent, rows.TeamAt(from), rows.Observation(from));
+            if (_hasTeamColumns) _teams!.BreakOff(_role);
+            throw;
+        }
+        for (int row = 0; row < table.Count; row++)
+        {
+            int from = _training[row];
+            var place = _teams!.Decides(_role, rows.AgentAt(from), rows.TeamAt(from), rows.Observation(from));
             if (_hasTeamColumns) (table.At(TeamColumns.Frame, row), table.At(TeamColumns.Slot, row)) = place;
         }
-        if (agent < _continued.Count) _continued[agent] = ContinuedStep.None;
     }
 
     DecisionBatch NewBatch(int agents) => new(DecisionSpec(), agents);

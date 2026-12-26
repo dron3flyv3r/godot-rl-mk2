@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
 using GodotRL.Diagnostics;
 using GodotRL.Tensors;
 
@@ -27,24 +25,26 @@ public sealed class StateReader
         "A saved-state name is not lowercase snake_case segments.",
         "This points at a bug in GodotRL or in an extension, not in your game: report it with the full message.");
 
-    readonly Blob _blob;
+    readonly SavedBlocks _blocks;
     readonly string _prefix;
 
-    StateReader(Blob blob, string prefix)
+    internal StateReader(SavedBlocks blocks) : this(blocks, "") { }
+
+    StateReader(SavedBlocks blocks, string prefix)
     {
-        _blob = blob;
+        _blocks = blocks;
         _prefix = prefix;
     }
 
-    public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics) => new(Blob.Parse(blob, diagnostics, null), "");
+    public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics) => FromBytes(blob, diagnostics, null);
 
     /// <summary>A blob whose saved keys are read under today's names (<paramref name="keys"/>: saved key to today's).</summary>
     public static StateReader FromBytes(ReadOnlyMemory<byte> blob, DiagnosticList diagnostics, Func<string, string>? keys) =>
-        new(Blob.Parse(blob, diagnostics, keys), "");
+        new(SavedBlocks.Parse(blob, diagnostics, keys));
 
-    public DiagnosticList Diagnostics => _blob.Diagnostics;
-    public StateReader Child(string name) => new(_blob, _prefix + name + "/");
-    public bool Has(string key) => _blob.Blocks.ContainsKey(_prefix + key);
+    public DiagnosticList Diagnostics => _blocks.Diagnostics;
+    public StateReader Child(string name) => new(_blocks, _prefix + name + "/");
+    public bool Has(string key) => _blocks.Has(_prefix + key);
 
     public ReadOnlySpan<float> Floats(string key) => MemoryMarshal.Cast<byte, float>(Block(key, BlockType.F32));
 
@@ -95,7 +95,7 @@ public sealed class StateReader
     internal bool HasChild(string name)
     {
         string scope = _prefix + name + "/";
-        foreach (var path in _blob.Blocks.Keys)
+        foreach (var path in _blocks.Paths)
             if (path.StartsWith(scope, StringComparison.Ordinal)) return true;
         return false;
     }
@@ -103,82 +103,13 @@ public sealed class StateReader
     internal string PathOf(string name) => _prefix + name;
 
     /// <summary>The read nesting shared by every reader of this blob: the outermost tree throws at the end.</summary>
-    internal ref int Depth => ref _blob.Depth;
+    internal ref int Depth => ref _blocks.Depth;
 
     /// <summary>A <c>state.unknown</c> warning for every saved key nothing read.</summary>
     internal void ReportUnread()
     {
-        foreach (var (path, block) in _blob.Blocks)
-            if (!block.Read) Diagnostics.Warn(Unknown, path, "This saved value was not read by anything.");
+        foreach (string path in _blocks.Unread) Diagnostics.Warn(Unknown, path, "This saved value was not read by anything.");
     }
 
-    ReadOnlySpan<byte> Block(string key, BlockType type)
-    {
-        string path = _prefix + key;
-        if (!_blob.Blocks.TryGetValue(path, out var block))
-        {
-            Diagnostics.Error(Missing, path, "Not in the saved state.");
-            return default;
-        }
-        block.Read = true;
-        if (block.Type != type)
-        {
-            Diagnostics.Error(SizeMismatch, path, $"Saved as {StateBlob.Name(block.Type)}, read as {StateBlob.Name(type)}.");
-            return default;
-        }
-        return _blob.Data.Span.Slice(block.Offset, block.Length);
-    }
-
-    sealed class BlockInfo(BlockType type, int offset, int length)
-    {
-        public BlockType Type { get; } = type;
-        public int Offset { get; } = offset;
-        public int Length { get; } = length;
-        public bool Read { get; set; }
-    }
-
-    sealed class Blob(ReadOnlyMemory<byte> data, Dictionary<string, BlockInfo> blocks, DiagnosticList diagnostics)
-    {
-        public int Depth;
-        public ReadOnlyMemory<byte> Data { get; } = data;
-        public Dictionary<string, BlockInfo> Blocks { get; } = blocks;
-        public DiagnosticList Diagnostics { get; } = diagnostics;
-
-        public static Blob Parse(ReadOnlyMemory<byte> data, DiagnosticList diagnostics, Func<string, string>? keys)
-        {
-            StateBlob.RequireLittleEndian();
-            var blocks = new Dictionary<string, BlockInfo>(StringComparer.Ordinal);
-            var span = data.Span;
-            if (span.Length < 4) return Broken(data, blocks, diagnostics, "The state blob is shorter than its header length.");
-            int headerLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(span);
-            if (headerLength < 0 || 4 + headerLength > span.Length) return Broken(data, blocks, diagnostics, "The state header runs past the end.");
-            int payloadStart = 4 + headerLength, at = 0;
-            try
-            {
-                using var json = JsonDocument.Parse(data.Slice(4, headerLength));
-                foreach (var entry in json.RootElement.GetProperty("blocks").EnumerateArray())
-                {
-                    string path = entry.GetProperty("path").GetString() ?? "";
-                    if (!StateBlob.TryParse(entry.GetProperty("type").GetString() ?? "", out var type))
-                        return Broken(data, blocks, diagnostics, $"'{path}' has an unknown block type.");
-                    int length = checked(entry.GetProperty("count").GetInt32() * StateBlob.ElementSize(type));
-                    at = (at + StateBlob.Alignment - 1) / StateBlob.Alignment * StateBlob.Alignment;
-                    if (payloadStart + at + length > span.Length) return Broken(data, blocks, diagnostics, $"'{path}' runs past the end.");
-                    blocks[keys?.Invoke(path) ?? path] = new BlockInfo(type, payloadStart + at, length);
-                    at += length;
-                }
-            }
-            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or OverflowException)
-            {
-                return Broken(data, blocks, diagnostics, "The state header is not readable: " + e.Message);
-            }
-            return new Blob(data, blocks, diagnostics);
-        }
-
-        static Blob Broken(ReadOnlyMemory<byte> data, Dictionary<string, BlockInfo> blocks, DiagnosticList diagnostics, string message)
-        {
-            diagnostics.Error(SizeMismatch, "", message);
-            return new Blob(data, blocks, diagnostics);
-        }
-    }
+    ReadOnlySpan<byte> Block(string key, BlockType type) => _blocks.Read(_prefix + key, type);
 }

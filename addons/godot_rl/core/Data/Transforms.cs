@@ -95,6 +95,11 @@ public abstract class ObservationTransform : StepTransform
 {
     /// <summary>In place, on the decision rows' <paramref name="column"/> (Observation, then FinalObservation).</summary>
     public abstract void Observe(StepTable decisions, StepColumn<float> column);
+    /// <summary>
+    /// True when images always come out of <see cref="Observe"/> as they went in. False (the default) has them checked once more
+    /// after it, since stored steps hold images from 0 to 1 only.
+    /// </summary>
+    public virtual bool KeepsImages => false;
     /// <summary>The nodes that do the same in the exported graph; <see cref="GraphFragment.Unchanged"/> for an input it leaves alone.</summary>
     public abstract GraphFragment ExportObservation(ObservationSpec spec, ObservationKey input);
 

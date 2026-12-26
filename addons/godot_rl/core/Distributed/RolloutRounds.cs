@@ -115,13 +115,21 @@ internal sealed class RolloutRounds(Learner learner)
         return null;
     }
 
-    /// <summary>Every behavior that expects workers has their fragments; one nobody collects for holds up nothing.</summary>
+    /// <summary>
+    /// Every behavior that expects workers has their fragments; one nobody collects for holds up nothing, and one whose steps
+    /// were refused needs no more of them.
+    /// </summary>
     bool RoundIsIn()
     {
         bool any = false;
         foreach (var host in _hosts)
         {
             if (!host.IsLive) continue;
+            if (host.IsRefused)
+            {
+                any = true;
+                continue;
+            }
             host.GatherRound();
             if (host.Round.Expected.Count == 0) continue;
             if (!host.HasRound) return false;
@@ -132,11 +140,13 @@ internal sealed class RolloutRounds(Learner learner)
 
     /// <summary>
     /// The round is in, and so is every module message its workers sent before their fragments (delivered just before, so a
-    /// report that ends a behavior ends it at the same round in every rerun). Every fragment goes into its trainer, then the next round begins and the behaviors with enough steps
+    /// report that ends a behavior ends it at the same round in every rerun). A behavior whose steps were refused ends.
+    /// Every fragment goes into its trainer, then the next round begins and the behaviors with enough steps
     /// update. A callback may end a session at any step, so each host checks whether it still lives.
     /// </summary>
     void TrainRound()
     {
+        foreach (var host in _hosts) host.EndRefused();
         foreach (var host in _hosts) host.FeedRound();
         Round++;
         foreach (var host in _hosts)

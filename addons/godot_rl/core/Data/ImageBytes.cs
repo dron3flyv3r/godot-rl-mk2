@@ -63,6 +63,27 @@ internal static class ImageBytes
         Vector<float> Value(Vector<uint> step) => Vector.ConvertToSingle(Vector.AsVectorInt32(step)) / steps;
     }
 
+    /// <summary>Whether every value is from 0 to 1 (<see cref="IsImageValue"/>).</summary>
+    public static bool AreImageValues(ReadOnlySpan<float> values)
+    {
+        int i = 0, width = Vector<float>.Count;
+        Vector<float> lowest = new(Lowest), highest = new(Highest);
+        for (; i <= values.Length - 4 * width; i += 4 * width)
+        {
+            var inside = Inside(values[i..]) & Inside(values[(i + width)..]) & Inside(values[(i + 2 * width)..]) & Inside(values[(i + 3 * width)..]);
+            if (!Vector.EqualsAll(inside, Vector<int>.AllBitsSet)) return false;
+        }
+        for (; i < values.Length; i++)
+            if (!IsImageValue(values[i])) return false;
+        return true;
+
+        Vector<int> Inside(ReadOnlySpan<float> at)
+        {
+            var v = new Vector<float>(at);
+            return Vector.GreaterThanOrEqual(v, lowest) & Vector.LessThanOrEqual(v, highest);
+        }
+    }
+
     public static bool IsImageValue(float value) => value >= Lowest && value <= Highest;
 
     static float[] BuildValues()

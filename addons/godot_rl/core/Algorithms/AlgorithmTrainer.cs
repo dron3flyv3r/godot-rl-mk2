@@ -28,7 +28,9 @@ namespace GodotRL.Algorithms;
 /// <see cref="IStepFloor"/>); then transforms get <c>Setup</c>. When <c>Policy.State.Size &gt; 0</c> the spec also holds
 /// <c>Std.Columns.State</c> (the state the step was decided with) and <c>Std.Columns.MemoryReset</c> (1 on an
 /// episode's first step).</para>
-/// <para>One decision tick (<see cref="Decide"/>), in this order: 1 each <see cref="ObservationTransform"/>
+/// <para>One decision tick (<see cref="Decide"/>), in this order: 0 the batch is checked (<see cref="StepCheck"/>: images from 0
+/// to 1, a choice under every mask) and refused with a <see cref="DiagnosticException"/> before anything changes, so the
+/// trainer can still be saved; 1 each <see cref="ObservationTransform"/>
 /// observes the batch's <c>Observation</c> then <c>FinalObservation</c>; 2 the log closes each row with an
 /// outcome (reward, outcome, and <c>Std.Columns.NextObservation</c> when the spec has it: the next decision's
 /// observation on a continued step, the final observation on a terminated or truncated one; every ended step
@@ -307,10 +309,10 @@ public sealed class AlgorithmTrainer : ITrainer
     /// <summary>
     /// The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it), its algorithm
     /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, its
-    /// <see cref="Teams.TeamRecord"/> (when the algorithm asked for one), its <see cref="IUpdateSize"/> (over a rollout only), or the
-    /// <see cref="ModelStart"/> of a run that began with a trained model.
+    /// <see cref="Teams.TeamRecord"/> (when the algorithm asked for one), its <see cref="IUpdateSize"/> (over a rollout only), the
+    /// <see cref="ModelStart"/> of a run that began with a trained model, or its <see cref="StepCheck"/>.
     /// </summary>
-    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T ?? _host.Team as T;
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T ?? _host.Team as T ?? _tick.Check as T;
 
     public LossGroup? TryLossGroup(LossGroupKey key)
     {

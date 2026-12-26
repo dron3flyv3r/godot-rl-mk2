@@ -3,7 +3,7 @@ using System;
 namespace GodotRL.Discovery;
 
 /// <summary>A value built from the extension assemblies at its first read, and again after another one loads.</summary>
-internal sealed class ExtensionCache<T>(Func<T> build) where T : class
+public sealed class ExtensionCache<T>(Func<T> build) where T : class
 {
     sealed record Entry(T Value, int Version);
 

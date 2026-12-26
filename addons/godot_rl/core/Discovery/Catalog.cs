@@ -44,7 +44,7 @@ public static class Catalog
     }
 
     /// <summary>The types of every loaded assembly marked <c>[assembly: GodotRLExtension]</c>, in a stable order.</summary>
-    internal static IEnumerable<Type> ExtensionTypes(bool exportedOnly)
+    public static IEnumerable<Type> ExtensionTypes(bool exportedOnly)
     {
         foreach (var assembly in ExtensionAssemblies())
         {

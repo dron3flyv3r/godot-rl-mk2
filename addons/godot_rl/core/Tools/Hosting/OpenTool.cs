@@ -45,7 +45,7 @@ sealed class OpenTool
     public bool IsPrepared { get; set; }
 
     /// <summary>For each option the first that fits: the edit, the value it had, the class's default, the first candidate.</summary>
-    public OptionSet Fit(IReadOnlyDictionary<string, OptionEdit> edits, IReadOnlyDictionary<string, JsonElement> before)
+    public OptionSet Fit(IReadOnlyDictionary<string, OptionEdit> edits, IReadOnlyDictionary<string, OptionSetting> before)
     {
         var refused = new DiagnosticList();
         var settings = new List<OptionSetting>();
@@ -60,10 +60,13 @@ sealed class OpenTool
                     continue;
                 }
             }
-            settings.Add(Setting(option, before.TryGetValue(option.Name, out var had) && TryRead(option, had, out value) ? value : DefaultOf(option)));
+            settings.Add(Setting(option, before.TryGetValue(option.Name, out var had) && TryRead(option, had.Json, out value) ? value : DefaultOf(option)));
         }
         return new OptionSet(settings, refused.All);
     }
+
+    public ToolInputs InputsOf(int opening) =>
+        new(opening, _schema.Inputs.ToDictionary(input => input.Name, input => input.Property.GetValue(Tool)), _inputs);
 
     public void SetOptions(OptionSet options)
     {

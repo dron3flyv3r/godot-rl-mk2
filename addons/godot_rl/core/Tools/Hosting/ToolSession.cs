@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GodotRL.Diagnostics;
 
 namespace GodotRL.Tools;
 
@@ -88,7 +89,40 @@ public sealed partial class ToolSession : IDisposable
     public JsonElement? OptionValue(ToolOptionEntry option)
     {
         lock (_gate)
-            return _edits.TryGetValue(option.Name, out var edit) ? edit.Value : _values.TryGetValue(option.Name, out var value) ? value : null;
+            return _edits.TryGetValue(option.Name, out var edit) ? edit.Value : _settings.TryGetValue(option.Name, out var setting) ? setting.Json : null;
+    }
+
+    /// <summary>
+    /// <see cref="OptionValue"/> as the tool's property would hold it, for own views. While a value is asked for that does not fit, the one
+    /// in use; null when there is none.
+    /// </summary>
+    public object? OptionSetting(ToolOptionEntry option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        OptionEdit? edit;
+        object? inUse;
+        lock (_gate)
+        {
+            edit = _edits.GetValueOrDefault(option.Name);
+            inUse = _settings.GetValueOrDefault(option.Name)?.Value;
+        }
+        return edit is not null && _state.Inputs is { } inputs && ToolOptionCheck.TryRead(option, edit.Value, inputs.Loaded, new DiagnosticList(), out object? asked)
+            ? asked : inUse;
+    }
+
+    /// <summary>
+    /// For <see cref="ToolSessionOptions.Saved"/> of a later session: the inputs the user chose and the value of every option. An input the
+    /// tool took by itself is left out, so it is taken anew then.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement> Saved()
+    {
+        lock (_gate)
+        {
+            var saved = _choices.ToDictionary(choice => choice.Key, choice => JsonSerializer.SerializeToElement(choice.Value));
+            foreach (var option in Kind.Schema.Options)
+                if (OptionValue(option) is { } value) saved[option.Name] = value;
+            return saved;
+        }
     }
 
     public void SetOption(ToolOptionEntry option, JsonElement value)
@@ -173,7 +207,7 @@ public sealed partial class ToolSession : IDisposable
             if (!_closed)
             {
                 var phase = _state.Phase is ToolPhase.Unavailable or ToolPhase.Failed ? _state.Phase : ToolPhase.Done;
-                Publish(_state with { Phase = phase, Shown = null, ActionShown = null });
+                Publish(_state with { Phase = phase, Inputs = null, Shown = null, ActionShown = null });
                 _closed = true;
                 _current?.Cancel();
                 LetGo();

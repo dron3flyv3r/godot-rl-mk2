@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading.Tasks;
 using GodotRL.Diagnostics;
 
@@ -36,8 +35,9 @@ public sealed partial class ToolSession
     /// <summary>Kept until the next set is loaded, so inputs that stay the same are not loaded again.</summary>
     IReadOnlyList<IReadOnlyList<LoadedInput>> _loaded = [];
     OpenTool? _open;
+    int _openings;
     IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> _optionCandidates = new Dictionary<string, IReadOnlyList<ToolCandidate>>();
-    IReadOnlyDictionary<string, JsonElement> _values = new Dictionary<string, JsonElement>();
+    IReadOnlyDictionary<string, OptionSetting> _settings = new Dictionary<string, OptionSetting>();
     IReadOnlyList<Diagnostic> _refusedOptions = [];
     /// <summary>What went wrong in the last action: shown until the next one, also when the tool ran again since.</summary>
     IReadOnlyList<Diagnostic> _actionProblems = [];
@@ -212,6 +212,7 @@ public sealed partial class ToolSession
                 _runWanted = false;
                 _action = null;
                 BecomeUnavailable(missing);
+                Publish(_state with { Inputs = null });
                 return;
             }
         }
@@ -225,15 +226,20 @@ public sealed partial class ToolSession
     async Task Refresh(ToolCall call, InputPlan plan)
     {
         bool hasTool;
-        lock (_gate) hasTool = !_inputMissing;
+        ToolInputs? grownFrom;
+        lock (_gate)
+        {
+            hasTool = !_inputMissing;
+            grownFrom = _state.Inputs;
+        }
         IReadOnlyList<IReadOnlyList<LoadedInput>> loaded;
         try { loaded = await plan.Load(call.Cancellation); }
         catch (Exception) when (hasTool) { return; }
-        Take(call, plan, loaded);
+        Take(call, plan, loaded, grownFrom);
     }
 
-    /// <summary>Makes the tool object for the loaded inputs the session's.</summary>
-    void Take(ToolCall call, InputPlan plan, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
+    /// <summary>Makes the tool object for the loaded inputs the session's. <paramref name="grownFrom"/>: the inputs these are a later state of.</summary>
+    void Take(ToolCall call, InputPlan plan, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded, ToolInputs? grownFrom = null)
     {
         lock (_gate)
         {
@@ -250,8 +256,14 @@ public sealed partial class ToolSession
             if (!IsCurrent(call)) return;
             _open = open;
             _optionCandidates = open.OptionCandidates;
-            if (open.Availability.Reason is { } reason) BecomeUnavailable(reason);
-            else _runWanted = true;
+            if (open.Availability.Reason is { } reason)
+            {
+                BecomeUnavailable(reason);
+                Publish(_state with { Inputs = null });
+                return;
+            }
+            Publish(_state with { Inputs = open.InputsOf(grownFrom?.Opening ?? ++_openings) });
+            _runWanted = true;
         }
     }
 
@@ -316,11 +328,11 @@ public sealed partial class ToolSession
     OptionSet? FitOptions(ToolCall call, OpenTool open)
     {
         Dictionary<string, OptionEdit> edits;
-        IReadOnlyDictionary<string, JsonElement> before;
+        IReadOnlyDictionary<string, OptionSetting> before;
         lock (_gate)
         {
             edits = new(_edits);
-            before = _values;
+            before = _settings;
         }
         var options = open.Fit(edits, before);
         lock (_gate)
@@ -328,7 +340,7 @@ public sealed partial class ToolSession
             if (!IsCurrent(call)) return null;
             foreach (var (name, edit) in edits)
                 if (ReferenceEquals(_edits.GetValueOrDefault(name), edit)) _edits.Remove(name);
-            _values = options.Settings.ToDictionary(setting => setting.Entry.Name, setting => setting.Json);
+            _settings = options.Settings.ToDictionary(setting => setting.Entry.Name);
             if (edits.Count > 0) _refusedOptions = options.Refused;
             Publish(_state with { Problems = CurrentProblems(open) });
         }
@@ -364,7 +376,7 @@ public sealed partial class ToolSession
         {
             _open = null;
             _runWanted = false;
-            Publish(_state with { Shown = null });
+            Publish(_state with { Shown = null, Inputs = null });
         }
         Publish(_state with { Phase = ToolPhase.Failed, Reason = failure.Reason, Problems = problems });
     }

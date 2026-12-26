@@ -25,7 +25,7 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
     public override void Show(Result result)
     {
         var shown = ResultTree.Of(result);
-        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown });
+        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown, ShownOpening = state.Inputs?.Opening ?? 0 });
     }
 
     public override void Report(double fraction, string text)

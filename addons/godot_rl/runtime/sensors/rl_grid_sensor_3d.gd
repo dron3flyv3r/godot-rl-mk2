@@ -131,7 +131,7 @@ func _cover_found(objects: Array[Dictionary], world_to_grid: Transform3D) -> voi
 			continue
 		if found["rid"] != body:
 			body = found["rid"]
-			channels = _grid.channels_of(collider)
+			channels = _grid.channels_of(collider, self)
 			if not channels.is_empty():
 				place = _place_of(body, collider)
 		if not channels.is_empty():

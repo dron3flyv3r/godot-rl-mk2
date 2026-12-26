@@ -46,7 +46,7 @@ func begin() -> void:
 
 
 ## The channels `collider` shows in: one for each of the groups it is in. Empty for an object the picture leaves out.
-func channels_of(collider: Object) -> PackedInt32Array:
+func channels_of(collider: Object, sensor: Node) -> PackedInt32Array:
 	var channels := PackedInt32Array()
 	var node := collider as Node
 	if _groups.is_empty():
@@ -55,14 +55,15 @@ func channels_of(collider: Object) -> PackedInt32Array:
 		for channel in _groups.size():
 			if node.is_in_group(_groups[channel]):
 				channels.append(channel)
-	if not channels.is_empty() and _is_going(node):
+	if not channels.is_empty() and _is_going_before(node, sensor):
 		channels.clear()
 	return channels
 
 
-## Whether the node, or one it is below, was freed with queue_free(): it is gone when the tick is over.
-static func _is_going(node: Node) -> bool:
-	while node != null:
+## Whether the node, or one it is below, was freed with queue_free(), so it is gone when the tick is over. What goes together
+## with the sensor is still there for it: its last picture shows the arena it was in.
+static func _is_going_before(node: Node, sensor: Node) -> bool:
+	while node != null and not node.is_ancestor_of(sensor):
 		if node.is_queued_for_deletion():
 			return true
 		node = node.get_parent()

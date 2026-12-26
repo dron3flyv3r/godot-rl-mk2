@@ -484,6 +484,14 @@ On a computer without a screen, start the game inside a virtual display such as 
 A picture shows the game in the physics tick the agent decides in, also for bodies that moved in that tick and right after a
 reset. It does not change with the size, the stretch mode or the anti-aliasing of the window.
 
+The game itself does not notice the pictures. A `VisibleOnScreenNotifier2D` or `VisibleOnScreenNotifier3D` tells what the
+player sees, never what a sensor sees, and so do the enablers. Windows, viewports and their cameras wait for the next frame. Two
+limits follow:
+
+- A `SubViewport` that is shown inside the world, such as a security screen, looks in the picture as it did in the last frame.
+- With **Rendering > Driver > Threads > Thread Model** on **Separate**, which Godot calls experimental, a notifier may tell of
+  something that came and went when a sensor looked.
+
 Each agent that ends its episode draws one more picture, alone, for how the episode ended. Many episodes that end in the
 same tick make that tick slower.
 

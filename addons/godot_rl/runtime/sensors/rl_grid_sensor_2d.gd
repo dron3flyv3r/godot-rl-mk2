@@ -117,7 +117,7 @@ func _cover_found(objects: Array[Dictionary], world_to_cells: Transform2D) -> vo
 		var collider: Object = found["collider"]
 		if found["rid"] != body:
 			body = found["rid"]
-			channels = _grid.channels_of(collider)
+			channels = _grid.channels_of(collider, self)
 			if not channels.is_empty():
 				body_to_cells = world_to_cells * _place_of(body, collider)
 		if channels.is_empty():

@@ -10,12 +10,17 @@ extends RefCounted
 ## The nodes that matter are kept in node groups: calling a method on a group is one call into the engine, whatever the
 ## number of nodes, and does nothing for a node that did not move.
 
+const NotifierMemory3D := preload("res://addons/godot_rl/runtime/sensors/notifier_memory_3d.gd")
+
 ## Nodes that move another node when they moved themselves: they go first.
 const FOLLOWED := &"_rl_followed"
 const DRAWN_3D := &"_rl_drawn_3d"
 const DRAWN_2D := &"_rl_drawn_2d"
 ## Nodes that ask whether they are on screen (screen_notifiers.gd).
-const NOTIFIERS := &"_rl_screen_notifiers"
+const NOTIFIERS_2D := &"_rl_screen_notifiers_2d"
+const NOTIFIERS_3D := &"_rl_screen_notifiers_3d"
+## The windows and viewports in which the game draws itself.
+const VIEWS := &"_rl_views"
 const FLUSH := &"force_update_transform"
 
 ## The tree whose nodes are in the groups; its new nodes join as they enter.
@@ -72,5 +77,10 @@ static func _sort_in(node: Node) -> void:
 		node.add_to_group(DRAWN_2D)
 	if node is RemoteTransform3D or node is RemoteTransform2D:
 		node.add_to_group(FOLLOWED)
-	elif node is VisibleOnScreenNotifier3D or node is VisibleOnScreenNotifier2D:
-		node.add_to_group(NOTIFIERS)
+	elif node is VisibleOnScreenNotifier2D:
+		node.add_to_group(NOTIFIERS_2D)
+	elif node is VisibleOnScreenNotifier3D:
+		node.add_to_group(NOTIFIERS_3D)
+		NotifierMemory3D.follow(node)
+	elif node is Viewport:
+		node.add_to_group(VIEWS)

@@ -6,10 +6,13 @@ extends LineEdit
 ## sum such as 2*0.25 too); text that is no number shows the value again. The up and down keys, the mouse wheel over the
 ## focused field and the editor's spin arrows at its right move it by arrow_step: a tenth of the starting value's power
 ## of ten (0.0003 moves by 0.00001). A value set from outside is held to the digits shown, so `value` is what the user
-## reads. min_value and max_value limit it unless allow_greater or allow_lesser.
+## reads. min_value and max_value limit it unless allow_greater or allow_lesser. A setting that may have no value shows an
+## empty field (show_empty()); with allows_empty the user can empty it too.
 ## Preloaded, no class_name.
 
 signal value_changed(value: float)
+## The user cleared the field, which allows_empty.
+signal emptied()
 
 const SINGLE_DIGITS := 7
 ## The arrows of a field that starts at 0 move it by this.
@@ -19,6 +22,7 @@ var min_value := -INF
 var max_value := INF
 var allow_greater := false
 var allow_lesser := false
+var allows_empty := false
 var arrow_step: float
 ## Setting it as a user would: limited, shown, and announced when it changes.
 var value: float:
@@ -28,6 +32,7 @@ var value: float:
 		_change(next)
 
 var _value := 0.0
+var _is_empty := false
 
 
 func _init(start := 0.0) -> void:
@@ -40,13 +45,29 @@ func _init(start := 0.0) -> void:
 
 ## Shows `next` (limited, to the digits shown) without announcing it.
 func set_value_no_signal(next: float) -> void:
+	_is_empty = false
 	_value = _limited(shown_number(next))
 	_show()
 
 
+## Shows no value, without announcing it.
+func show_empty() -> void:
+	_is_empty = true
+	_show()
+
+
+## Whether the user typed something that was not taken yet.
+func is_being_typed() -> bool:
+	return has_focus() and text != _shown_text()
+
+
 ## Takes the typed text as the value; text that is no number shows the value again.
 func commit() -> void:
-	if text == text_of(_value):
+	if text == _shown_text():
+		return
+	if allows_empty and text.strip_edges().is_empty():
+		show_empty()
+		emptied.emit()
 		return
 	var typed: Variant = parse(text)
 	if typed == null:
@@ -101,9 +122,10 @@ static func _power_of_ten(number: float) -> int:
 
 func _change(next: float) -> void:
 	var limited := _limited(next)
-	if limited == _value:
+	if limited == _value and not _is_empty:
 		_show()
 		return
+	_is_empty = false
 	_value = limited
 	_show()
 	value_changed.emit(_value)
@@ -118,9 +140,13 @@ func _limited(next: float) -> float:
 
 
 func _show() -> void:
-	var shown := text_of(_value)
+	var shown := _shown_text()
 	if text != shown:
 		text = shown
+
+
+func _shown_text() -> String:
+	return "" if _is_empty else text_of(_value)
 
 
 func _gui_input(event: InputEvent) -> void:

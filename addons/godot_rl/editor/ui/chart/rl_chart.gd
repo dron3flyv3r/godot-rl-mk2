@@ -16,6 +16,9 @@ const RLChartSeries := preload("res://addons/godot_rl/editor/ui/chart/chart_seri
 const RLChartMarker := preload("res://addons/godot_rl/editor/ui/chart/chart_marker.gd")
 const ChartMath := preload("res://addons/godot_rl/editor/ui/chart/chart_math.gd")
 const RLChartHoverRow := preload("res://addons/godot_rl/editor/ui/chart/chart_hover_row.gd")
+const ChartAxes := preload("res://addons/godot_rl/editor/ui/chart/chart_axes.gd")
+const ChartTooltip := preload("res://addons/godot_rl/editor/ui/chart/chart_tooltip.gd")
+const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_series.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
@@ -27,8 +30,6 @@ enum Stacking { LINES, STACKED }
 
 ## The least drag, in pixels, that zooms (a shorter one is a click).
 const MIN_DRAG := 4.0
-const Y_TICKS := 4
-const X_TICKS := 4
 const RAW_ALPHA := 0.12
 const ZOOM_FILL_ALPHA := 0.12
 const STACK_ALPHA := 0.35
@@ -43,14 +44,20 @@ const DOT := 2.0
 ## The radius of a dot of a POINTS series, in pixels.
 const POINT_RADIUS := 4.0
 const DOT_GAP := 3.0
-## A tooltip row's colour square and the gaps between its columns, in text lines.
-const SWATCH_LINES := 0.6
-const TOOLTIP_GAP_LINES := 0.5
+## Values that differ less than this over the whole chart are read with more decimals.
+const FINE_RANGE := 0.01
 
 var axis := RLMetricSeries.RLAxis.STEPS:
 	set(value):
-		axis = value
+		axis = value if has_times else RLMetricSeries.RLAxis.STEPS
 		_zoomed = false
+		data_changed()
+## False for points that have an x of their own and no wall time: the chart then keeps that x, whatever axis it is asked for.
+var has_times := true
+## What an x of its own counts: under the axis and in the tooltip. Empty for the training steps, or for a plain number.
+var x_title := "":
+	set(value):
+		x_title = value
 		data_changed()
 ## 0 draws the values as they are; 0.9 smooths heavily.
 var smoothing := 0.6:
@@ -85,13 +92,7 @@ var _stack_tops: Array[PackedFloat32Array] = []
 var _stack_bases: Array[PackedFloat32Array] = []
 ## Where each marker's label is drawn (in marker order); an empty rect when it is out of view or has no room.
 var _marker_labels: Array[Rect2] = []
-var _x_ticks := PackedFloat64Array()
-var _x_labels := PackedStringArray()
-var _y_ticks := PackedFloat64Array()
-var _y_labels := PackedStringArray()
-var _x_range := Vector2.ZERO
-var _y_range := Vector2.ZERO
-var _plot := Rect2()
+var _axes := ChartAxes.new()
 var _hover_values := PackedFloat32Array()
 var _hovering := false
 var _hover_x := 0.0
@@ -172,10 +173,16 @@ func smoothed_line(index: int) -> PackedVector2Array:
 	return _smooth_points[index]
 
 
+## The ticks and labels of both axes.
+func axes() -> ChartAxes:
+	_layout()
+	return _axes
+
+
 ## The plot area inside the axis labels.
 func plot_rect() -> Rect2:
 	_layout()
-	return _plot
+	return _axes.plot
 
 
 ## Shows only x from low to high (the axis' units).
@@ -193,7 +200,7 @@ func reset_view() -> void:
 	_zoomed = false
 	data_changed()
 	_layout()
-	view_changed.emit(_x_range.x, _x_range.y, false)
+	view_changed.emit(_axes.x_range.x, _axes.x_range.y, false)
 
 
 func is_zoomed() -> bool:
@@ -203,13 +210,13 @@ func is_zoomed() -> bool:
 ## The x range shown now (after a layout).
 func view_range() -> Vector2:
 	_layout()
-	return _x_range
+	return _axes.x_range
 
 
 ## The y range shown now (after a layout).
 func value_range() -> Vector2:
 	_layout()
-	return _y_range
+	return _axes.y_range
 
 
 ## Each series' smoothed value at the point nearest `x` (NAN when hidden or empty), in series order.
@@ -224,9 +231,7 @@ func values_at(x: float) -> PackedFloat32Array:
 ## The data x under a point of the control.
 func x_at(position_x: float) -> float:
 	_layout()
-	if _plot.size.x <= 0.0:
-		return _x_range.x
-	return lerpf(_x_range.x, _x_range.y, clampf((position_x - _plot.position.x) / _plot.size.x, 0.0, 1.0))
+	return _axes.x_at(position_x)
 
 
 func _notification(what: int) -> void:
@@ -265,16 +270,7 @@ func _draw() -> void:
 	_layout()
 	var font := RLTheme.font(self)
 	var size_ := RLTheme.font_size(self)
-	var dim := RLTheme.dim_text(self)
-	var grid := RLTheme.grid(self)
-	for i in _y_ticks.size():
-		var y := _to_y(_y_ticks[i])
-		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), grid)
-		draw_string(font, Vector2(0.0, y + font.get_ascent(size_) * 0.5), _y_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, dim)
-	for i in _x_ticks.size():
-		var width := font.get_string_size(_x_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-		draw_string(font, Vector2(clampf(_to_x(_x_ticks[i]) - width * 0.5, _plot.position.x, size.x - width), size.y - font.get_descent(size_)),
-				_x_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, dim)
+	_axes.draw(self)
 	_draw_markers(font, size_)
 	for i in _series.size():
 		if not _series[i].shown:
@@ -290,75 +286,61 @@ func _draw() -> void:
 				draw_circle(point, POINT_RADIUS, color)
 		elif _smooth_points[i].size() > 1:
 			draw_polyline(_smooth_points[i], color, 2.0, true)
+		elif _smooth_points[i].size() == 1:
+			draw_circle(_smooth_points[i][0], POINT_RADIUS, color)
 	if _dragging and absf(_drag_to - _drag_from) >= MIN_DRAG:
-		var zoom := Rect2(minf(_drag_from, _drag_to), _plot.position.y, absf(_drag_to - _drag_from), _plot.size.y)
+		var zoom := Rect2(minf(_drag_from, _drag_to), _axes.plot.position.y, absf(_drag_to - _drag_from), _axes.plot.size.y)
 		var accent := RLTheme.accent(self)
 		draw_rect(zoom, Color(accent, ZOOM_FILL_ALPHA))
 		draw_rect(zoom, accent, false)
 	if _hovering and not _dragging:
-		_draw_hover(font, size_)
+		_draw_hover()
 
 
 func _draw_markers(font: Font, size_: int) -> void:
 	var color := RLTheme.lesson(self)
 	for i in _markers.size():
 		var x := _marker_x(_markers[i])
-		if x < _plot.position.x or x > _plot.end.x:
+		if x < _axes.plot.position.x or x > _axes.plot.end.x:
 			continue
-		draw_dashed_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), color, 1.0, 4.0)
+		draw_dashed_line(Vector2(x, _axes.plot.position.y), Vector2(x, _axes.plot.end.y), color, 1.0, 4.0)
 		var label := _marker_labels[i]
 		if label.has_area():
 			draw_string(font, Vector2(label.position.x, label.position.y + font.get_ascent(size_)), _markers[i].label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, size_, color)
 
 
-func _draw_hover(font: Font, size_: int) -> void:
+func _draw_hover() -> void:
 	var x := _to_x(_hover_x)
-	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), RLTheme.dim_text(self))
+	draw_line(Vector2(x, _axes.plot.position.y), Vector2(x, _axes.plot.end.y), RLTheme.dim_text(self))
 	for i in _series.size():
 		if not is_nan(_hover_values[i]):
 			draw_circle(Vector2(x, _to_y(_hover_height(i))), 3.0, _series[i].color)
-	_draw_tooltip(font, size_, x)
+	ChartTooltip.draw(self, Vector2(x, _axes.plot.position.y), hover_title(), hover_rows())
 
 
-## The tooltip beside the pointer at control x `x`: the x in dim text, then a row per hover_rows() (a colour square, the
-## label, the value right-aligned).
-func _draw_tooltip(font: Font, size_: int, x: float) -> void:
-	var title := hover_title()
-	var rows := hover_rows()
-	var line := font.get_height(size_)
-	var swatch := line * SWATCH_LINES
-	var gap := line * TOOLTIP_GAP_LINES
-	var label_width := 0.0
-	var value_width := 0.0
-	for row in rows:
-		label_width = maxf(label_width, _text_width(font, size_, row.label))
-		value_width = maxf(value_width, _text_width(font, size_, row.value))
-	var width := maxf(_text_width(font, size_, title), swatch + gap + label_width + (gap + value_width if value_width > 0.0 else 0.0))
-	var panel := get_theme_stylebox(&"panel", &"TooltipPanel")
-	var box := Rect2(Vector2.ZERO, Vector2(width, line * (rows.size() + 1)) + panel.get_minimum_size())
-	box.position = Vector2(x + line * 0.5 if x + line * 0.5 + box.size.x <= size.x else x - line * 0.5 - box.size.x, _plot.position.y)
-	draw_style_box(panel, box)
-	var text_color := get_theme_color(&"font_color", &"TooltipLabel")
-	var origin := box.position + panel.get_offset()
-	var ascent := font.get_ascent(size_)
-	draw_string(font, origin + Vector2(0.0, ascent), title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, RLTheme.dim_text(self))
-	for k in rows.size():
-		var top := origin.y + line * (k + 1)
-		draw_rect(Rect2(origin.x, top + (line - swatch) * 0.5, swatch, swatch), rows[k].color)
-		draw_string(font, Vector2(origin.x + swatch + gap, top + ascent), rows[k].label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, text_color)
-		if not rows[k].value.is_empty():
-			draw_string(font, Vector2(origin.x + width - _text_width(font, size_, rows[k].value), top + ascent), rows[k].value,
-					HORIZONTAL_ALIGNMENT_LEFT, -1, size_, text_color)
-
-
-static func _text_width(font: Font, size_: int, text: String) -> float:
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x if not text.is_empty() else 0.0
-
-
-## The tooltip's first line while hovering: the x under the pointer ("104k steps", "12:05").
+## The tooltip's first line while hovering: the x under the pointer ("104k steps", "12:05"), or of the point nearest it for
+## points with an x of their own ("Update 12").
 func hover_title() -> String:
+	if not has_times:
+		return ("%s %s" % [x_title, NumberText.short(_nearest_x())]).strip_edges()
 	return ChartMath.steps_label(_hover_x) + " steps" if axis == RLMetricSeries.RLAxis.STEPS else ChartMath.time_label(_hover_x)
+
+
+## The x of the shown point nearest the pointer.
+func _nearest_x() -> float:
+	var found := _hover_x
+	var least := INF
+	for i in _series.size():
+		var index := ChartMath.nearest(_xs[i], _hover_x) if _series[i].shown else -1
+		if index >= 0 and absf(_xs[i][index] - _hover_x) < least:
+			found = _xs[i][index]
+			least = absf(found - _hover_x)
+	return found
+
+
+func _value_text(value: float) -> String:
+	return NumberText.short(value) if _axes.y_range.y - _axes.y_range.x < FINE_RANGE else ChartMath.value_label(value)
 
 
 ## The tooltip's rows while hovering: each shown series with a value there (its colour, label and smoothed value), then
@@ -367,7 +349,7 @@ func hover_rows() -> Array[RLChartHoverRow]:
 	var rows: Array[RLChartHoverRow] = []
 	for i in _series.size():
 		if _series[i].shown and not is_nan(_hover_values[i]):
-			rows.append(RLChartHoverRow.of(_series[i].color, _series[i].label, ChartMath.value_label(_hover_values[i])))
+			rows.append(RLChartHoverRow.of(_series[i].color, _series[i].label, _value_text(_hover_values[i])))
 	for marker in _markers_at_hover():
 		rows.append(RLChartHoverRow.of(RLTheme.lesson(self), marker.label))
 	return rows
@@ -407,23 +389,16 @@ func _layout() -> void:
 	_stack_tops.resize(_series.size())
 	_stack_bases.resize(_series.size())
 	for i in _series.size():
-		_xs[i] = _x_values(_series[i].data)
-	_x_range = _view if _zoomed else _full_x_range()
-	var tau := ChartMath.time_constant(smoothing, _x_range.y - _x_range.x)
+		_xs[i] = _series[i].data.xs(axis) if _series[i].data != null else PackedFloat64Array()
+	var x_range := _view if _zoomed else _full_x_range()
+	var tau := ChartMath.time_constant(smoothing, x_range.y - x_range.x)
 	for i in _series.size():
 		_smoothed[i] = ChartMath.smoothed(_xs[i], _values_of(_series[i]), tau if _series[i].line != RLChartSeries.RLLine.POINTS else 0.0)
 	if is_stacked():
 		_stack()
-	_y_range = _visible_y_range()
-	_label_y_axis()
-	var font := RLTheme.font(self)
-	var size_ := RLTheme.font_size(self)
-	var label_width := 0.0
-	for label in _y_labels:
-		label_width = maxf(label_width, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x)
-	var line := font.get_height(size_)
-	_plot = Rect2(label_width + line * 0.5, line * 0.5, maxf(size.x - label_width - line * 0.5, 0.0), maxf(size.y - line * 2.0, 0.0))
-	_fit_x_labels(font, size_)
+	_axes.x_is_time = axis == RLMetricSeries.RLAxis.TIME
+	_axes.x_title = x_title
+	_axes.lay_out(self, x_range, _visible_y_range(x_range))
 	_resize_meshes()
 	for i in _series.size():
 		if is_stacked():
@@ -432,13 +407,13 @@ func _layout() -> void:
 		else:
 			var smooth := _points(_xs[i], _smoothed[i])
 			_smooth_points[i] = ChartMath.column_means(smooth) if _series[i].line != RLChartSeries.RLLine.POINTS \
-					else _in_plot(ChartMath.points_between(_xs[i], _smoothed[i], _x_range.x, _x_range.y))
-			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i])), smooth, _plot.position.x, _plot.end.x) \
+					else _in_plot(ChartMath.points_between(_xs[i], _smoothed[i], _axes.x_range.x, _axes.x_range.y))
+			_raw_bands[i] = ChartMath.band(_points(_xs[i], _values_of(_series[i])), smooth, _axes.plot.position.x, _axes.plot.end.x) \
 					if show_raw else PackedVector2Array()
 		_fill_mesh(_raw_meshes[i], _raw_bands[i])
 		var dotted := _series[i].line == RLChartSeries.RLLine.DOTTED
 		_dots[i] = ChartMath.dashes(_smooth_points[i], DOT, DOT_GAP) if dotted else PackedVector2Array()
-	_place_marker_labels(font, size_)
+	_place_marker_labels(RLTheme.font(self), RLTheme.font_size(self))
 
 
 ## Adds the smoothed series of each stack up in order: each one's total, and the total of the shown ones before it in
@@ -472,44 +447,6 @@ func _stack_fill(index: int) -> PackedVector2Array:
 	return strip
 
 
-## The ticks of the value axis and their labels, all of one number format (decimals from the tick step).
-func _label_y_axis() -> void:
-	var y_step := ChartMath.tick_step(_y_range.x, _y_range.y, Y_TICKS)
-	_y_ticks = ChartMath.ticks_every(_y_range.x, _y_range.y, y_step)
-	_y_labels = ChartMath.tick_labels(_y_ticks, y_step)
-
-
-## About `count` ticks of the x axis and their labels, all of one format.
-func _label_x_axis(count: int) -> void:
-	if axis == RLMetricSeries.RLAxis.TIME:
-		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, ChartMath.time_step(_x_range.x, _x_range.y, count))
-		_x_labels = PackedStringArray()
-		for tick in _x_ticks:
-			_x_labels.append(ChartMath.time_label(tick))
-	else:
-		var x_step := ChartMath.tick_step(_x_range.x, _x_range.y, count)
-		_x_ticks = ChartMath.ticks_every(_x_range.x, _x_range.y, x_step)
-		_x_labels = ChartMath.tick_labels(_x_ticks, x_step)
-
-
-## The x axis's ticks, X_TICKS of them or fewer on a narrow plot: as many as leave half a text line between labels.
-func _fit_x_labels(font: Font, size_: int) -> void:
-	for count in range(X_TICKS, 0, -1):
-		_label_x_axis(count)
-		if _x_labels_apart(font, size_, font.get_height(size_) * 0.5):
-			return
-
-
-## Whether every two neighbouring x labels, each centred on its tick, are at least `gap` apart.
-func _x_labels_apart(font: Font, size_: int, gap: float) -> bool:
-	for i in range(1, _x_ticks.size()):
-		var half_widths := (font.get_string_size(_x_labels[i - 1], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-				+ font.get_string_size(_x_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x) * 0.5
-		if _to_x(_x_ticks[i]) - _to_x(_x_ticks[i - 1]) < half_widths + gap:
-			return false
-	return true
-
-
 func _resize_meshes() -> void:
 	var old := _raw_meshes.size()
 	_raw_meshes.resize(_series.size())
@@ -534,24 +471,24 @@ func _place_marker_labels(font: Font, size_: int) -> void:
 	_marker_labels.resize(_markers.size())
 	_marker_labels.fill(Rect2())
 	var line := font.get_height(size_)
-	var rows := maxi(int(_plot.size.y / line), 1)
+	var rows := maxi(int(_axes.plot.size.y / line), 1)
 	var order := range(_markers.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return _marker_x(_markers[a]) < _marker_x(_markers[b]))
 	var placed: Array[Rect2] = []
 	var previous := -1
 	for i: int in order:
 		var x := _marker_x(_markers[i])
-		if x < _plot.position.x or x > _plot.end.x:
+		if x < _axes.plot.position.x or x > _axes.plot.end.x:
 			continue
 		var width := font.get_string_size(_markers[i].label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
 		if previous >= 0 and _markers[previous].label == _markers[i].label and x < _marker_labels[previous].end.x + MARKER_LABEL_GAP:
 			continue
 		var start := x + MARKER_LABEL_GAP
-		if start + width > _plot.end.x:
+		if start + width > _axes.plot.end.x:
 			start = x - MARKER_LABEL_GAP - width
 		for row in rows:
-			var spot := Rect2(start, _plot.position.y + line * row, width, line)
-			if spot.position.x >= _plot.position.x and not _touches(spot.grow(MARKER_LABEL_GAP * 0.5), placed):
+			var spot := Rect2(start, _axes.plot.position.y + line * row, width, line)
+			if spot.position.x >= _axes.plot.position.x and not _touches(spot.grow(MARKER_LABEL_GAP * 0.5), placed):
 				_marker_labels[i] = spot
 				placed.append(spot)
 				previous = i
@@ -573,18 +510,6 @@ static func _values_of(one: RLChartSeries) -> PackedFloat32Array:
 	return one.data.values if one.data != null else PackedFloat32Array()
 
 
-func _x_values(data: RLMetricSeries) -> PackedFloat64Array:
-	var xs := PackedFloat64Array()
-	if data == null:
-		return xs
-	if axis == RLMetricSeries.RLAxis.TIME:
-		return data.times
-	xs.resize(data.steps.size())
-	for i in data.steps.size():
-		xs[i] = data.steps[i]
-	return xs
-
-
 func _full_x_range() -> Vector2:
 	var low := INF
 	var high := -INF
@@ -594,10 +519,10 @@ func _full_x_range() -> Vector2:
 			high = maxf(high, _xs[i][_xs[i].size() - 1])
 	if low == INF:
 		return Vector2(0.0, 1.0)
-	return Vector2(low, high) if high > low else Vector2(low, low + 1.0)
+	return Vector2(low, high) if ChartMath.are_apart(low, high) else Vector2(low, low + ChartMath.margin_of(low))
 
 
-func _visible_y_range() -> Vector2:
+func _visible_y_range(x_range: Vector2) -> Vector2:
 	var low := INF
 	var high := -INF
 	for i in _series.size():
@@ -608,22 +533,22 @@ func _visible_y_range() -> Vector2:
 		if show_raw and not is_stacked():
 			lines.append(_series[i].data.values)
 		for values in lines:
-			for point in ChartMath.in_view(_xs[i], values, _x_range.x, _x_range.y):
+			for point in ChartMath.in_view(_xs[i], values, x_range.x, x_range.y):
 				low = minf(low, point.y)
 				high = maxf(high, point.y)
 	if is_stacked() and low != INF:
 		low = 0.0
 	if low == INF:
 		return Vector2(0.0, 1.0)
-	if high - low < 1e-6:
-		return Vector2(low - 1.0, high + 1.0)
+	if not ChartMath.are_apart(low, high):
+		return ChartMath.as_range(low - ChartMath.margin_of(low), high + ChartMath.margin_of(high))
 	var pad := (high - low) * 0.05
-	return Vector2(low if is_stacked() else low - pad, high + pad)
+	return ChartMath.as_range(low if is_stacked() else low - pad, high + pad)
 
 
 ## The points of a series in view (and its values at the view's edges where it goes on past them), in control coordinates.
 func _points(xs: PackedFloat64Array, values: PackedFloat32Array) -> PackedVector2Array:
-	return _in_plot(ChartMath.in_view(xs, values, _x_range.x, _x_range.y))
+	return _in_plot(ChartMath.in_view(xs, values, _axes.x_range.x, _axes.x_range.y))
 
 
 func _in_plot(points: PackedVector2Array) -> PackedVector2Array:
@@ -633,8 +558,8 @@ func _in_plot(points: PackedVector2Array) -> PackedVector2Array:
 
 
 func _to_x(x: float) -> float:
-	return _plot.position.x + _plot.size.x * (x - _x_range.x) / (_x_range.y - _x_range.x)
+	return _axes.to_x(x)
 
 
 func _to_y(value: float) -> float:
-	return _plot.end.y - _plot.size.y * (value - _y_range.x) / (_y_range.y - _y_range.x)
+	return _axes.to_y(value)

@@ -12,8 +12,16 @@ const SMOOTHING_REACH := 0.03
 ## Seconds between time ticks, so a tick falls on a whole second, minute or hour.
 const TIME_STEPS: Array[float] = [1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 14400.0,
 		21600.0, 43200.0, 86400.0]
+const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const THOUSAND := 1e3
 const MILLION := 1e6
+## From here numbers are written with an exponent.
+const LARGEST_IN_MILLIONS := 1e10
+## More decimals than this are written with an exponent.
+const MOST_DECIMALS := 6
+## Values closer than this share of their size are one value: a 32-bit float cannot tell the ticks between them apart.
+const LEAST_RELATIVE_RANGE := 1e-5
+const LARGEST_FLOAT32 := 3.4028234e38
 
 
 ## The x distance over which a point's weight falls to 1/e for `smoothing` (0 .. 0.99) in a view `width` wide: 0 for no
@@ -179,7 +187,6 @@ static func column_means(points: PackedVector2Array) -> PackedVector2Array:
 	return thinned
 
 
-## The distance between ticks: 1, 2 or 5 times a power of ten, about `count` of them between low and high.
 ## `points` as a dotted line: pieces `dash` pixels long with `gap` pixels between them, measured along the whole line
 ## (so the dots keep their rhythm across the line's many short segments), as start-end pairs for draw_multiline().
 static func dashes(points: PackedVector2Array, dash: float, gap: float) -> PackedVector2Array:
@@ -201,6 +208,22 @@ static func dashes(points: PackedVector2Array, dash: float, gap: float) -> Packe
 	return pairs
 
 
+## Whether an axis can run from low to high.
+static func are_apart(low: float, high: float) -> bool:
+	return high - low > maxf(absf(low), absf(high)) * LEAST_RELATIVE_RANGE
+
+
+## The room around a single value on an axis.
+static func margin_of(value: float) -> float:
+	return maxf(1.0, absf(value) * 1e-3)
+
+
+## Low and high as a range, kept inside what a Vector2 holds.
+static func as_range(low: float, high: float) -> Vector2:
+	return Vector2(maxf(low, -LARGEST_FLOAT32), minf(high, LARGEST_FLOAT32))
+
+
+## The distance between ticks: 1, 2 or 5 times a power of ten, about `count` of them between low and high.
 static func tick_step(low: float, high: float, count := 4) -> float:
 	if not (high > low) or count < 1:
 		return 0.0
@@ -251,6 +274,11 @@ static func tick_labels(ticks_: PackedFloat64Array, step: float) -> PackedString
 	var suffix := "M" if unit == MILLION else ("k" if unit == THOUSAND else "")
 	var decimals := maxi(ceili(-log(step / unit) / log(10.0) - 1e-9), 0) if step > 0.0 else 0
 	var labels := PackedStringArray()
+	if largest >= LARGEST_IN_MILLIONS or decimals > MOST_DECIMALS:
+		var digits := NumberText.power_of_ten(maxf(largest, step)) - NumberText.power_of_ten(step) + 1
+		for tick in ticks_:
+			labels.append(NumberText.significant(tick if absf(tick) > step * 1e-6 else 0.0, digits))
+		return labels
 	for tick in ticks_:
 		var shown := snappedf(tick / unit, pow(10.0, -decimals))
 		labels.append("0" if is_zero_approx(shown) else ("%." + str(decimals) + "f") % shown + suffix)
@@ -260,6 +288,8 @@ static func tick_labels(ticks_: PackedFloat64Array, step: float) -> PackedString
 ## A step count as an axis label: 950, 50k, 1.2M.
 static func steps_label(value: float) -> String:
 	var magnitude := absf(value)
+	if not (magnitude < LARGEST_IN_MILLIONS):
+		return NumberText.short(value)
 	if magnitude >= 1e6:
 		return _trimmed(value / 1e6) + "M"
 	if magnitude >= 1e3:
@@ -280,7 +310,7 @@ static func time_label(seconds: float) -> String:
 ## A value as a tooltip label, with as many decimals as its size needs; "0" for a value that rounds to 0 (never "-0.0").
 static func value_label(value: float) -> String:
 	var magnitude := absf(value)
-	if magnitude >= 1000.0:
+	if magnitude >= 1000.0 or is_nan(value):
 		return steps_label(value)
 	var text := "%.1f" % value if magnitude >= 10.0 else ("%.2f" % value if magnitude >= 1.0 else "%.3f" % value)
 	return "0" if is_zero_approx(float(text)) else text

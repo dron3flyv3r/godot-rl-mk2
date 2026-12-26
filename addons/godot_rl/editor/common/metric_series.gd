@@ -29,6 +29,17 @@ func x_at(i: int, axis: RLAxis) -> float:
 	return float(steps[i]) if axis == RLAxis.STEPS else times[i]
 
 
+## The x of every point on an axis, ascending.
+func xs(axis: RLAxis) -> PackedFloat64Array:
+	if axis == RLAxis.TIME:
+		return times
+	var found := PackedFloat64Array()
+	found.resize(steps.size())
+	for i in steps.size():
+		found[i] = steps[i]
+	return found
+
+
 ## The newest value, or null before the first point.
 func last() -> Variant:
 	if values.is_empty():

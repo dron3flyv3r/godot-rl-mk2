@@ -72,6 +72,12 @@ static func run(control: Control, index: int) -> Color:
 	return Color.from_hsv(hue, maxf(base.s, 0.45), maxf(base.v, 0.75), 1.0)
 
 
+## The hue across the colour wheel from run 0's, as strong: the other end of a scale with two sides.
+static func opposite(control: Control) -> Color:
+	var base := run(control, 0)
+	return Color.from_hsv(fposmod(base.h + 0.5, 1.0), base.s, base.v, 1.0)
+
+
 static func icon(control: Control, name: StringName) -> Texture2D:
 	return control.get_theme_icon(name, EDITOR_ICONS)
 

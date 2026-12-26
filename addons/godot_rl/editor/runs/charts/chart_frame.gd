@@ -22,11 +22,7 @@ var body: Control
 func _init(title_: String, hint := "") -> void:
 	header = RLSectionHeader.new()
 	header.hint = hint
-	var title_label := header.title_label()
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.clip_text = true
-	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	header.trim_title()
 	set_title(title_)
 	add_child(header)
 
@@ -34,7 +30,6 @@ func _init(title_: String, hint := "") -> void:
 func set_title(text: String) -> void:
 	if header.title != text:
 		header.title = text
-		header.title_label().tooltip_text = text
 
 
 func set_body(body_: Control) -> void:

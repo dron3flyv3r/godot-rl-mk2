@@ -1,0 +1,47 @@
+@tool
+extends "res://addons/godot_rl/editor/tools/results/result_view.gd"
+## Rows and columns that sort by a click on a title. A click on a row of a table that sets an option goes to the tool.
+
+const TableResult := preload("res://addons/godot_rl/editor/tools/results/table_result.gd")
+const ResultTree := preload("res://addons/godot_rl/editor/tools/results/result_tree.gd")
+const DataTable := preload("res://addons/godot_rl/editor/ui/data_table.gd")
+const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
+const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
+
+const NO_ROWS := "No rows."
+
+var table := DataTable.new()
+
+var _note := NoteLabel.new()
+
+
+func _init() -> void:
+	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table.row_picked.connect(_on_row_picked)
+	add_child(table)
+	add_child(_note)
+
+
+func _show_tree() -> void:
+	var rows: Array = tree[TableResult.RLKeys.ROWS]
+	table.show_rows(PackedStringArray(tree[TableResult.RLKeys.TITLES]), rows, tree.has(ResultTree.RLKeys.HELD))
+	_note.say(NO_ROWS if rows.is_empty() else "")
+	fill_height(rows.size() > DataTable.MOST_ROWS_ASKED)
+
+
+## In the order the rows are shown.
+func csv() -> String:
+	var rows: Array = tree[TableResult.RLKeys.ROWS]
+	var lines := [tree[TableResult.RLKeys.TITLES]]
+	for row in table.order():
+		lines.append(rows[row])
+	return CsvText.of(lines)
+
+
+func look_like(other: VBoxContainer) -> void:
+	table.sort_by(other.table.sorted_by(), other.table.is_descending())
+	table.scroll_to.call_deferred(other.table.first_in_view())
+
+
+func _on_row_picked(row: int) -> void:
+	source.pick(tree[ResultTree.RLKeys.HELD], row)

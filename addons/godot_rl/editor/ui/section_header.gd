@@ -11,6 +11,8 @@ var title := "":
 		title = value
 		if _title != null:
 			_title.text = value
+			if _title.clip_text:
+				_title.tooltip_text = value
 ## An editor icon's name; empty for none.
 var icon_name := &"":
 	set(value):
@@ -58,6 +60,15 @@ func title_label() -> Label:
 
 func hint_label() -> Label:
 	return _hint
+
+
+## The title fills the header and ends in an ellipsis where the room ends; its tooltip holds all of it.
+func trim_title() -> void:
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	_title.tooltip_text = title
 
 
 ## Puts `tool` (a menu button) at the header's right end.

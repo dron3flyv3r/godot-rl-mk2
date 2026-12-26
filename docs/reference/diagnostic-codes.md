@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -598,6 +598,21 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `team.no_slot` | Error | More agents of one behavior play in a team than its team algorithm was built for, so the last one learns as if it had no team. | Set Max Size on the RLTeam to the most members that ever play at once, or have them all in the scene from the start. |
 | `team.reward_to_nobody` | Warning | A team was paid a reward while none of its members played, so nobody got it. | Pay a team while at least one of its members plays, and before you end the match. |
 | `team.unknown_behavior` | Error | An agent joined a team during training, but the team's algorithm was not built for that agent's behavior, so its teammates learn without seeing it. | Have at least one agent of every behavior that can join the team in it from the start; turn off Starts In Match on those that play later. |
+
+### tool
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `tool.bad_action` | Error | A [ToolAction] method cannot be a button of the tool. | Write it as 'public Task Name(ToolRun run)', with a name no other action of the tool has. |
+| `tool.bad_group` | Error | A tool's Group is not a group of the toolbox. | Use Inspect, Explain, Compare, Export or a public class of your own that derives from ToolGroup, or leave Group out. |
+| `tool.bad_property` | Error | A tool's [Input] or [Option] property cannot be set by the Tools tab. | Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option]. |
+| `tool.no_constructor` | Error | A tool has no public constructor without parameters, so the Tools tab cannot create it. | Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property. |
+| `tool.no_control` | Warning | A tool has an [Option] whose type has no control, so its page does not show it. | Mark it [Option(Hidden = true)] and edit it from the tool's own view. |
+| `tool.no_input_kind` | Error | A tool has an [Input] of a type the Tools tab cannot load. | Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type. |
+| `tool.no_option_kind` | Error | A tool has an [Option] of a type the Tools tab cannot show. | Use a number, bool, enum, text or another type that has an option kind, or write a public ToolOptionKind for your type. |
+| `tool.not_a_tool` | Error | [RLTool] is on a class that cannot be a tool. | Put [RLTool] on a non-abstract, non-generic class that derives from RLTool. |
+| `tool.option_bad_value` | Error | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
+| `tool.option_out_of_range` | Error | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
 
 ### training
 

@@ -36,3 +36,11 @@ public sealed class Export : ToolGroup
     public override string Label => "Export";
     public override int Order => 40;
 }
+
+/// <summary>Where a tool without a <see cref="RLToolAttribute.Group"/> goes.</summary>
+public sealed class Other : ToolGroup
+{
+    public override string Id => "other";
+    public override string Label => "Other";
+    public override int Order => 1000;
+}

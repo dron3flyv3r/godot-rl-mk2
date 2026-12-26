@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GodotRL.Keys;
 
 namespace GodotRL.Tools;
@@ -9,6 +10,9 @@ public sealed class TrainingRun
     public string Folder => throw new NotImplementedException();
     public string Name => throw new NotImplementedException();
     public bool IsLive => throw new NotImplementedException();
+
+    /// <summary>Every metric the run recorded, in the order it first did.</summary>
+    public IReadOnlyList<Metric> Metrics => throw new NotImplementedException();
 
     public bool Has(Metric metric) => throw new NotImplementedException();
 

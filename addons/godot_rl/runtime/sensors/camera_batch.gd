@@ -5,7 +5,8 @@ extends RefCounted
 ## and the others are then only read. Preloaded, no class_name.
 ##
 ## The draw happens in the middle of a physics tick. drawn_nodes.gd first moves what is drawn to where the game has put it
-## this tick. The window sits it out, unless the game has nodes that ask whether they are on screen (screen_notifiers.gd).
+## this tick. The game's own windows and viewports sit it out, and so do its nodes that ask whether they are on screen
+## (screen_notifiers.gd): the player and the game see only what the next frame draws.
 
 const RLCameraView := preload("res://addons/godot_rl/runtime/sensors/camera_view.gd")
 const DrawnNodes := preload("res://addons/godot_rl/runtime/sensors/drawn_nodes.gd")
@@ -44,15 +45,18 @@ static func _draw(tree: SceneTree) -> void:
 		view.aim()
 		view.draw_next()
 	_queue.clear()
-	if ScreenNotifiers.are_in(tree):
-		ScreenNotifiers.draw_past(tree)
-	else:
-		_draw_without_window(tree.root.get_viewport_rid())
+	var views := tree.get_nodes_in_group(DrawnNodes.VIEWS)
+	var update_modes := views.map(_pause)
+	ScreenNotifiers.draw_past(tree)
+	for i in views.size():
+		if is_instance_valid(views[i]):
+			RenderingServer.viewport_set_update_mode(views[i].get_viewport_rid(), update_modes[i])
 	DrawnNodes.resume_smoothing(tree)
 
 
-static func _draw_without_window(window: RID) -> void:
-	var mode := RenderingServer.viewport_get_update_mode(window)
-	RenderingServer.viewport_set_update_mode(window, RenderingServer.VIEWPORT_UPDATE_DISABLED)
-	RenderingServer.force_draw(false)
-	RenderingServer.viewport_set_update_mode(window, mode)
+## The next draw leaves the viewport out. Returns when it is drawn otherwise.
+static func _pause(viewport: Viewport) -> RenderingServer.ViewportUpdateMode:
+	var view := viewport.get_viewport_rid()
+	var update_mode := RenderingServer.viewport_get_update_mode(view)
+	RenderingServer.viewport_set_update_mode(view, RenderingServer.VIEWPORT_UPDATE_DISABLED)
+	return update_mode

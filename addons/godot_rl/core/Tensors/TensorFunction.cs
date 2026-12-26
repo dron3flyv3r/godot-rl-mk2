@@ -96,6 +96,8 @@ internal static class FunctionKinds
 /// <summary>Synthesizes the op of every <c>[Op]</c> <see cref="TensorFunction"/> class for the op catalog.</summary>
 public sealed class TensorFunctionSource : DescriptorSource<OpKind>
 {
+    public override Type Marker => typeof(OpAttribute);
+
     public override IEnumerable<OpKind> From(Type type, DiagnosticList problems)
     {
         if (!typeof(TensorFunction).IsAssignableFrom(type) || type.GetCustomAttribute<OpAttribute>(inherit: false) is null) yield break;

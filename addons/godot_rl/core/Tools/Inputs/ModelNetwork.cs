@@ -41,14 +41,17 @@ public sealed class ModelNetwork
     /// <summary>The nodes with trained weights, in graph order.</summary>
     public IReadOnlyList<LayerRef> Layers { get; }
 
-    /// <summary>The layer's parameters by name, with their shapes.</summary>
-    public IReadOnlyList<(string Name, Tensor Value)> Weights(LayerRef layer)
+    /// <summary>The layer's parameters by name, with their shapes and what they are for.</summary>
+    public IReadOnlyList<LayerParameter> Weights(LayerRef layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
         return _modules.TryGetValue(layer.Id, out var module)
-            ? module.NamedTensors().Select(t => (t.Key, t.Value)).ToArray()
+            ? module.NamedTensors().Zip(module.NamedSpecs(), (tensor, spec) => new LayerParameter(tensor.Key, spec.Value, tensor.Value)).ToArray()
             : throw new ArgumentException($"The model has no layer '{layer.Id}'.", nameof(layer));
     }
+
+    /// <summary>All the layer trains as one row of numbers, one parameter after the other.</summary>
+    public float[] TrainedValues(LayerRef layer) => [.. Weights(layer).Where(parameter => parameter.Spec.Trainable).SelectMany(parameter => parameter.Value.ToArray())];
 
     /// <summary>The policy head's raw parameters, one row per observation row; memory starts fresh.</summary>
     public Tensor Parameters(Tensor observations)

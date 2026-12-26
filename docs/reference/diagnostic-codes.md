@@ -110,7 +110,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `catalog.create_failed` | Error | A descriptor could not be created; the message holds the error. | Fix the error in the descriptor's constructor or field (in code that extends GodotRL). |
 | `catalog.duplicate_id` | Error | Two descriptors have the same id; both are left out. | Give each its own id (in code that extends GodotRL). |
 | `catalog.no_editor_default` | Warning | A layer type has no default for the editor. | Give the layer type an editor default (in code that extends GodotRL). |
-| `catalog.not_public` | Error | A class declares something for GodotRL (a tool) but is not public, so it is left out. | Write 'public' before the class, and before the class it is nested in (in code that extends GodotRL). |
+| `catalog.not_public` | Error | A class declares something for GodotRL (a tool, an input or option kind, a group, a layer) but is not public, so it is left out. | Write 'public' before the class, and before the class it is nested in (in code that extends GodotRL). |
 | `catalog.part_constructor` | Error | A config part has no public parameterless constructor. | Add one; it gives the part's defaults (in code that extends GodotRL). |
 | `catalog.part_traits` | Error | A config part has no 'public static readonly PartTraits Traits' field. | Add the Traits field (in code that extends GodotRL). |
 | `catalog.unknown_config` | Error | No algorithm takes the given config type. | Declare an Algorithm<TConfig, TStore> for it in an assembly marked [GodotRLExtension] (in code that extends GodotRL). |
@@ -618,6 +618,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `tool.not_a_tool` | Error | [RLTool] is on a class that cannot be a tool. | Put [RLTool] on a non-abstract, non-generic class that derives from RLTool. |
 | `tool.option_bad_value` | Warning | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
 | `tool.option_out_of_range` | Warning | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
+| `tool.showed_nothing` | Warning | A tool ran to its end without showing anything, so its page is empty or out of date. | Call run.Show(...) with a result in Run; a Text can say that there is nothing to show (in the tool's code). |
 | `tool.storage_not_saved` | Error | A tool could not save what it keeps for this run or model. | Check that the disk is not full and that the runs folder can be written to. |
 | `tool.storage_unreadable` | Warning | What a tool saved earlier cannot be read, so the tool starts without it. | Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool. |
 | `tool.threw` | Error | A tool stopped with an error; the message holds it, with the file and line when they are known. | Fix the error in the tool's code and build. For a built-in tool, report it. |
@@ -629,6 +630,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `tool_files.bad_folder` | Error | The output folder is not a folder on disk that files can be put in. | Choose a normal folder that is not a file or the root of a drive. |
 | `tool_files.bad_name` | Error | A tool named a file that would not be inside its output folder, or that uses a reserved name. | Use a relative name without '..' or ':' (in the tool's code). |
 | `tool_files.foreign_files` | Error | The output folder holds files this tool did not write; replacing the folder would delete them. | Choose an empty or new folder, or move those files somewhere else. |
+| `tool_files.not_finished` | Warning | An action opened a folder to write to but never finished it, so nothing was written. | Call Finish() on what run.Write gave, after the last file (in the tool's code). |
 | `tool_files.outside_action` | Error | A tool tried to write files while it was only computing what to show. | Write files in a [ToolAction] method, not in Run or Prepare (in the tool's code). |
 | `tool_files.write_failed` | Error | The files could not be written; the folder is as it was before. | Check that the disk has room and that you may write to the folder, and close programs that use its files. |
 

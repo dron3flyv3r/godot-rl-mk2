@@ -16,8 +16,6 @@ namespace GodotRL.Algorithms;
 public sealed class ClippedPolicyUpdate
 {
     public static readonly Knob<float> ClipRange = new("clip_range", min: 0f, max: 1f);
-    public static readonly Metric ApproxKl = new("train/approx_kl", MetricGroup.Learning, label: "Approximate KL");
-    public static readonly Metric ClipFraction = new("train/clip_fraction", MetricGroup.Learning, MetricFormat.Percent);
     /// <summary>The epochs an update ran: <c>Epochs</c>, or fewer after a KL stop.</summary>
     public static readonly Metric EpochsRun = new("train/epochs", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);
 
@@ -68,15 +66,15 @@ public sealed class ClippedPolicyUpdate
                 if (batch.Rows < 2 && data.Count >= 2) continue;
                 step(batch, ctx);
                 var (kl, clipped) = RatioStatistics(batch, clip);
-                ctx.Record(ApproxKl, kl);
-                ctx.Record(ClipFraction, clipped);
+                ctx.Record(Std.Metrics.ApproxKl, kl);
+                ctx.Record(Std.Metrics.ClipFraction, clipped);
                 epochKl += kl;
                 epochBatches++;
             }
             epochs++;
             if (_config.TargetKl is { } target && epochBatches > 0 && epochKl / epochBatches > KlStopFactor * target)
             {
-                ctx.Stop(because: ApproxKl);
+                ctx.Stop(because: Std.Metrics.ApproxKl);
                 break;
             }
         }

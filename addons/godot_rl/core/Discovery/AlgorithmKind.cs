@@ -57,6 +57,8 @@ public sealed class AlgorithmKind : ConfigKind
 /// <summary>Reads <see cref="Algorithm{TConfig,TStore}"/> subclasses with a static <c>Traits</c> field into kinds.</summary>
 public sealed class AlgorithmSource : DescriptorSource<AlgorithmKind>
 {
+    public override Type Marker => typeof(Algorithm);
+
     public static readonly DiagnosticCode MissingTraits = new("catalog.algorithm_traits", Severity.Error,
         "An algorithm class has no 'static readonly AlgorithmTraits Traits' field.",
         "Add the Traits field (in code that extends GodotRL).");

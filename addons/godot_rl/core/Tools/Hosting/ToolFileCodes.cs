@@ -16,6 +16,9 @@ public static class ToolFileCodes
     public static readonly DiagnosticCode BadName = new("tool_files.bad_name", Severity.Error,
         "A tool named a file that would not be inside its output folder, or that uses a reserved name.",
         "Use a relative name without '..' or ':' (in the tool's code).");
+    public static readonly DiagnosticCode NotFinished = new("tool_files.not_finished", Severity.Warning,
+        "An action opened a folder to write to but never finished it, so nothing was written.",
+        "Call Finish() on what run.Write gave, after the last file (in the tool's code).");
     public static readonly DiagnosticCode WriteFailed = new("tool_files.write_failed", Severity.Error,
         "The files could not be written; the folder is as it was before.",
         "Check that the disk has room and that you may write to the folder, and close programs that use its files.");

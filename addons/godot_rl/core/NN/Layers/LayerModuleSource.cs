@@ -11,6 +11,8 @@ namespace GodotRL.NN.Layers;
 /// <summary>Reads <c>[Layer]</c> module classes into layer types: built-in and outside layers alike.</summary>
 public sealed class LayerModuleSource : DescriptorSource<LayerType>
 {
+    public override Type Marker => typeof(LayerAttribute);
+
     public override IEnumerable<LayerType> From(Type type, DiagnosticList problems)
     {
         var attribute = type.GetCustomAttribute<LayerAttribute>(inherit: false);

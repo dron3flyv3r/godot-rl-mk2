@@ -9,6 +9,8 @@ namespace GodotRL.Discovery;
 /// <summary>Reads concrete <see cref="PartConfig"/> records with a static <c>Traits</c> field into kinds.</summary>
 public sealed class PartSource : DescriptorSource<PartKind>
 {
+    public override Type Marker => typeof(PartConfig);
+
     public static readonly DiagnosticCode MissingTraits = new("catalog.part_traits", Severity.Error,
         "A config part has no 'public static readonly PartTraits Traits' field.",
         "Add the Traits field (in code that extends GodotRL).");

@@ -86,18 +86,19 @@ public sealed partial class ToolSession
             Exception? thrown = null;
             try { await work(call); }
             catch (Exception e) { thrown = e; }
+            var forgotten = thrown is null && !call.IsCancelled ? call.Forgotten() : [];
             await call.End();
             var failure = thrown is null || call.IsCancelled ? null : ToolFailure.Of(thrown, Kind);
-            step = NextAfter(call, failure);
+            step = NextAfter(call, failure, forgotten);
         }
     }
 
     /// <summary>In one go, so no other thread sees a call that is over in a phase that says it runs.</summary>
-    ToolStep? NextAfter(ToolCall call, ToolFailure? failure)
+    ToolStep? NextAfter(ToolCall call, ToolFailure? failure, IReadOnlyList<Diagnostic> forgotten)
     {
         lock (_gate)
         {
-            Ended(call, failure);
+            Ended(call, failure, forgotten);
             return Next();
         }
     }
@@ -176,7 +177,9 @@ public sealed partial class ToolSession
         Start(ToolPhase.Running);
         return new ToolStep(new ToolCall(this, ToolCallKind.Run), async call =>
         {
-            if (ApplyOptions(call, open)) await open.Run(call);
+            if (!ApplyOptions(call, open)) return;
+            await open.Run(call);
+            call.IsRunToEnd = true;
         });
     }
 
@@ -335,11 +338,11 @@ public sealed partial class ToolSession
         return options;
     }
 
-    void Ended(ToolCall call, ToolFailure? failure)
+    void Ended(ToolCall call, ToolFailure? failure, IReadOnlyList<Diagnostic> forgotten)
     {
         if (_closed) return;
         bool isAction = call.Kind == ToolCallKind.Action;
-        var reported = _open?.TakeReports(call.Kind) ?? [];
+        var reported = _open?.TakeReports(call.Kind, forgotten) ?? [];
         if (isAction) _actionProblems = reported;
         if (call.Kind == ToolCallKind.Run) _runWanted = call.IsCancelled;
         if (call.IsCancelled)

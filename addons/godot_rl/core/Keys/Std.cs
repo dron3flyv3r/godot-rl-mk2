@@ -39,6 +39,10 @@ public static class Std
         public static readonly Metric ValueLoss = new("train/value_loss", MetricGroup.Learning);
         public static readonly Metric Entropy = new("train/entropy", MetricGroup.Learning);
         public static readonly Metric ExplainedVariance = new("train/explained_variance", MetricGroup.Learning, reduce: Reduce.Last);
+        /// <summary>How far one update moved the policy (PPO and the team algorithms).</summary>
+        public static readonly Metric ApproxKl = new("train/approx_kl", MetricGroup.Learning, label: "Approximate KL");
+        /// <summary>The share of the samples whose change the clip range held back.</summary>
+        public static readonly Metric ClipFraction = new("train/clip_fraction", MetricGroup.Learning, MetricFormat.Percent);
         public static readonly Metric GradNorm = new("train/grad_norm", MetricGroup.Learning, label: "Gradient norm");
         public static readonly Metric ActionStd = new("train/action_std", MetricGroup.Learning, reduce: Reduce.Last);
         public static readonly Metric BufferSize = new("train/buffer_size", MetricGroup.Learning, MetricFormat.Count, Reduce.Last);

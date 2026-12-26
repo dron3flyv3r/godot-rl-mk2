@@ -19,6 +19,8 @@ class RLMetrics:
 	const VALUE_LOSS := &"train/value_loss"
 	const ENTROPY := &"train/entropy"
 	const EXPLAINED_VARIANCE := &"train/explained_variance"
+	const APPROX_KL := &"train/approx_kl"
+	const CLIP_FRACTION := &"train/clip_fraction"
 	const GRAD_NORM := &"train/grad_norm"
 	const ACTION_STD := &"train/action_std"
 	const BUFFER_SIZE := &"train/buffer_size"

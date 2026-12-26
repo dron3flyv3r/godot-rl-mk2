@@ -11,6 +11,7 @@ class RLKeys:
 	const OBSERVATION_SIZE := "observation_size"
 	const ACTION_BRANCHES := "action_branches"
 	const ACTION_SIZES := "action_sizes"
+	const CONTINUOUS_ACTIONS := "continuous_actions"
 	const DECISION_PERIOD := "decision_period"
 	const REPEAT_ACTIONS := "repeat_actions"
 	const PHYSICS_TICKS_PER_SECOND := "physics_ticks_per_second"
@@ -20,6 +21,8 @@ class RLKeys:
 var observation_size := 0
 var action_branches := 0
 var action_sizes := PackedInt32Array()
+## How many continuous values the agents choose; null in a run from before this was written.
+var continuous_actions: Variant = null
 var decision_period: Variant = null
 var repeat_actions: Variant = null
 var physics_ticks_per_second: Variant = null
@@ -35,6 +38,7 @@ func read(data: Dictionary) -> void:
 	observation_size = int(data.get(RLKeys.OBSERVATION_SIZE, 0))
 	action_branches = int(data.get(RLKeys.ACTION_BRANCHES, 0))
 	action_sizes = PackedInt32Array(data.get(RLKeys.ACTION_SIZES, []))
+	continuous_actions = whole_or_null(data.get(RLKeys.CONTINUOUS_ACTIONS))
 	decision_period = whole_or_null(data.get(RLKeys.DECISION_PERIOD))
 	var repeat: Variant = data.get(RLKeys.REPEAT_ACTIONS)
 	repeat_actions = repeat if repeat is bool else null

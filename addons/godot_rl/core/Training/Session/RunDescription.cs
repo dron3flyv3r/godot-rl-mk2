@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using GodotRL.Config;
+using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.State;
 
@@ -79,6 +80,18 @@ public sealed class RunDescription(string behavior) : TrainingCallback, IStatefu
         json.WriteStartObject(Keys.AlgorithmSummary);
         foreach (var row in schema.Summary(config)) json.WriteString(row.Label, row.Value);
         json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// The settings a <c>run</c> section holds, as the config they were written from; null without an algorithm this build knows. A setting
+    /// that does not fit any more has its default.
+    /// </summary>
+    public static AlgorithmConfig? AlgorithmIn(JsonElement run)
+    {
+        if (run.ValueKind != JsonValueKind.Object || !run.TryGetProperty(Keys.Algorithm, out var id) || id.ValueKind != JsonValueKind.String) return null;
+        if (!run.TryGetProperty(Keys.AlgorithmSettings, out var settings) || settings.ValueKind != JsonValueKind.Object) return null;
+        if (!Catalog<AlgorithmKind>.TryGet(id.GetString()!, out var kind)) return null;
+        return (AlgorithmConfig)ConfigSchema.Of(kind.ConfigType).ReadJson(settings, Activator.CreateInstance(kind.ConfigType)!, new DiagnosticList());
     }
 
     public void Save(StateWriter w)

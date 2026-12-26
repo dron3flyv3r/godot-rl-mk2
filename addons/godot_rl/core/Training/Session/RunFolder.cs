@@ -115,6 +115,14 @@ public sealed class RunFolder
         return id.ToString();
     }
 
+    /// <summary>The value <see cref="IdOf"/> gives <paramref name="id"/> for; null when there is none.</summary>
+    public static T? FromId<T>(string? id) where T : struct, Enum
+    {
+        foreach (var value in Enum.GetValues<T>())
+            if (IdOf(value) == id) return value;
+        return null;
+    }
+
     static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     void WriteAtomic(string name, Action<Stream> write)

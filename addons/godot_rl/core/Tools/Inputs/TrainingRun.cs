@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GodotRL.Config;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
+using GodotRL.Training;
 using GodotRL.Training.Session;
 
 namespace GodotRL.Tools;
@@ -18,6 +20,9 @@ public sealed class TrainingRun
         Folder = folder;
         Name = record.Name;
         IsLive = isLive;
+        Finish = record.Finish;
+        Algorithm = record.Algorithm;
+        ContinuousActions = record.ContinuousActions;
         Metrics = metrics;
         _series = series;
     }
@@ -26,6 +31,12 @@ public sealed class TrainingRun
     public string Name { get; }
     /// <summary>It was training when it was read.</summary>
     public bool IsLive { get; }
+    /// <summary>Why it ended; null while it trains.</summary>
+    public FinishReason? Finish { get; }
+    /// <summary>The settings it trains with (<c>is PpoConfig ppo</c>); null for an algorithm this build does not know.</summary>
+    public AlgorithmConfig? Algorithm { get; }
+    /// <summary>How many continuous values its agents choose; null for a run that does not say.</summary>
+    public int? ContinuousActions { get; }
     /// <summary>Every metric the run recorded, in the order it first did.</summary>
     public IReadOnlyList<Metric> Metrics { get; }
 

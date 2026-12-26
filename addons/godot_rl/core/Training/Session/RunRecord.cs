@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using GodotRL.Config;
 using GodotRL.Diagnostics;
 
 namespace GodotRL.Training.Session;
@@ -12,6 +13,13 @@ public sealed record RunRecord(string Name, string Behavior, RunStatus Status, D
     public static readonly DiagnosticCode Unreadable = new("run.unreadable", Severity.Error,
         "A run's run.json is missing or cannot be read.",
         "Pick another run; a run folder without a whole run.json is damaged or is no run.");
+
+    /// <summary>Why the run ended; null while it trains.</summary>
+    public FinishReason? Finish { get; init; }
+    /// <summary>The settings it trains with; null for an algorithm this build does not know.</summary>
+    public AlgorithmConfig? Algorithm { get; init; }
+    /// <summary>How many continuous values its agents choose; null for a run that does not say.</summary>
+    public int? ContinuousActions { get; init; }
 
     /// <summary>Training at <paramref name="now"/> (UTC): it says so and did not go silent.</summary>
     public bool IsLiveAt(DateTime now) => Status == RunStatus.Running && RunLiveness.IsFresh(Updated, now);
@@ -44,8 +52,13 @@ public sealed record RunRecord(string Name, string Behavior, RunStatus Status, D
         return new RunRecord(
             TextOf(run, RunDescription.Keys.Name) ?? Path.GetFileName(Path.GetDirectoryName(full)) ?? "",
             TextOf(run, RunDescription.Keys.Behavior) ?? Path.GetFileName(full),
-            StatusOf(TextOf(json, RunFolder.StatusKeys.Status)),
-            UpdatedOf(TextOf(json, RunFolder.StatusKeys.Updated)));
+            RunFolder.FromId<RunStatus>(TextOf(json, RunFolder.StatusKeys.Status)) ?? RunStatus.Running,
+            UpdatedOf(TextOf(json, RunFolder.StatusKeys.Updated)))
+        {
+            Finish = FinishOf(json),
+            Algorithm = RunDescription.AlgorithmIn(run),
+            ContinuousActions = RunShape.ContinuousActionsIn(json),
+        };
     }
 
     /// <summary>Null for a value that is absent, empty or no text.</summary>
@@ -53,12 +66,10 @@ public sealed record RunRecord(string Name, string Behavior, RunStatus Status, D
         json.ValueKind == JsonValueKind.Object && json.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
         && value.GetString() is { Length: > 0 } text ? text : null;
 
-    static RunStatus StatusOf(string? id)
-    {
-        foreach (var status in Enum.GetValues<RunStatus>())
-            if (RunFolder.IdOf(status) == id) return status;
-        return RunStatus.Running;
-    }
+    static FinishReason? FinishOf(JsonElement json) =>
+        RunFolder.FromId<FinishKind>(TextOf(json, RunFolder.StatusKeys.FinishReason)) is { } kind
+            ? new FinishReason(kind, TextOf(json, RunFolder.StatusKeys.FinishedDetail) ?? "", TextOf(json, RunFolder.StatusKeys.FinishedBy), TextOf(json, RunFolder.StatusKeys.FinishedByType))
+            : null;
 
     /// <summary>The beginning of time for a run that does not say: silent, so not live.</summary>
     static DateTime UpdatedOf(string? text) =>

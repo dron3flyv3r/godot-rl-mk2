@@ -352,7 +352,7 @@ func test_a_policy_with_the_op_trains_exports_and_plays_without_allocating() -> 
 A fake environment or trainer may test a unit, but never stands in for this.
 
 > [!NOTE]
-> GDScript has no kernel for `guide.softsign`, so this model plays in C# only. To play it without .NET, write a
+> GDScript has no kernel for `guide.softsign`, so this model plays only in games with .NET. To play it without .NET, write a
 > [GDScript kernel](../systems/behaviors-and-models.md#write-a-layer-kernel).
 
 ## Prove it allocates nothing

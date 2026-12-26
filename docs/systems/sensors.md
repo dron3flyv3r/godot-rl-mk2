@@ -501,29 +501,26 @@ Heavy lighting costs each camera again. A training scene with no shadows draws f
 
 ## Ship an agent that sees pictures
 
-A finished game plays models in GDScript, with or without .NET, and image layers are slow there. Measured for one decision, on a
-laptop:
+A game with .NET runs the network in C#, as training does. A game without .NET, such as every web game, runs it in GDScript, where
+image layers are slow. Measured for one decision, on a laptop:
 
-- A 9 by 9 grid with two groups and `RLConvNetwork`: about 0.6 ms.
-- A 20 by 20 grid with two groups: about 5 ms.
-- A 64 by 64 color picture, with two image layers of 16 and 32: about 58 ms.
-- An 84 by 84 grayscale picture, with the same layers: about 97 ms.
+- A 64 by 64 color picture, with two image layers of 16 and 32: about 0.1 ms in C#, 60 ms in GDScript.
+- An 84 by 84 grayscale picture, with the same layers: about 0.15 ms in C#, 94 ms in GDScript.
+- A 9 by 9 grid with two groups and `RLConvNetwork`: about 0.6 ms in GDScript.
+- A 20 by 20 grid with two groups: about 5 ms in GDScript.
 
-Each agent needs that time for each of its decisions. A game at 60 frames a second has 16 ms for everything, so the last two
-make the game stutter at each decision. Use a grid for an agent that must play in the finished game. A higher **Decision
-Period** makes the stutters rarer, not shorter.
+Each agent needs that time for each of its decisions. A game at 60 frames a second has 16 ms for everything, so without .NET the
+pictures make the game stutter at each decision. Use a grid for an agent that must play on the web. A higher **Decision Period**
+makes the stutters rarer, not shorter.
 
 Measure yours before you train for long: train one update, then read **Decision cost** on the
-[Models page](behaviors-and-models.md#look-inside-a-model).
+[Models page](behaviors-and-models.md#look-inside-a-model). It is the time in GDScript.
 
 <details>
 <summary><b>Read more:</b> where the numbers come from</summary>
 
-The grids were timed in the editor's Godot, the pictures in a release export for Linux, all on a Core Ultra 7 155H. The
-editor's Godot is slower: it took 77 ms for the color picture. The time for drawing the picture is not in them.
-
-**Train**, evaluations and **Preview model** run the network in C#, which takes about 0.4 ms for the color picture. So a preview
-that runs well says nothing about the finished game.
+The pictures were timed in release exports for Linux, the grids in the editor's Godot, which is a little slower. All on a Core Ultra 7
+155H. The time for drawing the picture is not in them, and the first decision of a .NET game takes a few milliseconds more.
 
 </details>
 

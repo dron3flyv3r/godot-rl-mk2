@@ -42,7 +42,8 @@ The plugin is six folders in `addons/godot_rl/`. Each uses only folders below it
 | `core/` | C#, no Godot | tensors, layers, heads, algorithms, the training loop, model files, C# inference | no |
 
 - **The core never uses Godot.** It is its own project (`core/GodotRL.Core.csproj`), so what you write against it also runs in a plain .NET test.
-- **A game without .NET ships `runtime/` and plays its models in GDScript**, on the web too.
+- **A game without .NET ships `runtime/` and plays its models in GDScript**, on the web too. A game with .NET runs the same
+  networks on the core's C# kernels.
 - **`training/` and `runtime_cs/` compile into your game's assembly**, next to your code.
 
 Put your extension in the lowest part that can hold it.

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using GodotRL.Actions;
 using GodotRL.Diagnostics;
 using GodotRL.Keys;
@@ -45,15 +44,7 @@ public sealed class Policy
         ArgumentNullException.ThrowIfNull(diagnostics);
         var found = new DiagnosticList();
         var header = model.Header;
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        var graph = new KernelGraph(header.Graph, path =>
-        {
-            if (!header.Blocks.TryGetValue(path, out var b)) return default;
-            used.Add(path);
-            return model.Block(b.Offset, b.Count);
-        }, found);
-        foreach (var path in header.Blocks.Keys)
-            if (!used.Contains(path)) found.Error(Mismatch, "graph.nodes." + path, "No kernel reads these weights.");
+        var graph = StoredGraph.Build(header.Graph, header.Blocks, model.Weights, found);
         CheckInputs(header, found);
         if (graph.InputSize != header.Observations.TotalSize)
             found.Error(Mismatch, "graph.inputs", $"The graph reads {graph.InputSize} values per row; the observation has {header.Observations.TotalSize}.");

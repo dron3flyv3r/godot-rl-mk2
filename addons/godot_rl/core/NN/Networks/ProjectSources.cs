@@ -26,6 +26,9 @@ public sealed class ProjectSources
             : [];
     }
 
+    /// <summary>The sources in <paramref name="folder"/>; null for no folder, as in an exported game.</summary>
+    public static ProjectSources? In(string folder) => string.IsNullOrEmpty(folder) ? null : new ProjectSources(folder);
+
     /// <summary><paramref name="file"/> with '/' separators, below the link of its addon when that is linked.</summary>
     public string Linked(string file)
     {

@@ -1,5 +1,5 @@
 extends "res://addons/godot_rl/runtime/agents/action_source.gd"
-## The inference action source: a trained model on the GDScript runtime (no .NET needed). bind()
+## The inference action source: a trained model, run by the policy the model shares (no .NET needed). bind()
 ## matches the model to the agent once per model: observation size, then branches by name (by position
 ## when the model's branches are unnamed) with the same kind, size and option names; a continuous range that differs
 ## is rescaled (warned once). act() reorders masks into the model's order and values back into the

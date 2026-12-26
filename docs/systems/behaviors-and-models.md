@@ -247,7 +247,8 @@ Open the **GodotRL** tab, choose **Models** and click a model:
 ![The Models page, with the cards Origin, Runs on, Used by, Observations it expects, Actions it chooses and Decision rate (a model of a sample game)](images/behaviors-and-models-page.png)
 
 - **Origin**: the behavior, the run, when it was saved, the mean reward and the lesson.
-- **Runs on**: whether it plays without .NET (**GDScript / Web**), the file format and size, and the **Decision cost**.
+- **Runs on**: whether it plays without .NET (**GDScript / Web**), the file format and size, and the **Decision cost** in GDScript.
+  A game with .NET decides much faster.
 - **Used by**: the behavior files and scenes that hold it. One that decides at another rate is marked.
 - **Observations it expects** and **Actions it chooses**: these must match your agent.
 - **Decision rate**: **Trained at**, **Decision period** and **Repeat actions**.
@@ -257,7 +258,8 @@ The **Network** tab draws the model's layers. **Use for behavior…** opens the 
 
 ## Ship your game, also to the web
 
-A game for desktop needs nothing extra: export it as usual. Agents play models with GDScript, so no .NET is needed.
+A game for desktop needs nothing extra: export it as usual. The .NET editor's export carries .NET along, so players install nothing,
+and its agents run their models in C#. The standard editor's export runs them in GDScript.
 
 The .NET editor cannot export to the web, and its desktop exports carry .NET along. **Export without .NET** does both without it:
 
@@ -363,9 +365,13 @@ static func load_model(path: String) -> RLModel:
 ```
 <!-- /snippet -->
 
-An `RLPolicy` is shared by every agent that plays the model. The runtime is plain GDScript with no native code, so it
-runs wherever Godot runs. A model with a layer that has no GDScript kernel loads, but its policy is `null` and reports
-`inference.no_kernel` with the node.
+An `RLPolicy` is shared by every agent that plays the model. In a game with .NET it runs the network in
+C#, in every other game in GDScript, so it runs wherever Godot runs. Both choose the same actions, except when two choices are so close that
+rounding decides. `RLPolicy.from_model()` always gives the GDScript one.
+
+A model with a layer of your own needs that layer's kernel in the language it runs in. If C# cannot run a model, the game uses GDScript
+and warns once with `inference.csharp_unavailable`. If GDScript cannot either, the policy is `null` and `problems` names the node, with
+`inference.no_kernel`.
 
 To let an agent in a scene play it, give it a copy of its behavior:
 
@@ -503,7 +509,7 @@ only plays in C#. `GdScriptGaps` lists those ops.
 ## Write a layer kernel
 
 A **kernel** is the GDScript code that runs one part of a model. A network layer you added in C#
-([Networks and layers](networks-and-layers.md)) needs one, or its models do not play in GDScript.
+([Networks and layers](networks-and-layers.md)) needs one, or its models play only in games with .NET.
 
 To add it, add one file: a `class_name` script that extends `RLLayerKernel`, whose `id()` is the layer's id. The built-in
 one to read beside it is the kernel of `LayerNorm`, in `addons/godot_rl/runtime/inference/kernels/norm_kernels.gd`.
@@ -647,7 +653,7 @@ static func mismatches(golden: Dictionary, folder: String) -> PackedStringArray:
 	var problems := PackedStringArray()
 	var diagnostics: Array[RLDiagnostic] = []
 	var model := RLModel.load_file(folder.path_join(golden["model"]), diagnostics)
-	var policy: RLPolicy = model.shared_policy(diagnostics) if model != null else null
+	var policy: RLPolicy = RLPolicy.from_model(model, diagnostics) if model != null else null
 	if policy == null:
 		for diagnostic in diagnostics:
 			problems.append(diagnostic.format())
@@ -700,7 +706,11 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - `model.too_new`: a newer GodotRL wrote it. Update the plugin.
 - `model.too_old`: its format is no longer read. Export it again from its run.
 - `model.truncated` or `model.bad_header`: the file is cut short or damaged. Export or copy it again.
-- `inference.no_kernel`: a layer has no GDScript kernel. [Write one](#write-a-layer-kernel).
+- `inference.no_kernel`: a layer has no GDScript kernel, and the game has no .NET. [Write one](#write-a-layer-kernel).
+
+## The game has .NET, but a decision is slow
+
+Look for `inference.csharp_unavailable` in the log: C# could not run the model, so it plays in GDScript. The message says why.
 
 ---
 
@@ -751,7 +761,7 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 - `from_bytes(bytes: PackedByteArray, diagnostics: Array[RLDiagnostic] = []) -> RLModel`: The model in `bytes`, such as a download. Null when it is not a model that can be read; `diagnostics` then says why.
 - `load_file(path: String, diagnostics: Array[RLDiagnostic] = []) -> RLModel`: Reads a model file from disk, such as one a player brings. Null when it cannot; `diagnostics` then says why.
 - `block(offset: int, count: int) -> PackedFloat32Array`: A copy of `count` weights starting at `offset`.
-- `shared_policy(diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: The `RLPolicy` that runs this model, shared by everyone who asks while one of them holds it. Null when the model cannot run in GDScript; `diagnostics` then says why.
+- `shared_policy(diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: The `RLPolicy` that runs this model, shared by everyone who asks while one of them holds it. Null when the model cannot run; `diagnostics` then says why.
 <!-- /api -->
 
 ## RLModelSet
@@ -833,7 +843,7 @@ Look for `model.decision_period_differs` in the log. Set **Decision Period** to 
 
 **Functions you call**
 
-- `from_model(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model`. Null when the model cannot run; `diagnostics` then says why. Usually `RLModel.shared_policy()` is what you want.
+- `from_model(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy`: Makes a policy of its own for `model` that runs in GDScript, also in a .NET game. Null when the model cannot run so; `diagnostics` then says why. To play a model, `RLModel.shared_policy()` is what you want: it is faster in a .NET game.
 - `new_agent(seed: int) -> RLPolicyAgent`: A policy agent (`RLPolicyAgent`), with its own random numbers (started from `seed`) and its own memory. Call its `act(observation, mask)` for the actions of one decision, and `reset_memory()` when an episode starts.
 - `act(observations: PackedFloat32Array, masks: PackedByteArray, rows: int, deterministic: bool, temperature: float, rng: RandomNumberGenerator, state := PackedFloat64Array()) -> PackedFloat32Array`: The actions for `rows` observation rows laid end to end, in the order of the header's actions. An empty `masks` allows every choice. The array is reused by the next call: copy it to keep it.
 - `parameters(observations: PackedFloat32Array, rows: int) -> PackedFloat64Array`: The network's raw output for `rows` rows, before actions are picked (such as one score per choice). Use it to check a kernel against the numbers you expect. Memory starts empty.

@@ -11,7 +11,7 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
   sensor](docs/systems/sensors.md#add-a-grid-sensor).
 - **Camera sensors.** `RLCameraSensor2D` and `RLCameraSensor3D` give an agent a small picture of the game, in color or grayscale, with its last
   pictures if you want. `get_picture()` gives you what the agent saw, to show it in the game. All cameras are drawn together. Training with one needs a window and runs in one process, and a decision is slow in a
-  finished game. See [Add a camera](docs/systems/sensors.md#add-a-camera).
+  game without .NET. See [Add a camera](docs/systems/sensors.md#add-a-camera).
 - **Image observations.** `RLObservationKey.image()` declares a picture of your own, with values from 0 to 1. Training keeps it as bytes, a
   quarter of the memory. See [Give it a picture](docs/systems/observations.md#give-it-a-picture).
 - **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor

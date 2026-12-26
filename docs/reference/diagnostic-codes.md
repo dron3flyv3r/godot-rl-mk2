@@ -281,6 +281,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `inference.bad_weights` | Error | A model file has no weights, or the wrong number of weights, for one of its layers. | Export the model again from its run. |
+| `inference.csharp_unavailable` | Warning | The game has .NET, but its C# side cannot run the model, so the model plays in GDScript, which is slower. | Give a layer of your own a C# kernel, or export the model again from its run. The message says what is wrong. |
 | `inference.mismatch` | Error | A model's network does not fit its own observations or actions. | Export the model again from its run; if it persists, this points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `inference.no_kernel` | Error | The model uses a layer or operation this runtime cannot run. | Play the model in the .NET build, or train it with layers the GDScript runtime supports (the export warns about them). |
 

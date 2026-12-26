@@ -1,12 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
-### New
+### Fixed
 
-- **Export without .NET.** Export a game with trained agents to the web, or to any other preset, straight from the .NET editor:
-  **Project > Tools > GodotRL: Export without .NET…**. You no longer copy files to a second project. It needs the standard Godot of
-  the same version. See [Ship your game, also to the web](docs/systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
+- **A game exported from the .NET editor no longer crashes when it starts.** Versions 0.2.0 and 0.2.1 have this fault. Exports without .NET
+  were not affected. Update the plugin and export the game again; models and scenes stay as they are.
 
 ## 0.2.1
 
@@ -16,6 +15,9 @@ Fixes for what gets in the way first: lost runs, silent crashes, and a setting w
 
 ### New
 
+- **Export without .NET.** Export a game with trained agents to the web, or to any other preset, straight from the .NET editor:
+  **Project > Tools > GodotRL: Export without .NET…**. You no longer copy files to a second project. It needs the standard Godot of
+  the same version. See [Ship your game, also to the web](docs/systems/behaviors-and-models.md#ship-your-game-also-to-the-web).
 - **Checkpoints during a run.** A run saves one every 10 minutes, so you can resume it after a crash. Change the time in
   **Checkpoint Every** on the academy; 0 turns it off. **Keep Checkpoints** says how many of the newest are kept: 5.
 - **Long-term checkpoints.** Every 90 minutes of training (**Long Term Every**), a run saves a checkpoint that is never deleted. Going on

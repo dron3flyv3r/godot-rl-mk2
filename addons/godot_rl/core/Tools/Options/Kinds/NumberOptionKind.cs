@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using GodotRL.Config;
@@ -31,7 +30,6 @@ public abstract class NumberOptionKind<T> : ToolOptionKind<T> where T : struct, 
     static SettingFault? FaultOf(T value, PropertyInfo property)
     {
         var option = AttributeOf(property);
-        return SettingRules.CheckNumber(SettingRules.LabelOf(property, option.Label),
-            Convert.ToDouble(value, CultureInfo.InvariantCulture), option.Min, option.Max);
+        return SettingRules.CheckNumber(SettingRules.LabelOf(property, option.Label), SettingRules.NumberOf(value), option.Min, option.Max);
     }
 }

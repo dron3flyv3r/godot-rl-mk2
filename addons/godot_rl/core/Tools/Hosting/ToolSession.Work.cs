@@ -185,7 +185,7 @@ public sealed partial class ToolSession
         _action = null;
         _actionProblems = [];
         Start(ToolPhase.Acting);
-        Publish(_state with { ActionResult = null });
+        Publish(_state with { ActionShown = null });
         return new ToolStep(new ToolCall(this, ToolCallKind.Action), async call =>
         {
             if (ApplyOptions(call, open)) await open.Press(action, call);
@@ -243,7 +243,7 @@ public sealed partial class ToolSession
             _inputMissing = false;
             _open = null;
         }
-        var open = new OpenTool(Kind.Schema, loaded);
+        var open = OpenWith(call, loaded);
         if (open.Availability.IsReady) FitOptions(call, open);
         lock (_gate)
         {
@@ -252,6 +252,17 @@ public sealed partial class ToolSession
             _optionCandidates = open.OptionCandidates;
             if (open.Availability.Reason is { } reason) BecomeUnavailable(reason);
             else _runWanted = true;
+        }
+    }
+
+    OpenTool OpenWith(ToolCall call, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
+    {
+        var reports = new InputReports(loaded.SelectMany(values => values).Select(input => input.Diagnostics));
+        try { return new OpenTool(Kind.Schema, loaded, reports); }
+        catch
+        {
+            call.OpeningReports = reports.TakeNew();
+            throw;
         }
     }
 
@@ -346,20 +357,20 @@ public sealed partial class ToolSession
     /// </summary>
     void Fail(ToolCall call, ToolFailure failure)
     {
-        var problems = CurrentProblems().Union(failure.Problems).ToArray();
+        var problems = CurrentProblems().Union(call.OpeningReports).Union(failure.Problems).ToArray();
         if (call.Kind == ToolCallKind.Action) _actionProblems = _actionProblems.Union(failure.Problems).ToArray();
         else _action = null;
         if (call.Kind is ToolCallKind.Open or ToolCallKind.Prepare)
         {
             _open = null;
             _runWanted = false;
-            Publish(_state with { Result = null });
+            Publish(_state with { Shown = null });
         }
         Publish(_state with { Phase = ToolPhase.Failed, Reason = failure.Reason, Problems = problems });
     }
 
     void BecomeUnavailable(string reason) =>
-        Publish(_state with { Phase = ToolPhase.Unavailable, Reason = reason, Result = null, Problems = CurrentProblems() });
+        Publish(_state with { Phase = ToolPhase.Unavailable, Reason = reason, Shown = null, Problems = CurrentProblems() });
 
     IReadOnlyList<Diagnostic> CurrentProblems(OpenTool? open = null) =>
         [.. (open ?? _open)?.Problems ?? [], .. _refusedOptions, .. _actionProblems];

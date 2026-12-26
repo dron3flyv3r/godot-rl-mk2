@@ -12,6 +12,11 @@ internal static class SettingRules
 
     public static SettingFault Missing(string label) => new($"{label} needs a value.");
 
+    /// <summary>The number as it was written: 0.1f is 0.1, not the 0.10000000149011612 a cast gives, so a value equal to its limit fits.</summary>
+    public static double NumberOf(object value) => value is float number && float.IsFinite(number)
+        ? double.Parse(number.ToString("R", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+        : Convert.ToDouble(value, CultureInfo.InvariantCulture);
+
     public static SettingFault? CheckNumber(string label, double value, double min, double max)
     {
         if (!double.IsFinite(value)) return new($"{label} must be a finite number, not {Format(value)}.");

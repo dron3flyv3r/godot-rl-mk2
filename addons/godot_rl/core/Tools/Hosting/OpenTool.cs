@@ -20,11 +20,11 @@ sealed class OpenTool
     IReadOnlyList<Diagnostic> _loadProblems;
     IReadOnlyList<Diagnostic> _prepareProblems = [], _runProblems = [];
 
-    public OpenTool(ToolSchema schema, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
+    public OpenTool(ToolSchema schema, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded, InputReports reports)
     {
         _schema = schema;
         _inputs = loaded.SelectMany(values => values).Select(input => input.Value).ToArray();
-        _reports = new InputReports(loaded.SelectMany(values => values).Select(input => input.Diagnostics));
+        _reports = reports;
         Tool = (RLTool)Activator.CreateInstance(schema.ToolType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DoNotWrapExceptions, null, null, null)!;
         _defaults = schema.Options.ToDictionary(option => option.Name, option => option.Property.GetValue(Tool));
         foreach (var (entry, values) in schema.Inputs.Zip(loaded)) Set(entry.Property, InputValue(entry, values));

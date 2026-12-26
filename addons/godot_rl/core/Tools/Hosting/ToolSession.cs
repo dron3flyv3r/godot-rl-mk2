@@ -173,7 +173,7 @@ public sealed partial class ToolSession : IDisposable
             if (!_closed)
             {
                 var phase = _state.Phase is ToolPhase.Unavailable or ToolPhase.Failed ? _state.Phase : ToolPhase.Done;
-                Publish(_state with { Phase = phase, Result = null, ActionResult = null });
+                Publish(_state with { Phase = phase, Shown = null, ActionShown = null });
                 _closed = true;
                 _current?.Cancel();
                 LetGo();

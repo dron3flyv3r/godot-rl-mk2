@@ -179,7 +179,7 @@ public sealed class ConfigSchema
                 if (high != low) CheckNumber(entry, high, diagnostics);
                 break;
             default:
-                CheckNumber(entry, Convert.ToDouble(value, CultureInfo.InvariantCulture), diagnostics);
+                CheckNumber(entry, SettingRules.NumberOf(value), diagnostics);
                 break;
         }
     }

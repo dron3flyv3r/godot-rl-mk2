@@ -18,12 +18,14 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
 
     public ToolCallKind Kind => kind;
     public bool IsCancelled => _source.IsCancellationRequested;
+    /// <summary>What the inputs reported when the tool could not be opened, so there is no tool to ask for it.</summary>
+    public IReadOnlyList<Diagnostic> OpeningReports { get; set; } = [];
     public override CancellationToken Cancellation => _source.Token;
 
     public override void Show(Result result)
     {
-        ArgumentNullException.ThrowIfNull(result);
-        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionResult = result } : state with { Result = result });
+        var shown = ResultTree.Of(result);
+        session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown });
     }
 
     public override void Report(double fraction, string text)
@@ -59,7 +61,8 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
         lock (_files)
         {
             _ended = true;
-            foreach (var files in _files) files.Dispose();
+            // The first folder may have made a parent the later ones are in, so it goes last.
+            for (int i = _files.Count - 1; i >= 0; i--) _files[i].Dispose();
             _files.Clear();
         }
         await _cancelling.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);

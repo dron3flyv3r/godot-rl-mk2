@@ -8,7 +8,7 @@ namespace GodotRL.Tools;
 /// <summary>
 /// A result as plain data for the editor: nested dictionaries whose <see cref="Keys.Kind"/> names a <see cref="ResultKind"/>. What
 /// must stay in C# (a table whose rows can be clicked, an own result with an own view) is in <see cref="Held"/>, and its place in the
-/// tree carries the index as <see cref="Keys.Held"/>. Building it calls the tool's cell functions, so it belongs on the tool's thread.
+/// tree carries the index as <see cref="Keys.Held"/>. Showing a result builds it, on the tool's thread: a cell function that throws is the tool's failure.
 /// </summary>
 public sealed class ResultTree
 {
@@ -22,7 +22,13 @@ public sealed class ResultTree
 
     readonly List<Result> _held = [];
 
-    ResultTree(Result result) => Root = Node(result);
+    ResultTree(Result result)
+    {
+        Result = result;
+        Root = Node(result);
+    }
+
+    public Result Result { get; }
 
     public Dictionary<string, object> Root { get; }
     public IReadOnlyList<Result> Held => _held;

@@ -4,7 +4,7 @@ extends RefCounted
 ## and takes nothing from the window (stretch, anti-aliasing, scaling, debanding), so the picture depends on the scene
 ## and the sensor only. It draws when camera_batch.gd asks for it and never by itself. Preloaded, no class_name.
 
-## The layers a sensor can see. The bits above are not a game's (screen_notifiers.gd uses one).
+## The layers a sensor can see.
 const LAYERS := 0xFFFFF
 ## Room for the shadows of lamps and spots, in pixels: plenty for a small picture, and a quarter of a SubViewport's.
 const SHADOW_ATLAS_SIZE := 1024

@@ -1,13 +1,11 @@
 extends RefCounted
-## Keeps the pictures of camera sensors away from VisibleOnScreenNotifier2D and 3D nodes: "on screen" goes on meaning the
-## player's window. Preloaded, no class_name.
+## Keeps the pictures of camera sensors away from VisibleOnScreenNotifier2D and 3D nodes: "on screen" goes on meaning what the
+## player sees. Preloaded, no class_name.
 ##
-## The engine decides at every draw which of them are on screen, whoever draws. A draw of pictures alone would tell each
-## notifier in the window that it left the screen (many games free a node then), and each one a sensor sees that it
-## came. So a game that has notifiers draws its window along with the pictures, and they are on a layer that only the window sees.
+## The engine decides at every draw which of them are on screen, whoever draws. So a game that has notifiers draws its own
+## views along with the pictures: a notifier on screen is seen there and stays on it, also when a sensor sees it too. One that is
+## off screen is out of reach during the draw, so a sensor cannot bring it on; the next frame does, when the player sees it.
 
-## A layer above the 20 a game and a camera sensor can choose.
-const WINDOW_LAYER := 1 << 31
 const DrawnNodes := preload("res://addons/godot_rl/runtime/sensors/drawn_nodes.gd")
 
 
@@ -15,27 +13,30 @@ static func are_in(tree: SceneTree) -> bool:
 	return tree.get_node_count_in_group(DrawnNodes.NOTIFIERS) > 0
 
 
-## Before a draw of pictures.
-static func show_to_window_only(tree: SceneTree) -> void:
-	var camera := tree.root.get_camera_3d()
-	if camera != null:
-		RenderingServer.camera_set_cull_mask(camera.get_camera_rid(), camera.cull_mask | WINDOW_LAYER)
-	for node in tree.get_nodes_in_group(DrawnNodes.NOTIFIERS):
-		if node is VisualInstance3D:
-			var seen: bool = camera != null and node.layers & camera.cull_mask != 0
-			RenderingServer.instance_set_layer_mask(node.get_instance(), WINDOW_LAYER if seen else 0)
-		elif node is CanvasItem:
-			var seen: bool = node.visibility_layer & tree.root.canvas_cull_mask != 0
-			RenderingServer.canvas_item_set_visibility_layer(node.get_canvas_item(), WINDOW_LAYER if seen else 0)
+## Draws the pictures and the game's views without changing what is on screen for the sensors' sake.
+static func draw_past(tree: SceneTree) -> void:
+	var off_screen := tree.get_nodes_in_group(DrawnNodes.NOTIFIERS).filter(_is_off_screen)
+	off_screen.map(_take_away)
+	RenderingServer.force_draw(false)
+	# A notifier that just left the screen may have made the game free others.
+	off_screen.filter(is_instance_valid).map(_put_back)
 
 
-## After it.
-static func show_to_all(tree: SceneTree) -> void:
-	var camera := tree.root.get_camera_3d()
-	if camera != null:
-		RenderingServer.camera_set_cull_mask(camera.get_camera_rid(), camera.cull_mask)
-	for node in tree.get_nodes_in_group(DrawnNodes.NOTIFIERS):
-		if node is VisualInstance3D:
-			RenderingServer.instance_set_layer_mask(node.get_instance(), node.layers)
-		elif node is CanvasItem:
-			RenderingServer.canvas_item_set_visibility_layer(node.get_canvas_item(), node.visibility_layer)
+static func _is_off_screen(notifier: Node) -> bool:
+	return not notifier.is_on_screen()
+
+
+## An off-screen notifier has nothing in the engine that could be lost. What is drawn below a 2D one stays in the pictures.
+static func _take_away(notifier: Node) -> void:
+	if notifier is VisibleOnScreenNotifier3D:
+		RenderingServer.instance_set_layer_mask(notifier.get_instance(), 0)
+	else:
+		RenderingServer.canvas_item_set_visibility_notifier(notifier.get_canvas_item(), false, Rect2(), Callable(), Callable())
+
+
+static func _put_back(notifier: Node) -> void:
+	if notifier is VisibleOnScreenNotifier3D:
+		RenderingServer.instance_set_layer_mask(notifier.get_instance(), notifier.layers)
+	else:
+		# Godot's own setter tells the RenderingServer about the notifier again.
+		notifier.rect = notifier.rect

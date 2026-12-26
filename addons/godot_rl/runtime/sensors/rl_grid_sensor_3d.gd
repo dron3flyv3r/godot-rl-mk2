@@ -110,7 +110,7 @@ func _look() -> void:
 	_has_looked = true
 	_outline.configure(grid_size, cell_size, cell_height)
 	_engine_cover.begin()
-	_area.size = Vector3(grid_size.x * cell_size, cell_height, grid_size.y * cell_size) + 2.0 * MovedBodies.REACH * Vector3.ONE
+	_area.size = Vector3(grid_size.x * cell_size, cell_height, grid_size.y * cell_size) + 2.0 * MovedBodies.by_hand_3d.reach * Vector3.ONE
 	_query.transform = grid_to_world
 	_query.collision_mask = collision_mask
 	_query.collide_with_areas = collide_with_areas
@@ -138,19 +138,15 @@ func _cover_found(objects: Array[Dictionary], world_to_grid: Transform3D) -> voi
 			_cover_shape(collider, body, found["shape"], place, world_to_grid, channels)
 
 
-## A body the search cannot find where it is now is placed from its node, without a search.
+## The bodies the first search does not find where they are now.
 func _cover_jumped(world_to_grid: Transform3D) -> void:
-	for body in MovedBodies.jumped():
-		var rid := body.get_rid()
-		if body.collision_layer & collision_mask == 0 or _query.exclude.has(rid) \
-				or PhysicsServer3D.body_get_space(rid) != get_world_3d().space:
-			continue
-		var channels := _grid.channels_of(body)
-		if channels.is_empty():
-			continue
-		for index in PhysicsServer3D.body_get_shape_count(rid):
-			if not body.is_shape_owner_disabled(body.shape_find_owner(index)):
-				_cover_shape(body, rid, index, body.global_transform, world_to_grid, channels)
+	var space := MovedBodies.by_hand_3d.jumped_in(get_world_3d().space)
+	if space != null:
+		_cover_found(_search.find(space, _query, self).filter(_is_no_own_body), world_to_grid)
+
+
+func _is_no_own_body(found: Dictionary) -> bool:
+	return not _query.exclude.has(found["collider"].get_rid())
 
 
 func _cover_shape(collider: Object, body: RID, index: int, place: Transform3D, world_to_grid: Transform3D, channels: PackedInt32Array) -> void:
@@ -162,7 +158,7 @@ func _cover_shape(collider: Object, body: RID, index: int, place: Transform3D, w
 		_engine_cover.add(body, index, shape, shape_place, place, channels)
 
 
-## The node of a moved character knows its place before the physics server does (MovedBodies). A GridMap has many bodies, each
+## The node of a moved character knows its place before the physics server does (hand_moved_bodies.gd). A GridMap has many bodies, each
 ## with a place only the server knows.
 static func _place_of(body: RID, collider: Object) -> Transform3D:
 	if collider is CollisionObject3D:

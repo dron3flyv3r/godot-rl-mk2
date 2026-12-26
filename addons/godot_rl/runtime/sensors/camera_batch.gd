@@ -45,9 +45,7 @@ static func _draw(tree: SceneTree) -> void:
 		view.draw_next()
 	_queue.clear()
 	if ScreenNotifiers.are_in(tree):
-		ScreenNotifiers.show_to_window_only(tree)
-		RenderingServer.force_draw(false)
-		ScreenNotifiers.show_to_all(tree)
+		ScreenNotifiers.draw_past(tree)
 	else:
 		_draw_without_window(tree.root.get_viewport_rid())
 	DrawnNodes.resume_smoothing(tree)

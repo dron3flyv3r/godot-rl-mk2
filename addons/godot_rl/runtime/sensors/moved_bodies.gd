@@ -7,20 +7,19 @@ extends RefCounted
 ## One flush serves every sensor that observes at the same moment. A sensor calls watch() and unwatch() with the tree,
 ## settle() before it looks, and observed() after it did.
 ##
-## A 3D body the game moves by hand (a character, an animatable body) reaches the engine only when the engine steps. Its
-## node knows better, so sensors read the place from the node, search REACH further than their area, and look at jumped()
-## for the bodies that moved further than that at once, such as after a reset.
+## A flush does not reach the bodies the game moves by hand: see hand_moved_bodies.gd.
 
+const RLHandMovedBodies := preload("res://addons/godot_rl/runtime/sensors/hand_moved_bodies.gd")
 const EngineShapes3D := preload("res://addons/godot_rl/runtime/sensors/engine_shapes_3d.gd")
 
-## How far, in meters, a 3D body may move in one tick and still be found by a search this much larger.
-const REACH := 1.0
 const MOVABLE: Array[String] = ["CollisionObject2D", "CollisionObject3D", "TileMapLayer", "GridMap", "CSGShape3D"]
 
-## Used as sets: node -> true.
+## With the reach in pixels and in meters.
+static var by_hand_2d := RLHandMovedBodies.new(PhysicsServer2D, 32.0)
+static var by_hand_3d := RLHandMovedBodies.new(PhysicsServer3D, 1.0)
+
+## A set: node -> true.
 static var _bodies := {}
-static var _moved_by_hand := {}
-static var _jumped: Array[PhysicsBody3D] = []
 static var _watchers := 0
 static var _settled := false
 static var _settled_at := -1
@@ -44,8 +43,8 @@ static func unwatch(tree: SceneTree) -> void:
 	tree.node_added.disconnect(_on_node_added)
 	tree.node_removed.disconnect(_on_node_removed)
 	_bodies.clear()
-	_moved_by_hand.clear()
-	_jumped.clear()
+	by_hand_2d.clear()
+	by_hand_3d.clear()
 	EngineShapes3D.clear()
 
 
@@ -58,11 +57,8 @@ static func settle() -> void:
 	_settled_at = tick
 	for body in _bodies:
 		body.force_update_transform()
-	_jumped.clear()
-	for body: PhysicsBody3D in _moved_by_hand:
-		var known: Transform3D = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
-		if known.origin.distance_squared_to(body.global_position) > REACH * REACH:
-			_jumped.append(body)
+	by_hand_2d.settle()
+	by_hand_3d.settle()
 
 
 ## A sensor looked: the game may move bodies again before the next settle().
@@ -70,19 +66,16 @@ static func observed() -> void:
 	_settled = false
 
 
-## The 3D bodies a search does not find where they are now.
-static func jumped() -> Array[PhysicsBody3D]:
-	return _jumped
-
-
 static func _on_node_added(node: Node) -> void:
 	if node is CollisionObject2D or node is CollisionObject3D or node is TileMapLayer or node is GridMap or node is CSGShape3D:
 		_bodies[node] = true
-		if node is CharacterBody3D or node is AnimatableBody3D or node is RigidBody3D:
-			_moved_by_hand[node] = true
+	if node is CharacterBody2D or node is AnimatableBody2D or node is RigidBody2D:
+		by_hand_2d.add(node)
+	elif node is CharacterBody3D or node is AnimatableBody3D or node is RigidBody3D:
+		by_hand_3d.add(node)
 
 
 static func _on_node_removed(node: Node) -> void:
-	_bodies.erase(node)
-	if _moved_by_hand.erase(node):
-		_jumped.erase(node)
+	if _bodies.erase(node):
+		by_hand_2d.remove(node)
+		by_hand_3d.remove(node)

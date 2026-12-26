@@ -51,6 +51,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Write a layer](guides/write-a-layer.md): from its settings to playing it without .NET.
 - [Write a value kind](guides/write-a-value-kind.md): observe a type of your own from C#.
 - [Write an Academy module](guides/write-a-module.md): steer a whole training run.
+- [Write a tool](guides/write-a-tool.md): your own analysis or export on the Tools tab.
 - [Extend the editor](guides/extend-the-editor.md): your own numbers on the GodotRL screen.
 - [Test an extension](guides/test-an-extension.md): the conformance kits and the real path.
 

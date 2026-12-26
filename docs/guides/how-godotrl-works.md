@@ -336,9 +336,14 @@ in the guides' snippets:
 | `AlgorithmTrainer` | `GodotRL.Algorithms` |
 | `AlgorithmTraits` | `GodotRL.Algorithms` |
 | `AssemblyUnload` | `GodotRL.Discovery` |
+| `Availability` | `GodotRL.Tools` |
 | `BackwardContext` | `GodotRL.Tensors` |
+| `Bars` | `GodotRL.Tools` |
 | `BuiltinHeads` | `GodotRL.Actions` |
+| `Card` | `GodotRL.Tools` |
 | `Catalog` | `GodotRL.Discovery` |
+| `ChoiceOptionKind` | `GodotRL.Tools` |
+| `Column` | `GodotRL.Tools` |
 | `ConfigCodes` | `GodotRL.Config` |
 | `ConfigSchema` | `GodotRL.Config` |
 | `ConstantParam` | `GodotRL.Curriculum` |
@@ -351,6 +356,7 @@ in the guides' snippets:
 | `EntropyBonus` | `GodotRL.Algorithms` |
 | `EpisodeResult` | `GodotRL.Training` |
 | `ExperienceStore` | `GodotRL.Data` |
+| `Explain` | `GodotRL.Tools` |
 | `FieldDeclaration` | `GodotRL.Fields` |
 | `FieldSchema` | `GodotRL.Fields` |
 | `FieldSlot` | `GodotRL.Fields` |
@@ -369,6 +375,7 @@ in the guides' snippets:
 | `IVectorEnv` | `GodotRL.Training` |
 | `Init` | `GodotRL.NN` |
 | `InputDomain` | `GodotRL.Testing` |
+| `Inspect` | `GodotRL.Tools` |
 | `KernelContext` | `GodotRL.Inference` |
 | `Knob` | `GodotRL.Keys` |
 | `LayerCategory` | `GodotRL.NN.Layers` |
@@ -379,6 +386,7 @@ in the guides' snippets:
 | `LayerSettings` | `GodotRL.NN.Layers` |
 | `LayerType` | `GodotRL.NN.Layers` |
 | `LearningMode` | `GodotRL.Data` |
+| `LineChart` | `GodotRL.Tools` |
 | `Linear` | `GodotRL.NN.Networks` |
 | `LossBatch` | `GodotRL.Algorithms` |
 | `LossGroup` | `GodotRL.Algorithms` |
@@ -390,6 +398,7 @@ in the guides' snippets:
 | `MetricGroup` | `GodotRL.Keys` |
 | `Mlp` | `GodotRL.NN.Networks` |
 | `MlpNetwork` | `GodotRL.NN.Networks` |
+| `ModelNetwork` | `GodotRL.Tools` |
 | `Network` | `GodotRL.NN.Networks` |
 | `NetworkInputs` | `GodotRL.NN.Networks` |
 | `ObservationKey` | `GodotRL.Observations` |
@@ -403,6 +412,7 @@ in the guides' snippets:
 | `Optimizer` | `GodotRL.Optim` |
 | `OptimizerConfig` | `GodotRL.Optim` |
 | `OptimizerSlot` | `GodotRL.Optim` |
+| `OutputFolder` | `GodotRL.Tools` |
 | `ParamController` | `GodotRL.Curriculum` |
 | `ParamDraw` | `GodotRL.Curriculum` |
 | `ParamSpec` | `GodotRL.NN` |
@@ -415,8 +425,13 @@ in the guides' snippets:
 | `RLAlgorithmConfig` | `GodotRL` |
 | `RLCsNetwork` | `GodotRL` |
 | `RLObservationWriter` | `GodotRL` |
+| `RLResultView` | `GodotRL.Tools` |
 | `RLSensor2D` | `GodotRL` |
+| `RLTool` | `GodotRL.Tools` |
+| `RLToolKind` | `GodotRL.Tools` |
 | `Reduce` | `GodotRL.Keys` |
+| `Result` | `GodotRL.Tools` |
+| `ResultSlot` | `GodotRL.Tools` |
 | `Rng` | `GodotRL.Seeding` |
 | `Rollout` | `GodotRL.Data` |
 | `RunFolder` | `GodotRL.Training.Session` |
@@ -439,13 +454,24 @@ in the guides' snippets:
 | `StorageStatus` | `GodotRL.Data` |
 | `StoreSpec` | `GodotRL.Data` |
 | `Symbol` | `GodotRL.NN.Tracing` |
+| `Table` | `GodotRL.Tools` |
 | `Tensor` | `GodotRL.Tensors` |
+| `Text` | `GodotRL.Tools` |
 | `Tolerance` | `GodotRL.Testing` |
+| `ToolCandidate` | `GodotRL.Tools` |
+| `ToolGroup` | `GodotRL.Tools` |
+| `ToolLoadContext` | `GodotRL.Tools` |
+| `ToolOptionContext` | `GodotRL.Tools` |
+| `ToolPage` | `GodotRL.Tools` |
+| `ToolRun` | `GodotRL.Tools` |
+| `ToolSession` | `GodotRL.Tools` |
+| `ToolSubject` | `GodotRL.Tools` |
 | `TrainResult` | `GodotRL.Training` |
 | `TrainerContext` | `GodotRL.Training` |
 | `TrainingCallback` | `GodotRL.Training` |
 | `TrainingContext` | `GodotRL.Training` |
 | `TrainingLoop` | `GodotRL.Training` |
+| `TrainingRun` | `GodotRL.Tools` |
 | `TruncatedSteps` | `GodotRL.Algorithms` |
 | `UpdateContext` | `GodotRL.Algorithms` |
 | `UpdateInfo` | `GodotRL.Training` |
@@ -453,8 +479,12 @@ in the guides' snippets:
 | `ValueKindConformance` | `GodotRL.Fields` |
 | `ValueLoss` | `GodotRL.Algorithms` |
 | `[Hyper]` | `GodotRL.Config` |
+| `[Input]` | `GodotRL.Tools` |
 | `[Layer]` | `GodotRL.NN.Layers` |
+| `[Option]` | `GodotRL.Tools` |
+| `[RLTool]` | `GodotRL.Tools` |
 | `[Range]` | `GodotRL.Fields` |
+| `[ToolAction]` | `GodotRL.Tools` |
 <!-- /namespaces -->
 
 ## What you see

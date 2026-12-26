@@ -15,7 +15,7 @@ func _on_episode_begin() -> void:
 
 **On this page you will learn how to:**
 
-- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [read the charts](#read-the-charts) · [read the matches](#read-the-matches) · [compare runs](#compare-and-manage-runs) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
+- **Basic:** [check a scene](#check-your-scene-before-you-train) · [read a problem](#read-a-problem) · [watch a run](#watch-a-run) · [read the charts](#read-the-charts) · [read the matches](#read-the-matches) · [compare runs](#compare-and-manage-runs) · [look into a run](#look-into-a-run-or-a-model) · [watch an agent play](#watch-an-agent-play) · [add a chart](#add-a-chart-of-your-own)
 - **Advanced:** [report a problem](#report-a-problem-from-your-game) · [add a check](#add-a-check-of-your-own) · [say how to fix it](#say-how-to-fix-it) · [collect problems](#collect-problems-in-code) · [add a card](#add-a-card-to-a-run)
 - **Fix a problem:** [my check never runs](#my-check-never-runs) · [my warning is not in the dialog](#my-warning-is-not-in-the-dialog) · [the Agent dock is empty](#the-agent-dock-is-empty) · [no run shows](#the-runs-page-shows-no-run)
 - **Look up:** [reference](#reference) · [every code](../reference/diagnostic-codes.md) · [the complete example](#the-complete-example)
@@ -138,6 +138,21 @@ seed), **Network** (with **Show network**), **Curriculum** and **Diagnostics** w
 **Files**. The **Network** tab draws the network layer by layer.
 
 </details>
+
+## Look into a run or a model
+
+Open the **Tools** tab of a run or a model and pick a tool. **Weights** shows how each layer's weights are spread:
+
+![The Weights tool: a table of the layers with their shape, mean, spread and largest value, one row chosen, and that layer's histogram and heatmap below](images/editor-and-debugging-weights.png)
+
+- **Weights** says when something looks wrong, such as units that always give the same. Click a layer to see its histogram.
+- **Training health** checks a run for bad signs, such as an agent that stopped exploring, and says what to try. It updates while
+  the run trains.
+
+![The Training health tool on a healthy run: a green line for each check, with the chart behind it](images/editor-and-debugging-training-health.png)
+
+A grey tool says what it needs. Your options are kept for the next time. Each card's menu copies its data as CSV or saves a picture.
+The tab needs the .NET build of Godot and a built project. To add a tool, see [Write a tool](../guides/write-a-tool.md).
 
 ## Watch an agent play
 

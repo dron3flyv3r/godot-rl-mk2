@@ -1,0 +1,408 @@
+# Write a tool
+
+Add your own analysis or export to the **Tools** tab with one C# class. The page builds itself.
+
+<!-- snippet: research_tools.first -->
+```csharp
+[RLTool("guide.last_reward", Name = "Last reward", Summary = "What the agent earned last")]
+public sealed class LastReward : RLTool
+{
+    [Input] public required TrainingRun Training { get; init; }
+
+    protected override Task Run(ToolRun run)
+    {
+        var reward = Training.Of(Std.Metrics.EpisodeReward);
+        run.Show(new Text(reward.Count == 0 ? "No episode has ended yet." : $"{reward.Y[^1]:0.00} an episode"));
+        return Task.CompletedTask;
+    }
+}
+```
+<!-- /snippet -->
+
+Save it anywhere in your project and build. **Last reward** is now in the toolbox of every run, under **Other**.
+
+**Steps:** [add options](#add-options) · [show a table and a chart](#show-a-table-and-a-chart) · [follow a live run](#follow-a-live-run) · [say when it cannot run](#say-when-it-cannot-run) · [write files](#write-files) · [show it on the Charts tab](#show-it-on-the-charts-tab) · [draw a page of your own](#draw-a-page-of-your-own) · [test it](#test-it)
+
+## What you'll build
+
+```text
+BestMoments      the best parts of a run in a table; a click shows one as a chart, a button saves them
+TryInputs        a tool with its own page: move a slider for each input and watch the network
+```
+
+You need the .NET build of Godot and C#. To use the tools that are there, read
+[Look into a run or a model](../systems/editor-and-debugging.md#look-into-a-run-or-a-model).
+
+A **tool** is a class that turns its inputs and options into a result:
+
+- **`[RLTool]`** gives it an id, a name and a summary. Your own ids have a dot in them, such as `lab.dead_units`.
+- **`[Input]`** is what it works on. Its type decides: `TrainingRun` is a run with its charts, `ModelNetwork` a model with its
+  layers and weights. `IReadOnlyList<TrainingRun>` takes several, and a nullable type is optional.
+- **`Run`** computes and calls `run.Show(...)`. It runs again after every change, so there are no events to handle.
+
+`Run` works in the background, and the editor stays usable. The class must be `public`.
+
+## Add options
+
+An `[Option]` is a setting the user changes. The page makes the control and keeps the value for next time:
+
+<!-- snippet: research_tools.options -->
+```csharp
+[Option(Min = 1, Max = 500, Help = "Points of the reward chart in one moment.")] public int Length { get; set; } = 20;
+[Option(Min = 0, Help = "0 is the best moment.")] public int Place { get; set; }
+```
+<!-- /snippet -->
+
+Numbers, `bool`, enums and text work, and so do `LayerRef` (a layer of the model), `ActionRef` (one of its actions), `Metric` and
+`OutputFolder`.
+
+## Show a table and a chart
+
+`Result.Column` puts results under each other, and `Result.Row` beside each other:
+
+<!-- snippet: research_tools.run -->
+```csharp
+protected override Task Run(ToolRun run)
+{
+    var moments = Moments;
+    run.Show(moments.Count == 0 ? new Text("The run is shorter than one moment.") : Result.Column(TableOf(moments), ChartOf(moments)));
+    return Task.CompletedTask;
+}
+```
+<!-- /snippet -->
+
+Give a table its columns. **`Picks`** makes the rows clickable: here a click sets `Place`, and the tool runs again.
+
+<!-- snippet: research_tools.table -->
+```csharp
+Table TableOf(IReadOnlyList<Moment> moments) =>
+    new Table<int>([.. Enumerable.Range(0, moments.Count)],
+            ("Place", place => place),
+            ("From step", place => moments[place].FirstStep),
+            ("Mean reward", place => moments[place].Reward))
+        .Picks(() => Place, place => place);
+```
+<!-- /snippet -->
+
+A `Card` has a title and a menu that copies the data as CSV or saves a picture:
+
+<!-- snippet: research_tools.card -->
+```csharp
+Card ChartOf(IReadOnlyList<Moment> moments)
+{
+    int place = System.Math.Min(Place, moments.Count - 1);
+    return new Card($"Moment {place}", new LineChart(moments[place].Points) { XLabel = "Steps" });
+}
+```
+<!-- /snippet -->
+
+The other results are `Text`, `Code`, `Bars`, `Histogram`, `Heatmap`, `Files` and `Pages`.
+
+> [!NOTE]
+> A long `Run` should call `run.Report(0.5, "Half way")` to show progress, and pass `run.Cancellation` on or check it often.
+> **Cancel**, a changed option and every build ask it to stop.
+
+<details>
+<summary><b>Read more:</b> work that is slow and does not depend on the options</summary>
+
+Override `Prepare(ToolRun run)` and keep what it computes in fields. It runs once for a set of inputs, before `Run`. The options are
+not set yet there. When the inputs change, the tool gets a new object, so your fields are never out of date.
+
+</details>
+
+## Follow a live run
+
+With `Follow`, the tool runs again while the run trains, at most every few seconds:
+
+<!-- snippet: research_tools.follow -->
+```csharp
+[Input(Follow = true)] public required TrainingRun Training { get; init; }
+```
+<!-- /snippet -->
+
+## Say when it cannot run
+
+A missing input is handled for you: the tool is grey and says what it needs. For anything else, override `Check`:
+
+<!-- snippet: research_tools.check -->
+```csharp
+protected override Availability Check() =>
+    Training.Has(Std.Metrics.EpisodeReward) ? Availability.Ready : Availability.No("No episode of this run has ended yet.");
+```
+<!-- /snippet -->
+
+## Write files
+
+`Run` only looks. Whatever changes something belongs in a **`[ToolAction]`**, which becomes a button:
+
+<!-- snippet: research_tools.folder -->
+```csharp
+[Option] public OutputFolder Folder { get; set; } = new("exports/best_moments");
+```
+<!-- /snippet -->
+
+<!-- snippet: research_tools.action -->
+```csharp
+[ToolAction("Save as CSV")]
+public Task Save(ToolRun run)
+{
+    using var files = run.Write(Folder);
+    files.Text("moments.csv", AsCsv(Moments), "One line for each moment, the best first");
+    run.Show(files.Finish());
+    return Task.CompletedTask;
+}
+```
+<!-- /snippet -->
+
+The files appear together when `Finish()` is called. If the action fails or is cancelled, the folder stays as it was. A folder that
+holds files the tool did not write is refused.
+
+## Show it on the Charts tab
+
+Add `[RunChart]`, and **Chart > Chart of a tool…** offers it:
+
+<!-- snippet: research_tools.chart -->
+```csharp
+[RLTool("guide.best_moments", Name = "Best moments", Summary = "When the agent earned the most", Group = typeof(Inspect)), RunChart]
+public sealed class BestMoments : RLTool
+```
+<!-- /snippet -->
+
+Its inputs then come from the runs shown in the charts. `Group` is the heading in the toolbox: `Inspect`, `Explain`, `Compare`,
+`Export`, or [your own](#add-your-own-types).
+
+## Draw a page of your own
+
+Most tools need no page. When sliders or a layout of your own help, keep the tool as it is and add a view.
+This tool's option is `Hidden`, because its view sets it:
+
+<!-- snippet: research_tools.page_tool -->
+```csharp
+[RLTool("guide.try_inputs", Name = "Try inputs", Summary = "Move the inputs, watch the network", Group = typeof(Explain))]
+public sealed class TryInputs : RLTool
+{
+    [Input] public required ModelNetwork Model { get; init; }
+    [Option(Hidden = true)] public float[] Inputs { get; set; } = [];
+
+    protected override Task Run(ToolRun run)
+    {
+        float[] row = InputsFor(Model, Inputs);
+        float[] outputs = Model.Parameters(Tensor.From(row, 1, row.Length)).ToArray();
+        run.Show(new Bars([.. outputs.Select((_, i) => $"Output {i + 1}")], outputs));
+        return Task.CompletedTask;
+    }
+```
+<!-- /snippet -->
+
+The view derives from `RLToolView<TryInputs>`, and that is what connects them. It returns any Godot controls:
+
+<!-- snippet: research_tools.view -->
+```csharp
+ResultSlot? _answer;
+
+public override Control Build(ToolPage<TryInputs> page)
+{
+    float[] row = TryInputs.InputsFor(page.Get(tool => tool.Model), page.Get(tool => tool.Inputs));
+    var column = new VBoxContainer();
+    for (int i = 0; i < row.Length; i++) column.AddChild(SliderFor(page, row, i));
+    _answer = page.Slot();
+    column.AddChild(_answer.Control);
+    return column;
+}
+
+public override void Update(Result result) => _answer?.Show(result);
+```
+<!-- /snippet -->
+
+`page.Set` changes an option, and the tool runs again:
+
+<!-- snippet: research_tools.slider -->
+```csharp
+static HSlider SliderFor(ToolPage<TryInputs> page, float[] row, int input)
+{
+    var slider = new HSlider { MinValue = -1, MaxValue = 1, Step = 0.01, Value = row[input] };
+    slider.ValueChanged += value =>
+    {
+        row[input] = (float)value;
+        page.Set(tool => tool.Inputs, row.ToArray());
+    };
+    return slider;
+}
+```
+<!-- /snippet -->
+
+- **`page.Slot()`** is a place for a result, drawn as on a normal page.
+- **`page.Options()`** gives the normal option controls, and **`page.Press(...)`** presses a button of the tool.
+- The title, the progress, **Cancel** and errors stay around your page.
+
+If the view stops with an error, the page says so with the file and line, and shows the normal page.
+
+> [!WARNING]
+> Godot unloads all C# after every build. Your view is closed for you before that, and opens again after it. But a handler on a
+> static .NET event, a `System.Timers.Timer` or a thread of your own stays alive and blocks every build until you restart the
+> editor. Do not use them in a view, or let go of them with `AssemblyUnload.Subscribe` or `AssemblyUnload.Run`.
+
+## Add your own types
+
+Each is one public class that nothing registers. A heading of the toolbox:
+
+<!-- snippet: research_tools.group -->
+```csharp
+public sealed class Seeds : ToolGroup
+{
+    public override string Id => "lab.seeds";
+    public override string Label => "Seeds";
+}
+```
+<!-- /snippet -->
+
+**A result**, and how it looks on any tool's page:
+
+<!-- snippet: research_tools.result -->
+```csharp
+public sealed record RaceTrack(IReadOnlyList<RaceLane> Lanes) : Result;
+```
+<!-- /snippet -->
+
+<!-- snippet: research_tools.result_view -->
+```csharp
+public sealed class RaceTrackView : RLResultView<RaceTrack>
+{
+    public override Control Build(RaceTrack result)
+    {
+        var lanes = new VBoxContainer();
+        foreach (var lane in result.Lanes) lanes.AddChild(new RaceLaneBar(lane, LongestOf(result)));
+        return lanes;
+    }
+```
+<!-- /snippet -->
+
+**An option type** with a list of choices:
+
+<!-- snippet: research_tools.option_kind -->
+```csharp
+public sealed class RewardGoalOption : ChoiceOptionKind<RewardGoal>
+{
+    public override string Id => "lab.reward_goal";
+
+    protected override IEnumerable<RewardGoal> Choices(ToolOptionContext context) => [new(50), new(75), new(90)];
+    protected override string KeyOf(RewardGoal value) => value.Percent.ToString(CultureInfo.InvariantCulture);
+    protected override string LabelOf(RewardGoal value) => $"{value.Percent}% of the best";
+}
+```
+<!-- /snippet -->
+
+**An input type** derives from `ToolInputKind<SeededRun>`. It says what there is to choose, and why there may be nothing:
+
+<!-- snippet: research_tools.input_candidates -->
+```csharp
+public override IReadOnlyList<ToolCandidate> Candidates(ToolSubject subject) =>
+    [.. RunsOf(subject).Where(run => SeedOf(run) is not null).Select(run => new ToolCandidate(run, $"Seed {SeedOf(run)}"))];
+
+public override string NoneReason(ToolSubject subject) => "None of these runs has a seed.";
+```
+<!-- /snippet -->
+
+It loads the chosen one. Its `Stamp` changes when the file does, so the tool knows when to load again:
+
+<!-- snippet: research_tools.input_load -->
+```csharp
+public override SeededRun Load(ToolCandidate candidate, ToolLoadContext context) =>
+    new(SeedOf(candidate.Key) ?? 0, TrainingRun.Load(candidate.Key, context.Diagnostics));
+```
+<!-- /snippet -->
+
+## Test it
+
+A tool runs without the editor. Open it in a C# test as the page does:
+
+<!-- snippet: research_tools.test -->
+```csharp
+[Fact]
+public async Task TheBestMomentComesFirst()
+{
+    var tool = Catalog<RLToolKind>.All.Single(kind => kind.ToolType == typeof(BestMoments));
+    using var page = new ToolSession(tool, new ToolSubject(RunFolder: Run));
+    await page.WhenIdle();
+    var table = (Table)((Column)page.State.Result!).Items[0];
+    Assert.True((float)table.Cell(0, 2) >= (float)table.Cell(1, 2));
+}
+```
+<!-- /snippet -->
+
+## What you see
+
+Build, open a run on the **Runs** page and choose the **Tools** tab. **Best moments** is under **Inspect**, marked **project**. Click a
+row, and the chart below shows that moment. Change **Length**, and the table is made again.
+
+Edit the tool and build with the page open: it comes back with your options and the new code.
+
+If something is not right:
+
+- **The tool is not in the list.** Build first, and look for a build error. The problems above the toolbox name a class that is not
+  `public` or has a wrong `[Input]` or `[Option]`.
+- **"The tool stopped with an error".** The page names the file and line, and **Open** goes there.
+- **A button of my view does nothing.** An error in a signal handler goes to Godot's **Output**.
+- **A code such as `tool.no_input_kind`** is explained in [Diagnostic codes](../reference/diagnostic-codes.md).
+
+<details>
+<summary><b>The complete tool:</b> <code>BestMoments.cs</code></summary>
+
+<!-- snippet: research_tools.whole_tool -->
+```csharp
+[RLTool("guide.best_moments", Name = "Best moments", Summary = "When the agent earned the most", Group = typeof(Inspect)), RunChart]
+public sealed class BestMoments : RLTool
+{
+    [Input(Follow = true)] public required TrainingRun Training { get; init; }
+    [Option(Min = 1, Max = 500, Help = "Points of the reward chart in one moment.")] public int Length { get; set; } = 20;
+    [Option(Min = 0, Help = "0 is the best moment.")] public int Place { get; set; }
+    [Option] public OutputFolder Folder { get; set; } = new("exports/best_moments");
+
+    IReadOnlyList<Moment> Moments => Moment.BestOf(Training.Of(Std.Metrics.EpisodeReward), Length);
+
+    protected override Availability Check() =>
+        Training.Has(Std.Metrics.EpisodeReward) ? Availability.Ready : Availability.No("No episode of this run has ended yet.");
+
+    protected override Task Run(ToolRun run)
+    {
+        var moments = Moments;
+        run.Show(moments.Count == 0 ? new Text("The run is shorter than one moment.") : Result.Column(TableOf(moments), ChartOf(moments)));
+        return Task.CompletedTask;
+    }
+
+    Table TableOf(IReadOnlyList<Moment> moments) =>
+        new Table<int>([.. Enumerable.Range(0, moments.Count)],
+                ("Place", place => place),
+                ("From step", place => moments[place].FirstStep),
+                ("Mean reward", place => moments[place].Reward))
+            .Picks(() => Place, place => place);
+
+    Card ChartOf(IReadOnlyList<Moment> moments)
+    {
+        int place = System.Math.Min(Place, moments.Count - 1);
+        return new Card($"Moment {place}", new LineChart(moments[place].Points) { XLabel = "Steps" });
+    }
+
+    [ToolAction("Save as CSV")]
+    public Task Save(ToolRun run)
+    {
+        using var files = run.Write(Folder);
+        files.Text("moments.csv", AsCsv(Moments), "One line for each moment, the best first");
+        run.Show(files.Finish());
+        return Task.CompletedTask;
+    }
+
+    static string AsCsv(IReadOnlyList<Moment> moments)
+    {
+        var text = new StringBuilder("first_step,mean_reward\n");
+        foreach (var moment in moments) text.Append(CultureInfo.InvariantCulture, $"{moment.FirstStep},{moment.Reward}\n");
+        return text.ToString();
+    }
+}
+```
+<!-- /snippet -->
+
+</details>
+
+**Next:** [Extend the editor](extend-the-editor.md) with cards and tabs · [Write a layer](write-a-layer.md) ·
+[Test an extension](test-an-extension.md)

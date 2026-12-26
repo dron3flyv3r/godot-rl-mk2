@@ -8,9 +8,9 @@ namespace GodotRL.Tools;
 
 /// <summary>
 /// The small file a tool leaves in a folder it wrote, naming itself and its files, so the folder may be replaced later. Godot skips
-/// it: its name starts with a dot.
+/// it: its name starts with a dot. <c>SwapId</c> names the <see cref="SwapPlace"/> that put the folder there.
 /// </summary>
-sealed record FileManifest(string ToolId, IReadOnlySet<string> Files)
+sealed record FileManifest(string ToolId, IReadOnlySet<string> Files, string SwapId)
 {
     public const string FileName = ".godotrl_files.json";
 
@@ -28,11 +28,15 @@ sealed record FileManifest(string ToolId, IReadOnlySet<string> Files)
             return json.RootElement.ValueKind == JsonValueKind.Object
                 && json.RootElement.TryGetProperty("tool", out var tool) && tool.ValueKind == JsonValueKind.String
                 && json.RootElement.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array
-                    ? new(tool.GetString()!, files.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString()!).ToHashSet())
+                    ? new(tool.GetString()!, files.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString()!).ToHashSet(),
+                        json.RootElement.TryGetProperty("swap", out var swap) && swap.ValueKind == JsonValueKind.String ? swap.GetString()! : "")
                     : null;
         }
         catch (JsonException) { return null; }
     }
+
+    /// <summary>When the tool finished the folder; long ago when it left no manifest.</summary>
+    public static DateTime WrittenAt(string folder) => File.GetLastWriteTimeUtc(Path.Combine(folder, FileName));
 
     public void WriteTo(string folder)
     {
@@ -40,6 +44,7 @@ sealed record FileManifest(string ToolId, IReadOnlySet<string> Files)
         using var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
         json.WriteStartObject();
         json.WriteString("tool", ToolId);
+        json.WriteString("swap", SwapId);
         json.WriteStartArray("files");
         foreach (string file in Files) json.WriteStringValue(file);
         json.WriteEndArray();

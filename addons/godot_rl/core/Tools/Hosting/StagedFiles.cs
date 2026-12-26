@@ -11,12 +11,9 @@ namespace GodotRL.Tools;
 /// <summary>Writes into a hidden folder beside the target, which takes the target's place in <see cref="Finish"/>.</summary>
 sealed class StagedFiles : ToolFiles
 {
-    static readonly EnumerationOptions Everything = new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
-
     readonly Lock _gate = new();
     readonly string _target;
-    readonly string _staging;
-    readonly string _aside;
+    readonly SwapPlace _place;
     readonly string _toolId;
     readonly CancellationToken _cancellation;
     readonly Dictionary<string, WrittenFile> _written = [];
@@ -29,19 +26,28 @@ sealed class StagedFiles : ToolFiles
         _target = target;
         _toolId = toolId;
         _cancellation = cancellation;
-        string hidden = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}");
-        _staging = hidden + ".unfinished";
-        _aside = hidden + ".previous";
         _newParents = [.. FoldersAbove(target).TakeWhile(folder => !Directory.Exists(folder))];
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            _place = SwapPlace.New(target);
+            Directory.CreateDirectory(_place.Staging);
+        }
+        catch
+        {
+            _place?.Dispose();
+            DeleteNewParents();
+            throw;
+        }
     }
 
     /// <param name="project">Where a relative <paramref name="folder"/> starts.</param>
     public static StagedFiles Open(string folder, string project, string toolId, CancellationToken cancellation) => Writing(folder, () =>
     {
-        var files = new StagedFiles(TargetOf(folder, project), toolId, cancellation);
-        files.RequireOwnTarget();
-        Directory.CreateDirectory(files._staging);
-        return files;
+        string target = TargetOf(folder, project);
+        SwapRecovery.Run(target);
+        RequireOwn(target, toolId);
+        return new StagedFiles(target, toolId, cancellation);
     });
 
     public override void Text(string name, string text, string about = "")
@@ -58,7 +64,7 @@ sealed class StagedFiles : ToolFiles
             RequireOpen();
             try
             {
-                string path = Path.Combine(_staging, inside);
+                string path = Path.Combine(_place.Staging, inside);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllBytes(path, bytes);
             }
@@ -74,12 +80,13 @@ sealed class StagedFiles : ToolFiles
             RequireOpen();
             return Writing(_target, () =>
             {
-                var manifest = new FileManifest(_toolId, _written.Keys.ToHashSet());
-                RequireOwnTarget();
+                var manifest = new FileManifest(_toolId, _written.Keys.ToHashSet(), _place.Id);
+                RequireOwn(_target, _toolId);
                 KeepGodotsFiles(manifest);
-                manifest.WriteTo(_staging);
-                FolderSwap.Replace(_target, _staging, _aside);
+                manifest.WriteTo(_place.Staging);
+                FolderSwap.Replace(_target, _place);
                 _closed = true;
+                _place.Dispose();
                 return new Files(_target, _written.Values.ToArray());
             });
         }
@@ -91,9 +98,15 @@ sealed class StagedFiles : ToolFiles
         {
             if (_closed) return;
             _closed = true;
-            FolderSwap.DeleteIfPossible(_staging);
-            foreach (string parent in _newParents) FolderSwap.DeleteIfEmpty(parent);
+            FolderSwap.DeleteIfPossible(_place.Staging);
+            _place.Dispose();
+            DeleteNewParents();
         }
+    }
+
+    void DeleteNewParents()
+    {
+        foreach (string parent in _newParents) FolderSwap.DeleteIfEmpty(parent);
     }
 
     void RequireOpen()
@@ -102,32 +115,23 @@ sealed class StagedFiles : ToolFiles
         ObjectDisposedException.ThrowIf(_closed, this);
     }
 
-    void RequireOwnTarget()
+    static void RequireOwn(string target, string toolId)
     {
-        if (File.Exists(_target)) throw DiagnosticException.Of(ToolFileCodes.BadFolder, _target, $"{_target} is a file, not a folder.");
-        if (!Directory.Exists(_target)) return;
-        var manifest = FileManifest.ReadFrom(_target) is { } found && found.ToolId == _toolId ? found : null;
-        string? foreign = FilesIn(_target).FirstOrDefault(file => manifest?.OwnerOf(file) is null)
-            ?? FoldersIn(_target).FirstOrDefault(folder => manifest?.Needs(folder) is not true);
-        if (foreign is not null)
-            throw DiagnosticException.Of(ToolFileCodes.ForeignFiles, _target, $"{_target} holds {foreign}, which this tool did not write.");
+        if (File.Exists(target)) throw DiagnosticException.Of(ToolFileCodes.BadFolder, target, $"{target} is a file, not a folder.");
+        if (!Directory.Exists(target)) return;
+        var manifest = FileManifest.ReadFrom(target) is { } found && found.ToolId == toolId ? found : null;
+        if (OwnedFolder.ForeignIn(target, manifest) is { } foreign)
+            throw DiagnosticException.Of(ToolFileCodes.ForeignFiles, target, $"{target} holds {foreign}, which this tool did not write.");
     }
 
     /// <summary>A file written again keeps its import settings and its uid.</summary>
     void KeepGodotsFiles(FileManifest manifest)
     {
         if (!Directory.Exists(_target)) return;
-        foreach (string name in FilesIn(_target))
+        foreach (string name in OwnedFolder.FilesIn(_target))
             if (!manifest.Files.Contains(name) && manifest.OwnerOf(name) is not null)
-                File.Copy(Path.Combine(_target, name), Path.Combine(_staging, name));
+                File.Copy(Path.Combine(_target, name), Path.Combine(_place.Staging, name));
     }
-
-    static IEnumerable<string> FilesIn(string folder) =>
-        Directory.EnumerateFiles(folder, "*", Everything).Select(path => NameIn(folder, path)).Where(name => name != FileManifest.FileName);
-
-    static IEnumerable<string> FoldersIn(string folder) => Directory.EnumerateDirectories(folder, "*", Everything).Select(path => NameIn(folder, path));
-
-    static string NameIn(string folder, string path) => Path.GetRelativePath(folder, path).Replace('\\', '/');
 
     static IEnumerable<string> FoldersAbove(string path)
     {
@@ -140,7 +144,8 @@ sealed class StagedFiles : ToolFiles
             throw DiagnosticException.Of(ToolFileCodes.BadFolder, folder, $"'{folder}' is not a folder on disk.");
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder, project));
         if (Path.GetDirectoryName(full) is null) throw DiagnosticException.Of(ToolFileCodes.BadFolder, folder, $"{full} is the root of a drive.");
-        return Directory.Exists(full) ? new DirectoryInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full : full;
+        var place = new DirectoryInfo(full);
+        return place.LinkTarget is null ? full : place.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full;
     }
 
     static string InsideName(string name)

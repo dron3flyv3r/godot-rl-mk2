@@ -98,7 +98,10 @@ func refresh() -> void:
 	_show_own_page(moment)
 	var has_own_page := is_instance_valid(own_page)
 	options.visible = not has_own_page
-	_place_actions(form if has_own_page else options)
+	if has_own_page:
+		_place_actions(form)
+	else:
+		_place_actions(options)
 	options.refresh()
 	for placed in _placed_options:
 		if is_instance_valid(placed):

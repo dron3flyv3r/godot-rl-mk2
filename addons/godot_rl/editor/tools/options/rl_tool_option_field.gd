@@ -9,6 +9,7 @@ const RLToolOption := preload("res://addons/godot_rl/editor/tools/tool_option.gd
 const RLEditQueue := preload("res://addons/godot_rl/editor/tools/edit_queue.gd")
 
 ## The user changed the value (null: no value). `pace` says whether more may follow at once.
+@warning_ignore("unused_signal")
 signal edited(value: Variant, pace: RLEditQueue.RLPace)
 
 

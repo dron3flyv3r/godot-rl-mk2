@@ -13,7 +13,9 @@ namespace GodotRL;
 /// parameter count and state size, found by the core's own analysis (<see cref="NetworkGraph.Reports"/>), and the
 /// network hash. The view reads stored graphs (a <c>.rlmodel</c> header) and traced ones the same way. Loaded by the
 /// editor's GDScript by its script path (<see cref="Bridge"/>), like <see cref="ConfigInspection"/>.
+/// A tool class: the real editor says of any other that it cannot be made, as it does before the first C# build.
 /// </summary>
+[Tool]
 public partial class NetworkInspection : RefCounted
 {
     /// <summary>How the editor reaches this type: its script and its method.</summary>

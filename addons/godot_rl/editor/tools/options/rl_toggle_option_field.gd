@@ -24,7 +24,10 @@ func build(option: RLToolOption) -> Control:
 			choice.add_item(text)
 		choice.tooltip_text = option.help
 		choice.item_selected.connect(func(index: int) -> void:
-			edited.emit(null if index == 0 else choice.get_item_text(index) == ON, RLEditQueue.RLPace.NOW))
+			var value: Variant = null
+			if index != 0:
+				value = choice.get_item_text(index) == ON
+			edited.emit(value, RLEditQueue.RLPace.NOW))
 		return choice
 	check = CheckBox.new()
 	check.text = option.label
@@ -41,7 +44,10 @@ func show(option: RLToolOption) -> void:
 
 
 func set_enabled(enabled: bool) -> void:
-	(check if choice == null else choice).disabled = not enabled
+	var control: BaseButton = check
+	if choice != null:
+		control = choice
+	control.disabled = not enabled
 
 
 func needs_caption() -> bool:

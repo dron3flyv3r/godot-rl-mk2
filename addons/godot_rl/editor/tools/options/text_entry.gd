@@ -44,7 +44,10 @@ func commit() -> void:
 
 
 func _say(pace: RLEditQueue.RLPace) -> void:
-	edited.emit(null if _is_optional and text.is_empty() else text, pace)
+	var value: Variant = text
+	if _is_optional and text.is_empty():
+		value = null
+	edited.emit(value, pace)
 
 
 func _notification(what: int) -> void:

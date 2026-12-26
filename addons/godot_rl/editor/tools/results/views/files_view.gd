@@ -57,11 +57,11 @@ func csv() -> String:
 	return CsvText.of(lines)
 
 
-func _add(text: String, alignment: HorizontalAlignment) -> void:
+func _add(text: String, side: HorizontalAlignment) -> void:
 	var label := Label.new()
 	label.text = text
-	label.horizontal_alignment = alignment
-	if alignment == HORIZONTAL_ALIGNMENT_LEFT:
+	label.horizontal_alignment = side
+	if side == HORIZONTAL_ALIGNMENT_LEFT:
 		_trim(label)
 		label.tooltip_text = text
 	_rows.add_child(label)

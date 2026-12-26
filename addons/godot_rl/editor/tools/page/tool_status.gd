@@ -16,9 +16,6 @@ const LOADING := "Loading…"
 const WORKING := "Working…"
 const KEEP_WORKING := "You can keep using the editor."
 const THREW := "The tool stopped with an error: %s"
-const PLACE := "The error is in %s, line %d."
-const PLACE_FROM := "The error is in %s, line %d (%s)."
-const OPEN := "Open %s"
 
 var progress := VBoxContainer.new()
 var progress_label := RLToneLabel.new(RLToneLabel.RLTone.DIM, true)
@@ -61,12 +58,13 @@ func _init(context: RLEditorContext) -> void:
 	again.text = "Run again"
 	again.pressed.connect(again_pressed.emit)
 	buttons.add_child(again)
-	open_file.pressed.connect(func() -> void: _context.open_script(_place.file, _place.line))
+	open_file.pressed.connect(func() -> void: _open(_place))
 	buttons.add_child(open_file)
 	copy.text = "Copy details"
 	copy.pressed.connect(func() -> void: DisplayServer.clipboard_set(_details))
 	buttons.add_child(copy)
 	add_child(buttons)
+	problems.open_pressed.connect(_open)
 	add_child(problems)
 	show_moment(null, "")
 
@@ -134,14 +132,17 @@ func _show_failure(moment: RLToolMoment) -> void:
 			continue
 		_place = RLCodePlace.of(problem)
 		if _place != null:
-			var file := _place.file.get_file()
 			reason_label.say(THREW % problem.message)
-			place_label.say(PLACE % [file, _place.line] if _source.is_empty() else PLACE_FROM % [file, _place.line, _source])
-			open_file.text = OPEN % file
+			place_label.say(_place.sentence(_source))
+			open_file.text = _place.open_label()
 			open_file.visible = true
 		else:
 			place_label.say(RLProblemLines.CheckAdvice.for_diagnostic(problem))
 		return
+
+
+func _open(place: RLCodePlace) -> void:
+	_context.open_script(place.file, place.line)
 
 
 ## Whether the problem says what the reason says already.

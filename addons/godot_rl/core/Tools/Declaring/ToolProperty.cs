@@ -25,5 +25,15 @@ internal static class ToolProperty
     public static string NameOf(Type type) =>
         type.IsArray ? NameOf(type.GetElementType()!) + "[]"
         : type.IsGenericType ? $"{type.Name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(NameOf))}>"
-        : type.Name;
+        : Type.GetTypeCode(type) switch
+        {
+            _ when type.IsEnum => type.Name,
+            TypeCode.Single => "float",
+            TypeCode.Double => "double",
+            TypeCode.Int32 => "int",
+            TypeCode.Int64 => "long",
+            TypeCode.Boolean => "bool",
+            TypeCode.String => "string",
+            _ => type.Name,
+        };
 }

@@ -139,11 +139,12 @@ public sealed partial class ToolSession : IDisposable
         }
     }
 
-    /// <summary>For own views and picks, which hold the value itself.</summary>
+    /// <summary>For own views and picks, which hold the value itself. A number of another type is converted, or refused when that would change it.</summary>
+    /// <exception cref="ArgumentException">The option cannot hold a value of this type.</exception>
     public void SetOption(ToolOptionEntry option, object? value)
     {
         ArgumentNullException.ThrowIfNull(option);
-        SetOption(option, value switch { null => NullValue, JsonElement json => json, _ => option.Kind.WriteValue(value) });
+        SetOption(option, value switch { null => NullValue, JsonElement json => json, _ => option.Kind.WriteValue(OptionNumber.ToOwnType(option, value)) });
     }
 
     /// <summary>Starts an action once the tool is loaded and nothing else runs. Does nothing while one runs or the tool is unavailable.</summary>

@@ -159,7 +159,7 @@ func _show_own_page(moment: RLToolMoment) -> void:
 		_placed_options.clear()
 	if not _asked_for_own_page and moment.has_tool():
 		_asked_for_own_page = true
-		own_page = _tool.handle.call(&"BuildOwnPage", _draw_result, _draw_options)
+		own_page = _tool.handle.call(&"BuildOwnPage", _draw_result, _update_result, _draw_options)
 		if own_page != null:
 			result.clear()
 			own_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -171,6 +171,10 @@ func _show_own_page(moment: RLToolMoment) -> void:
 
 func _draw_result(tree: Dictionary) -> Control:
 	return RLResultViews.build(tree, _tool.handle, false)
+
+
+func _update_result(control: Control, tree: Dictionary) -> bool:
+	return RLResultViews.update(control, tree)
 
 
 func _draw_options() -> Control:

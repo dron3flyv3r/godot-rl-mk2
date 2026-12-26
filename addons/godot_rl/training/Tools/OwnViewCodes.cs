@@ -17,6 +17,9 @@ public static class OwnViewCodes
     public static readonly DiagnosticCode Threw = new("tool.view_threw", Severity.Error,
         "A tool's own view stopped with an error, so the normal page is shown; the message holds the error, with the file and line when they are known.",
         "Fix the error in the view's code and build.");
+    public static readonly DiagnosticCode CallFailed = new("tool.view_call_failed", Severity.Error,
+        "A tool's own view asked its page for something it cannot do, such as setting an option to a value of another type; the message holds the error, with the file and line when they are known.",
+        "Fix the call in the view's code and build.");
     public static readonly DiagnosticCode NoResultView = new("tool.no_result_view", Severity.Warning,
         "A tool showed a result of its own type that has no view, so only the type's name is shown.",
         "Write a public class that derives from RLResultView of that type, or show a built-in result, then build.");

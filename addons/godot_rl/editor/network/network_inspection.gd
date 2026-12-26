@@ -30,9 +30,9 @@ class RLKeys:
 static var _inspection: Object
 
 
-## False in an editor without .NET (or a game that ships without the plugin's training code).
+## False in an editor without .NET, before the first C# build (or in a game that ships without the plugin's training code).
 static func available() -> bool:
-	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(RLBridge.SCRIPT)
+	return ClassDB.class_exists(&"CSharpScript") and ResourceLoader.exists(RLBridge.SCRIPT) and (load(RLBridge.SCRIPT) as Script).can_instantiate()
 
 
 ## The C# side, made once; null without .NET.

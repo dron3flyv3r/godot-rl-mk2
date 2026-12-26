@@ -333,6 +333,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"tool.storage_unreadable": "Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool.",
 	&"tool.threw": "Fix the error in the tool's code and build. For a built-in tool, report it.",
 	&"tool.two_views": "Keep one of them and remove the other (or make it abstract), then build.",
+	&"tool.view_call_failed": "Fix the call in the view's code and build.",
 	&"tool.view_no_constructor": "Remove the constructor's parameters: a view gets what it needs in Build, then build.",
 	&"tool.view_not_public": "Write 'public' before the class, and before the class it is inside of if there is one, then build.",
 	&"tool.view_threw": "Fix the error in the view's code and build.",

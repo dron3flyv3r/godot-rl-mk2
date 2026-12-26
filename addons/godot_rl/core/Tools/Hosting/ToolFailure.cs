@@ -18,12 +18,13 @@ public sealed record ToolFailure(string Reason, IReadOnlyList<Diagnostic> Proble
 
     /// <param name="author">The class whose code threw: a tool or a view of one.</param>
     /// <param name="name">What the problem names when no file is known.</param>
-    public static ToolFailure Of(Exception exception, Type author, string name, DiagnosticCode code)
+    /// <param name="caller">Where the exception was caught, when that is inside a call the author's code made: the exception does not know the way up from there.</param>
+    public static ToolFailure Of(Exception exception, Type author, string name, DiagnosticCode code, StackTrace? caller = null)
     {
         ArgumentNullException.ThrowIfNull(exception);
         if (exception is DiagnosticException { Diagnostics: { HasErrors: true } diagnostics })
             return new(diagnostics.All.First(d => d.Severity == Severity.Error).Message, diagnostics.All);
-        var place = PlaceIn(exception, author);
+        var place = PlaceIn(exception, author) ?? (caller is null ? null : PlaceIn(caller, author));
         string message = MessageOf(exception);
         string reason = place is var (file, line) ? $"{message} ({Path.GetFileName(file)}:{line})" : message;
         string path = place is var (fullFile, fullLine) ? $"{fullFile}:{fullLine}" : name;
@@ -40,12 +41,15 @@ public sealed record ToolFailure(string Reason, IReadOnlyList<Diagnostic> Proble
         catch (Exception) { return exception.GetType().Name; }
     }
 
-    static (string File, int Line)? PlaceIn(Exception exception, Type author)
+    static (string File, int Line)? PlaceIn(Exception exception, Type author) =>
+        PlaceIn(new StackTrace(exception, fNeedFileInfo: true), author) ?? (exception.InnerException is { } inner ? PlaceIn(inner, author) : null);
+
+    static (string File, int Line)? PlaceIn(StackTrace stack, Type author)
     {
-        foreach (var frame in new StackTrace(exception, fNeedFileInfo: true).GetFrames())
+        foreach (var frame in stack.GetFrames())
             if (frame.GetFileName() is { Length: > 0 } file && IsCodeOf(author, frame.GetMethod()?.DeclaringType))
                 return (file, frame.GetFileLineNumber());
-        return exception.InnerException is { } inner ? PlaceIn(inner, author) : null;
+        return null;
     }
 
     /// <summary>

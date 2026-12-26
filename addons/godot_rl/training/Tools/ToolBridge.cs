@@ -39,8 +39,8 @@ public partial class ToolBridge : Node, ISerializationListener
     /// <summary>On the main thread, just before a build unloads C#: every open tool is closed and its own views are freed. Keep no <see cref="OpenToolHandle"/> after it.</summary>
     [Signal] public delegate void UnloadingEventHandler();
 
-    /// <summary>The new assemblies are in: read the toolbox again and open what was open. <c>stubborn</c> names the tools that did not end in time.</summary>
-    [Signal] public delegate void LoadedEventHandler(string[] stubborn);
+    /// <summary>The new assemblies are in: read the toolbox again and open what was open. No old code runs any more.</summary>
+    [Signal] public delegate void LoadedEventHandler();
 
     /// <summary>All open tools together get this long to stop before an unload; the editor stands still meanwhile.</summary>
     static readonly TimeSpan UnloadPatience = TimeSpan.FromSeconds(2);
@@ -68,7 +68,7 @@ public partial class ToolBridge : Node, ISerializationListener
     }
 
     /// <summary>After this frame: Godot may still be restoring other C# objects now.</summary>
-    public void OnAfterDeserialize() => CallDeferred(GodotObject.MethodName.EmitSignal, SignalName.Loaded, GetMeta(Keys.Stubborn));
+    public void OnAfterDeserialize() => CallDeferred(GodotObject.MethodName.EmitSignal, SignalName.Loaded);
 
     /// <summary>Freed, with the plugin or the editor: nothing is waited for.</summary>
     public override void _Notification(int what)

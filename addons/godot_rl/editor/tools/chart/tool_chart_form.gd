@@ -75,7 +75,7 @@ func _open() -> void:
 		_options_place.remove_child(options)
 		options.queue_free()
 	tool = RLOpenTool.new(_context.tools, chart.tool_id, _subject, chart.options)
-	options = RLOptionControls.new(tool)
+	options = RLOptionControls.new(tool, CAPTION_LINES)
 	_options_place.add_child(options)
 	tool.changed.connect(_refresh)
 	tool.saved_changed.connect(_keep_options)

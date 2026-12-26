@@ -44,10 +44,11 @@ public partial class OpenToolHandle : RefCounted
     /// <summary>
     /// The tool's own page (an RLToolView), or null: then the page draws the result and the option controls itself. The bridge frees it
     /// before an unload and when the handle is closed. It is empty until the tool has its inputs. <paramref name="drawResult"/> takes a result tree and gives the editor's Control for it, for <c>Place</c> and <c>Slot</c>;
+    /// <paramref name="updateResult"/> takes such a Control and a newer tree and shows it there, or gives false when that takes another Control;
     /// <paramref name="drawOptions"/> gives the option controls, for <c>Options()</c>.
-    /// Both are methods of an object: Godot loses a lambda or a bound Callable on its way to C#.
+    /// All are methods of an object: Godot loses a lambda or a bound Callable on its way to C#.
     /// </summary>
-    public Control? BuildOwnPage(Callable drawResult, Callable drawOptions) => _page?.BuildOwn(drawResult, drawOptions);
+    public Control? BuildOwnPage(Callable drawResult, Callable updateResult, Callable drawOptions) => _page?.BuildOwn(drawResult, updateResult, drawOptions);
 
     /// <summary>The view of an own result (an RLResultView) at a tree node of kind "own"; a Label naming the type when it has none.</summary>
     public Control OwnResult(int held, bool ofAction) => _page?.OwnResult(held, ofAction) ?? new Label();

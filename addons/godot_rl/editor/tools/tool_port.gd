@@ -6,6 +6,7 @@ extends RefCounted
 
 const RLToolBridgeSource := preload("res://addons/godot_rl/editor/tools/tool_bridge_source.gd")
 const RLToolbox := preload("res://addons/godot_rl/editor/tools/toolbox.gd")
+const Keys := preload("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd")
 
 ## C# is about to be unloaded: let go of every handle and free what was drawn with it, now.
 signal unloading()
@@ -29,14 +30,11 @@ const EXPLANATIONS := {
 	RLState.NO_DOTNET: "The tools are written in C#. Open this project in the .NET version of Godot to use them.",
 	RLState.NOT_BUILT: "The C# project is not built yet. Press Build at the top right of the editor; the tools then show up here.",
 	RLState.RELOADING: "",
-	RLState.STUCK: "The new build was not loaded. Build again. If the tools do not come back, restart the editor.",
+	RLState.STUCK: "The new build was not loaded, because some C# code holds on to the old one: a handler on a static event, a thread or a timer that was never stopped. Restart the editor to load it.",
 }
-const STUBBORN := "%s did not stop for the build, so the editor may still run old code. Wait until it has ended and build again. If that does not help, restart the editor."
+const STUBBORN := "%s did not stop for the build. The tools come back when it has ended; if they do not, build again."
 ## A build is loaded in a second or two; after this long something keeps it from being loaded.
 const STUCK_AFTER_MSEC := 10_000
-
-## The tools that did not end in time for the last build, by name.
-var stubborn := PackedStringArray()
 
 var _home: Node
 var _source: RLToolBridgeSource
@@ -67,10 +65,13 @@ func is_ready() -> bool:
 
 ## What the user should know about the tools as a whole; empty when all is well.
 func notice() -> String:
-	var explanation: String = EXPLANATIONS[state()]
-	if explanation.is_empty() and not stubborn.is_empty():
-		return STUBBORN % ", ".join(stubborn)
-	return explanation
+	var blocking := stubborn()
+	return STUBBORN % ", ".join(blocking) if not blocking.is_empty() else String(EXPLANATIONS[state()])
+
+
+## The tools a build waits for because they do not stop, by name. Read from the bridge node's metadata: there is no C# to ask meanwhile.
+func stubborn() -> PackedStringArray:
+	return _bridge.get_meta(Keys.RLToolbox.STUBBORN, PackedStringArray()) if _is_reloading and is_instance_valid(_bridge) else PackedStringArray()
 
 
 ## The tools there are for `subject` (ToolSubject); empty while the tools are not ready.
@@ -99,7 +100,6 @@ func _on_unloading() -> void:
 	unloading.emit()
 
 
-func _on_loaded(stubborn_: PackedStringArray) -> void:
+func _on_loaded() -> void:
 	_is_reloading = false
-	stubborn = stubborn_
 	loaded.emit()

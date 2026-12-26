@@ -70,6 +70,13 @@ func reopen(subject_ := subject) -> void:
 	_retry_in = 0.0
 
 
+## Opens the tool once more with these inputs and options instead of its own.
+func reopen_with(saved_: Dictionary) -> void:
+	close()
+	saved = saved_
+	reopen()
+
+
 ## Ends the tool, also what it is doing.
 func close() -> void:
 	_is_open_wanted = false

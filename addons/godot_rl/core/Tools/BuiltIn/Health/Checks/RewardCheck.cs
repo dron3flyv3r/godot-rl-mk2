@@ -1,12 +1,12 @@
 using System;
-using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using GodotRL.Keys;
 using GodotRL.SelfPlay;
 
 namespace GodotRL.Tools.BuiltIn;
 
-/// <summary>The episode reward never got better than at the start.</summary>
+/// <summary>The episode reward never got better than at the start, or got better and fell back.</summary>
 public sealed class RewardCheck : HealthCheck
 {
     /// <summary>
@@ -14,6 +14,8 @@ public sealed class RewardCheck : HealthCheck
     /// or three above by luck alone.
     /// </summary>
     public const float MoreThanLuck = 4;
+    /// <summary>A reward goes up and down on its way; losing more than half of all that was gained is a fall.</summary>
+    public const float Kept = 0.5f;
     /// <summary>Easy games move within some tens of thousands of steps; most need more, so nothing is said earlier.</summary>
     public const int EnoughSteps = 200_000;
 
@@ -29,7 +31,13 @@ public sealed class RewardCheck : HealthCheck
         var reward = history.Of(Std.Metrics.EpisodeReward);
         if (reward.Count == 0 || history.Has(SelfPlayMetrics.Rating)) return null;
         if (HasNewLesson(history)) return new HealthReading(HealthLevel.Good, "The agent reached a new lesson.", reward);
-        if (HasImproved(history, reward)) return new HealthReading(HealthLevel.Good, "The reward got better than it was at the start.", reward);
+        var way = history.IsLongEnough(reward) ? RewardWay.Of(reward, history.Window) : null;
+        if (way is not null && way.HasFallen(MoreThanLuck, Kept))
+            return new HealthReading(HealthLevel.Warning, string.Create(CultureInfo.InvariantCulture, $"The reward was best around step {way.BestStep:#,0}, and most of what the agent had gained by then is gone."), reward)
+            {
+                Try = "Go on from the best model of this run, with a lower learning rate.",
+            };
+        if (way is not null && way.HasImproved(MoreThanLuck)) return new HealthReading(HealthLevel.Good, "The reward got better than it was at the start.", reward);
         if (!history.IsLongEnough(reward, EnoughSteps)) return HealthReading.TooEarly(reward);
         return new HealthReading(HealthLevel.Warning, "The reward is no better than at the start. That is fine for an agent that could already play when the run began.", reward)
         {
@@ -42,16 +50,4 @@ public sealed class RewardCheck : HealthCheck
         var lesson = history.Of(Std.Metrics.Lesson);
         return lesson.Count > 0 && lesson.Y.Max() > lesson.Y[0];
     }
-
-    static bool HasImproved(HealthHistory history, Series reward)
-    {
-        if (!history.IsLongEnough(reward)) return false;
-        var start = reward.First(history.Window).Y;
-        double mean = start.Average(value => (double)value);
-        double error = Math.Sqrt(start.Average(value => (value - mean) * (value - mean)) / start.Count);
-        return Windows(reward.Y, history.Window).Max() - mean > MoreThanLuck * error;
-    }
-
-    static IEnumerable<double> Windows(IReadOnlyList<float> values, int size) =>
-        values.Chunk(size).Where(chunk => chunk.Length == size).Select(chunk => chunk.Average(value => (double)value));
 }

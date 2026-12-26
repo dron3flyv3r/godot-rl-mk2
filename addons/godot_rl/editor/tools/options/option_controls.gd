@@ -2,17 +2,20 @@
 extends HFlowContainer
 ## The controls of an open tool's options, each with its name before it, in as many lines as they need. They are made once and shown
 ## new values as the tool moves, but never over a change the user is making or that is still on its way. A control added from outside
-## (the tool's buttons) comes after them. Preloaded, no class_name.
+## (the tool's buttons) comes after them. In a form each option has a line of its own, with names of one width. Preloaded, no class_name.
 
 const RLOpenTool := preload("res://addons/godot_rl/editor/tools/open_tool.gd")
 const RLToolMoment := preload("res://addons/godot_rl/editor/tools/tool_moment.gd")
 const RLToolOption := preload("res://addons/godot_rl/editor/tools/tool_option.gd")
 const RLToneLabel := preload("res://addons/godot_rl/editor/ui/tone_label.gd")
+const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const GlobalClasses := preload("res://addons/godot_rl/runtime/global_classes.gd")
 
 var fields: Array[RLToolOptionField] = []
 
 var _tool: RLOpenTool
+## How wide the names are in a form, in text lines; 0 outside one.
+var _caption_lines: float
 ## What the fields were made for.
 var _options: Array[RLToolOption] = []
 ## The control of each field with its name.
@@ -21,8 +24,9 @@ var _groups: Array[Control] = []
 var _scripts := _fields_by_control()
 
 
-func _init(tool: RLOpenTool) -> void:
+func _init(tool: RLOpenTool, caption_lines := 0.0) -> void:
 	_tool = tool
+	_caption_lines = caption_lines
 
 
 ## Shows the options of the tool as it is now.
@@ -82,8 +86,11 @@ func _add(option: RLToolOption, field: RLToolOptionField) -> void:
 		caption.say(option.label)
 		if not option.help.is_empty():
 			caption.tooltip_text = option.help
+		caption.custom_minimum_size.x = RLTheme.line_height(self, _caption_lines) if _caption_lines > 0.0 else 0.0
 		group.add_child(caption)
 	group.add_child(control)
+	if _caption_lines > 0.0:
+		group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(group)
 	_groups.append(group)
 	fields.append(field)

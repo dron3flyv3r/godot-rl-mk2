@@ -5,7 +5,7 @@ using GodotRL.Keys;
 
 namespace GodotRL.Tools.BuiltIn;
 
-/// <summary>The critic's error grows without end.</summary>
+/// <summary>The critic's error exploded: it still grows, or it stays far above what it was.</summary>
 public sealed class ValueLossCheck : HealthCheck
 {
     /// <summary>The loss is a squared error: a hundred times the loss is ten times the error.</summary>
@@ -14,6 +14,12 @@ public sealed class ValueLossCheck : HealthCheck
     public const float SmallLoss = 1;
     /// <summary>When the critic explains half of the returns, the loss grew because the rewards did, and the critic follows.</summary>
     public const float FollowsTheReturns = 0.5f;
+    /// <summary>Compared with a quarter of the run ago: the wobble of a loss that stays where it is, is smaller.</summary>
+    public const float StillGrowing = 1.5f;
+    /// <summary>Of its highest stretch. A loss jumps when the agent first finds a reward, and then comes down as the critic learns it.</summary>
+    public const float ComesDown = 0.5f;
+
+    const string Advice = "Make the rewards smaller (about -1 to 1 for a step), or lower the learning rate.";
 
     public override string Id => "value_loss";
     public override string Label => "Value loss";
@@ -24,21 +30,24 @@ public sealed class ValueLossCheck : HealthCheck
         var loss = history.Of(history.Has(Std.Metrics.ValueLoss) ? Std.Metrics.ValueLoss : Sac.CriticLoss);
         if (loss.Count == 0) return null;
         if (!history.IsLongEnough(loss)) return HealthReading.TooEarly(loss);
-        return IsExploding(history, loss)
-            ? new HealthReading(HealthLevel.Problem, "The error of the critic, which guesses how much reward is still to come, keeps growing. The policy learns from those guesses.", loss)
-            {
-                Try = "Make the rewards smaller (about -1 to 1 for a step), or lower the learning rate.",
-            }
-            : new HealthReading(HealthLevel.Good, "The critic's error stays within bounds.", loss);
+        if (!IsFarAbove(history, loss) || history.Now(loss) < ComesDown * history.Stretches(loss).Max())
+            return new HealthReading(HealthLevel.Good, "The critic's error stays within bounds.", loss);
+        return IsGrowing(history, loss)
+            ? new HealthReading(HealthLevel.Problem, "The error of the critic, which guesses how much reward is still to come, keeps growing. The policy learns from those guesses.", loss) { Try = Advice }
+            : new HealthReading(HealthLevel.Warning, "The error of the critic, which guesses how much reward is still to come, grew more than a hundred times and does not come down. The policy learns from those guesses.", loss) { Try = Advice };
     }
 
-    static bool IsExploding(HealthHistory history, Series loss)
+    static bool IsFarAbove(HealthHistory history, Series loss)
     {
         float now = history.Now(loss);
-        float before = history.Now(loss.First(loss.Count - history.Window));
-        float lowest = history.Stretches(loss).Min();
         var explained = history.Of(Std.Metrics.ExplainedVariance);
         bool follows = explained.Count > 0 && history.Now(explained) >= FollowsTheReturns;
-        return now > SmallLoss && now > Exploded * lowest && now > before && !follows;
+        return now > SmallLoss && now > Exploded * history.Stretches(loss).Min() && !follows;
+    }
+
+    static bool IsGrowing(HealthHistory history, Series loss)
+    {
+        int quarter = Math.Max(history.Window, loss.Count / 4);
+        return history.Now(loss) > StillGrowing * history.Now(loss.First(loss.Count - quarter));
     }
 }

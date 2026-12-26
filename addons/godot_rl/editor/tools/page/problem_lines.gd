@@ -1,10 +1,14 @@
 @tool
 extends VBoxContainer
-## Problems (RLDiagnostic), each in its tone with how to fix it under it; the tooltip has the code and the place. Preloaded, no
-## class_name.
+## Problems (RLDiagnostic), each in its tone with how to fix it under it; the tooltip has the code and the place. One in a C# file also
+## says the file and line and has a button that opens it. Preloaded, no class_name.
 
 const RLToneLabel := preload("res://addons/godot_rl/editor/ui/tone_label.gd")
+const RLCodePlace := preload("res://addons/godot_rl/editor/tools/page/code_place.gd")
 const CheckAdvice := preload("res://addons/godot_rl/editor/launcher/check/check_advice.gd")
+
+## The user wants to see the code a problem is in.
+signal open_pressed(place: RLCodePlace)
 
 const TONES := {
 	RLDiagnostic.RLSeverity.INFO: RLToneLabel.RLTone.DIM,
@@ -35,6 +39,7 @@ func show_problems(problems: Array[RLDiagnostic]) -> void:
 	for problem in problems:
 		var text := PLACED % [problem.path, problem.message] if shows_places and not problem.path.is_empty() else problem.message
 		_add(text, TONES[problem.severity], problem)
+		_add_place(RLCodePlace.of(problem), problem)
 		_add(CheckAdvice.for_diagnostic(problem), RLToneLabel.RLTone.DIM, problem)
 	visible = not problems.is_empty()
 
@@ -46,3 +51,14 @@ func _add(text: String, tone: RLToneLabel.RLTone, problem: RLDiagnostic) -> void
 	line.say(text)
 	line.tooltip_text = problem.format()
 	add_child(line)
+
+
+func _add_place(place: RLCodePlace, problem: RLDiagnostic) -> void:
+	if place == null:
+		return
+	_add(place.sentence(), RLToneLabel.RLTone.DIM, problem)
+	var button := Button.new()
+	button.text = place.open_label()
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(open_pressed.emit.bind(place))
+	add_child(button)

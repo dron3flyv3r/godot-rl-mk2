@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using GodotRL.Algorithms.Sac;
 using GodotRL.Keys;
 
 namespace GodotRL.Tools.BuiltIn;
@@ -37,7 +38,9 @@ public sealed class ExplorationCheck : HealthCheck
             false => new HealthReading(HealthLevel.Good, "The agent still tries different actions.", entropy),
             true => new HealthReading(HealthLevel.Warning, "The agent almost always does the same thing now. That is fine when it plays well; when it does not, it no longer finds anything better.", entropy)
             {
-                Try = "Raise the entropy coefficient (0.01 is a common start), or lower the learning rate.",
+                Try = history.Run.Algorithm is SacConfig
+                    ? "Set a higher Target Entropy, or lower the learning rate."
+                    : "Raise the entropy coefficient (0.01 is a common start), or lower the learning rate.",
             },
         };
     }

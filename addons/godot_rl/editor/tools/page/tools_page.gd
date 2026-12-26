@@ -9,6 +9,7 @@ const RLToolPort := preload("res://addons/godot_rl/editor/tools/tool_port.gd")
 const RLToolbox := preload("res://addons/godot_rl/editor/tools/toolbox.gd")
 const RLToolMemory := preload("res://addons/godot_rl/editor/tools/tool_memory.gd")
 const RLOpenTool := preload("res://addons/godot_rl/editor/tools/open_tool.gd")
+const RLToolMoment := preload("res://addons/godot_rl/editor/tools/tool_moment.gd")
 const RLToolboxList := preload("res://addons/godot_rl/editor/tools/page/toolbox_list.gd")
 const RLInputPickers := preload("res://addons/godot_rl/editor/tools/page/input_pickers.gd")
 const RLToolPanel := preload("res://addons/godot_rl/editor/tools/page/tool_panel.gd")
@@ -94,13 +95,15 @@ func show_subject(subject: Dictionary, version := 0) -> void:
 func set_active(active: bool) -> void:
 	if active == _is_active:
 		return
+	if active:
+		_take_newer_options()
+	elif tool != null:
+		tool.flush()
+		_save()
 	_is_active = active
 	set_process(active)
 	if active:
 		_catch_up()
-	elif tool != null:
-		tool.flush()
-		_save()
 
 
 ## Opens the tool with the id `tool_id`, as the user left it.
@@ -109,6 +112,16 @@ func open_tool(tool_id: String) -> void:
 	if tool == null or tool.tool_id != tool_id:
 		_replace_tool(tool_id)
 	toolbox_list.select(tool_id)
+
+
+## The tool may have been set otherwise on the page of another run or model since this one left the screen: the newest values count. An
+## action that was left running is not ended for that.
+func _take_newer_options() -> void:
+	if tool == null or (tool.moment != null and tool.moment.phase == RLToolMoment.RLPhase.ACTING):
+		return
+	var newest := _memory.saved_of(tool.tool_id)
+	if not newest.is_empty() and newest != tool.saved:
+		tool.reopen_with(newest)
 
 
 func _process(delta: float) -> void:
@@ -171,8 +184,9 @@ func _on_tool_changed() -> void:
 		pickers.refresh()
 
 
+## Off screen the page has saved already, and what another page saved since is newer.
 func _save() -> void:
-	if tool != null and not tool.saved.is_empty():
+	if _is_active and tool != null and not tool.saved.is_empty():
 		_memory.save(tool.tool_id, tool.saved)
 
 

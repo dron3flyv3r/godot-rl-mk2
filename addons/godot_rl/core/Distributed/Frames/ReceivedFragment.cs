@@ -20,7 +20,7 @@ internal sealed class ReceivedFragment
     public ReceivedFragment(StepSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        Steps = new StepTable(spec, 64);
+        Steps = StepTable.Stored(spec, 64);
     }
 
     public int Worker { get; private set; }

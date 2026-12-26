@@ -47,7 +47,7 @@ public sealed class TeamSpec
             _observations[r] = StepColumn<float>.Derived(Named("observation", r), observations, null);
             _actions[r] = StepColumn<float>.Derived(Named("action", r), actions, null);
             _plays[r] = StepColumn<byte>.Derived(Named("plays", r), role.Slots, null);
-            Frames.Add(_observations[r], observations);
+            Frames.Add(_observations[r], role.Observation, role.Slots);
             Frames.Add(_actions[r], actions);
             Frames.Add(_plays[r], role.Slots);
             Slots += role.Slots;

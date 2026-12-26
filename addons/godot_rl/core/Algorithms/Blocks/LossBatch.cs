@@ -275,7 +275,7 @@ public sealed class LossBatch
         int width = Steps.Spec.WidthOf(column);
         var tensor = Tensor.Zeros(_host.Device, rows.Length, width);
         using var write = tensor.OpenWrite();
-        for (int i = 0; i < rows.Length; i++) Steps.Row(column, rows[i]).CopyTo(write.Values.Slice(i * width, width));
+        Steps.ReadRows(column, rows, write.Values);
         return tensor;
     }
 

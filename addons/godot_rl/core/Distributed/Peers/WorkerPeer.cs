@@ -91,9 +91,13 @@ internal sealed class WorkerPeer : WireHandler
     public override void On(in Fragment message)
     {
         if (!IsWelcomed) Unexpected(Fragment.Id);
-        if (!_hosts.TryGetValue(message.Handle, out var host))
-            throw new WireFormatException($"A fragment names behavior handle {message.Handle}, which this worker was never given.");
-        host.Receive(Worker, message);
+        HostOf(message.Handle).Receive(Worker, message);
+    }
+
+    public override void On(in StepsRefused message)
+    {
+        if (!IsWelcomed) Unexpected(StepsRefused.Id);
+        HostOf(message.Handle).Refuse(Worker, message);
     }
 
     public override void On(in Heartbeat message)
@@ -108,4 +112,8 @@ internal sealed class WorkerPeer : WireHandler
     }
 
     public override void On(in Refused message) => _learner.RefusedBy(this, message);
+
+    LearnerBehaviorHost HostOf(ushort handle) => _hosts.TryGetValue(handle, out var host)
+        ? host
+        : throw new WireFormatException($"A message names behavior handle {handle}, which this worker was never given.");
 }

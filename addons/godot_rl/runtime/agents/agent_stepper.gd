@@ -203,7 +203,7 @@ func close_all() -> Array:
 	return _closed
 
 
-## Phase 2a: begins and observes every agent; locally decided agents act. Columns: RLContract.DecisionSlot,
+## Phase 2a: begins every agent, then observes with every one that decides; locally decided agents act. Columns: RLContract.DecisionSlot,
 ## for the externally decided agents only.
 func begin_all() -> Array:
 	_decision_agents.resize(0)
@@ -212,11 +212,17 @@ func begin_all() -> Array:
 	_decision_teams.resize(0)
 	_decision_matches.resize(0)
 	_decision_sizes.resize(0)
+	for core in _cores:
+		if core != null:
+			core.tick_begin()
+	for core in _cores:
+		if core != null:
+			core.prepare_observation()
 	for i in _cores.size():
 		var core := _cores[i]
 		if core == null:
 			continue
-		core.tick_begin()
+		core.tick_decide()
 		if not core.awaits_actions():
 			continue
 		_decision_agents.append(i)

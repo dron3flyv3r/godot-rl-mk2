@@ -38,10 +38,10 @@ public sealed class DecisionBatch
     {
         ArgumentNullException.ThrowIfNull(observation);
         ArgumentNullException.ThrowIfNull(actions);
-        var spec = new StepSpec();
+        var spec = new StepSpec(observation);
         spec.Add(Std.Columns.Agent);
-        spec.Add(Std.Columns.Observation, observation.TotalSize);
-        spec.Add(Std.Columns.FinalObservation, observation.TotalSize);
+        spec.Add(Std.Columns.Observation);
+        spec.Add(Std.Columns.FinalObservation);
         spec.Add(Std.Columns.Reward);
         spec.Add(Std.Columns.Outcome);
         spec.Add(Std.Columns.Start);
@@ -78,7 +78,7 @@ public sealed class StepLog : IStateful
 
     public StepLog(StepSpec spec, int agents, int capacity)
     {
-        Steps = new StepTable(spec, Math.Max(capacity, agents));
+        Steps = StepTable.Stored(spec, Math.Max(capacity, agents));
         _next = new int[Steps.Capacity];
         _state = new RowState[Steps.Capacity];
         _targets = new int[Math.Max(agents, 1)];
@@ -86,7 +86,7 @@ public sealed class StepLog : IStateful
         _openRows = new int[Math.Max(agents, 1)];
     }
 
-    /// <summary>Open and closed rows, in the order they happened.</summary>
+    /// <summary>Open and closed rows, in the order they happened (<see cref="StepTable.Stored"/>: images are bytes).</summary>
     public StepTable Steps { get; }
     public int ClosedCount { get; private set; }
 
@@ -100,6 +100,9 @@ public sealed class StepLog : IStateful
     public int Next(int row) => _next[CheckRow(row)];
 
     public bool IsClosed(int row) => _state[CheckRow(row)] == RowState.Closed;
+
+    /// <summary>Room for <paramref name="steps"/> more steps; <c>steps.too_large</c> when they do not fit.</summary>
+    internal void Reserve(int steps) => Steps.Reserve(checked(Steps.Count + steps));
 
     /// <summary>Opens one step per batch row in <paramref name="rows"/>, copying the columns both tables have.</summary>
     internal void Open(DecisionBatch batch, ReadOnlySpan<int> rows)
@@ -139,7 +142,7 @@ public sealed class StepLog : IStateful
         Steps.At(Std.Columns.Reward, row) = reward;
         Steps.At(Std.Columns.Outcome, row) = outcome;
         if (!nextObservation.IsEmpty && Steps.Spec.Has(Std.Columns.NextObservation))
-            nextObservation.CopyTo(Steps.Row(Std.Columns.NextObservation, row));
+            Steps.WriteRow(Std.Columns.NextObservation, row, nextObservation);
         _state[row] = RowState.Closed;
         if (outcome != StepOutcome.Continued) _lastOf.Remove(agent);
         ClosedCount++;

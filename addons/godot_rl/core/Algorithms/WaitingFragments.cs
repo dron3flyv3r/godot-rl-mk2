@@ -39,7 +39,7 @@ internal sealed class WaitingFragments(StepSpec steps, TeamRecord? team) : IStat
     /// <summary>All waiting rows as one table, and how many each fragment has when they name team frames of their own.</summary>
     public void Save(StateWriter w)
     {
-        var all = new StepTable(steps, Rows);
+        var all = StepTable.Stored(steps, Rows);
         foreach (var table in _tables) all.Append(table);
         all.Write(w.Child("steps"));
         if (team is null) return;
@@ -64,7 +64,7 @@ internal sealed class WaitingFragments(StepSpec steps, TeamRecord? team) : IStat
         {
             var rows = new int[size];
             for (int i = 0; i < size; i++) rows[i] = first + i;
-            var table = new StepTable(steps, size);
+            var table = StepTable.Stored(steps, size);
             table.Gather(saved, rows);
             Keep(table);
             first += size;

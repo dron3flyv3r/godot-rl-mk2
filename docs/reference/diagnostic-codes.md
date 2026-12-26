@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -92,6 +92,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `bridge.conflicting_metric` | Warning | A metric was recorded with another way to combine or show its values than it already has; the first one wins. | Declare the metric once (a static RLMetric) and record through it. |
+
+### camera
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `camera.no_rendering` | Error | A camera sensor is used in a game that draws nothing (headless), so every picture it writes is black. | Run the game with a window: start training with Train, not with Train headless or --headless. On a computer without a screen, start it inside a virtual display such as Xvfb. |
 
 ### catalog
 
@@ -263,6 +269,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `game_export.not_started` | Error | The standard Godot could not be started. | Choose the standard Godot of this editor's version in the export dialog. |
 | `game_export.stand_ins` | Info | The game's scenes or scripts use C# training types; the exported game gets empty classes in their place. | Nothing to fix: a game without .NET plays models, it does not train. |
 | `game_export.train_mode` | Warning | A behavior of the game is in Train mode, so its agents act at random in the exported game. | Set the behavior's Mode to Inference and give it a model. Leave it if only a training scene uses it. |
+
+### grid
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `grid.too_many_objects` | Warning | A grid sensor found more objects than the physics engine can report at once, so some may be missing from its picture. | Make the grid smaller, or give the objects it should see a collision layer of their own and set the sensor's collision_mask to it. |
 
 ### inference
 
@@ -436,6 +448,12 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `play_against.not_started` | Error | The match could not be started from the editor. | Stop the game that is running, then play again. |
 
+### replay
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `replay.capacity_lowered` | Warning | The replay buffer keeps fewer steps than its capacity says, because a column of that many observations would be over 2 GB. | Nothing to fix if the number in the message is enough; set the algorithm's Capacity to it and the message goes away. To keep more steps, make the images smaller. |
+
 ### reward
 
 | Code | Severity | What it means | How to fix |
@@ -550,8 +568,11 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `steps.bad_value` | Error | A step holds an outcome that is not continued, terminated or truncated. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
 | `steps.duplicate_column` | Error | A step column is declared twice, or with two widths. | Declare each step column once, as a static field (in code that extends GodotRL). |
 | `steps.frozen` | Error | A step column was declared after the trainer froze the step layout. | Declare columns in the algorithm's constructor (in code that extends GodotRL). |
+| `steps.image_range` | Error | An image observation holds a value that is not from 0 to 1. | Write image values from 0 to 1 (divide a color byte by 255). For values on another scale, declare the key with tensor() instead of image(). |
+| `steps.images_as_bytes` | Error | Stored steps keep images as bytes, and code asked for them as floats in place. | Read the column with ReadRow, ReadRows or Tensor, or gather the rows into a new StepTable first (in code that extends GodotRL). |
 | `steps.layout_mismatch` | Error | Saved steps do not fit the run's step layout (another format or size). | Resume with the setup the checkpoint was made with, or start a new run. |
 | `steps.ragged_unsupported` | Error | A step column of variable size was asked for; that is not supported yet. | Use fixed-size columns (in code that extends GodotRL). |
+| `steps.too_large` | Error | The steps to keep do not fit in one table: one of their columns would be over 2 GB. | Lower Steps per update, use fewer agents, or make the images smaller. |
 | `steps.unknown_column` | Error | A step column was read that the step layout does not have. | Declare the column before reading it (in code that extends GodotRL). |
 | `steps.width_unresolved` | Error | A step column's width is missing or does not match its declared width. | Pass the column's width (at least 1) where it is declared (in code that extends GodotRL). |
 

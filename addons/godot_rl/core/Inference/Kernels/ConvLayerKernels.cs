@@ -4,7 +4,10 @@ using GodotRL.Tensors;
 
 namespace GodotRL.Inference.Kernels;
 
-/// <summary>A convolution (2-D, or 1-D as one row) straight into the output, the training forward pass's arithmetic.</summary>
+/// <summary>
+/// A convolution (2-D, or 1-D as one row) straight into the output, with the training forward pass's code. The weights are
+/// packed once, when the kernel is made.
+/// </summary>
 public static class ConvKernel
 {
     public static IInferenceKernel Create(ConvGeometry geometry, ParamSpec weight, ParamSpec? bias, OpKind? activation, KernelContext context)
@@ -14,17 +17,23 @@ public static class ConvKernel
         ArgumentNullException.ThrowIfNull(context);
         var w = context.Weights(weight, geometry.PatchSize * geometry.Filters);
         var b = bias is null ? ReadOnlyMemory<float>.Empty : context.Weights(bias, geometry.Filters);
-        return new Kernel(geometry, w, b, activation);
+        var packedWeight = new float[Panels.Size(geometry.PatchSize, geometry.Filters)];
+        var packedBias = new float[Panels.Size(1, geometry.Filters)];
+        Panels.Pack(w.Span, geometry.PatchSize, geometry.Filters, packedWeight);
+        Panels.PackAdded(b.Span, geometry.Filters, packedBias);
+        return new Kernel(geometry, packedWeight, packedBias, activation);
     }
 
-    sealed class Kernel(ConvGeometry geometry, ReadOnlyMemory<float> weight, ReadOnlyMemory<float> bias, OpKind? activation) : IInferenceKernel
+    sealed class Kernel(ConvGeometry geometry, float[] weight, float[] bias, OpKind? activation) : IInferenceKernel
     {
         public int OutputSize => geometry.OutputSize;
 
         public void Run(ReadOnlySpan<float> input, Span<float> output, int rows)
         {
             var y = output[..(rows * geometry.OutputSize)];
-            ConvKernels.Direct(input[..(rows * geometry.InputSize)], weight.Span, bias.Span, y, geometry, rows);
+            for (int r = 0; r < rows; r++)
+                ConvForward.Image(input.Slice(r * geometry.InputSize, geometry.InputSize), weight, bias,
+                                  y.Slice(r * geometry.OutputSize, geometry.OutputSize), geometry);
             if (activation is { } act) act.CpuMap!(y, y, default);
         }
     }
@@ -39,8 +48,12 @@ public static class PoolKernel
     {
         public int OutputSize => geometry.OutputSize;
 
-        public void Run(ReadOnlySpan<float> input, Span<float> output, int rows) =>
-            ConvKernels.MaxPool(input[..(rows * geometry.InputSize)], output[..(rows * geometry.OutputSize)], [], geometry, rows);
+        public void Run(ReadOnlySpan<float> input, Span<float> output, int rows)
+        {
+            for (int r = 0; r < rows; r++)
+                PoolKernels.Image(input.Slice(r * geometry.InputSize, geometry.InputSize),
+                                  output.Slice(r * geometry.OutputSize, geometry.OutputSize), [], geometry);
+        }
     }
 }
 

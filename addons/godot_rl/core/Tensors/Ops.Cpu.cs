@@ -8,18 +8,18 @@ public static partial class Ops
     static class Cpu
     {
         public static void Identity(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => x.CopyTo(o);
-        public static void Relu(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<ReluOp>(x, o);
+        public static void Relu(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.VectorMap<ReluOp>(x, o);
         public static void Tanh(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Tanh(x, o);
         public static void Sigmoid(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<SigmoidOp>(x, o);
         public static void Gelu(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<GeluOp>(x, o);
         public static void Silu(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<SiluOp>(x, o);
         public static void Exp(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<ExpOp>(x, o);
         public static void Log(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<LogOp>(x, o);
-        public static void Sqrt(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<SqrtOp>(x, o);
+        public static void Sqrt(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.VectorMap<SqrtOp>(x, o);
         public static void Square(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Binary<MulOp>(x, x, o);
-        public static void Abs(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<AbsOp>(x, o);
-        public static void Step(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<StepOp>(x, o);
-        public static void Sign(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<SignOp>(x, o);
+        public static void Abs(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.VectorMap<AbsOp>(x, o);
+        public static void Step(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.VectorMap<StepOp>(x, o);
+        public static void Sign(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.VectorMap<SignOp>(x, o);
         public static void GeluGrad(ReadOnlySpan<float> x, Span<float> o, in OpArgs _) => Kernels.Map<GeluGradOp>(x, o);
 
         public static void Affine(ReadOnlySpan<float> x, Span<float> o, in OpArgs args)
@@ -46,11 +46,7 @@ public static partial class Ops
             Kernels.ScalarRight<MinOp>(o, args.Max, o);
         }
 
-        public static void ClampMask(ReadOnlySpan<float> x, Span<float> o, in OpArgs args)
-        {
-            float min = args.Min, max = args.Max;
-            for (int i = 0; i < o.Length; i++) o[i] = x[i] >= min && x[i] <= max ? 1f : 0f;
-        }
+        public static void ClampMask(ReadOnlySpan<float> x, Span<float> o, in OpArgs args) => Kernels.InRange(x, args.Min, args.Max, o);
 
         public static void Add(ReadOnlySpan<float> a, ReadOnlySpan<float> b, Span<float> o) => Kernels.Binary<AddOp>(a, b, o);
         public static void Sub(ReadOnlySpan<float> a, ReadOnlySpan<float> b, Span<float> o) => Kernels.Binary<SubOp>(a, b, o);

@@ -30,9 +30,8 @@ public sealed record FinishReason(FinishKind Kind, string Detail = "", string? B
     public bool TrainerIntact { get; init; }
 
     /// <summary>
-    /// The problems that stopped a run before it trained; empty otherwise.
-    /// <para>The problems that stopped a session before it trained (a network that does not trace, a shape error), each with its
-    /// own code and where it is; empty for every other end.</para>
+    /// The problems that stopped a run before it trained, or that its trainer found in the game's steps; empty otherwise.
+    /// <para>Each has its own code and says where it is: a network that does not trace, a shape error, an image on another scale.</para>
     /// </summary>
     public IReadOnlyList<Diagnostic> Problems { get; init; } = [];
 

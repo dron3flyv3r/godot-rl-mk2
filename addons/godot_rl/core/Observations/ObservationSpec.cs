@@ -46,6 +46,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
             offset += ShapeOf(_inputs[i]).Size;
         }
         TotalSize = offset;
+        ImageRanges = RangesOfImages();
     }
 
     public static ObservationSpec Vector(int size, IReadOnlyList<string>? names = null) => new(size, names);
@@ -65,6 +66,22 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
     /// <summary>Floats in one flat observation, all inputs together.</summary>
     public int TotalSize { get; }
 
+    /// <summary>Where the images are in one flat observation, in order; images side by side are one range.</summary>
+    public IReadOnlyList<ValueRange> ImageRanges { get; }
+
+    ValueRange[] RangesOfImages()
+    {
+        var ranges = new List<ValueRange>();
+        for (int i = 0; i < _inputs.Length; i++)
+        {
+            if (!_inputs[i].IsImage) continue;
+            var range = new ValueRange(_offsets[i], ShapeOf(_inputs[i]).Size);
+            if (ranges.Count > 0 && ranges[^1].End == range.Start) ranges[^1] = ranges[^1] with { Count = ranges[^1].Count + range.Count };
+            else ranges.Add(range);
+        }
+        return ranges.ToArray();
+    }
+
     int IndexOf(ObservationKey input)
     {
         for (int i = 0; i < _inputs.Length; i++)
@@ -77,14 +94,16 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
         if (other is null || VectorSize != other.VectorSize || _inputs.Length != other._inputs.Length) return false;
         if (!_names.AsSpan().SequenceEqual(other._names)) return false;
         for (int i = 0; i < _inputs.Length; i++)
-            if (_inputs[i].Name != other._inputs[i].Name || !ShapeOf(_inputs[i]).Equals(other.ShapeOf(other._inputs[i]))) return false;
+            if (_inputs[i].Name != other._inputs[i].Name || _inputs[i].IsImage != other._inputs[i].IsImage
+                || !ShapeOf(_inputs[i]).Equals(other.ShapeOf(other._inputs[i]))) return false;
         return true;
     }
 
     public override bool Equals(object? obj) => obj is ObservationSpec s && Equals(s);
     public override int GetHashCode() => HashCode.Combine(VectorSize, TotalSize, _inputs.Length);
 
-    /// <summary><c>{"size", "names", "inputs": [{"name", "shape"}]}</c>; size counts every input.</summary>
+    /// <summary><c>{"size", "names", "inputs": [{"name", "shape", "image"}]}</c>; size counts every input, and
+    /// <c>image</c> is written only when true.</summary>
     public void WriteJson(Utf8JsonWriter w)
     {
         ArgumentNullException.ThrowIfNull(w);
@@ -101,6 +120,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
             w.WriteStartArray("shape");
             foreach (int d in ShapeOf(input).ToArray()) w.WriteNumberValue(d);
             w.WriteEndArray();
+            if (input.IsImage) w.WriteBoolean("image", true);
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -124,7 +144,7 @@ public sealed class ObservationSpec : IEquatable<ObservationSpec>
                 string name = input.Text("name");
                 var dims = input.Wholes("shape");
                 if (name == ObservationKey.Vector.Name) vectorSize = dims.Aggregate(1, (a, b) => a * b);
-                else tensors.Add(ObservationKey.Tensor(name, dims.Select(d => Dim.Fixed(d)).ToArray()));
+                else tensors.Add(ObservationKey.TensorOrImage(name, dims.ToArray(), input.Flag("image", false)));
             }
             var spec = new ObservationSpec(vectorSize, names.Count == 0 ? null : names, tensors);
             return spec.TotalSize == size ? spec

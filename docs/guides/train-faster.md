@@ -10,7 +10,8 @@ Training (RLAcademy)
 ```
 
 **Steps:** [make the game heavy](#make-the-game-heavy) · [check that cores will help](#check-that-more-cores-will-help) ·
-[add workers](#add-workers) · [test fairly](#test-the-agent-fairly) · [repeat a run](#get-the-same-run-again)
+[add workers](#add-workers) · [test fairly](#test-the-agent-fairly) · [repeat a run](#get-the-same-run-again) · [make
+pictures cheap](#make-pictures-cheap)
 
 ## What you'll build
 
@@ -112,6 +113,45 @@ Two such runs should write the same `model.rlmodel`, byte for byte.
 > [!WARNING]
 > With workers this does not always work yet. Train in one process when you need the exact same model again. See
 > [repeat a run with workers](../systems/multi-process.md#repeat-a-run-with-workers).
+
+## Make pictures cheap
+
+An agent that sees through a [grid or a camera](../systems/sensors.md#add-a-grid-sensor) usually spends its time in learning,
+not in the game. More cores for the game then do not help, and a camera cannot use workers at all. Look at the **Update
+time** chart of the run: the steps per second do not count the time an update takes.
+
+To make updates cheaper, change these one at a time, from the top:
+
+- **A smaller picture.** Half the width and height is a quarter of the pixels. **Grayscale** is a third of the numbers of
+  color. A grid is smaller still.
+- **A bigger batch.** Raise **Batch Size** from 64 to 256, which uses more cores at once. The agent then makes fewer, larger
+  steps, so check that it learns as well.
+- **One pair of eyes.** Set **Sharing** to `SHARED` on the
+  [network](../systems/networks-and-layers.md#let-the-actor-and-the-critic-share-layers).
+- **Fewer passes.** PPO looks at each step 10 times. Lower **Epochs** to 4.
+
+What that gave for 6,144 steps of PPO, three updates, with a 64 by 64 picture of 3 numbers a pixel and `RLConvNetwork`:
+
+- As it comes: about 27 seconds.
+- With **Sharing** `SHARED`: about 15 seconds.
+- And **Batch Size** 256: about 10 seconds.
+- And **Epochs** 4: about 7 seconds.
+- A 20 by 20 grid with two groups instead, with every setting as it comes: about 4 seconds.
+
+These times are from a laptop (Core Ultra 7 155H) and leave out the drawing. They say nothing about how well the agent learns
+with each setting, so compare the rewards too.
+
+<details>
+<summary><b>Read more:</b> memory and drawing</summary>
+
+Training keeps pictures as bytes: a 64 by 64 color picture is 12 KB. SAC keeps each step with the next picture as well, so its
+**Capacity** of steps decides the memory. One run can keep about 174,000 steps of this size; with more, it says
+`replay.capacity_lowered`.
+
+100 cameras of 64 by 64 took about 24 ms for each decision of all of them, with an RTX 4060 laptop. Shadows were a quarter of
+it. See [train with a camera](../systems/sensors.md#train-with-a-camera).
+
+</details>
 
 ## What you see
 

@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+Agents can now learn from pictures: a grid of the things around them, or a camera.
+
+### New
+
+- **Grid sensors.** `RLGridSensor2D` and `RLGridSensor3D` show an agent which cells around it hold a wall, a coin or an enemy. They see
+  bodies, areas, tile maps and grid maps, and also train headless and with workers. See [Add a grid
+  sensor](docs/systems/sensors.md#add-a-grid-sensor).
+- **Camera sensors.** `RLCameraSensor2D` and `RLCameraSensor3D` give an agent a small picture of the game, in color or grayscale, with its last
+  pictures if you want. `get_picture()` gives you what the agent saw, to show it in the game. All cameras are drawn together. Training with one needs a window and runs in one process, and a decision is slow in a
+  finished game. See [Add a camera](docs/systems/sensors.md#add-a-camera).
+- **Image observations.** `RLObservationKey.image()` declares a picture of your own, with values from 0 to 1. Training keeps it as bytes, a
+  quarter of the memory. See [Give it a picture](docs/systems/observations.md#give-it-a-picture).
+- **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor
+  reads drawn pixels. See [Share slow work between sensors](docs/systems/sensors.md#share-slow-work-between-sensors).
+
+### Changed
+
+- **Networks with image layers learn six to seven times as fast** (`RLConvNetwork`, `RLConv2D`), measured on a laptop with 16 cores. The
+  result is the same for any number of cores.
+- **All agents that decide in the same tick see the same moment.** Every agent now begins its episode before any of them observes.
+- **Check scene** opens a window, and **Train headless** is greyed out, for a scene with a sensor that reads drawn pixels.
+- **A run ends as failed when its steps cannot be used**, such as an action mask that allows no choice or an image outside 0 to 1. It names the
+  problem and saves the model. With several cores the learner names it too, no worker is restarted, and other behaviors train on.
+- **A checkpoint can be larger than 2 GB**, as one of a SAC run with **Save Replay** and pictures is. Checkpoints saved by older versions
+  still load; an older version does not load new ones.
+- The **Agent** dock shows an image as one line with its size.
+
+### If you extend GodotRL in C#
+
+- **The CPU function of an `OpKind.Map` or `OpKind.Binary` may now run on parts of a tensor from several threads.** Each output may depend
+  only on the input at its own place. See [Write a layer](docs/guides/write-a-layer.md#9-go-down-a-level-ops).
+- **Stored steps keep images as bytes.** Make the table of your own store with `StepTable.Stored`, and read observations with `ReadRow`,
+  `ReadRows` or `Tensor`. Code that reads an image in place stops with `steps.images_as_bytes`. Nothing changes for observations without
+  images.
+- **`ObservationTransform.KeepsImages`** says that your transform leaves images alone, which saves a second check of them.
+- The learner and its workers speak a new version of the wire protocol (7), so they must run the same version of the plugin.
+
 ## 0.2.1
 
 Fixes for what gets in the way first: lost runs, silent crashes, and a setting with a misleading name.

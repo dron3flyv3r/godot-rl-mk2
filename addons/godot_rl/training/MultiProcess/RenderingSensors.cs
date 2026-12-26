@@ -1,29 +1,22 @@
-using System;
-using System.Collections.Concurrent;
 using Godot;
-using GodotRL.Bridge;
-using GodotRL.Observations;
+using GodotRL.Discovery;
 
 namespace GodotRL.MultiProcess;
 
 /// <summary>
-/// Whether a scene holds a sensor that reads rendered pixels: a node with the sensor protocol whose C# type is marked
-/// <see cref="RequiresRenderingAttribute"/>. Its workers then need rendering (<c>WorkerArgs.NeedsRendering</c>). Read
-/// once, when the run's route is made; each type's mark is looked up once.
+/// Whether a scene holds a sensor that reads drawn pixels, of either language, also in the game scene its arena copies
+/// will copy (<c>runtime/sensors/rendering_sensors.gd</c>). Its workers then need rendering
+/// (<c>WorkerArgs.NeedsRendering</c>). Read once, when the run's route is made.
 /// </summary>
 internal static class RenderingSensors
 {
-    static readonly ConcurrentDictionary<Type, bool> Marked = new();
-
-    public static bool In(Node root)
+    /// <summary>The script and the method C# calls.</summary>
+    [GdMirror(Bridge.Script, Member = "RLBridge")]
+    public static class Bridge
     {
-        if (IsRenderingSensor(root)) return true;
-        foreach (var child in root.GetChildren())
-            if (In(child)) return true;
-        return false;
+        public const string Script = "res://addons/godot_rl/runtime/sensors/rendering_sensors.gd";
+        public const string AreBelow = "are_below";
     }
 
-    static bool IsRenderingSensor(Node node) =>
-        Marked.GetOrAdd(node.GetType(), static type => type.IsDefined(typeof(RequiresRenderingAttribute), inherit: true))
-        && node.HasMethod(RLContract.Sensor.Write);
+    public static bool In(Node root) => GD.Load<Script>(Bridge.Script).Call(Bridge.AreBelow, root).AsBool();
 }

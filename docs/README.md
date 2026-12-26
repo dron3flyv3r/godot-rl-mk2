@@ -13,7 +13,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Matches and teams](systems/matches-and-teams.md): several agents, who wins, and who plays when.
 - [Turn-based games](systems/turn-based-games.md): agents that decide when it is their turn.
 - [Observations](systems/observations.md): what the agent sees.
-- [Sensors](systems/sensors.md): nodes that observe for the agent.
+- [Sensors](systems/sensors.md): rays, grids, cameras and other nodes that observe for the agent.
 - [Actions](systems/actions.md): what the agent can do.
 - [Rewards](systems/rewards.md): what the agent learns to collect.
 
@@ -39,7 +39,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Design the rewards of a game](guides/design-the-rewards.md): reward areas, penalties and what the agent makes of them.
 - [Teach in lessons](guides/teach-in-lessons.md): a task that is too hard at first.
 - [Train two sides](guides/train-two-sides.md): hiders against a seeker, and then you play against it.
-- [Train faster](guides/train-faster.md): more copies, more cores, and a fair test of the result.
+- [Train faster](guides/train-faster.md): more copies, more cores, cheap pictures, and a fair test of the result.
 - [When it does not learn](guides/when-it-does-not-learn.md): find out what is wrong and fix it.
 - [Design a network](guides/design-a-network.md): images, memory and modules of your own.
 - [Ship a model](guides/ship-a-model.md): play a trained agent in the finished game.

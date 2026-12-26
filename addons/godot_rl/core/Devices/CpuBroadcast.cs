@@ -14,7 +14,7 @@ internal static class BroadcastBinary
         if (o.Length == 0) return;
         if (aShape.SequenceEqual(bShape))
         {
-            kernel(a, b, o);
+            ElementWork.Binary(kernel, a, b, o);
             return;
         }
         bool aIsOut = aShape.SequenceEqual(outShape), bIsOut = bShape.SequenceEqual(outShape);

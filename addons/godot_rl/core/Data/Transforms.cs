@@ -21,7 +21,11 @@ namespace GodotRL.Data;
 /// the values of their parameters (a constant's <c>ConstantLayer.Value</c>). Export reports a weight for a node
 /// outside the fragment, a parameter the node's layer does not have, and a parameter left without values.
 /// </summary>
-public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output, IReadOnlyList<FragmentWeight>? Weights = null);
+public sealed record GraphFragment(IReadOnlyList<GraphNode> Nodes, string Output, IReadOnlyList<FragmentWeight>? Weights = null)
+{
+    /// <summary>No nodes: the network reads <paramref name="input"/> as the agent wrote it.</summary>
+    public static GraphFragment Unchanged(ObservationKey input) => new([], input.Name);
+}
 
 /// <summary>The values of one parameter of one fragment node.</summary>
 public sealed record FragmentWeight(GraphNode Node, ParamSpec Param, float[] Values);
@@ -74,7 +78,12 @@ public abstract class StepTransform
     public virtual void Setup(TransformSetup setup) { }
     /// <summary>The steps that closed this tick; may change <c>Reward</c> and its own columns in place.</summary>
     public virtual void OnSteps(StepTable steps) { }
-    /// <summary>Learner only, once per update, with the steps added since the last one: train own parts.</summary>
+    /// <summary>The type has an <see cref="OnSteps"/> of its own; the closed steps are copied out only for those.</summary>
+    internal bool ReadsClosedSteps => GetType().GetMethod(nameof(OnSteps), [typeof(StepTable)])!.DeclaringType != typeof(StepTransform);
+    /// <summary>
+    /// Learner only, once per update, with the steps added since the last one: train own parts. They are a
+    /// <see cref="StepTable.Stored"/> table: read observations with <c>steps.Tensor(column)</c> or <c>steps.ReadRow</c>.
+    /// </summary>
     public virtual void OnUpdate(StepTable steps, UpdateContext ctx) { }
 }
 
@@ -86,6 +95,12 @@ public abstract class ObservationTransform : StepTransform
 {
     /// <summary>In place, on the decision rows' <paramref name="column"/> (Observation, then FinalObservation).</summary>
     public abstract void Observe(StepTable decisions, StepColumn<float> column);
+    /// <summary>
+    /// True when images always come out of <see cref="Observe"/> as they went in. False (the default) has them checked once more
+    /// after it, since stored steps hold images from 0 to 1 only.
+    /// </summary>
+    public virtual bool KeepsImages => false;
+    /// <summary>The nodes that do the same in the exported graph; <see cref="GraphFragment.Unchanged"/> for an input it leaves alone.</summary>
     public abstract GraphFragment ExportObservation(ObservationSpec spec, ObservationKey input);
 
     /// <summary>

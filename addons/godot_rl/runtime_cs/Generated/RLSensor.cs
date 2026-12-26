@@ -49,6 +49,20 @@ public abstract partial class RLSensor : Node
     /// </summary>
     protected virtual void Declare(RLObservationDeclaration declaration) => declaration.AddStaticKeys(GetType());
 
+    /// <summary>
+    /// Override this to ask for something slow that several sensors can share. It runs on every sensor of every agent about
+    /// to observe, before any of them runs <see cref="Write"/>.
+    /// </summary>
+    protected virtual void Prepare() { }
+
+    // docs: internal
+    /// <summary>The sensor protocol (<c>RLContract.Sensor.Prepare</c>).</summary>
+    public void _rl_sensor_prepare() => Prepare();
+
+    // docs: internal
+    /// <summary>The sensor protocol (<c>RLContract.Sensor.NeedsRendering</c>): the class is marked <c>[RequiresRendering]</c>.</summary>
+    public bool _rl_sensor_needs_rendering() => GetType().IsDefined(typeof(GodotRL.Observations.RequiresRenderingAttribute), inherit: true);
+
     // docs: internal
     /// <summary>The sensor protocol (<c>RLContract.Sensor.Write</c>); the agent's writer calls it, not game code.</summary>
     public void _rl_sensor_write(GodotObject writer, Node agent)

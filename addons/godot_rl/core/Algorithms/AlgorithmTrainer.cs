@@ -28,7 +28,9 @@ namespace GodotRL.Algorithms;
 /// <see cref="IStepFloor"/>); then transforms get <c>Setup</c>. When <c>Policy.State.Size &gt; 0</c> the spec also holds
 /// <c>Std.Columns.State</c> (the state the step was decided with) and <c>Std.Columns.MemoryReset</c> (1 on an
 /// episode's first step).</para>
-/// <para>One decision tick (<see cref="Decide"/>), in this order: 1 each <see cref="ObservationTransform"/>
+/// <para>One decision tick (<see cref="Decide"/>), in this order: 0 the batch is checked (<see cref="StepCheck"/>: images from 0
+/// to 1, a choice under every mask) and refused with a <see cref="DiagnosticException"/> before anything changes, so the
+/// trainer can still be saved; 1 each <see cref="ObservationTransform"/>
 /// observes the batch's <c>Observation</c> then <c>FinalObservation</c>; 2 the log closes each row with an
 /// outcome (reward, outcome, and <c>Std.Columns.NextObservation</c> when the spec has it: the next decision's
 /// observation on a continued step, the final observation on a terminated or truncated one; every ended step
@@ -150,7 +152,7 @@ public sealed class AlgorithmTrainer : ITrainer
         _log = State.Add("log", new StepLog(steps, 1, 64));
         _fragments = State.Add("fragments", new WaitingFragments(steps, _host.Team));
         if (_host.Team is { } team) State.Add("team", team);
-        _added = new StepTable(steps, 64);
+        _added = StepTable.Stored(steps, 64);
         _tick = new DecisionTick(_host, _log, Algorithm, _transforms, _observers, _counters, rngs.Add("act", seeds.Spawn("act").Rng()));
         State.Add("memory", _tick.Memory);
         State.Add("agents", _agents, optional: true);
@@ -243,7 +245,7 @@ public sealed class AlgorithmTrainer : ITrainer
     public StepTable TakeSteps()
     {
         Algorithm.PrepareUntyped(_log);
-        var fragment = new StepTable(_host.Steps, Math.Max(1, _log.ClosedCount));
+        var fragment = StepTable.Stored(_host.Steps, Math.Max(1, _log.ClosedCount));
         _log.CutInto(fragment);
         _host.Team?.Cut(_log.Steps);
         return fragment;
@@ -307,10 +309,10 @@ public sealed class AlgorithmTrainer : ITrainer
     /// <summary>
     /// The trainer, its policy (<see cref="TrainedPolicy.Detach"/> verifies the export against it), its algorithm
     /// (<see cref="IStepFloor"/>), its <see cref="ActiveAgents"/>, its
-    /// <see cref="Teams.TeamRecord"/> (when the algorithm asked for one), its <see cref="IUpdateSize"/> (over a rollout only), or the
-    /// <see cref="ModelStart"/> of a run that began with a trained model.
+    /// <see cref="Teams.TeamRecord"/> (when the algorithm asked for one), its <see cref="IUpdateSize"/> (over a rollout only), the
+    /// <see cref="ModelStart"/> of a run that began with a trained model, or its <see cref="StepCheck"/>.
     /// </summary>
-    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T ?? _host.Team as T;
+    public T? Get<T>() where T : class => this as T ?? Policy as T ?? Algorithm as T ?? _agents as T ?? _updateSize as T ?? _start as T ?? _host.Team as T ?? _tick.Check as T;
 
     public LossGroup? TryLossGroup(LossGroupKey key)
     {
@@ -351,10 +353,10 @@ public sealed class AlgorithmTrainer : ITrainer
     /// <summary>The columns the trainer itself writes: decision rows, settings, stored heads, memory.</summary>
     static StepSpec TrainerColumns(PolicyModel policy, ActionLayout layout)
     {
-        var spec = new StepSpec();
+        var spec = new StepSpec(policy.Observations);
         spec.Add(Std.Columns.Agent);
         spec.Add(Std.Columns.Source);
-        spec.Add(Std.Columns.Observation, policy.Observations.TotalSize);
+        spec.Add(Std.Columns.Observation);
         spec.Add(Std.Columns.Action, layout.ValueSize);
         if (layout.MaskSize > 0) spec.Add(Std.Columns.Mask, layout.MaskSize);
         spec.Add(Std.Columns.Reward);

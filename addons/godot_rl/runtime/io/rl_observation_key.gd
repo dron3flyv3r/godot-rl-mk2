@@ -15,6 +15,10 @@ var name: StringName
 var size := 1
 ## A tensor key's shape (row by row, channels last); empty for any other key.
 var shape := PackedInt32Array()
+## Whether the key is an image: a tensor of numbers from 0 to 1 in 256 steps.
+##
+## Training keeps an image as bytes, a quarter of the memory, and does not normalize it.
+var is_image := false
 ## The lowest value the game makes: written as -1.
 var low := -1.0
 ## The highest value the game makes: written as 1.
@@ -68,7 +72,17 @@ static func tensor(name_: StringName, shape_: PackedInt32Array, low_ := -1.0, hi
 	return key
 
 
-## True for a key made with tensor().
+## A key for an image: a grid of `height` rows, `width` columns and `channels` numbers per cell, each from 0 to 1 and written as it is.
+##
+## Numbers are kept in 256 steps, as in a picture file, so it also suits a grid of flags. Its name follows the rules of tensor().
+static func image(name_: StringName, height: int, width: int, channels: int) -> RLObservationKey:
+	var key := tensor(name_, PackedInt32Array([height, width, channels]), 0.0, 1.0)
+	key.scaled = false
+	key.is_image = true
+	return key
+
+
+## True for a key made with tensor() or image().
 func is_tensor() -> bool:
 	return not shape.is_empty()
 

@@ -36,6 +36,19 @@ func _write(_obs: RLObservationWriter) -> void:
 
 
 # docs: hook
+## Override this to ask for something slow that several sensors can share. It runs on every sensor of every agent about to
+## observe, before any of them runs _write().
+func _prepare() -> void:
+	pass
+
+
+# docs: hook
+## Override this to return true when the sensor reads drawn pixels. The game must then run in a window, not headless.
+func _needs_rendering() -> bool:
+	return false
+
+
+# docs: hook
 ## Override this when the number of values follows a setting: call declaration.add() with each key _write() writes.
 ## Without it, the script's static RLObservationKey variables are declared. It also runs in the editor, without the
 ## game, so use only the sensor's own settings here.
@@ -50,6 +63,16 @@ func _declare(declaration: RLObservationDeclaration) -> void:
 func _rl_sensor_write(writer: RLObservationWriter, for_agent: Node) -> void:
 	agent = for_agent
 	_write(writer)
+
+
+## The sensor protocol (SensorContract.PREPARE).
+func _rl_sensor_prepare() -> void:
+	_prepare()
+
+
+## The sensor protocol (SensorContract.NEEDS_RENDERING).
+func _rl_sensor_needs_rendering() -> bool:
+	return _needs_rendering()
 
 
 ## The sensor protocol (SensorContract.AUTO_COLLECT).

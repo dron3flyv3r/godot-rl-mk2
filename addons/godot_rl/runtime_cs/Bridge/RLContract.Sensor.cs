@@ -20,6 +20,13 @@ internal static partial class RLContract
         public static readonly StringName AutoCollect = "_rl_sensor_auto_collect";
         /// <summary>Called with (declaration: RLObservationDeclaration): adds the keys the sensor writes, from its settings, without running the game.</summary>
         public static readonly StringName Declare = "_rl_sensor_declare";
+        /// <summary>
+        /// Called with no arguments, on every sensor of every agent about to observe, before any of them is written: sensors
+        /// that can work together (cameras drawn in one go) ask for what they need here.
+        /// </summary>
+        public static readonly StringName Prepare = "_rl_sensor_prepare";
+        /// <summary>Called with no arguments: whether the sensor reads drawn pixels, so the game must run in a window.</summary>
+        public static readonly StringName NeedsRendering = "_rl_sensor_needs_rendering";
 
         /// <summary>
         /// Members of the GDScript <c>RLObservationWriter</c> a C# sensor uses to hand over its values, scaled to -1..1:

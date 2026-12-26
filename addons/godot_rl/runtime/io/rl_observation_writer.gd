@@ -183,8 +183,11 @@ func add_tensor(key: RLObservationKey, data: PackedFloat32Array) -> void:
 		return
 	_follow_order(key.name)
 	_add_tensor_key(key, _prefix + String(key.name) if record_names else "")
-	for v in data:
-		tensor_values.append(_scaled(key, v))
+	if key.scaled:
+		for v in data:
+			tensor_values.append(_scaled(key, v))
+	else:
+		tensor_values.append_array(data)
 	if inspect:
 		raw_tensor_values.append_array(data)
 
@@ -210,15 +213,16 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), 
 
 
 # docs: internal
-## A tensor a C# sensor already scaled to -1..1, with the shape its C# key declares; while inspect is true, `raw` is
-## the values as the sensor was given them.
-func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array,
+## A tensor a C# sensor already scaled to -1..1 (an image: 0..1), with the shape its C# key declares; while inspect is
+## true, `raw` is the values as the sensor was given them.
+func add_scaled_tensor(tensor_name: String, scaled: PackedFloat32Array, shape: PackedInt32Array, is_image: bool,
 		raw := PackedFloat32Array()) -> void:
 	if not _tensor_name_ok(tensor_name):
 		return
 	var key: RLObservationKey = _bridged_tensors.get(tensor_name)
-	if key == null or key.shape != shape:
+	if key == null or key.shape != shape or key.is_image != is_image:
 		key = RLObservationKey.tensor(StringName(tensor_name), shape)
+		key.is_image = is_image
 		_bridged_tensors[tensor_name] = key
 	if scaled.size() != key.size:
 		RLLog.error_once(BAD_VALUE, "%d values for a tensor of %d." % [scaled.size(), key.size], _prefix + tensor_name)
@@ -235,20 +239,15 @@ func size() -> int:
 
 
 # docs: internal
-## Writes the row (vector, then tensors in name order) into `into` from `offset`.
-func write_row(into: PackedFloat32Array, offset: int) -> void:
-	for i in values.size():
-		into[offset + i] = values[i]
-	offset += values.size()
-	if _tensor_order.size() != tensor_keys.size():
-		for i in tensor_values.size():
-			into[offset + i] = tensor_values[i]
+## Appends the row (vector, then tensors in name order) to `row`.
+func append_row_to(row: PackedFloat32Array) -> void:
+	row.append_array(values)
+	if tensor_keys.size() < 2 or _tensor_order.size() != tensor_keys.size():
+		row.append_array(tensor_values)
 		return
 	for tensor in _tensor_order:
 		var start := _tensor_starts[tensor]
-		for i in tensor_keys[tensor].size:
-			into[offset + i] = tensor_values[start + i]
-		offset += tensor_keys[tensor].size
+		row.append_array(tensor_values.slice(start, start + tensor_keys[tensor].size))
 
 
 # docs: internal

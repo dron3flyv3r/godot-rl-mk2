@@ -85,6 +85,8 @@ public sealed class WorkerBehaviorLink
     internal bool HasWeights => _pending.Count > 0;
     /// <summary>It holds its share of an update.</summary>
     internal bool HasShare => Session.Trainer is { } trainer && trainer.PendingSteps >= _target;
+    /// <summary>Its steps were refused here, and the learner was told.</summary>
+    internal bool IsRefused { get; private set; }
     /// <summary>Why the behavior ended on the learner, once its last weights are loaded; null before.</summary>
     internal BehaviorEnded? Ended { get; private set; }
 
@@ -170,12 +172,22 @@ public sealed class WorkerBehaviorLink
     }
 
     /// <summary>
-    /// The session ended on this worker alone (a callback finished it here). The learner still trains the behavior and waits
+    /// The session ended on this worker alone. When its steps were refused, the learner is told and ends the behavior for the
+    /// whole run; what this worker still holds of it is not sent. When a callback finished it here,
+    /// the learner still trains the behavior and waits
     /// for this worker in every round, so a synchronous link stays in the rounds and ships what is left, then empty fragments.
     /// </summary>
     internal void Leave()
     {
-        if (Sync?.Kind == SyncKind.Streamed) Close();
+        if (IsClosed) return;
+        if (Session.RefusedSteps is { } problems && Handle is { } handle)
+        {
+            IsRefused = true;
+            _client.Send(new StepsRefused(handle, problems));
+            if (IsCollecting) _client.CutRound();
+            Close();
+        }
+        else if (Sync?.Kind == SyncKind.Streamed) Close();
     }
 
     internal void Close()

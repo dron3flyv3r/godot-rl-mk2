@@ -13,7 +13,7 @@ using GodotRL.Training;
 namespace GodotRL.Algorithms;
 
 /// <summary>
-/// One <see cref="AlgorithmTrainer.Decide"/>: observe, close, transform the closed steps, act, open. Allocation-free
+/// One <see cref="AlgorithmTrainer.Decide"/>: check, observe, close, transform the closed steps, act, open. Allocation-free
 /// once warmed up: its arena reuses tensor objects, and the distribution and output holders are refilled, not rebuilt.
 /// </summary>
 internal sealed class DecisionTick
@@ -21,7 +21,7 @@ internal sealed class DecisionTick
     readonly AlgorithmHost _host;
     readonly StepLog _log;
     readonly Algorithm _algorithm;
-    readonly StepTransform[] _transforms;
+    readonly StepTransform[] _stepReaders;
     readonly ObservationTransform[] _observers;
     readonly TrainerCounters _counters;
     readonly Rng _rng;
@@ -31,6 +31,8 @@ internal sealed class DecisionTick
     readonly AgentMemory _memory;
     readonly FinalObservationForward _finalForward;
     readonly LoneTeams? _lone;
+    readonly StepCheck _check;
+    readonly bool _changesImages;
     StepTable? _places;
     ActionDistribution? _distribution;
     int[] _identity = [];
@@ -45,7 +47,7 @@ internal sealed class DecisionTick
         _host = host;
         _log = log;
         _algorithm = algorithm;
-        _transforms = transforms;
+        _stepReaders = Array.FindAll(transforms, transform => transform.ReadsClosedSteps);
         _observers = observers;
         _counters = counters;
         _rng = rng;
@@ -53,10 +55,14 @@ internal sealed class DecisionTick
         _closedSteps = new StepTable(host.Steps, 1);
         _memory = new AgentMemory(host.Policy.State.Size);
         _finalForward = new FinalObservationForward(host.Policy);
+        _check = new StepCheck(host.Layout, host.Steps);
+        _changesImages = Array.Exists(observers, observer => !observer.KeepsImages);
         if (host.Team is { } team && host.TeamSpec is null) _lone = new LoneTeams(team);
     }
 
     public AgentMemory Memory => _memory;
+    /// <summary>What <see cref="Run"/> and <see cref="End"/> refuse, before they change anything.</summary>
+    public StepCheck Check => _check;
 
     public void Forget(int agent) => _memory.Forget(agent);
 
@@ -68,11 +74,15 @@ internal sealed class DecisionTick
         ArgumentNullException.ThrowIfNull(batch);
         int agents = batch.Agents;
         if (agents == 0) return;
+        RequireFinalObservations(batch.Rows);
+        _check.Decisions(batch.Rows);
+        _log.Reserve(agents);
         Grow(agents);
         using (_arena.Begin())
         {
             _places = PlacesOf(batch.Rows, decide: true);
             Observe(batch.Rows);
+            if (_changesImages) _check.Observations(batch.Rows);
             int closed = CloseSteps(batch.Rows);
             TransformClosedSteps(closed);
             Act(batch);
@@ -91,14 +101,24 @@ internal sealed class DecisionTick
         for (int i = 0; i < rows.Count; i++)
             if (rows.At(Std.Columns.Outcome, i) == StepOutcome.Continued)
                 throw new ArgumentException($"Row {i} continues; a continued step closes at the agent's next decision.", nameof(steps));
+        _check.Ended(rows);
         Grow(rows.Count);
         using (_arena.Begin())
         {
             _places = PlacesOf(rows, decide: false);
             foreach (var observer in _observers) observer.Observe(rows, Std.Columns.FinalObservation);
+            if (_changesImages) _check.Ended(rows);
             int closed = CloseSteps(rows);
             TransformClosedSteps(closed);
         }
+    }
+
+    void RequireFinalObservations(StepTable rows)
+    {
+        if (!rows.Spec.Has(Std.Columns.Outcome) || rows.Spec.Has(Std.Columns.FinalObservation)) return;
+        for (int i = 0; i < rows.Count; i++)
+            if (rows.At(Std.Columns.Outcome, i) != StepOutcome.Continued && _log.OpenRowOf(rows.At(Std.Columns.Agent, i)) >= 0)
+                throw DiagnosticException.Of(AlgorithmTrainer.MissingFinalObservation, "batch", "An ended step needs its final observation; the batch has no FinalObservation column.");
     }
 
     void Observe(StepTable rows)
@@ -115,7 +135,7 @@ internal sealed class DecisionTick
     {
         var spec = rows.Spec;
         bool hasReward = spec.Has(Std.Columns.Reward), hasOutcome = spec.Has(Std.Columns.Outcome);
-        bool hasFinal = spec.Has(Std.Columns.FinalObservation), hasStart = spec.Has(Std.Columns.Start);
+        bool hasStart = spec.Has(Std.Columns.Start);
         int closed = 0, truncated = 0;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -129,8 +149,6 @@ internal sealed class DecisionTick
             }
             _continues[i] = open >= 0 && outcome == StepOutcome.Continued;
             if (open < 0) continue;
-            if (outcome != StepOutcome.Continued && !hasFinal)
-                throw DiagnosticException.Of(AlgorithmTrainer.MissingFinalObservation, "batch", "An ended step needs its final observation; the batch has no FinalObservation column.");
             var next = outcome == StepOutcome.Continued ? rows.Row(Std.Columns.Observation, i) : rows.Row(Std.Columns.FinalObservation, i);
             _log.Close(agent, hasReward ? rows.At(Std.Columns.Reward, i) : 0f, outcome, next);
             if (_places is not null) KeepNextPlace(_places, i, open, outcome);
@@ -175,10 +193,10 @@ internal sealed class DecisionTick
 
     void TransformClosedSteps(int closed)
     {
-        if (closed == 0 || _transforms.Length == 0) return;
+        if (closed == 0 || _stepReaders.Length == 0) return;
         var rows = _closedRows.AsSpan(0, closed);
         _closedSteps.Gather(_log.Steps, rows);
-        foreach (var transform in _transforms) transform.OnSteps(_closedSteps);
+        foreach (var transform in _stepReaders) transform.OnSteps(_closedSteps);
         _log.Steps.CopyRows(_closedSteps, _identity.AsSpan(0, closed), rows);
     }
 
@@ -248,19 +266,9 @@ internal sealed class DecisionTick
         for (int i = 0; i < acted.Count; i++) _memory.Set(acted.At(Std.Columns.Agent, i), values.Slice(i * size, size));
     }
 
-    /// <summary>The batch's masks as 1 (allowed) and 0; a branch that allows nothing is the game's error.</summary>
-    Tensor? Masks(StepTable acted)
-    {
-        int width = _host.Layout.MaskSize;
-        if (width == 0) return null;
-        var bytes = acted.Column(Std.Columns.Mask);
-        for (int row = 0; row < acted.Count; row++)
-            foreach (var slot in _host.Layout.Slots)
-                if (slot.MaskSize > 0 && !bytes.Slice(row * width + slot.Mask, slot.MaskSize).ContainsAnyExcept((byte)0))
-                    throw DiagnosticException.Of(AlgorithmTrainer.NoAllowedAction, "agent " + acted.At(Std.Columns.Agent, row),
-                        $"The mask of action branch {slot.Index} allows no choice; write 1 for every allowed choice.");
-        return StepMasks.Of(acted, _identity.AsSpan(0, acted.Count), _host.Layout, _host.Device);
-    }
+    /// <summary>The batch's masks as 1 (allowed) and 0.</summary>
+    Tensor? Masks(StepTable acted) =>
+        _host.Layout.MaskSize == 0 ? null : StepMasks.Of(acted, _identity.AsSpan(0, acted.Count), _host.Layout, _host.Device);
 
     void Grow(int agents)
     {

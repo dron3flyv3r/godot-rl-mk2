@@ -182,6 +182,8 @@ The chip next to the **Train** menu shows the steps per second. To raise it:
 - Raise **Copies** on [RLArenaCopies](../systems/academy-and-training.md#copy-your-game).
 - When the check says `multiprocess.suggest_workers`, [use more cores](train-faster.md).
 - Keep the scene light: training runs your scripts and physics at every tick.
+- With a grid or a camera, the time goes into learning, which that number leaves out: [make pictures
+  cheap](train-faster.md#make-pictures-cheap).
 
 ## The Runs page shows no run
 

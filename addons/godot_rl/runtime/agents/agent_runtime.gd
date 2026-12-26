@@ -5,9 +5,10 @@ extends RefCounted
 ## through the Core names in rl_contract.gd. Preloaded, no class_name.
 ##
 ## One tick: tick_close() (the open step closes when due: rewards, step penalty, max decisions, outcome,
-## episode end), then tick_begin() (episode begin after the environment reset, observation, mask,
-## and a decision by the action source, or by the outside decider when external), then tick_end()
-## (_on_actions()).
+## episode end), then tick_begin() (episode begin after the environment reset), prepare_observation() (its sensors ask
+## for what they need), tick_decide() (observation, mask, and a decision by the action source, or by the outside decider
+## when external), then tick_end() (_on_actions()). The stepper finishes each for every agent before the next, so all
+## agents observe the same moment.
 
 const SECONDS_UNASKED := 60.0
 const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
@@ -106,6 +107,8 @@ var _ticks_unasked := 0
 var _decision_due := false
 ## The open step was closed and reopened, so its penalty and components have been counted.
 var _is_step_charged := false
+## Set by tick_begin(): the agent observes and decides this tick.
+var _is_deciding := false
 var _decided := false
 var _awaiting_actions := false
 var _turn := DecisionTurn.new()
@@ -305,9 +308,9 @@ func _end_without_a_decision() -> void:
 	_finish_episode()
 
 
-## Phase 2: begin (environment reset, _draw_params(), _on_episode_begin), observe, decide locally
-## unless external.
+## Phase 2: begin (environment reset, _draw_params(), _on_episode_begin), and whether the agent decides this tick.
 func tick_begin() -> void:
+	_is_deciding = false
 	_decided = false
 	_awaiting_actions = false
 	if not _ensure_setup():
@@ -326,6 +329,20 @@ func tick_begin() -> void:
 	_episode.forget_request()
 	if _episode.steps == 0:
 		_ledger.drop_step()
+	_is_deciding = true
+
+
+## Phase 2, when every agent has begun: the sensors of one that decides ask for what they need.
+func prepare_observation() -> void:
+	if _is_deciding:
+		_sensors.prepare()
+
+
+## Phase 2, when every sensor is prepared: observe, and decide locally unless external.
+func tick_decide() -> void:
+	if not _is_deciding:
+		return
+	_is_deciding = false
 	if not _collect_observation() or not _collect_mask():
 		return
 	if _external:
@@ -401,7 +418,7 @@ func awaits_actions() -> bool:
 	return _awaiting_actions
 
 
-## This decision's observation row (valid after tick_begin()).
+## This decision's observation row (valid after tick_decide()).
 func observation() -> PackedFloat32Array:
 	return _observation
 
@@ -723,8 +740,8 @@ func _collect_observation() -> bool:
 	elif not _writer.order_problem.is_empty():
 		RLLog.error_once(OBSERVATION_CHANGED, "The observation has another order: %s." % _writer.order_problem, _path())
 		return false
-	_observation.resize(size)
-	_writer.write_row(_observation, 0)
+	_observation.resize(0)
+	_writer.append_row_to(_observation)
 	return true
 
 
@@ -735,16 +752,18 @@ func _lock_layout(size: int) -> void:
 		_tensor_layout.append({
 			SpecKeys.RLObservationSpec.TENSOR_NAME: _writer.tensor_names[i],
 			SpecKeys.RLObservationSpec.TENSOR_SHAPE: _writer.tensor_keys[i].shape,
+			SpecKeys.RLObservationSpec.TENSOR_IS_IMAGE: _writer.tensor_keys[i].is_image,
 		})
 
 
 ## The final observation of an ended step; zeros of the locked size when it cannot be collected.
 func _collect_final_observation() -> void:
+	_sensors.prepare()
+	if _collect_observation():
+		_final_observation = _observation.duplicate()
+		return
 	_final_observation.resize(maxi(_observation_size, 0))
 	_final_observation.fill(0.0)
-	if _collect_observation():
-		for i in _observation.size():
-			_final_observation[i] = _observation[i]
 
 
 func _collect_mask() -> bool:

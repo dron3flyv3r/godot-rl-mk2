@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using GodotRL.Diagnostics;
@@ -24,9 +25,9 @@ internal static class SignatureBytes
             using var document = JsonDocument.Parse(json);
             signature = PolicySignature.ReadJson(document.RootElement, found);
         }
-        catch (JsonException e)
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            found.Error(CheckpointFile.Format, "signature", $"The signature is not JSON: {e.Message}");
+            found.Error(CheckpointFile.Format, "signature", $"The signature is not readable: {e.Message}");
             signature = null!;
         }
         diagnostics.AddRange(found);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GodotRL.Diagnostics;
 using GodotRL.Distributed.Frames;
 
 namespace GodotRL.Distributed.Peers;
@@ -23,4 +24,8 @@ internal sealed class HostLink
     /// <summary>Its fragment of the round being gathered; null until it arrived.</summary>
     public ReceivedFragment? InRound { get; set; }
     public int Agents { get; set; }
+    /// <summary>The round of the next fragment it sends; null when it was granted none.</summary>
+    public int? NextRound => FirstRound >= 0 ? FirstRound + Received : null;
+    /// <summary>What was wrong with the steps its game wrote in <see cref="NextRound"/>; null while they are fine. It sends no more.</summary>
+    public IReadOnlyList<Diagnostic>? RefusedFor { get; set; }
 }

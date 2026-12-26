@@ -14,6 +14,11 @@ const AUTO_COLLECT := &"_rl_sensor_auto_collect"
 ## Called with (declaration: RLObservationDeclaration): adds the keys the sensor writes, from its settings, without
 ## running the game.
 const DECLARE := &"_rl_sensor_declare"
+## Called with no arguments, on every sensor of every agent about to observe, before any of them is written: sensors that
+## can work together (cameras drawn in one go) ask for what they need here.
+const PREPARE := &"_rl_sensor_prepare"
+## Called with no arguments: whether the sensor reads drawn pixels, so the game must run in a window.
+const NEEDS_RENDERING := &"_rl_sensor_needs_rendering"
 
 
 ## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while

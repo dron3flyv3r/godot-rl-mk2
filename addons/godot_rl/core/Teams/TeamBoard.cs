@@ -353,13 +353,12 @@ public sealed class TeamBoard
         var spec = log.Spec;
         for (int r = 0; r < spec.Roles.Count; r++)
         {
-            var observations = log.Frames.Row(spec.Observations(r), frame);
             var actions = log.Frames.Row(spec.Actions(r), frame);
             var plays = log.Frames.Row(spec.Plays(r), frame);
             foreach (var member in team.Members)
             {
                 if (member.Role != _roleOf[role][r] || !(member.Plays || closing && member.WasCutShort)) continue;
-                member.Observation.CopyTo(observations[(member.Slot * member.Observation.Length)..]);
+                log.Frames.WriteRow(spec.Observations(r), frame, member.Observation, member.Slot * member.Observation.Length);
                 member.Action.CopyTo(actions[(member.Slot * member.Action.Length)..]);
                 plays[member.Slot] = 1;
             }

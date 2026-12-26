@@ -1,9 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
 using GodotRL.Tensors;
 
 namespace GodotRL.State;
@@ -14,12 +11,15 @@ namespace GodotRL.State;
 /// </summary>
 public sealed class StateWriter
 {
-    readonly Blocks _blocks;
+    readonly BlockSink _blocks;
     readonly string _prefix;
 
-    public StateWriter(StateContents contents = StateContents.Everything) : this(new Blocks(), "", contents) { }
+    public StateWriter(StateContents contents = StateContents.Everything) : this(new MemoryBlocks(), contents) { }
 
-    StateWriter(Blocks blocks, string prefix, StateContents contents)
+    /// <summary>Writes each value to <paramref name="blocks"/> as it is saved.</summary>
+    internal StateWriter(BlockSink blocks, StateContents contents) : this(blocks, "", contents) { }
+
+    StateWriter(BlockSink blocks, string prefix, StateContents contents)
     {
         Contents = contents;
         _blocks = blocks;
@@ -58,50 +58,7 @@ public sealed class StateWriter
     }
 
     /// <summary>The blob: u32 header length, JSON block index, then 8-byte aligned little-endian blocks.</summary>
-    public byte[] ToBytes() => _blocks.ToBytes();
-
-    sealed class Blocks
-    {
-        readonly List<(string Path, BlockType Type, int Count, byte[] Bytes)> _items = new();
-        readonly HashSet<string> _paths = new(StringComparer.Ordinal);
-
-        public void Add(string path, BlockType type, int count, ReadOnlySpan<byte> bytes)
-        {
-            if (!_paths.Add(path))
-                throw Diagnostics.DiagnosticException.Of(StateTree.Duplicate, path, $"'{path}' is written twice.");
-            _items.Add((path, type, count, bytes.ToArray()));
-        }
-
-        public byte[] ToBytes()
-        {
-            var header = new MemoryStream();
-            using (var json = new Utf8JsonWriter(header))
-            {
-                json.WriteStartObject();
-                json.WriteStartArray("blocks");
-                foreach (var (path, type, count, _) in _items)
-                {
-                    json.WriteStartObject();
-                    json.WriteString("path", path);
-                    json.WriteString("type", StateBlob.Name(type));
-                    json.WriteNumber("count", count);
-                    json.WriteEndObject();
-                }
-                json.WriteEndArray();
-                json.WriteEndObject();
-            }
-            var blob = new MemoryStream();
-            var length = new byte[4];
-            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(length, (uint)header.Length);
-            blob.Write(length);
-            header.WriteTo(blob);
-            long payloadStart = blob.Length;
-            foreach (var (_, _, _, bytes) in _items)
-            {
-                while ((blob.Length - payloadStart) % StateBlob.Alignment != 0) blob.WriteByte(0);
-                blob.Write(bytes);
-            }
-            return blob.ToArray();
-        }
-    }
+    public byte[] ToBytes() => _blocks is MemoryBlocks memory
+        ? memory.ToBytes()
+        : throw new InvalidOperationException("This state goes straight to a file.");
 }

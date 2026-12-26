@@ -41,14 +41,26 @@ func disconnect_tree(tree: SceneTree) -> void:
 		tree.node_removed.disconnect(_on_node_changed)
 
 
+## Lets every sensor below the agent ask for what it needs (SensorContract.PREPARE) before any agent's sensors are written.
+func prepare() -> void:
+	_rescan()
+	for sensor in _sensors:
+		if sensor.has_method(SensorContract.PREPARE):
+			sensor.call(SensorContract.PREPARE)
+
+
 ## Writes every sensor below the agent that wants to be written on its own.
 func write_into(writer: RLObservationWriter) -> void:
-	if _stale:
-		_sensors = sensors_below(_agent)
-		_stale = false
+	_rescan()
 	for sensor in _sensors:
 		if sensor.call(SensorContract.AUTO_COLLECT):
 			writer.add_sensor(sensor)
+
+
+func _rescan() -> void:
+	if _stale:
+		_sensors = sensors_below(_agent)
+		_stale = false
 
 
 ## The sensors found at the last scan (a scan happens at the next write after a change).

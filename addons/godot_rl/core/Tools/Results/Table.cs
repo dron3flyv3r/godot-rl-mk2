@@ -1,0 +1,29 @@
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+
+namespace GodotRL.Tools;
+
+/// <summary>A table in the form the page draws, whatever its rows were made from.</summary>
+public abstract record Table : Result
+{
+    public abstract IReadOnlyList<string> Titles { get; }
+    public abstract int RowCount { get; }
+    public abstract object Cell(int row, int column);
+    /// <summary>The option a click on a row sets, by property name; null when rows cannot be clicked.</summary>
+    public abstract string? PickedOption { get; }
+    /// <summary>What a click on <paramref name="row"/> sets the option to.</summary>
+    public abstract object? PickedValue(int row);
+}
+
+public sealed record Table<T>(IReadOnlyList<T> Rows, params IReadOnlyList<(string Title, Func<T, object> Value)> Columns) : Table
+{
+    public override IReadOnlyList<string> Titles => throw new NotImplementedException();
+    public override int RowCount => Rows.Count;
+    public override object Cell(int row, int column) => Columns[column].Value(Rows[row]);
+    public override string? PickedOption => throw new NotImplementedException();
+    public override object? PickedValue(int row) => throw new NotImplementedException();
+
+    /// <summary>A click on a row sets <paramref name="option"/> (<c>() =&gt; Layer</c>), and the tool runs again.</summary>
+    public Table<T> Picks<TValue>(Expression<Func<TValue>> option, Func<T, TValue> value) => throw new NotImplementedException();
+}

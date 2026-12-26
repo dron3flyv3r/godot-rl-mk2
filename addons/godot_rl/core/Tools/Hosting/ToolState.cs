@@ -1,0 +1,29 @@
+using System.Collections.Generic;
+using GodotRL.Diagnostics;
+
+namespace GodotRL.Tools;
+
+public enum ToolPhase : byte
+{
+    /// <summary>An input is missing or <see cref="RLTool.Check"/> said no; <see cref="ToolState.Reason"/> says why.</summary>
+    Unavailable,
+    Loading,
+    Running,
+    /// <summary>An action runs: options and inputs are locked.</summary>
+    Acting,
+    Done,
+    Failed,
+}
+
+/// <summary>A tool page at one moment. Immutable, so any thread may read it. <see cref="Version"/> grows with every change.</summary>
+public sealed record ToolState(long Version, ToolPhase Phase)
+{
+    public string Reason { get; init; } = "";
+    public double Fraction { get; init; }
+    public string ProgressText { get; init; } = "";
+    /// <summary>The last result shown; it stays while the tool runs again.</summary>
+    public Result? Result { get; init; }
+    /// <summary>What the last action showed; null after the next one starts.</summary>
+    public Result? ActionResult { get; init; }
+    public IReadOnlyList<Diagnostic> Problems { get; init; } = [];
+}

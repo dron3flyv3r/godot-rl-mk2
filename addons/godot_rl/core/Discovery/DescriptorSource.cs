@@ -8,8 +8,8 @@ namespace GodotRL.Discovery;
 public abstract class DescriptorSource<T> where T : Descriptor
 {
     /// <summary>
-    /// The attribute that makes a class one of these, when there is one. Only public classes reach <see cref="From"/>; the catalog
-    /// reports another one that carries this attribute.
+    /// The attribute or base class that makes a class one of these. Only public classes reach <see cref="From"/>; the catalog reports
+    /// another one that has it.
     /// </summary>
     public virtual Type? Marker => null;
 

@@ -110,7 +110,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `catalog.create_failed` | Error | A descriptor could not be created; the message holds the error. | Fix the error in the descriptor's constructor or field (in code that extends GodotRL). |
 | `catalog.duplicate_id` | Error | Two descriptors have the same id; both are left out. | Give each its own id (in code that extends GodotRL). |
 | `catalog.no_editor_default` | Warning | A layer type has no default for the editor. | Give the layer type an editor default (in code that extends GodotRL). |
-| `catalog.not_public` | Error | A class declares something for GodotRL (a tool) but is not public, so it is left out. | Write 'public' before the class, and before the class it is nested in (in code that extends GodotRL). |
+| `catalog.not_public` | Error | A class declares something for GodotRL (a tool, an input or option kind, a group, a layer) but is not public, so it is left out. | Write 'public' before the class, and before the class it is nested in (in code that extends GodotRL). |
 | `catalog.part_constructor` | Error | A config part has no public parameterless constructor. | Add one; it gives the part's defaults (in code that extends GodotRL). |
 | `catalog.part_traits` | Error | A config part has no 'public static readonly PartTraits Traits' field. | Add the Traits field (in code that extends GodotRL). |
 | `catalog.unknown_config` | Error | No algorithm takes the given config type. | Declare an Algorithm<TConfig, TStore> for it in an assembly marked [GodotRLExtension] (in code that extends GodotRL). |

@@ -118,7 +118,7 @@ public static class Catalog<T> where T : Descriptor
 
     static Snapshot Current => Cache.Value;
 
-    /// <param name="allTypes">Hidden ones too; read only for a source with a <see cref="DescriptorSource{T}.Marker"/>.</param>
+    /// <param name="allTypes">Hidden ones too, which are only looked at to report them.</param>
     static Snapshot Build(IEnumerable<Type> typeList, IEnumerable<Type> allTypes)
     {
         var problems = new DiagnosticList();
@@ -151,6 +151,7 @@ public static class Catalog<T> where T : Descriptor
             catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, NameOf(type), Inner(e).Message); }
         }
 
+        var markers = new List<Type>();
         foreach (var sourceType in types)
         {
             if (sourceType.IsAbstract || sourceType.IsGenericTypeDefinition || !typeof(DescriptorSource<T>).IsAssignableFrom(sourceType)) continue;
@@ -169,8 +170,9 @@ public static class Catalog<T> where T : Descriptor
                 }
                 catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, NameOf(type), Inner(e).Message); }
             }
-            if (source.Marker is { } marker) ReportHidden(marker, allTypes, problems);
+            if (source.Marker is { } marker) markers.Add(marker);
         }
+        new HiddenClasses(typeof(T), typeof(DescriptorSource<T>), instanceClasses, markers).Report(allTypes, problems);
 
         var accepted = new List<(T Descriptor, string Place)>();
         foreach (var (d, declaredBy, place) in found)
@@ -194,12 +196,6 @@ public static class Catalog<T> where T : Descriptor
             .OrderBy(d => d.IsBuiltin ? 0 : 1).ThenBy(d => d.Id, StringComparer.Ordinal)
             .ToImmutableArray();
         return new Snapshot(items, items.ToFrozenDictionary(d => d.Id, StringComparer.Ordinal), problems);
-    }
-
-    static void ReportHidden(Type marker, IEnumerable<Type> types, DiagnosticList problems)
-    {
-        foreach (var type in types.Where(t => !t.IsVisible && t.IsDefined(marker, inherit: false)).OrderBy(NameOf, StringComparer.Ordinal))
-            problems.Error(CatalogCodes.NotPublic, NameOf(type), $"{type.Name} has [{marker.Name.Replace("Attribute", "")}] but is not public; it is left out.");
     }
 
     static string NameOf(Type type) => type.FullName ?? type.Name;

@@ -74,10 +74,10 @@ sealed class OpenTool
     public Task Run(ToolRun run) => Started(Tool.Run(run), nameof(RLTool.Run));
     public Task Press(ToolActionEntry action, ToolRun run) => Started(action.Method.CreateDelegate<Func<ToolRun, Task>>(Tool)(run), action.Name);
 
-    /// <summary>Takes in what the inputs reported during a call that just ended (a storage that could not read its file) and gives it back.</summary>
-    public IReadOnlyList<Diagnostic> TakeReports(ToolCallKind call)
+    /// <summary>Takes in what the inputs reported during a call that just ended (a storage that could not read its file) and what the author forgot in it, and gives both back.</summary>
+    public IReadOnlyList<Diagnostic> TakeReports(ToolCallKind call, IReadOnlyList<Diagnostic> forgotten)
     {
-        var reported = _reports.TakeNew();
+        IReadOnlyList<Diagnostic> reported = [.. _reports.TakeNew(), .. forgotten];
         if (call == ToolCallKind.Open) _loadProblems = [.. _loadProblems, .. reported];
         if (call == ToolCallKind.Prepare) _prepareProblems = reported;
         if (call == ToolCallKind.Run) _runProblems = reported;

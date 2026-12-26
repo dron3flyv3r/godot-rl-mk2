@@ -21,6 +21,10 @@ sealed class StagedFiles : ToolFiles
     readonly string[] _newParents;
     bool _closed;
 
+    public string Target => _target;
+    /// <summary>The files are in place.</summary>
+    public bool IsFinished { get; private set; }
+
     StagedFiles(string target, string toolId, CancellationToken cancellation)
     {
         _target = target;
@@ -85,7 +89,7 @@ sealed class StagedFiles : ToolFiles
                 KeepGodotsFiles(manifest);
                 manifest.WriteTo(_place.Staging);
                 FolderSwap.Replace(_target, _place);
-                _closed = true;
+                _closed = IsFinished = true;
                 _place.Dispose();
                 return new Files(_target, _written.Values.ToArray());
             });

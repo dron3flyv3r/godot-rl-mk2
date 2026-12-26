@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GodotRL.Diagnostics;
@@ -15,16 +16,21 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
     readonly List<StagedFiles> _files = [];
     Task _cancelling = Task.CompletedTask;
     bool _ended;
+    volatile bool _hasShown;
 
     public ToolCallKind Kind => kind;
     public bool IsCancelled => _source.IsCancellationRequested;
     /// <summary>What the inputs reported when the tool could not be opened, so there is no tool to ask for it.</summary>
     public IReadOnlyList<Diagnostic> OpeningReports { get; set; } = [];
+    /// <summary>The tool's <see cref="RLTool.Run"/> was called and came back.</summary>
+    public bool IsRunToEnd { get; set; }
+
     public override CancellationToken Cancellation => _source.Token;
 
     public override void Show(Result result)
     {
         var shown = ResultTree.Of(result);
+        _hasShown = true;
         session.Update(this, state => kind == ToolCallKind.Action ? state with { ActionShown = shown } : state with { Shown = shown });
     }
 
@@ -47,6 +53,18 @@ sealed class ToolCall(ToolSession session, ToolCallKind kind) : ToolRun
             _files.Add(files);
             return files;
         }
+    }
+
+    /// <summary>What the author most likely forgot, for a call that ended well; asked before <see cref="End"/>.</summary>
+    public IReadOnlyList<Diagnostic> Forgotten()
+    {
+        var forgotten = new DiagnosticList();
+        if (IsRunToEnd && !_hasShown)
+            forgotten.Warn(ToolSessionCodes.ShowedNothing, session.Kind.Id, $"{session.Kind.Label} ran to its end but showed nothing.");
+        lock (_files)
+            foreach (var files in _files.Where(files => !files.IsFinished))
+                forgotten.Warn(ToolFileCodes.NotFinished, files.Target, $"Nothing was written to {files.Target}: Finish() was not called.");
+        return forgotten.All;
     }
 
     /// <summary>Returns at once: what the tool registered on the token runs on the thread pool.</summary>

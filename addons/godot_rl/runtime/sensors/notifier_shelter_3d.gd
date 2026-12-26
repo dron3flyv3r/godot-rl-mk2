@@ -33,6 +33,12 @@ static func hide_away(notifier: VisibleOnScreenNotifier3D) -> void:
 	RenderingServer.instance_set_scenario(notifier.get_instance(), RID())
 
 
+## Back out of the tree, as the shelter found it.
+static func send_away(notifier: VisibleOnScreenNotifier3D) -> void:
+	hide_away(notifier)
+	RenderingServer.instance_set_layer_mask(notifier.get_instance(), notifier.layers)
+
+
 static func bring_back(notifier: VisibleOnScreenNotifier3D) -> void:
 	var instance := notifier.get_instance()
 	RenderingServer.instance_set_scenario(instance, notifier.get_world_3d().scenario)

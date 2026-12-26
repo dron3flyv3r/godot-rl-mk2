@@ -25,6 +25,8 @@ static func draw_past(tree: SceneTree) -> void:
 	var deep := tree.get_nodes_in_group(DrawnNodes.NOTIFIERS_3D)
 	var flat_on_screen := flat.filter(func(notifier: VisibleOnScreenNotifier2D) -> bool: return notifier.is_on_screen())
 	var deep_on_screen := deep.filter(NotifierMemory3D.holds_on_screen)
+	var deep_away := NotifierMemory3D.away()
+	deep_on_screen.append_array(deep_away)
 	flat.map(RLShelter2D.hide_away)
 	deep.map(RLShelter3D.hide_away)
 	if not deep_on_screen.is_empty():
@@ -33,11 +35,11 @@ static func draw_past(tree: SceneTree) -> void:
 		deep_on_screen.map(_shelter_3d.take_in)
 		_shelter_3d.be_seen()
 	RenderingServer.force_draw(false)
-	NotifierMemory3D.sensors_drew()
 	if not flat_on_screen.is_empty():
 		_make_known(flat_on_screen, not deep_on_screen.is_empty())
 	flat.filter(_is_still_there).map(RLShelter2D.listen)
 	deep.filter(_is_still_there).map(RLShelter3D.bring_back)
+	deep_away.filter(is_instance_valid).map(RLShelter3D.send_away)
 
 
 static func _make_known(on_screen: Array[Node], with_3d: bool) -> void:

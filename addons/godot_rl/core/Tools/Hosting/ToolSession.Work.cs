@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using GodotRL.Diagnostics;
+
+namespace GodotRL.Tools;
+
+public sealed partial class ToolSession
+{
+    const string CancelledReason = "Cancelled.";
+
+    /// <summary>The background task; null when nothing is wanted.</summary>
+    Task? _work;
+    ToolCall? _current;
+    bool _closed;
+    /// <summary>The user cancelled: nothing starts before the next change.</summary>
+    bool _paused;
+
+    bool _inputsChanged;
+    bool _lookWanted;
+    /// <summary>A look found that followed inputs grew, or that a missing input is there now.</summary>
+    InputPlan? _refresh;
+    bool _runWanted;
+    ToolActionEntry? _action;
+
+    /// <summary>The last look at the subject, for the pickers; <see cref="_loadedPlan"/> is the one the tool was loaded from.</summary>
+    InputPlan? _plan;
+    InputPlan? _loadedPlan;
+    /// <summary>Whether <see cref="_plan"/> was made from the choices as they are now.</summary>
+    bool _planIsCurrent;
+    bool _inputMissing;
+    long _lookedAt;
+    /// <summary>Kept until the next set is loaded, so inputs that stay the same are not loaded again.</summary>
+    IReadOnlyList<IReadOnlyList<LoadedInput>> _loaded = [];
+    OpenTool? _open;
+    IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> _optionCandidates = new Dictionary<string, IReadOnlyList<ToolCandidate>>();
+    IReadOnlyDictionary<string, JsonElement> _values = new Dictionary<string, JsonElement>();
+    IReadOnlyList<Diagnostic> _refusedOptions = [];
+    /// <summary>Why the last action failed: shown until the next one, also when the tool ran again since.</summary>
+    IReadOnlyList<Diagnostic> _actionProblems = [];
+
+    /// <summary>Ends when nothing is running or wanted.</summary>
+    internal async Task WhenIdle()
+    {
+        while (_work is { } work) await work;
+    }
+
+    /// <summary>Changes the state for what <paramref name="call"/> shows; ignored when it is cancelled or over.</summary>
+    internal void Update(ToolCall call, Func<ToolState, ToolState> change)
+    {
+        lock (_gate)
+            if (IsCurrent(call)) Publish(change(_state));
+    }
+
+    bool IsCurrent(ToolCall call) => !_closed && _current == call && !call.IsCancelled;
+
+    void Publish(ToolState next) => _state = next with { Version = _state.Version + 1 };
+
+    void OpenAgain()
+    {
+        _inputsChanged = true;
+        _planIsCurrent = false;
+        Wake();
+    }
+
+    void Wake()
+    {
+        _paused = false;
+        _work ??= Task.Run(Work);
+    }
+
+    void LetGo()
+    {
+        _open = null;
+        _loaded = [];
+        _refresh = null;
+        _action = null;
+    }
+
+    async Task Work()
+    {
+        while (Next() is var (call, work))
+        {
+            Exception? failure = null;
+            try { await work(call); }
+            catch (Exception e) { failure = e; }
+            await call.End();
+            Ended(call, failure);
+        }
+    }
+
+    sealed record ToolStep(ToolCall Call, Func<ToolCall, Task> Work);
+
+    ToolStep? Next()
+    {
+        lock (_gate)
+        {
+            var next = _closed || _paused ? null : Wanted();
+            _current = next?.Call;
+            if (next is null)
+            {
+                if (_paused && _state.Phase is ToolPhase.Loading or ToolPhase.Running)
+                    Publish(_state with { Phase = ToolPhase.Done, Reason = CancelledReason });
+                _work = null;
+            }
+            return next;
+        }
+    }
+
+    ToolStep? Wanted()
+    {
+        bool toolWanted = _runWanted || _action is not null;
+        if (_inputsChanged || (_open is null && toolWanted)) return BeginOpen();
+        if (_refresh is { } plan) return BeginRefresh(plan);
+        if (_lookWanted) return BeginLook();
+        if (!toolWanted || _open is not { } open) return null;
+        if (!open.Availability.IsReady)
+        {
+            _runWanted = false;
+            _action = null;
+            return null;
+        }
+        if (!open.IsPrepared) return BeginPrepare(open);
+        return _action is { } action ? BeginAction(open, action) : BeginRun(open);
+    }
+
+    ToolStep BeginOpen()
+    {
+        _inputsChanged = false;
+        _lookWanted = false;
+        _refresh = null;
+        _open = null;
+        _loadedPlan = null;
+        Start(ToolPhase.Loading);
+        return new ToolStep(new ToolCall(this, ToolCallKind.Open), Open);
+    }
+
+    ToolStep BeginRefresh(InputPlan plan)
+    {
+        _refresh = null;
+        return new ToolStep(new ToolCall(this, ToolCallKind.Open), call => Refresh(call, plan));
+    }
+
+    ToolStep BeginLook()
+    {
+        _lookWanted = false;
+        _lookedAt = _options.Clock.GetTimestamp();
+        return new ToolStep(new ToolCall(this, ToolCallKind.Look), Look);
+    }
+
+    ToolStep BeginPrepare(OpenTool open)
+    {
+        Start(ToolPhase.Running);
+        return new ToolStep(new ToolCall(this, ToolCallKind.Prepare), async call =>
+        {
+            await open.Tool.Prepare(call);
+            open.IsPrepared = !call.IsCancelled;
+        });
+    }
+
+    ToolStep BeginRun(OpenTool open)
+    {
+        _runWanted = false;
+        Start(ToolPhase.Running);
+        return new ToolStep(new ToolCall(this, ToolCallKind.Run), async call =>
+        {
+            if (ApplyOptions(call, open)) await open.Tool.Run(call);
+        });
+    }
+
+    ToolStep BeginAction(OpenTool open, ToolActionEntry action)
+    {
+        _action = null;
+        _runWanted = false;
+        _actionProblems = [];
+        Start(ToolPhase.Acting);
+        Publish(_state with { ActionResult = null });
+        return new ToolStep(new ToolCall(this, ToolCallKind.Action), async call =>
+        {
+            if (ApplyOptions(call, open)) await open.Press(action, call);
+        });
+    }
+
+    void Start(ToolPhase phase) =>
+        Publish(_state with { Phase = phase, Reason = "", Fraction = 0, ProgressText = "", Problems = CurrentProblems() });
+
+    async Task Open(ToolCall call)
+    {
+        lock (_gate) _lookedAt = _options.Clock.GetTimestamp();
+        var plan = PlanInputs();
+        string? missing = plan.MissingReason();
+        lock (_gate)
+        {
+            if (!IsCurrent(call)) return;
+            _plan = plan;
+            _planIsCurrent = true;
+            _inputMissing = missing is not null;
+            if (missing is not null)
+            {
+                _loaded = [];
+                _runWanted = false;
+                _action = null;
+                BecomeUnavailable(missing);
+                return;
+            }
+        }
+        Take(call, plan, await plan.Load(call.Cancellation));
+    }
+
+    /// <summary>Loads what grew. A file that is just being written may not load: the tool stays as it was, and a later look tries again.</summary>
+    async Task Refresh(ToolCall call, InputPlan plan)
+    {
+        IReadOnlyList<IReadOnlyList<LoadedInput>> loaded;
+        try { loaded = await plan.Load(call.Cancellation); }
+        catch (Exception) { return; }
+        Take(call, plan, loaded);
+    }
+
+    /// <summary>Makes the tool object for the loaded inputs the session's.</summary>
+    void Take(ToolCall call, InputPlan plan, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
+    {
+        lock (_gate)
+        {
+            if (!IsCurrent(call)) return;
+            _loaded = loaded;
+            _loadedPlan = plan;
+            _inputMissing = false;
+            _open = null;
+        }
+        var open = new OpenTool(Kind.Schema, loaded);
+        if (open.Availability.IsReady) FitOptions(call, open);
+        lock (_gate)
+        {
+            if (!IsCurrent(call)) return;
+            _open = open;
+            _optionCandidates = open.OptionCandidates;
+            if (open.Availability.Reason is { } reason) BecomeUnavailable(reason);
+            else _runWanted = true;
+        }
+    }
+
+    Task Look(ToolCall call)
+    {
+        InputPlan plan;
+        bool isComplete;
+        try
+        {
+            plan = PlanInputs();
+            isComplete = plan.MissingReason() is null;
+        }
+        catch (Exception) { return Task.CompletedTask; }
+        lock (_gate)
+        {
+            if (!IsCurrent(call)) return Task.CompletedTask;
+            bool offersOthers = !Offers(plan).SequenceEqual(Offers(_plan));
+            _plan = plan;
+            _planIsCurrent = true;
+            if (offersOthers) Publish(_state);
+            if (isComplete && (_inputMissing || plan.HasGrownSince(_loadedPlan))) _refresh = plan;
+        }
+        return Task.CompletedTask;
+    }
+
+    InputPlan PlanInputs()
+    {
+        Dictionary<string, IReadOnlyList<string>> choices;
+        lock (_gate) choices = new(_choices);
+        return InputPlan.Of(Kind, _subject, choices);
+    }
+
+    static IEnumerable<(string, ToolCandidate)> Offers(InputPlan? plan) =>
+        plan?.Inputs.SelectMany(input => input.Offered.Select(candidate => (input.Entry.Name, candidate))) ?? [];
+
+    /// <summary>Sets the tool's option properties; false when the call is out of date or an option has no value.</summary>
+    bool ApplyOptions(ToolCall call, OpenTool open)
+    {
+        if (FitOptions(call, open) is not { } options) return false;
+        if (options.MissingReason() is { } reason)
+        {
+            lock (_gate)
+                if (IsCurrent(call)) BecomeUnavailable(reason);
+            return false;
+        }
+        open.SetOptions(options);
+        return true;
+    }
+
+    /// <summary>Settles the asked values against the loaded inputs; null when the call is out of date.</summary>
+    OptionSet? FitOptions(ToolCall call, OpenTool open)
+    {
+        Dictionary<string, OptionEdit> edits;
+        IReadOnlyDictionary<string, JsonElement> before;
+        lock (_gate)
+        {
+            edits = new(_edits);
+            before = _values;
+        }
+        var options = open.Fit(edits, before);
+        lock (_gate)
+        {
+            if (!IsCurrent(call)) return null;
+            foreach (var (name, edit) in edits)
+                if (ReferenceEquals(_edits.GetValueOrDefault(name), edit)) _edits.Remove(name);
+            _values = options.Settings.ToDictionary(setting => setting.Entry.Name, setting => setting.Json);
+            if (edits.Count > 0) _refusedOptions = options.Refused;
+            Publish(_state with { Problems = CurrentProblems(open) });
+        }
+        return options;
+    }
+
+    void Ended(ToolCall call, Exception? failure)
+    {
+        lock (_gate)
+        {
+            _current = null;
+            if (_closed) return;
+            bool isAction = call.Kind == ToolCallKind.Action;
+            if (call.IsCancelled)
+            {
+                _runWanted |= isAction;
+                if (call.Kind == ToolCallKind.Prepare) _open = null;
+            }
+            else if (failure is not null) Fail(call, ToolFailure.Of(failure, Kind));
+            else if (isAction) _runWanted |= _state.Phase == ToolPhase.Acting;
+            else if (call.Kind == ToolCallKind.Run && _state.Phase == ToolPhase.Running) Publish(_state with { Phase = ToolPhase.Done });
+        }
+    }
+
+    /// <summary>A failed action does not run the tool again by itself, so its reason stays to be read.</summary>
+    void Fail(ToolCall call, ToolFailure failure)
+    {
+        var problems = CurrentProblems().Concat(failure.Problems).ToArray();
+        if (call.Kind == ToolCallKind.Action) _actionProblems = failure.Problems;
+        else _action = null;
+        if (call.Kind is ToolCallKind.Open or ToolCallKind.Prepare)
+        {
+            _open = null;
+            _runWanted = false;
+        }
+        Publish(_state with { Phase = ToolPhase.Failed, Reason = failure.Reason, Problems = problems });
+    }
+
+    void BecomeUnavailable(string reason) =>
+        Publish(_state with { Phase = ToolPhase.Unavailable, Reason = reason, Result = null, Problems = CurrentProblems() });
+
+    IReadOnlyList<Diagnostic> CurrentProblems(OpenTool? open = null) =>
+        [.. (open ?? _open)?.Problems ?? [], .. _refusedOptions, .. _actionProblems];
+}

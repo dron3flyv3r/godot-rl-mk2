@@ -38,10 +38,10 @@ class RLStatusKeys:
 	const FINISHED_DETAIL := "finished_detail"
 
 
-## How the editor tells a live run from one whose game died: a reading rule of the editor's own, not mirrored in C#
-## (the C# RunFolder rewrites run.json after every update).
+## How a live run is told from one whose game died (the C# RunLiveness, which tools read runs with, says the same: run.json
+## is written again after every update).
 class RLLiveness:
-	const SILENCE_SECONDS := 120.0
+	const SILENCE_SECONDS := 120
 
 
 var path := ""

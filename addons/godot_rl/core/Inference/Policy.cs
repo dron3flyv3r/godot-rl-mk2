@@ -45,9 +45,7 @@ public sealed class Policy
         var found = new DiagnosticList();
         var header = model.Header;
         var graph = StoredGraph.Build(header.Graph, header.Blocks, model.Weights, found);
-        CheckInputs(header, found);
-        if (graph.InputSize != header.Observations.TotalSize)
-            found.Error(Mismatch, "graph.inputs", $"The graph reads {graph.InputSize} values per row; the observation has {header.Observations.TotalSize}.");
+        ModelInputs.Check(header, found);
         if (header.Graph.FindOutput(Std.Heads.Policy) is null)
             found.Error(Mismatch, "graph.outputs", "The graph has no 'policy' output.");
         else if (!found.HasErrors && graph.OutputSize(Std.Heads.Policy) != header.Actions.Layout.ParameterSize)
@@ -56,15 +54,6 @@ public sealed class Policy
         diagnostics.AddRange(found);
         if (found.HasErrors) throw new DiagnosticException(found);
         return new Policy(model, graph);
-    }
-
-    static void CheckInputs(ModelHeader header, DiagnosticList diagnostics)
-    {
-        var inputs = header.Observations.Inputs;
-        var graphInputs = header.Graph.Inputs;
-        bool same = inputs.Count == graphInputs.Count;
-        for (int i = 0; same && i < inputs.Count; i++) same = inputs[i].Name == graphInputs[i].Name;
-        if (!same) diagnostics.Error(Mismatch, "graph.inputs", "The graph inputs are not the observation inputs in order.");
     }
 
     /// <summary>Floats of one agent's memory state (<see cref="KernelGraph.StateSize"/>); 0 without memory.</summary>

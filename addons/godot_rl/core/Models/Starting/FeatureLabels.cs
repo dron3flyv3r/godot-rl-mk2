@@ -57,7 +57,7 @@ internal sealed class FeatureLabels
     public static string KeyOf(GraphNode node) => node.Info is { Part: GraphPart.Body } info ? info.Path : node.Id;
 
     /// <summary>A flatten, or a join of flat values.</summary>
-    static bool HandsOn(GraphNode node, Dictionary<string, Shape> shapes) =>
+    static bool HandsOn(GraphNode node, IReadOnlyDictionary<string, Shape> shapes) =>
         node.Settings is FlattenSettings || node.Settings is ConcatSettings && node.Inputs.All(input => shapes[input].Rank == 1);
 
     static string[] Outputs(GraphNode node, int size)

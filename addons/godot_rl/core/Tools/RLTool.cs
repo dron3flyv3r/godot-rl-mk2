@@ -12,7 +12,7 @@ public abstract class RLTool
     /// <summary>Why the tool cannot work with these inputs (no Conv2D layer), or <see cref="Availability.Ready"/>.</summary>
     protected internal virtual Availability Check() => Availability.Ready;
 
-    /// <summary>Heavy work that depends on the inputs only, once per set of inputs; keep it in fields.</summary>
+    /// <summary>Heavy work that depends on the inputs only, once per set of inputs; keep it in fields. The options are not set yet.</summary>
     protected internal virtual Task Prepare(ToolRun run) => Task.CompletedTask;
 
     /// <summary>Computes and shows. No side effects: those belong in a <see cref="ToolActionAttribute"/> method.</summary>

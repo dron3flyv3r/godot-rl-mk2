@@ -49,15 +49,24 @@ func begin() -> void:
 func channels_of(collider: Object) -> PackedInt32Array:
 	var channels := PackedInt32Array()
 	var node := collider as Node
-	if node != null and node.is_queued_for_deletion():
-		return channels
 	if _groups.is_empty():
 		channels.append(0)
 	elif node != null:
 		for channel in _groups.size():
 			if node.is_in_group(_groups[channel]):
 				channels.append(channel)
+	if not channels.is_empty() and _is_going(node):
+		channels.clear()
 	return channels
+
+
+## Whether the node, or one it is below, was freed with queue_free(): it is gone when the tick is over.
+static func _is_going(node: Node) -> bool:
+	while node != null:
+		if node.is_queued_for_deletion():
+			return true
+		node = node.get_parent()
+	return false
 
 
 ## Fills the cells a convex outline covers, given its corners in order. Two corners are a line.

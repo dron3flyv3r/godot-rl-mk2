@@ -20,7 +20,7 @@ func _write(obs: RLObservationWriter) -> void:
 **On this page you will learn how to:**
 
 - **Basic:** [add a ray sensor](#add-a-ray-sensor) · [tell things apart](#tell-things-apart) · [see the rays](#see-the-rays) · [turn the rays](#turn-the-rays-with-the-player) · [add a grid sensor](#add-a-grid-sensor) · [add a camera](#add-a-camera) · [see the other players](#see-the-other-players) · [write your own sensor](#write-your-own-sensor) · [write it in C#](#write-it-in-c)
-- **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d) · [tile maps in a grid](#show-a-tile-map-in-the-grid) · [what a grid costs](#know-what-a-grid-costs) · [show movement](#show-how-things-move) · [hide the agent's body](#hide-the-agents-own-body-from-its-camera) · [train with a camera](#train-with-a-camera) · [ship an agent that sees pictures](#ship-an-agent-that-sees-pictures) · [share slow work](#share-slow-work-between-sensors) · [read drawn pixels](#read-drawn-pixels-yourself)
+- **Advanced:** [read something from the agent](#read-something-from-the-agent) · [follow a setting](#let-a-setting-decide-the-number-of-values) · [add a sensor yourself](#add-a-sensor-yourself) · [look up and down in 3D](#look-up-and-down-in-3d) · [tile maps in a grid](#show-a-tile-map-in-the-grid) · [what a grid costs](#know-what-a-grid-costs) · [show movement](#show-how-things-move) · [hide the agent's body](#hide-the-agents-own-body-from-its-camera) · [look at what the camera sees](#look-at-what-the-camera-sees) · [train with a camera](#train-with-a-camera) · [ship an agent that sees pictures](#ship-an-agent-that-sees-pictures) · [share slow work](#share-slow-work-between-sensors) · [read drawn pixels](#read-drawn-pixels-yourself)
 - **Fix a problem:** [the rays miss things](#the-rays-miss-something) · [the rays start in the wrong place](#the-rays-start-in-the-wrong-place) · [`observation.undeclared`](#training-stops-with-observationundeclared) · [`agent.observation_changed`](#the-agent-reports-agentobservation_changed) · [the grid misses things](#the-grid-misses-something) · [the grid looks turned](#the-grid-looks-turned) · [black pictures](#the-camera-pictures-are-black) · [Train headless is greyed out](#train-headless-is-greyed-out) · [another arena in the picture](#the-camera-sees-another-arena) · [a change shows one picture late](#a-change-shows-one-picture-late)
 - **Look up:** [reference](#reference) · [the complete example](#the-complete-example)
 
@@ -172,8 +172,8 @@ Mouse (CharacterBody2D)
 The agent gets a small picture each time it decides. It never shows in the game's window, and the user interface is not in it.
 
 In 2D the sensor is in the middle of the picture, and the picture turns with it; turn **Rotates With Agent** off to keep it
-upright. **Zoom** says how much it shows: 64 pixels at 0.2 are 320 pixels of your game. In 3D the camera looks along
--Z, like a `Camera3D`, and has a **Fov**.
+upright. A body flipped with a negative **Scale** mirrors the picture, as it mirrors a grid. **Zoom** says how much it shows: 64
+pixels at 0.2 are 320 pixels of your game. In 3D the camera looks along -Z, like a `Camera3D`, and has a **Fov**.
 
 Pick **New RLConvNetwork** as the behavior's **Network**, as for a grid.
 
@@ -671,9 +671,14 @@ Turn **Debug Draw** on and look at which cells are filled. Then check, in this o
 - The group must be on the body, the area or the `TileMapLayer` itself, not on its parent.
 - In 3D, **Cell Height** must reach the thing.
 
-Some things are seen one tick late: tiles or `GridMap` cells set in this tick, a shape added to a body that is already in the
-game, and an `AnimatableBody3D` with **Sync To Physics** on. A 3D mesh shape is not seen from inside it, behind all its faces. A
-`SoftBody3D` is never seen.
+Some things are seen one or two ticks late:
+
+- an `AnimatableBody2D` or `AnimatableBody3D` that your code moves with **Sync To Physics** on, which is the default,
+- a `TileMapLayer` that moves with **Use Kinematic Bodies** on,
+- tiles or `GridMap` cells set in this tick,
+- a shape added to a body that is already in the game.
+
+A 3D mesh shape is not seen from inside it, behind all its faces. A `SoftBody3D` is never seen.
 
 `grid.too_many_objects` means the grid covers 2048 objects or more. Make it smaller, or give what matters a layer of its own.
 

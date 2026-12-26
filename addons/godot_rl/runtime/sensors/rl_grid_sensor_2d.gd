@@ -12,6 +12,7 @@ const RLGridCells := preload("res://addons/godot_rl/runtime/sensors/grid_cells.g
 const GridColors := preload("res://addons/godot_rl/runtime/sensors/grid_colors.gd")
 const MovedBodies := preload("res://addons/godot_rl/runtime/sensors/moved_bodies.gd")
 const ObjectSearch := preload("res://addons/godot_rl/runtime/sensors/object_search.gd")
+const SensorAxes2D := preload("res://addons/godot_rl/runtime/sensors/sensor_axes_2d.gd")
 const ShapeOutline2D := preload("res://addons/godot_rl/runtime/sensors/shape_outline_2d.gd")
 
 ## How wide and high each cell is, in pixels. A tile of the same size as the cell fits one cell when they line up.
@@ -98,15 +99,21 @@ func _look() -> void:
 	var world_to_cells := cells_to_world.affine_inverse()
 	_looked_from = cells_to_world
 	_has_looked = true
-	_area.size = Vector2(grid_size) * cell_size
+	_area.size = Vector2(grid_size) * cell_size + 2.0 * MovedBodies.by_hand_2d.reach * Vector2.ONE
 	_query.transform = Transform2D(cells_to_world.x.angle(), global_position)
 	_query.collision_mask = collision_mask
 	_query.collide_with_areas = collide_with_areas
 	_query.collide_with_bodies = collide_with_bodies
+	_cover_found(_search.find(get_world_2d().direct_space_state, _query, self), world_to_cells)
+	if collide_with_bodies:
+		_cover_jumped(world_to_cells)
+
+
+func _cover_found(objects: Array[Dictionary], world_to_cells: Transform2D) -> void:
 	var body := RID()
 	var channels := PackedInt32Array()
 	var body_to_cells := Transform2D()
-	for found in _search.find(get_world_2d().direct_space_state, _query, self):
+	for found in objects:
 		var collider: Object = found["collider"]
 		if found["rid"] != body:
 			body = found["rid"]
@@ -124,7 +131,19 @@ func _look() -> void:
 					body_to_cells * PhysicsServer2D.body_get_shape_transform(body, index), channels)
 
 
-## A TileMapLayer has many bodies, each with a place of its own that only the physics server knows.
+## The bodies the first search does not find where they are now.
+func _cover_jumped(world_to_cells: Transform2D) -> void:
+	var space := MovedBodies.by_hand_2d.jumped_in(get_world_2d().space)
+	if space != null:
+		_cover_found(_search.find(space, _query, self).filter(_is_no_own_body), world_to_cells)
+
+
+func _is_no_own_body(found: Dictionary) -> bool:
+	return not _query.exclude.has(found["collider"].get_rid())
+
+
+## The node of a moved character knows its place before the physics server does (hand_moved_bodies.gd). A TileMapLayer has many
+## bodies, each with a place of its own that only the physics server knows.
 static func _place_of(body: RID, collider: Object) -> Transform2D:
 	if collider is CollisionObject2D:
 		return collider.global_transform
@@ -134,15 +153,10 @@ static func _place_of(body: RID, collider: Object) -> Transform2D:
 ## Takes a point in cells (x: columns from the left, y: rows from the front) to the world. A flipped sensor flips the grid;
 ## its scale does not change it.
 func _cells_to_world() -> Transform2D:
-	var forward := Vector2.RIGHT
-	var right := Vector2.DOWN
-	if rotates_with_agent:
-		var place := global_transform
-		forward = place.x.normalized()
-		right = Vector2(-forward.y, forward.x) * (-1.0 if place.determinant() < 0.0 else 1.0)
-	var column := right * cell_size
-	var row := -forward * cell_size
-	return Transform2D(column, row, global_position - (column * grid_size.x + row * grid_size.y) / 2.0)
+	var axes := SensorAxes2D.of(self, rotates_with_agent)
+	var column := axes.y * cell_size
+	var row := -axes.x * cell_size
+	return Transform2D(column, row, axes.origin - (column * grid_size.x + row * grid_size.y) / 2.0)
 
 
 ## What the drawing shows is where the last look was; before the first one, and in the editor, where the grid is now.

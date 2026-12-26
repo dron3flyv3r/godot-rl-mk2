@@ -17,11 +17,6 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
 - **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor
   reads drawn pixels. See [Share slow work between sensors](docs/systems/sensors.md#share-slow-work-between-sensors).
 
-### Fixed
-
-- **A game exported from the .NET editor no longer crashes when it starts.** Versions 0.2.0 and 0.2.1 have this fault too. Exports without
-  .NET were not affected.
-
 ### Changed
 
 - **Agents decide much faster in a game with .NET**, which now runs networks in C#, as training does: about 0.1 ms instead of 60 ms for a 64
@@ -46,6 +41,13 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
   images.
 - **`ObservationTransform.KeepsImages`** says that your transform leaves images alone, which saves a second check of them.
 - The learner and its workers speak a new version of the wire protocol (7), so they must run the same version of the plugin.
+
+## 0.2.2
+
+### Fixed
+
+- **A game exported from the .NET editor no longer crashes when it starts.** Versions 0.2.0 and 0.2.1 have this fault. Exports without .NET
+  were not affected. Update the plugin and export the game again; models and scenes stay as they are.
 
 ## 0.2.1
 

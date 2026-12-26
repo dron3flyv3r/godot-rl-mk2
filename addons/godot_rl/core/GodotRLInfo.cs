@@ -7,5 +7,5 @@ namespace GodotRL;
 public static class GodotRLInfo
 {
     /// <summary>Framework version, written into every exported model and every calibrated layout.</summary>
-    public const string Version = "0.2.1";
+    public const string Version = "0.2.2";
 }

@@ -1,5 +1,5 @@
 extends "res://addons/godot_rl/runtime/agents/action_source.gd"
-## The inference action source: a trained model on the GDScript runtime (no .NET needed). bind()
+## The inference action source: a trained model, run by the policy the model shares (no .NET needed). bind()
 ## matches the model to the agent once per model: observation size, then branches by name (by position
 ## when the model's branches are unnamed) with the same kind, size and option names; a continuous range that differs
 ## is rescaled (warned once). act() reorders masks into the model's order and values back into the
@@ -72,15 +72,23 @@ func bind(model_: RLModel, actions: RLSchema, observation_size: int, determinist
 	agent.deterministic = deterministic
 	_model_mask.resize(policy.layout.mask_size)
 	_values.resize(actions.size())
+	for field in _fields:
+		if not field.space_discrete:
+			for k in field.size:
+				_values[field.offset + k] = clampf(0.0, field.low, field.high)
 	return true
 
 
+## When the network could not run (which is then logged), the last actions again, as far as the mask still allows them.
 func act(_runtime: RefCounted, observation: PackedFloat32Array, mask: PackedByteArray) -> PackedFloat32Array:
 	var slots := agent.policy.layout.slots
 	for i in slots.size():
 		for c in slots[i].mask_size:
 			_model_mask[slots[i].mask + c] = mask[_fields[i].mask_offset + c]
 	var actions := agent.act(observation, _model_mask)
+	if actions.is_empty():
+		_keep_choices_allowed(mask)
+		return _values
 	for i in slots.size():
 		var slot := slots[i]
 		var field := _fields[i]
@@ -90,6 +98,12 @@ func act(_runtime: RefCounted, observation: PackedFloat32Array, mask: PackedByte
 				value = field.low + (value - slot.branch.low) * (field.high - field.low) / (slot.branch.high - slot.branch.low)
 			_values[field.offset + k] = value
 	return _values
+
+
+func _keep_choices_allowed(mask: PackedByteArray) -> void:
+	for field in _fields:
+		if field.space_discrete:
+			_values[field.offset] = nearest_allowed(mask, field.mask_offset, field.choices, int(_values[field.offset]))
 
 
 func reset_memory() -> void:

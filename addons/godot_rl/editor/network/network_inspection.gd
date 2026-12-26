@@ -4,6 +4,8 @@ extends RefCounted
 ## and the network hash. Asked of the C# side (NetworkInspection) by script path, so the plugin's editor code loads in
 ## an editor without .NET too, where it answers nothing. Preloaded, no class_name.
 
+const CoreJson := preload("res://addons/godot_rl/runtime/inference/core_json.gd")
+
 ## How the C# side is reached. Mirrors GodotRL.NetworkInspection.Bridge.
 class RLBridge:
 	const SCRIPT := "res://addons/godot_rl/training/Inspector/NetworkInspection.cs"
@@ -48,20 +50,4 @@ static func analyze(graph: Dictionary) -> Dictionary:
 	var inspection := instance()
 	if inspection == null:
 		return {}
-	return inspection.call(RLBridge.METHOD, JSON.stringify(whole_numbers(graph)))
-
-
-## Godot's JSON reader makes every number a float, and the core reads counts and sizes as integers: whole floats are
-## written back as integers.
-static func whole_numbers(value: Variant) -> Variant:
-	match typeof(value):
-		TYPE_FLOAT:
-			return int(value) if value == roundf(value) and absf(value) < 1e15 else value
-		TYPE_DICTIONARY:
-			var copy := {}
-			for key in value:
-				copy[key] = whole_numbers(value[key])
-			return copy
-		TYPE_ARRAY:
-			return (value as Array).map(whole_numbers)
-	return value
+	return inspection.call(RLBridge.METHOD, CoreJson.text_of(graph))

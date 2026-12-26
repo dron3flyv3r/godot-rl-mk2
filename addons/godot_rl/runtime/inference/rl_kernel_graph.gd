@@ -1,6 +1,6 @@
 # docs: internal
 class_name RLKernelGraph
-extends RefCounted
+extends RLPolicyGraph
 ## The model's graph as GDScript kernels in node order. Twin of GodotRL.Inference.KernelGraph.
 ## Every array a run touches is made at build time or when the row count changes, so a run allocates
 ## nothing.
@@ -11,12 +11,6 @@ const LayerKernels := preload("res://addons/godot_rl/runtime/inference/layer_ker
 const NO_KERNEL := &"inference.no_kernel"
 const OBSERVATION_SOURCE := &"observation"
 const POLICY_OUTPUT := &"policy"
-
-var input_size := 0
-## Floats of one row's state: the memory kernels' state sizes in node order; 0 without memory.
-var state_size := 0
-## Floats of one row of the policy output.
-var output_size := 0
 
 var _inputs: Array[RLGraphInput] = []
 var _steps: Array[RLStep] = []
@@ -32,18 +26,8 @@ static func build(model: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLKe
 	return graph if graph._build(model, diagnostics) else null
 
 
-## observations [rows * input_size] -> the policy head's parameter rows. With memory, reads `state`
-## [rows * state_size] and leaves the next state in next_state(). The returned array is the graph's
-## own and is overwritten by the next run.
-func run(observations: PackedFloat32Array, rows: int, state := PackedFloat64Array()) -> PackedFloat64Array:
-	if observations.size() != rows * input_size:
-		RLLog.error("RLKernelGraph.run: expected %d observation values (%d rows of %d), got %d."
-				% [rows * input_size, rows, input_size, observations.size()])
-		return PackedFloat64Array()
-	if state_size > 0 and state.size() != rows * state_size:
-		RLLog.error("RLKernelGraph.run: expected %d state values (%d rows of %d), got %d."
-				% [rows * state_size, rows, state_size, state.size()])
-		return PackedFloat64Array()
+## The returned array is the graph's own and is overwritten by the next run.
+func _compute(observations: PackedFloat32Array, rows: int, state: PackedFloat64Array) -> PackedFloat64Array:
 	for input in _inputs:
 		input.gather(observations, rows, input_size)
 	if state_size > 0 and _next_state.size() != rows * state_size:
@@ -53,12 +37,11 @@ func run(observations: PackedFloat32Array, rows: int, state := PackedFloat64Arra
 	return _values[_output_value]
 
 
-## The state the last run() produced; empty without memory. The graph's own array.
+## The graph's own array.
 func next_state() -> PackedFloat64Array:
 	return _next_state
 
 
-## Fresh state rows (episode start).
 func reset_state(rows: int) -> PackedFloat64Array:
 	var state := PackedFloat64Array()
 	state.resize(rows * state_size)

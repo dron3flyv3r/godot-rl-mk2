@@ -2,13 +2,15 @@ class_name RLPolicy
 extends RefCounted
 ## A model that is ready to run. It works in every build of Godot, the web included.
 ##
-## Kernel graph and action layout. Shared by every agent that acts with the model; each agent keeps its own
+## Network graph and action layout. Shared by every agent that acts with the model; each agent keeps its own
 ## RLPolicyAgent.
+
+const CsharpGraph := preload("res://addons/godot_rl/runtime/inference/csharp_graph.gd")
 
 ## The model this policy runs.
 var model: RLModel
 # docs: internal
-var graph: RLKernelGraph
+var graph: RLPolicyGraph
 # docs: internal
 var layout: RLActionLayout
 
@@ -16,14 +18,33 @@ var _actions := PackedFloat32Array()
 var _fresh_state := PackedFloat64Array()
 
 
-## Makes a policy of its own for `model`. Null when the model cannot run; `diagnostics` then says why. Usually
-## `RLModel.shared_policy()` is what you want.
+## Makes a policy of its own for `model` that runs in GDScript, also in a .NET game. Null when the model cannot run so;
+## `diagnostics` then says why. To play a model, `RLModel.shared_policy()` is what you want: it is faster in a .NET game.
 static func from_model(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
+	var graph_ := RLKernelGraph.build(model_, diagnostics)
+	return _of(model_, graph_, diagnostics) if graph_ != null else null
+
+
+# docs: internal
+## Makes a policy that runs in C# where the game has .NET and the C# side can run the model, else in GDScript. A .NET game
+## that falls back to GDScript says so once per model.
+static func fastest_of(model_: RLModel, diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:
+	var problems: Array[RLDiagnostic] = []
+	var graph_ := CsharpGraph.build(model_, problems)
+	if graph_ != null:
+		return _of(model_, graph_, diagnostics)
+	var policy := from_model(model_, diagnostics)
+	if policy == null:
+		diagnostics.append_array(problems)
+		return null
+	for problem in problems:
+		RLLog.warn_once(problem.code, problem.message, problem.path)
+	return policy
+
+
+static func _of(model_: RLModel, graph_: RLPolicyGraph, diagnostics: Array[RLDiagnostic]) -> RLPolicy:
 	var layout_ := RLActionLayout.build(model_.header.branches(), diagnostics)
 	if layout_ == null:
-		return null
-	var graph_ := RLKernelGraph.build(model_, diagnostics)
-	if graph_ == null:
 		return null
 	if graph_.output_size != layout_.parameter_size:
 		diagnostics.append(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, RLModel.BAD_HEADER, "graph.outputs.policy",

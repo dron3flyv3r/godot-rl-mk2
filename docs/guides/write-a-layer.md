@@ -321,11 +321,11 @@ var parameters := policy.parameters(observations, rows)
 ```
 <!-- /snippet -->
 
-`parameters` holds the numbers the network gives for each row of observations. They match the C# ones to 1e-5.
+`from_model()` runs in GDScript, also in the .NET editor. `parameters` holds the numbers the network gives for each row of observations. They match the C# ones to 1e-5.
 
 > [!WARNING]
-> Without the GDScript kernel the model still plays in C#. In GDScript the file loads, but `model.shared_policy(problems)`
-> returns `null` and adds `inference.no_kernel` to `problems`, naming the node.
+> Without the GDScript kernel the model still plays in a game with .NET. In any other game the file loads, but
+> `model.shared_policy(problems)` returns `null` and adds `inference.no_kernel` to `problems`, naming the node.
 
 ## 9. Go down a level: ops
 

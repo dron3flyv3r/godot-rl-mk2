@@ -60,6 +60,8 @@ func _init(context: RLEditorContext) -> void:
 	_content.add_child(result)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_content)
+	# Text that wraps asks for less height once it has its width, and Godot then keeps the scrollbar of before.
+	_content.minimum_size_changed.connect(_scroll.queue_sort, CONNECT_DEFERRED)
 	add_child(_scroll)
 	show_tool(null, null)
 

@@ -31,7 +31,9 @@ func _init(entry_: RLToolChart, context: RLEditorContext, sync: RLChartSync) -> 
 	_sync = sync
 	note.visible = false
 	add_child(note)
+	# The card grows to the height of the result; a wide one scrolls sideways.
 	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	result.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(result)

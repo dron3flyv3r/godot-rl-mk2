@@ -10,7 +10,7 @@ const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 signal picked(key: Variant)
 
 const NONE := "None"
-const WIDTH_EM := 9.0
+const WIDTH_EM := 12.0
 
 var _offers_none: bool
 var _help: String

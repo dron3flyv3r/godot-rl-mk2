@@ -33,6 +33,7 @@ public sealed class WorkerClient : IDisposable
     ushort _nextRequest = 1;
     long _stepsAtBeat;
     long _beatAt;
+    bool _roundIsCut;
 
     public WorkerClient(ITransport transport, WorkerArgs args)
     {
@@ -67,13 +68,13 @@ public sealed class WorkerClient : IDisposable
             return false;
         }
     }
-    /// <summary>Every behavior this worker had has ended on the learner, while the run goes on.</summary>
+    /// <summary>Every behavior this worker had has ended on the learner, or will because its steps were refused, while the run goes on.</summary>
     internal bool HasOnlyEnded
     {
         get
         {
             foreach (var link in _links)
-                if (link.Ended is null) return false;
+                if (link.Ended is null && !link.IsRefused) return false;
             return _links.Count > 0;
         }
     }
@@ -114,7 +115,8 @@ public sealed class WorkerClient : IDisposable
 
     /// <summary>
     /// Once per tick, after every agent acted: when the first synchronous behavior holds its share, the round ends for all of
-    /// them and each ships what it holds; streamed behaviors ship and load on their own.
+    /// them and each ships what it holds; streamed behaviors ship and load on their own. A refused step ends the round too
+    /// (<see cref="CutRound"/>).
     /// </summary>
     internal void PollLinks()
     {
@@ -123,13 +125,20 @@ public sealed class WorkerClient : IDisposable
         {
             link.Reload();
             link.PollStream();
-            roundEnds |= link.IsCollecting && link.HasShare;
+            roundEnds |= link.IsCollecting && (_roundIsCut || link.HasShare);
         }
+        _roundIsCut = false;
         if (!roundEnds) return;
         Messages.EndRound();
         foreach (var link in _links)
             if (link.IsCollecting) link.ShipRound();
     }
+
+    /// <summary>
+    /// A behavior of this round will send no more: the round ends for the others at this tick, so the learner need not wait for a
+    /// share that may never fill to take the round, and end the behavior, at the same point in every rerun.
+    /// </summary>
+    internal void CutRound() => _roundIsCut = true;
 
     /// <summary>A streamed behavior ships: that ends a round only when no behavior syncs by rounds.</summary>
     internal void StreamShips()

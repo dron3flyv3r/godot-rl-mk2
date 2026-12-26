@@ -101,6 +101,9 @@ public sealed class StepLog : IStateful
 
     public bool IsClosed(int row) => _state[CheckRow(row)] == RowState.Closed;
 
+    /// <summary>Room for <paramref name="steps"/> more steps; <c>steps.too_large</c> when they do not fit.</summary>
+    internal void Reserve(int steps) => Steps.Reserve(checked(Steps.Count + steps));
+
     /// <summary>Opens one step per batch row in <paramref name="rows"/>, copying the columns both tables have.</summary>
     internal void Open(DecisionBatch batch, ReadOnlySpan<int> rows)
     {
@@ -116,15 +119,7 @@ public sealed class StepLog : IStateful
         }
         Steps.Count = first + rows.Length;
         EnsureRowCapacity();
-        try
-        {
-            Steps.CopyRows(batch.Rows, rows, _targets.AsSpan(0, rows.Length));
-        }
-        catch (DiagnosticException)
-        {
-            Steps.Count = first;
-            throw;
-        }
+        Steps.CopyRows(batch.Rows, rows, _targets.AsSpan(0, rows.Length));
         for (int i = 0; i < rows.Length; i++)
         {
             int agent = agents[rows[i]], row = first + i;

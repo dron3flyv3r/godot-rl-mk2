@@ -88,7 +88,7 @@ public sealed class TrainingLoop
 
         FillBatch(count);
         _env.WriteMasks(_layout.MaskSize > 0 ? _batch.Rows.Column(Std.Columns.Mask) : Span<byte>.Empty);
-        decider.Decide(_batch);
+        if (!TryDecide(decider)) return false;
         _batch.Rows.Column(Std.Columns.Action).CopyTo(_actions);
         if (_params is not null)
             for (int i = 0; i < count; i++) _played[i] = _params.Current(i);
@@ -120,7 +120,7 @@ public sealed class TrainingLoop
 
     /// <summary>
     /// Trains until the run ends and returns the result. <paramref name="totalSteps"/> null: until a callback ends it.
-    /// <para>It replaces <see cref="SessionOptions.TotalSteps"/> of the options you pass. A callback that throws fails the run; a run that cannot start throws.</para>
+    /// <para>It replaces <see cref="SessionOptions.TotalSteps"/> of the options you pass. A callback that throws fails the run, and so do steps that cannot be used, such as a mask that allows no choice; a run that cannot start throws.</para>
     /// </summary>
     public static TrainResult Run(IVectorEnv env, ITrainerFactory trainer, long? totalSteps,
         IEnumerable<TrainingCallback>? callbacks = null, SessionOptions? options = null, long seed = 0)
@@ -153,6 +153,21 @@ public sealed class TrainingLoop
         while (loop._ended < episodes) loop.Step();
         return new EvaluationResult(episodes, (float)(loop._endedRewardSum / episodes), (float)(loop._endedLengthSum / episodes),
             decider is ITrainer trainer ? trainer.UpdateCount : 0);
+    }
+
+    /// <summary>False when the trainer refused the env's steps, which ends the run as failed.</summary>
+    bool TryDecide(IDecider decider)
+    {
+        try
+        {
+            decider.Decide(_batch);
+            return true;
+        }
+        catch (DiagnosticException problem) when (_session is not null)
+        {
+            _session.FailOnSteps(problem);
+            return false;
+        }
     }
 
     void Start()

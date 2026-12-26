@@ -160,6 +160,12 @@ public sealed class StepTable
 
     public void Clear() => _count = 0;
 
+    /// <summary>Room for <paramref name="rows"/> rows in all; <c>steps.too_large</c> when they do not fit.</summary>
+    internal void Reserve(int rows)
+    {
+        if (rows > Capacity) Grow(rows);
+    }
+
     /// <summary>
     /// Copies rows <paramref name="indices"/> of the shared columns into this table (a minibatch); Count becomes their
     /// number and columns the source lacks are zero.
@@ -314,10 +320,12 @@ public sealed class StepTable
 
     void Pack(RowPacking packing, int column, ReadOnlySpan<float> values, int first, Span<byte> row)
     {
-        if (packing.TryPack(values, first, row)) return;
-        throw DiagnosticException.Of(ImageRange, Spec.Columns[column].Name,
-            string.Create(CultureInfo.InvariantCulture, $"An image in the column '{Spec.Columns[column].Name}' holds the value {packing.FirstBadValue(values, first)}; image values are from 0 to 1."));
+        if (!packing.TryPack(values, first, row)) throw BadImage(Spec.Columns[column], packing.FirstBadValue(values, first));
     }
+
+    /// <summary>The <see cref="ImageRange"/> problem of an image in <paramref name="column"/> that holds <paramref name="value"/>.</summary>
+    internal static DiagnosticException BadImage(StepColumn column, float value) => DiagnosticException.Of(ImageRange, column.Name,
+        string.Create(CultureInfo.InvariantCulture, $"An image in the column '{column.Name}' holds the value {value}; image values are from 0 to 1."));
 
     Span<byte> RowBytes(int column, int row) => _columns[column].AsSpan(row * _rowBytes[column], _rowBytes[column]);
 

@@ -24,7 +24,9 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
 - **All agents that decide in the same tick see the same moment.** Every agent now begins its episode before any of them observes.
 - **Check scene** opens a window, and **Train headless** is greyed out, for a scene with a sensor that reads drawn pixels.
 - **A run ends as failed when its steps cannot be used**, such as an action mask that allows no choice or an image outside 0 to 1. It names the
-  problem and saves the model.
+  problem and saves the model. With several cores the learner names it too, no worker is restarted, and other behaviors train on.
+- **A checkpoint can be larger than 2 GB**, as one of a SAC run with **Save Replay** and pictures is. Checkpoints saved by older versions
+  still load; an older version does not load new ones.
 - The **Agent** dock shows an image as one line with its size.
 
 ### If you extend GodotRL in C#
@@ -34,6 +36,7 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
 - **Stored steps keep images as bytes.** Make the table of your own store with `StepTable.Stored`, and read observations with `ReadRow`,
   `ReadRows` or `Tensor`. Code that reads an image in place stops with `steps.images_as_bytes`. Nothing changes for observations without
   images.
+- **`ObservationTransform.KeepsImages`** says that your transform leaves images alone, which saves a second check of them.
 - The learner and its workers speak a new version of the wire protocol (7), so they must run the same version of the plugin.
 
 ## 0.2.1

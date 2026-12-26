@@ -94,7 +94,9 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
         if (!IsLive) return;
         EnsureStarted();
         if (_updating && !Session.IsUpdating && Completed()) _learner.Boundary();
-        if (!_updating) ProgressStream();
+        if (_updating) return;
+        if (IsRefused) EndRefused();
+        else ProgressStream();
     }
 
     /// <summary>
@@ -154,6 +156,31 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
             message.Episodes.Span, message.Blocks.Span);
         if (IsRollouts) link.Waiting.Enqueue(fragment);
         else _streamed.Enqueue(fragment);
+    }
+
+    /// <summary>The worker's trainer refused what its game wrote: kept until the round that happened in, so a rerun ends at the same point.</summary>
+    public void Refuse(int worker, in StepsRefused message)
+    {
+        if (LinkOf(worker) is { } link) link.RefusedFor = message.Problems;
+    }
+
+    /// <summary>A worker's steps were refused, in the current round when the behavior syncs by rounds: the behavior trains no further.</summary>
+    public bool IsRefused => RefusedFor() is not null;
+
+    /// <summary>The run's end of a refused behavior, with the problem the first worker found.</summary>
+    public void EndRefused()
+    {
+        if (!IsLive || RefusedFor() is not { } problems) return;
+        var found = new DiagnosticList();
+        foreach (var problem in problems) found.Add(problem);
+        Session.FailOnSteps(new DiagnosticException(found));
+    }
+
+    IReadOnlyList<Diagnostic>? RefusedFor()
+    {
+        foreach (var link in _links)
+            if (link.RefusedFor is { } problems && (!IsRollouts || link.NextRound <= Round.Round)) return problems;
+        return null;
     }
 
     /// <summary>A worker was lost: its fragments that were not trained on go, and the round no longer waits for it. True when the round was waiting for it.</summary>
@@ -251,7 +278,7 @@ internal sealed class LearnerBehaviorHost : ILearnerBehaviorHost
     public void Unexpect(int worker) => Round.Drop(worker);
 
     /// <summary>The round of the next fragment <paramref name="worker"/> sends; null when it was granted none.</summary>
-    public int? NextRoundOf(int worker) => LinkOf(worker) is { FirstRound: >= 0 } link ? link.FirstRound + link.Received : null;
+    public int? NextRoundOf(int worker) => LinkOf(worker)?.NextRound;
 
     /// <summary>The workers' fragments of the current round are taken out of their queues; older ones are dropped.</summary>
     public void GatherRound()

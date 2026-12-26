@@ -97,6 +97,13 @@ public static class WireDispatch
                 handler.On(decoded);
                 return;
             }
+            case 13:
+            {
+                var decoded = StepsRefused.Read(ref reader);
+                reader.ExpectEnd();
+                handler.On(decoded);
+                return;
+            }
             default:
                 throw new WireFormatException($"Message id {id} is unknown.");
         }

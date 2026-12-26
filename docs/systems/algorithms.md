@@ -430,7 +430,8 @@ Or keep your actions and use PPO or A2C.
 `Column` or `At`. Copy them out with `ReadRow`, `ReadRows` or `Tensor`. See
 [a store of your own](../guides/write-an-algorithm.md#6-build-the-parts).
 
-`steps.image_range` there means that a transform moved a picture out of 0 to 1. Leave images as they are.
+`steps.image_range` there means that a transform moved a picture out of 0 to 1. Leave images as they are, and return true
+from your `ObservationTransform`'s `KeepsImages`: GodotRL then skips a second look at every picture.
 
 ## A behavior's own algorithm is not used
 

@@ -426,18 +426,22 @@ public sealed class TrainingSession : IDisposable
     /// <summary>
     /// Ends the run because its trainer refused the game's steps: an image on another scale, a mask that allows no choice.
     /// <para>The problems go to the run's diagnostics, under their own codes. What was learned until then is sound, so the model
-    /// and a checkpoint are saved.</para>
+    /// and a checkpoint are saved. On a worker the learner is told, and ends the behavior for the whole run.</para>
     /// </summary>
     public void FailOnSteps(DiagnosticException problem)
     {
         ArgumentNullException.ThrowIfNull(problem);
         if (!IsActive) return;
+        RefusedSteps = problem.Diagnostics.All.ToArray();
         Callbacks.Collected.AddRange(problem.Diagnostics);
         Finish(new FinishReason(FinishKind.Failed, problem.Message, ByType: _run?.Trainer.GetType().Name)
         {
-            Problems = problem.Diagnostics.All.ToArray(), TrainerIntact = true,
+            Problems = RefusedSteps, TrainerIntact = true,
         });
     }
+
+    /// <summary>What was wrong with the steps that ended the run (<see cref="FailOnSteps"/>); null for any other end. A worker tells its learner.</summary>
+    internal IReadOnlyList<Diagnostic>? RefusedSteps { get; private set; }
 
     /// <summary>
     /// Links this run and <paramref name="other"/>, and every run either is linked to: their behaviors need each other to learn.

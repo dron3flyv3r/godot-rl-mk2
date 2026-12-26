@@ -200,6 +200,8 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         _stale = true;
     }
 
+    public override bool KeepsImages => true;
+
     public override void Observe(StepTable decisions, StepColumn<float> column)
     {
         ArgumentNullException.ThrowIfNull(decisions);

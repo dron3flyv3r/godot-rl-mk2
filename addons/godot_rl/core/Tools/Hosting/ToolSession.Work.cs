@@ -22,6 +22,7 @@ public sealed partial class ToolSession
     bool _lookWanted;
     /// <summary>A look found that followed inputs grew, or that a missing input is there now.</summary>
     InputPlan? _refresh;
+    /// <summary>What is shown is not of the inputs and options as they are now; true until a run ends that was not cancelled.</summary>
     bool _runWanted;
     ToolActionEntry? _action;
 
@@ -47,6 +48,10 @@ public sealed partial class ToolSession
         lock (_gate)
             if (IsCurrent(call)) Publish(change(_state));
     }
+
+    bool IsBusy => _state.Phase is ToolPhase.Loading or ToolPhase.Running or ToolPhase.Acting;
+
+    bool HasChangesToTakeIn => _inputsChanged || (_runWanted && _state.Phase != ToolPhase.Unavailable);
 
     bool IsCurrent(ToolCall call) => !_closed && _current == call && !call.IsCancelled;
 
@@ -75,13 +80,25 @@ public sealed partial class ToolSession
 
     async Task Work()
     {
-        while (Next() is var (call, work))
+        var step = Next();
+        while (step is var (call, work))
         {
-            Exception? failure = null;
+            Exception? thrown = null;
             try { await work(call); }
-            catch (Exception e) { failure = e; }
+            catch (Exception e) { thrown = e; }
             await call.End();
+            var failure = thrown is null || call.IsCancelled ? null : ToolFailure.Of(thrown, Kind);
+            step = NextAfter(call, failure);
+        }
+    }
+
+    /// <summary>In one go, so no other thread sees a call that is over in a phase that says it runs.</summary>
+    ToolStep? NextAfter(ToolCall call, ToolFailure? failure)
+    {
+        lock (_gate)
+        {
             Ended(call, failure);
+            return Next();
         }
     }
 
@@ -95,8 +112,8 @@ public sealed partial class ToolSession
             _current = next?.Call;
             if (next is null)
             {
-                if (_paused && _state.Phase is ToolPhase.Loading or ToolPhase.Running)
-                    Publish(_state with { Phase = ToolPhase.Done, Reason = CancelledReason });
+                if (!_closed && (IsBusy || (_paused && HasChangesToTakeIn)))
+                    Publish(_state with { Phase = ToolPhase.Done, Reason = _paused ? CancelledReason : "" });
                 _work = null;
             }
             return next;
@@ -149,25 +166,23 @@ public sealed partial class ToolSession
         Start(ToolPhase.Running);
         return new ToolStep(new ToolCall(this, ToolCallKind.Prepare), async call =>
         {
-            await open.Tool.Prepare(call);
+            await open.Prepare(call);
             open.IsPrepared = !call.IsCancelled;
         });
     }
 
     ToolStep BeginRun(OpenTool open)
     {
-        _runWanted = false;
         Start(ToolPhase.Running);
         return new ToolStep(new ToolCall(this, ToolCallKind.Run), async call =>
         {
-            if (ApplyOptions(call, open)) await open.Tool.Run(call);
+            if (ApplyOptions(call, open)) await open.Run(call);
         });
     }
 
     ToolStep BeginAction(OpenTool open, ToolActionEntry action)
     {
         _action = null;
-        _runWanted = false;
         _actionProblems = [];
         Start(ToolPhase.Acting);
         Publish(_state with { ActionResult = null });
@@ -203,12 +218,17 @@ public sealed partial class ToolSession
         Take(call, plan, await plan.Load(call.Cancellation));
     }
 
-    /// <summary>Loads what grew. A file that is just being written may not load: the tool stays as it was, and a later look tries again.</summary>
+    /// <summary>
+    /// Loads what grew. A file that is just being written may not load: the tool stays as it was, and a later look tries again. A tool
+    /// that waited for a missing input has nothing to stay with, so it says why the input does not load.
+    /// </summary>
     async Task Refresh(ToolCall call, InputPlan plan)
     {
+        bool hasTool;
+        lock (_gate) hasTool = !_inputMissing;
         IReadOnlyList<IReadOnlyList<LoadedInput>> loaded;
         try { loaded = await plan.Load(call.Cancellation); }
-        catch (Exception) { return; }
+        catch (Exception) when (hasTool) { return; }
         Take(call, plan, loaded);
     }
 
@@ -304,27 +324,26 @@ public sealed partial class ToolSession
         return options;
     }
 
-    void Ended(ToolCall call, Exception? failure)
+    void Ended(ToolCall call, ToolFailure? failure)
     {
-        lock (_gate)
+        if (_closed) return;
+        bool isAction = call.Kind == ToolCallKind.Action;
+        var reported = _open?.TakeReports(call.Kind) ?? [];
+        if (isAction) _actionProblems = reported;
+        if (call.Kind == ToolCallKind.Run) _runWanted = call.IsCancelled;
+        if (call.IsCancelled)
         {
-            _current = null;
-            if (_closed) return;
-            bool isAction = call.Kind == ToolCallKind.Action;
-            var reported = _open?.TakeReports(call.Kind) ?? [];
-            if (isAction) _actionProblems = reported;
-            if (call.IsCancelled)
-            {
-                _runWanted |= isAction;
-                if (call.Kind == ToolCallKind.Prepare) _open = null;
-            }
-            else if (failure is not null) Fail(call, ToolFailure.Of(failure, Kind));
-            else if (isAction) _runWanted |= _state.Phase == ToolPhase.Acting;
-            else if (call.Kind == ToolCallKind.Run && _state.Phase == ToolPhase.Running) Publish(_state with { Phase = ToolPhase.Done, Problems = CurrentProblems() });
+            _runWanted |= isAction;
+            if (call.Kind == ToolCallKind.Prepare) _open = null;
         }
+        else if (failure is not null) Fail(call, failure);
+        else if (isAction) _runWanted |= _state.Phase == ToolPhase.Acting;
+        else if (call.Kind == ToolCallKind.Run && _state.Phase == ToolPhase.Running) Publish(_state with { Phase = ToolPhase.Done, Problems = CurrentProblems() });
     }
 
-    /// <summary>A failed action does not run the tool again by itself, so its reason stays to be read.</summary>
+    /// <summary>
+    /// A failed action does not run the tool again by itself, so its reason stays to be read; a run that was wanted before it still comes.
+    /// </summary>
     void Fail(ToolCall call, ToolFailure failure)
     {
         var problems = CurrentProblems().Union(failure.Problems).ToArray();
@@ -334,6 +353,7 @@ public sealed partial class ToolSession
         {
             _open = null;
             _runWanted = false;
+            Publish(_state with { Result = null });
         }
         Publish(_state with { Phase = ToolPhase.Failed, Reason = failure.Reason, Problems = problems });
     }

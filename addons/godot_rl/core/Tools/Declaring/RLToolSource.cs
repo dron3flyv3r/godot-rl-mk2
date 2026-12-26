@@ -20,6 +20,8 @@ public sealed class RLToolSource : DescriptorSource<RLToolKind>
         _groups = new(() => new ToolGroups(groups()));
     }
 
+    public override Type Marker => typeof(RLToolAttribute);
+
     public override IEnumerable<RLToolKind> From(Type type, DiagnosticList problems)
     {
         ArgumentNullException.ThrowIfNull(type);

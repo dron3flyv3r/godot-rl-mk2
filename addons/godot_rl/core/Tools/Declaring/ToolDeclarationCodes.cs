@@ -23,6 +23,12 @@ public static class ToolDeclarationCodes
     public static readonly DiagnosticCode NoControl = new("tool.no_control", Severity.Warning,
         "A tool has an [Option] whose type has no control, so its page does not show it.",
         "Mark it [Option(Hidden = true)] and edit it from the tool's own view.");
+    public static readonly DiagnosticCode BadLimits = new("tool.bad_limits", Severity.Error,
+        "A tool has an [Option] whose Min is above its Max, so no value fits.",
+        "Set Min to the smallest and Max to the largest value the option takes (in the tool's code).");
+    public static readonly DiagnosticCode BadDefault = new("tool.bad_default", Severity.Warning,
+        "The value a tool's class gives an [Option] is not one the option takes, so it is not used.",
+        "Give the property a first value that fits, such as '{ get; set; } = 10;' inside its Min and Max (in the tool's code). Until then, set the option on the tool's page.");
     public static readonly DiagnosticCode BadAction = new("tool.bad_action", Severity.Error,
         "A [ToolAction] method cannot be a button of the tool.",
         "Write it as 'public Task Name(ToolRun run)', with a name no other action of the tool has.");

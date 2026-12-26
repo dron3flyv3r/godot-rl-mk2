@@ -85,7 +85,7 @@ public static class Catalog
 /// </summary>
 public static class Catalog<T> where T : Descriptor
 {
-    static readonly ExtensionCache<Snapshot> Cache = new(() => Build(Catalog.ExtensionTypes(exportedOnly: true)));
+    static readonly ExtensionCache<Snapshot> Cache = new(() => Build(Catalog.ExtensionTypes(exportedOnly: true), Catalog.ExtensionTypes(exportedOnly: false)));
 
     public static ImmutableArray<T> All => Current.Items;
 
@@ -112,32 +112,34 @@ public static class Catalog<T> where T : Descriptor
     /// <summary>A private catalog from explicit types (tests that need broken or conflicting descriptors).</summary>
     internal static (ImmutableArray<T> Items, DiagnosticList Problems) BuildFrom(IEnumerable<Type> types)
     {
-        var s = Build(types);
+        var s = Build(types, types);
         return (s.Items, s.Problems);
     }
 
     static Snapshot Current => Cache.Value;
 
-    static Snapshot Build(IEnumerable<Type> typeList)
+    /// <param name="allTypes">Hidden ones too; read only for a source with a <see cref="DescriptorSource{T}.Marker"/>.</param>
+    static Snapshot Build(IEnumerable<Type> typeList, IEnumerable<Type> allTypes)
     {
         var problems = new DiagnosticList();
         var types = typeList.Where(t => t.IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal).ToList();
-        var found = new List<(T Descriptor, Type DeclaredBy)>();
+        var found = new List<(T Descriptor, Type DeclaredBy, string Place)>();
         var instanceClasses = new HashSet<Type>();
 
         foreach (var type in types)
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
             {
                 if (!field.IsInitOnly || !typeof(T).IsAssignableFrom(field.FieldType)) continue;
+                string place = $"{type.FullName}.{field.Name}";
                 object? value;
                 try { value = field.GetValue(null); }
                 catch (Exception e)
                 {
-                    problems.Error(CatalogCodes.CreateFailed, $"{type.FullName}.{field.Name}", Inner(e).Message);
+                    problems.Error(CatalogCodes.CreateFailed, place, Inner(e).Message);
                     continue;
                 }
                 if (value is not T d) continue;
-                found.Add((d, type));
+                found.Add((d, type, place));
                 instanceClasses.Add(d.GetType());
             }
 
@@ -145,8 +147,8 @@ public static class Catalog<T> where T : Descriptor
         {
             if (type.IsAbstract || type.IsGenericTypeDefinition || !typeof(T).IsAssignableFrom(type)) continue;
             if (instanceClasses.Contains(type) || type.GetConstructor(Type.EmptyTypes) is null) continue;
-            try { found.Add(((T)Activator.CreateInstance(type)!, type)); }
-            catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, type.FullName ?? type.Name, Inner(e).Message); }
+            try { found.Add(((T)Activator.CreateInstance(type)!, type, NameOf(type))); }
+            catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, NameOf(type), Inner(e).Message); }
         }
 
         foreach (var sourceType in types)
@@ -156,42 +158,51 @@ public static class Catalog<T> where T : Descriptor
             try { source = (DescriptorSource<T>)Activator.CreateInstance(sourceType)!; }
             catch (Exception e)
             {
-                problems.Error(CatalogCodes.CreateFailed, sourceType.FullName ?? sourceType.Name, Inner(e).Message);
+                problems.Error(CatalogCodes.CreateFailed, NameOf(sourceType), Inner(e).Message);
                 continue;
             }
             foreach (var type in types)
             {
                 try
                 {
-                    foreach (var d in source.From(type, problems)) found.Add((d, type));
+                    foreach (var d in source.From(type, problems)) found.Add((d, type, NameOf(type)));
                 }
-                catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, type.FullName ?? type.Name, Inner(e).Message); }
+                catch (Exception e) { problems.Error(CatalogCodes.CreateFailed, NameOf(type), Inner(e).Message); }
             }
+            if (source.Marker is { } marker) ReportHidden(marker, allTypes, problems);
         }
 
-        var accepted = new List<T>();
-        foreach (var (d, declaredBy) in found)
+        var accepted = new List<(T Descriptor, string Place)>();
+        foreach (var (d, declaredBy, place) in found)
         {
             d.IsBuiltin = Catalog.IsBuiltinType(declaredBy);
             if (!IdIsValid(d.Id, d.IsBuiltin, out string why))
             {
-                problems.Error(CatalogCodes.BadId, declaredBy.FullName ?? declaredBy.Name, $"Id '{d.Id}' {why}; it is left out.");
+                problems.Error(CatalogCodes.BadId, NameOf(declaredBy), $"Id '{d.Id}' {why}; it is left out.");
                 continue;
             }
-            accepted.Add(d);
+            accepted.Add((d, place));
         }
 
-        var duplicates = accepted.GroupBy(d => d.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).ToList();
+        var duplicates = accepted.GroupBy(a => a.Descriptor.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).ToList();
         foreach (var g in duplicates)
             problems.Error(CatalogCodes.DuplicateId, g.Key,
-                $"Id '{g.Key}' is declared by {string.Join(" and ", g.Select(d => d.GetType().FullName))}; both are left out.");
+                $"Id '{g.Key}' is declared by {string.Join(" and ", g.Select(a => a.Place))}; both are left out.");
         var duplicateIds = duplicates.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
-        var items = accepted.Where(d => !duplicateIds.Contains(d.Id))
+        var items = accepted.Select(a => a.Descriptor).Where(d => !duplicateIds.Contains(d.Id))
             .OrderBy(d => d.IsBuiltin ? 0 : 1).ThenBy(d => d.Id, StringComparer.Ordinal)
             .ToImmutableArray();
         return new Snapshot(items, items.ToFrozenDictionary(d => d.Id, StringComparer.Ordinal), problems);
     }
+
+    static void ReportHidden(Type marker, IEnumerable<Type> types, DiagnosticList problems)
+    {
+        foreach (var type in types.Where(t => !t.IsVisible && t.IsDefined(marker, inherit: false)).OrderBy(NameOf, StringComparer.Ordinal))
+            problems.Error(CatalogCodes.NotPublic, NameOf(type), $"{type.Name} has [{marker.Name.Replace("Attribute", "")}] but is not public; it is left out.");
+    }
+
+    static string NameOf(Type type) => type.FullName ?? type.Name;
 
     static bool IdIsValid(string id, bool builtin, out string why)
     {

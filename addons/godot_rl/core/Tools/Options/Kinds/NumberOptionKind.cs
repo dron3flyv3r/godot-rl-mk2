@@ -21,11 +21,16 @@ public abstract class NumberOptionKind<T> : ToolOptionKind<T> where T : struct, 
     }
 
     internal sealed override SettingFault? FaultOf(JsonElement json, PropertyInfo property) =>
-        TryParse(json, out var value) ? FaultOf(value, property) : null;
+        TryParse(json, out var value) ? FaultOf(value, property)
+        : SettingJson.TryRead(json, out double number) && !double.IsInteger(number)
+            ? new($"{SettingRules.LabelOf(property, AttributeOf(property).Label)} must be a {Label.ToLowerInvariant()}, not {json.GetRawText()}.")
+        : null;
+
+    static OptionAttribute AttributeOf(PropertyInfo property) => property.GetCustomAttribute<OptionAttribute>(inherit: true) ?? new OptionAttribute();
 
     static SettingFault? FaultOf(T value, PropertyInfo property)
     {
-        var option = property.GetCustomAttribute<OptionAttribute>(inherit: true) ?? new OptionAttribute();
+        var option = AttributeOf(property);
         return SettingRules.CheckNumber(SettingRules.LabelOf(property, option.Label),
             Convert.ToDouble(value, CultureInfo.InvariantCulture), option.Min, option.Max);
     }

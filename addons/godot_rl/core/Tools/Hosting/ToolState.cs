@@ -21,7 +21,7 @@ public sealed record ToolState(long Version, ToolPhase Phase)
     public string Reason { get; init; } = "";
     public double Fraction { get; init; }
     public string ProgressText { get; init; } = "";
-    /// <summary>The last result shown; it stays while the tool runs again.</summary>
+    /// <summary>The last result shown; it stays while the tool runs again and when that run fails. Null when the inputs are missing or could not be loaded.</summary>
     public Result? Result { get; init; }
     /// <summary>What the last action showed; null after the next one starts.</summary>
     public Result? ActionResult { get; init; }

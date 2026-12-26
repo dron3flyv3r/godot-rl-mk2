@@ -16,6 +16,9 @@ public static class CatalogCodes
     public static readonly DiagnosticCode BadDeclaration = new("catalog.bad_declaration", Severity.Error,
         "A [Layer] or [Op] attribute sits on a class that cannot be one.",
         "Put [Layer] on a non-abstract LayerModule or RecurrentLayerModule with a (settings, ShapeList inputs) constructor, and [Op] on a non-abstract class (in code that extends GodotRL).");
+    public static readonly DiagnosticCode NotPublic = new("catalog.not_public", Severity.Error,
+        "A class declares something for GodotRL (a tool) but is not public, so it is left out.",
+        "Write 'public' before the class, and before the class it is nested in (in code that extends GodotRL).");
     public static readonly DiagnosticCode NoEditorDefault = new("catalog.no_editor_default", Severity.Warning,
         "A layer type has no default for the editor.",
         "Give the layer type an editor default (in code that extends GodotRL).");

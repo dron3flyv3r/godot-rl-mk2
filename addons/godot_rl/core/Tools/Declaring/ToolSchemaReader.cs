@@ -62,6 +62,8 @@ internal sealed class ToolSchemaReader(IReadOnlyList<ToolInputKind> inputKinds, 
             problems.Error(ToolDeclarationCodes.NoOptionKind, "", $"No option kind holds a {ToolProperty.NameOf(type)}.");
             return null;
         }
+        if (!(attribute.Min <= attribute.Max))
+            problems.Error(ToolDeclarationCodes.BadLimits, "", $"Min is {attribute.Min} and Max is {attribute.Max}.");
         if (kind.Control == ToolOptionControl.None && !attribute.Hidden)
             problems.Warn(ToolDeclarationCodes.NoControl, "", $"A {ToolProperty.NameOf(type)} has no control on the page.");
         return new ToolOptionEntry(property.Name, SettingRules.LabelOf(property, attribute.Label), property, kind, ToolProperty.IsNullable(property), attribute);

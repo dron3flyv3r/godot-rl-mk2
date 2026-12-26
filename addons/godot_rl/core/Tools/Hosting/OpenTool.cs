@@ -17,7 +17,7 @@ sealed class OpenTool
     readonly object[] _inputs;
     readonly Dictionary<string, object?> _defaults;
     readonly InputReports _reports;
-    readonly IReadOnlyList<Diagnostic> _loadProblems;
+    IReadOnlyList<Diagnostic> _loadProblems;
     IReadOnlyList<Diagnostic> _prepareProblems = [], _runProblems = [];
 
     public OpenTool(ToolSchema schema, IReadOnlyList<IReadOnlyList<LoadedInput>> loaded)
@@ -25,7 +25,6 @@ sealed class OpenTool
         _schema = schema;
         _inputs = loaded.SelectMany(values => values).Select(input => input.Value).ToArray();
         _reports = new InputReports(loaded.SelectMany(values => values).Select(input => input.Diagnostics));
-        _loadProblems = _reports.TakeNew();
         Tool = (RLTool)Activator.CreateInstance(schema.ToolType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DoNotWrapExceptions, null, null, null)!;
         _defaults = schema.Options.ToDictionary(option => option.Name, option => option.Property.GetValue(Tool));
         foreach (var (entry, values) in schema.Inputs.Zip(loaded)) Set(entry.Property, InputValue(entry, values));
@@ -34,11 +33,13 @@ sealed class OpenTool
             ? schema.Options.Where(option => option.Kind.Control == ToolOptionControl.Choice)
                 .ToDictionary(option => option.Name, option => option.Kind.CandidatesOf(ContextOf(option)))
             : [];
+        var badDefaults = Availability.IsReady ? TakeOutBadDefaults() : [];
+        _loadProblems = [.. _reports.TakeNew(), .. badDefaults];
     }
 
     public RLTool Tool { get; }
     public Availability Availability { get; }
-    /// <summary>What loading the inputs, preparing and the last run reported.</summary>
+    /// <summary>What opening the tool (loading, checking, reading what can be chosen), preparing and the last run reported.</summary>
     public IReadOnlyList<Diagnostic> Problems => [.. _loadProblems, .. _prepareProblems, .. _runProblems];
     public IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> OptionCandidates { get; }
     public bool IsPrepared { get; set; }
@@ -69,15 +70,37 @@ sealed class OpenTool
         foreach (var (entry, value, _) in options.Settings) Set(entry.Property, value);
     }
 
-    public Task Press(ToolActionEntry action, ToolRun run) => action.Method.CreateDelegate<Func<ToolRun, Task>>(Tool)(run);
+    public Task Prepare(ToolRun run) => Started(Tool.Prepare(run), nameof(RLTool.Prepare));
+    public Task Run(ToolRun run) => Started(Tool.Run(run), nameof(RLTool.Run));
+    public Task Press(ToolActionEntry action, ToolRun run) => Started(action.Method.CreateDelegate<Func<ToolRun, Task>>(Tool)(run), action.Name);
 
     /// <summary>Takes in what the inputs reported during a call that just ended (a storage that could not read its file) and gives it back.</summary>
     public IReadOnlyList<Diagnostic> TakeReports(ToolCallKind call)
     {
         var reported = _reports.TakeNew();
+        if (call == ToolCallKind.Open) _loadProblems = [.. _loadProblems, .. reported];
         if (call == ToolCallKind.Prepare) _prepareProblems = reported;
         if (call == ToolCallKind.Run) _runProblems = reported;
         return reported;
+    }
+
+    /// <summary>
+    /// A class's own value passes the same gate as any other; one that does not is no value. A choice is not reported: what can be
+    /// chosen depends on the inputs, so its first candidate stands in.
+    /// </summary>
+    IReadOnlyList<Diagnostic> TakeOutBadDefaults()
+    {
+        var bad = new DiagnosticList();
+        foreach (var option in _schema.Options.Where(option => option.Kind.Control != ToolOptionControl.Choice))
+        {
+            if (_defaults[option.Name] is not { } value) continue;
+            var faults = new DiagnosticList();
+            if (ToolOptionCheck.TryRead(option, option.Kind.WriteValue(value), _inputs, faults, out _)) continue;
+            _defaults[option.Name] = null;
+            foreach (var fault in faults.All)
+                bad.Warn(ToolDeclarationCodes.BadDefault, option.Name, $"The option's own value does not fit: {fault.Message}");
+        }
+        return bad.All;
     }
 
     object? DefaultOf(ToolOptionEntry option)
@@ -102,6 +125,9 @@ sealed class OpenTool
         for (int i = 0; i < values.Count; i++) list.SetValue(values[i].Value, i);
         return list;
     }
+
+    Task Started(Task? call, string method) =>
+        call ?? throw new InvalidOperationException($"{_schema.ToolType.Name}.{method} returned null instead of a Task.");
 
     void Set(PropertyInfo property, object? value) => property.SetValue(Tool, value, BindingFlags.DoNotWrapExceptions, null, null, null);
 }

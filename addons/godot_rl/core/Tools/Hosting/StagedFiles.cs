@@ -11,6 +11,8 @@ namespace GodotRL.Tools;
 /// <summary>Writes into a hidden folder beside the target, which takes the target's place in <see cref="Finish"/>.</summary>
 sealed class StagedFiles : ToolFiles
 {
+    static readonly EnumerationOptions Everything = new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
+
     readonly Lock _gate = new();
     readonly string _target;
     readonly string _staging;
@@ -18,6 +20,8 @@ sealed class StagedFiles : ToolFiles
     readonly string _toolId;
     readonly CancellationToken _cancellation;
     readonly Dictionary<string, WrittenFile> _written = [];
+    /// <summary>The folders above the target that were not there before, the deepest first.</summary>
+    readonly string[] _newParents;
     bool _closed;
 
     StagedFiles(string target, string toolId, CancellationToken cancellation)
@@ -28,6 +32,7 @@ sealed class StagedFiles : ToolFiles
         string hidden = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}");
         _staging = hidden + ".unfinished";
         _aside = hidden + ".previous";
+        _newParents = [.. FoldersAbove(target).TakeWhile(folder => !Directory.Exists(folder))];
     }
 
     /// <param name="project">Where a relative <paramref name="folder"/> starts.</param>
@@ -87,6 +92,7 @@ sealed class StagedFiles : ToolFiles
             if (_closed) return;
             _closed = true;
             FolderSwap.DeleteIfPossible(_staging);
+            foreach (string parent in _newParents) FolderSwap.DeleteIfEmpty(parent);
         }
     }
 
@@ -100,25 +106,33 @@ sealed class StagedFiles : ToolFiles
     {
         if (File.Exists(_target)) throw DiagnosticException.Of(ToolFileCodes.BadFolder, _target, $"{_target} is a file, not a folder.");
         if (!Directory.Exists(_target)) return;
-        var manifest = FileManifest.ReadFrom(_target);
-        foreach (string name in NamesIn(_target))
-            if (manifest?.ToolId != _toolId || manifest.OwnerOf(name) is null)
-                throw DiagnosticException.Of(ToolFileCodes.ForeignFiles, _target, $"{_target} holds {name}, which this tool did not write.");
+        var manifest = FileManifest.ReadFrom(_target) is { } found && found.ToolId == _toolId ? found : null;
+        string? foreign = FilesIn(_target).FirstOrDefault(file => manifest?.OwnerOf(file) is null)
+            ?? FoldersIn(_target).FirstOrDefault(folder => manifest?.Needs(folder) is not true);
+        if (foreign is not null)
+            throw DiagnosticException.Of(ToolFileCodes.ForeignFiles, _target, $"{_target} holds {foreign}, which this tool did not write.");
     }
 
     /// <summary>A file written again keeps its import settings and its uid.</summary>
     void KeepGodotsFiles(FileManifest manifest)
     {
         if (!Directory.Exists(_target)) return;
-        foreach (string name in NamesIn(_target))
+        foreach (string name in FilesIn(_target))
             if (!manifest.Files.Contains(name) && manifest.OwnerOf(name) is not null)
                 File.Copy(Path.Combine(_target, name), Path.Combine(_staging, name));
     }
 
-    static IEnumerable<string> NamesIn(string folder) =>
-        Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false })
-            .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
-            .Where(name => name != FileManifest.FileName);
+    static IEnumerable<string> FilesIn(string folder) =>
+        Directory.EnumerateFiles(folder, "*", Everything).Select(path => NameIn(folder, path)).Where(name => name != FileManifest.FileName);
+
+    static IEnumerable<string> FoldersIn(string folder) => Directory.EnumerateDirectories(folder, "*", Everything).Select(path => NameIn(folder, path));
+
+    static string NameIn(string folder, string path) => Path.GetRelativePath(folder, path).Replace('\\', '/');
+
+    static IEnumerable<string> FoldersAbove(string path)
+    {
+        for (string? folder = Path.GetDirectoryName(path); folder is not null; folder = Path.GetDirectoryName(folder)) yield return folder;
+    }
 
     static string TargetOf(string folder, string project)
     {

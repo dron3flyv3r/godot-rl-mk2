@@ -20,6 +20,12 @@ static class FolderSwap
         if (replaces) DeleteIfPossible(aside);
     }
 
+    public static void DeleteIfEmpty(string folder)
+    {
+        try { Directory.Delete(folder); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     public static void DeleteIfPossible(string folder)
     {
         try

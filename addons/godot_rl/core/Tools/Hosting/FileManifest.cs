@@ -46,6 +46,9 @@ sealed record FileManifest(string ToolId, IReadOnlySet<string> Files)
         json.WriteEndObject();
     }
 
+    /// <summary>Whether <paramref name="folder"/> is there for one of the files, which may be deleted since.</summary>
+    public bool Needs(string folder) => Files.Any(file => file.StartsWith(folder + "/", StringComparison.Ordinal));
+
     /// <summary>The file <paramref name="name"/> belongs to: itself, or the one Godot made it for.</summary>
     public string? OwnerOf(string name) =>
         Files.Contains(name) ? name : GodotSuffixes.Where(suffix => name.EndsWith(suffix, StringComparison.Ordinal)).Select(suffix => name[..^suffix.Length]).FirstOrDefault(Files.Contains);

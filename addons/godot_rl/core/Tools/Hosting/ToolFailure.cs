@@ -15,13 +15,21 @@ sealed record ToolFailure(string Reason, IReadOnlyList<Diagnostic> Problems)
         if (exception is DiagnosticException { Diagnostics: { HasErrors: true } diagnostics })
             return new(diagnostics.All.First(d => d.Severity == Severity.Error).Message, diagnostics.All);
         var place = PlaceIn(exception, kind.ToolType);
-        string reason = place is var (file, line) ? $"{exception.Message} ({Path.GetFileName(file)}:{line})" : exception.Message;
+        string message = MessageOf(exception);
+        string reason = place is var (file, line) ? $"{message} ({Path.GetFileName(file)}:{line})" : message;
         string path = place is var (fullFile, fullLine) ? $"{fullFile}:{fullLine}" : kind.Id;
-        return new(reason, [new Diagnostic(Severity.Error, ToolSessionCodes.Threw, path, exception.Message)]);
+        return new(reason, [new Diagnostic(Severity.Error, ToolSessionCodes.Threw, path, message)]);
     }
 
     public static DiagnosticException WhileLoading(string input, Exception exception) =>
-        exception as DiagnosticException ?? DiagnosticException.Of(ToolSessionCodes.LoadFailed, input, $"{input} could not be loaded: {exception.Message}");
+        exception as DiagnosticException ?? DiagnosticException.Of(ToolSessionCodes.LoadFailed, input, $"{input} could not be loaded: {MessageOf(exception)}");
+
+    /// <summary>An exception's message can be the tool's own code, which may throw as well.</summary>
+    static string MessageOf(Exception exception)
+    {
+        try { return exception.Message; }
+        catch (Exception) { return exception.GetType().Name; }
+    }
 
     static (string File, int Line)? PlaceIn(Exception exception, Type tool)
     {

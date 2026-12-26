@@ -60,7 +60,10 @@ public sealed partial class ToolSession : IDisposable
                 : _choices.GetValueOrDefault(input.Name, []);
     }
 
-    /// <summary>Loads the tool again with these, also when they are the ones it has. None is a choice for an optional input.</summary>
+    /// <summary>
+    /// Loads the tool again with these, also when they are the ones it has. None is a choice for an optional input. An action that was
+    /// pressed but has not started is forgotten: it was meant for the inputs before.
+    /// </summary>
     public void ChooseInputs(ToolInputEntry input, IReadOnlyList<string> keys)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -69,6 +72,7 @@ public sealed partial class ToolSession : IDisposable
         {
             if (_closed) return;
             _choices[input.Name] = chosen;
+            _action = null;
             if (_current is { Kind: not ToolCallKind.Action }) _current.Cancel();
             OpenAgain();
         }
@@ -121,16 +125,22 @@ public sealed partial class ToolSession : IDisposable
         }
     }
 
-    /// <summary>Stops the running action, after which the tool runs again; or stops loading and running until the next change.</summary>
+    /// <summary>
+    /// Stops the running action, after which the tool runs again; or stops loading and running until the next change. A look for growth
+    /// goes on: the user does not see it, and following must not end without a word.
+    /// </summary>
     public void Cancel()
     {
         lock (_gate)
         {
             if (_closed || _work is null) return;
-            _current?.Cancel();
-            if (_current is { Kind: ToolCallKind.Action }) return;
             _action = null;
-            _paused = true;
+            if (_current is { Kind: ToolCallKind.Action }) _current.Cancel();
+            else if (IsBusy || HasChangesToTakeIn)
+            {
+                _current?.Cancel();
+                _paused = true;
+            }
         }
     }
 

@@ -1,0 +1,33 @@
+@tool
+extends RefCounted
+## One input of an open tool the user can choose: what there is and what is chosen. Preloaded, no class_name.
+
+const Keys := preload("res://addons/godot_rl/editor/tools/tool_bridge_keys.gd")
+const RLToolCandidate := preload("res://addons/godot_rl/editor/tools/tool_candidate.gd")
+
+var name := ""
+var label := ""
+## Whether several can be chosen.
+var is_list := false
+var candidates: Array[RLToolCandidate] = []
+## The keys of the chosen candidates.
+var chosen := PackedStringArray()
+
+
+static func of(form: Dictionary) -> RefCounted:
+	var input: RefCounted = load("res://addons/godot_rl/editor/tools/tool_input.gd").new()
+	input.name = form[Keys.Page.NAME]
+	input.label = form.get(Keys.Page.LABEL, input.name)
+	input.is_list = form.get(Keys.Page.IS_LIST, false)
+	input.candidates.assign(form.get(Keys.Page.CANDIDATES, []).map(RLToolCandidate.of))
+	input.chosen = PackedStringArray(form.get(Keys.Page.CHOSEN, []))
+	return input
+
+
+## The labels of what is chosen, in the order they are offered.
+func chosen_labels() -> PackedStringArray:
+	var labels := PackedStringArray()
+	for candidate in candidates:
+		if chosen.has(candidate.key):
+			labels.append(candidate.label)
+	return labels

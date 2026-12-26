@@ -11,6 +11,7 @@ const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const SceneCheckLog := preload("res://addons/godot_rl/editor/common/scene_check_log.gd")
 const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const RLToolPort := preload("res://addons/godot_rl/editor/tools/tool_port.gd")
 
 ## A view asked to show the GodotRL screen, at the page of the RLScreenPage script `page` (null: as it is).
 signal page_requested(page: Script)
@@ -40,6 +41,8 @@ var runs: RLRunLibrary
 var project_root := DEFAULT_PROJECT_ROOT
 ## The newest scene check of every scene, from every check that ran in this editor.
 var checks := SceneCheckLog.new()
+## The tools written in C# (the Tools tab, + Chart); nothing is asked of C# before a view needs it.
+var tools: RLToolPort
 ## The Train menu's Workers pick for the next training launch (WorkersChoice); EditorLaunches applies it once.
 var workers_choice := RLWorkersChoice.new()
 ## The editor the views run in; the base RLEditorPort (answers nothing) without one.
@@ -70,6 +73,7 @@ func _init(hub_: RLEditorHub = null, runs_: RLRunLibrary = null, editor_: RLEdit
 	hub = hub_ if hub_ != null else RLEditorHub.new()
 	runs = runs_ if runs_ != null else RLRunLibrary.new(DEFAULT_RUNS)
 	editor = editor_
+	tools = RLToolPort.new(hub)
 	hub.message_received.connect(_on_message)
 
 

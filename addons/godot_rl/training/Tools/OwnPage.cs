@@ -38,7 +38,7 @@ sealed class OwnPage(OpenPage page, Type viewType, Callable drawResult, Callable
             if (state.Shown is { } shown && shown != _updated && state.ShownOpening == _inputs.Opening)
             {
                 _updated = shown;
-                _view!.Update(shown.Result);
+                CleaningUp(() => _view!.Update(shown.Result));
             }
             return null;
         }
@@ -93,14 +93,17 @@ sealed class OwnPage(OpenPage page, Type viewType, Callable drawResult, Callable
         .Where(placed => IsAlive(placed.Control))
         .Select(placed => placed.Result.Held(number)).FirstOrDefault(held => held is not null);
 
-    void Build()
+    void Build() => CleaningUp(() =>
+    {
+        _view = (IToolView)OwnViews.Create(viewType);
+        Frame.AddChild(Own(_view.Build(this) ?? throw new InvalidOperationException("Build returned null instead of a Control.")));
+    });
+
+    /// <summary>Runs the view's own code; when it throws, the view goes with everything that code made.</summary>
+    void CleaningUp(Action call)
     {
         var made = new NewNodes();
-        try
-        {
-            _view = (IToolView)OwnViews.Create(viewType);
-            Frame.AddChild(Own(_view.Build(this) ?? throw new InvalidOperationException("Build returned null instead of a Control.")));
-        }
+        try { call(); }
         catch
         {
             DropView();

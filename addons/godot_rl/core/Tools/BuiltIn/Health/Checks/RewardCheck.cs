@@ -19,6 +19,8 @@ public sealed class RewardCheck : HealthCheck
     /// <summary>Easy games move within some tens of thousands of steps; most need more, so nothing is said earlier.</summary>
     public const int EnoughSteps = 200_000;
 
+    const string GoBack = "Go on from the best model of this run, with a lower learning rate.";
+
     public override string Id => "reward";
     public override string Label => "Reward";
 
@@ -35,10 +37,11 @@ public sealed class RewardCheck : HealthCheck
         if (way is not null && way.HasFallen(MoreThanLuck, Kept))
             return new HealthReading(HealthLevel.Warning, string.Create(CultureInfo.InvariantCulture, $"The reward was best around step {way.BestStep:#,0}, and most of what the agent had gained by then is gone."), reward)
             {
-                Try = "Go on from the best model of this run, with a lower learning rate.",
+                Try = GoBack,
             };
         if (way is not null && way.HasImproved(MoreThanLuck)) return new HealthReading(HealthLevel.Good, "The reward got better than it was at the start.", reward);
         if (!history.IsLongEnough(reward, EnoughSteps)) return HealthReading.TooEarly(reward);
+        if (way!.IsWorseThanAtStart(MoreThanLuck)) return new HealthReading(HealthLevel.Warning, "The reward is lower than at the start: the agent got worse.", reward) { Try = GoBack };
         return new HealthReading(HealthLevel.Warning, "The reward is no better than at the start. That is fine for an agent that could already play when the run began.", reward)
         {
             Try = "Check that random play sometimes earns a reward, and give small rewards on the way to the goal. Run Check scene in the Train menu.",

@@ -49,6 +49,8 @@ var _subject := {}
 var _version := 0
 var _shown_version := 0
 var _is_active := false
+## The tool has inputs or options this page did not save yet. Without them it saves nothing: what another page saved since is newer.
+var _has_changes := false
 var _is_toolbox_stale := true
 var _look_in := 0.0
 
@@ -165,14 +167,15 @@ func _replace_tool(tool_id: String) -> void:
 		tool.close()
 		_save()
 		tool.changed.disconnect(_on_tool_changed)
-		tool.saved_changed.disconnect(_save_later.request)
+		tool.saved_changed.disconnect(_on_saved_changed)
 		tool.released.disconnect(_save)
+	_has_changes = false
 	tool = RLOpenTool.new(_port, tool_id, _subject, _memory.saved_of(tool_id))
 	pickers.show_tool(null)
 	pickers.show_tool(tool)
 	panel.show_tool(tool, toolbox.entry_of(tool_id))
 	tool.changed.connect(_on_tool_changed)
-	tool.saved_changed.connect(_save_later.request)
+	tool.saved_changed.connect(_on_saved_changed)
 	# A build may take the editor along, so nothing waits to be saved.
 	tool.released.connect(_save)
 
@@ -184,9 +187,15 @@ func _on_tool_changed() -> void:
 		pickers.refresh()
 
 
+func _on_saved_changed() -> void:
+	_has_changes = true
+	_save_later.request()
+
+
 ## Off screen the page has saved already, and what another page saved since is newer.
 func _save() -> void:
-	if _is_active and tool != null and not tool.saved.is_empty():
+	if _is_active and _has_changes and tool != null and not tool.saved.is_empty():
+		_has_changes = false
 		_memory.save(tool.tool_id, tool.saved)
 
 

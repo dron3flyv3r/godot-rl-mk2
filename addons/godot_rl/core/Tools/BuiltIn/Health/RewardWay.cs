@@ -21,6 +21,8 @@ sealed record RewardWay(double Start, double Uncertainty, double Best, double Be
 
     public bool HasImproved(double moreThanLuck) => Best - Start > moreThanLuck * Uncertainty;
 
+    public bool IsWorseThanAtStart(double moreThanLuck) => Start - Now > moreThanLuck * Uncertainty;
+
     /// <summary>It had improved, and less than the share <paramref name="kept"/> of that is left.</summary>
     public bool HasFallen(double moreThanLuck, double kept) =>
         HasImproved(moreThanLuck) && Best - Now > moreThanLuck * Uncertainty && Now - Start < kept * (Best - Start);

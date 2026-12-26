@@ -16,8 +16,10 @@ public sealed class ValueLossCheck : HealthCheck
     public const float FollowsTheReturns = 0.5f;
     /// <summary>Compared with a quarter of the run ago: the wobble of a loss that stays where it is, is smaller.</summary>
     public const float StillGrowing = 1.5f;
-    /// <summary>Of its highest stretch. A loss jumps when the agent first finds a reward, and then comes down as the critic learns it.</summary>
-    public const float ComesDown = 0.5f;
+    /// <summary>
+    /// Compared with a quarter of the run ago. A loss jumps when the agent first finds a reward, and then comes down as the critic learns it.
+    /// </summary>
+    public const float StillFalling = 0.9f;
 
     const string Advice = "Make the rewards smaller (about -1 to 1 for a step), or lower the learning rate.";
 
@@ -30,11 +32,12 @@ public sealed class ValueLossCheck : HealthCheck
         var loss = history.Of(history.Has(Std.Metrics.ValueLoss) ? Std.Metrics.ValueLoss : Sac.CriticLoss);
         if (loss.Count == 0) return null;
         if (!history.IsLongEnough(loss)) return HealthReading.TooEarly(loss);
-        if (!IsFarAbove(history, loss) || history.Now(loss) < ComesDown * history.Stretches(loss).Max())
-            return new HealthReading(HealthLevel.Good, "The critic's error stays within bounds.", loss);
-        return IsGrowing(history, loss)
+        if (!IsFarAbove(history, loss)) return new HealthReading(HealthLevel.Good, "The critic's error stays within bounds.", loss);
+        float change = history.Now(loss) / AQuarterAgo(history, loss);
+        if (change < StillFalling) return new HealthReading(HealthLevel.Good, "The critic's error jumped, and is coming down again.", loss);
+        return change > StillGrowing
             ? new HealthReading(HealthLevel.Problem, "The error of the critic, which guesses how much reward is still to come, keeps growing. The policy learns from those guesses.", loss) { Try = Advice }
-            : new HealthReading(HealthLevel.Warning, "The error of the critic, which guesses how much reward is still to come, grew more than a hundred times and does not come down. The policy learns from those guesses.", loss) { Try = Advice };
+            : new HealthReading(HealthLevel.Warning, "The error of the critic, which guesses how much reward is still to come, grew more than a hundred times and stays that high. The policy learns from those guesses.", loss) { Try = Advice };
     }
 
     static bool IsFarAbove(HealthHistory history, Series loss)
@@ -45,9 +48,5 @@ public sealed class ValueLossCheck : HealthCheck
         return now > SmallLoss && now > Exploded * history.Stretches(loss).Min() && !follows;
     }
 
-    static bool IsGrowing(HealthHistory history, Series loss)
-    {
-        int quarter = Math.Max(history.Window, loss.Count / 4);
-        return history.Now(loss) > StillGrowing * history.Now(loss.First(loss.Count - quarter));
-    }
+    static float AQuarterAgo(HealthHistory history, Series loss) => history.Now(loss.First(loss.Count - Math.Max(history.Window, loss.Count / 4)));
 }

@@ -4,6 +4,9 @@ extends RefCounted
 ## is held back until its line ends, so two sources never share a line and no character is cut. A terminal's colour codes
 ## are left out. Preloaded, no class_name.
 
+## The process printed `text`: whole lines, each with its end.
+signal printed(text: String)
+
 ## The most text kept, in characters; older text is dropped.
 const LIMIT := 1 << 20
 const NEWLINE := 0x0A
@@ -52,12 +55,14 @@ func tail(count: int) -> PackedStringArray:
 	return lines.slice(maxi(lines.size() - count, 0))
 
 
-## Which of `lines` belong to an error: the line that starts it and the indented ones under it.
-static func error_lines(lines: PackedStringArray) -> Array[bool]:
+## Which of `lines` belong to an error: the line that starts it and the indented ones under it. `in_error`: the line before
+## them belongs to one.
+static func error_lines(lines: PackedStringArray, in_error := false) -> Array[bool]:
 	var marks: Array[bool] = []
 	for line in lines:
-		var goes_on: bool = not marks.is_empty() and marks[-1] and (line.begins_with(" ") or line.begins_with("\t"))
-		marks.append(goes_on or starts_error(line))
+		var goes_on := in_error and (line.begins_with(" ") or line.begins_with("\t"))
+		in_error = goes_on or starts_error(line)
+		marks.append(in_error)
 	return marks
 
 
@@ -92,5 +97,6 @@ func _append(bytes: PackedByteArray) -> void:
 	while zero >= 0:
 		bytes[zero] = 0x20
 		zero = bytes.find(0, zero + 1)
-	var printed := _style_code.sub(bytes.get_string_from_utf8(), "", true)
-	text = (text + printed.replace("\r\n", "\n").replace("\r", "\n")).right(LIMIT)
+	var added := _style_code.sub(bytes.get_string_from_utf8(), "", true).replace("\r\n", "\n").replace("\r", "\n")
+	text = (text + added).right(LIMIT)
+	printed.emit(added)

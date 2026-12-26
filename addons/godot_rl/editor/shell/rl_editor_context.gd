@@ -11,6 +11,7 @@ const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const SceneCheckLog := preload("res://addons/godot_rl/editor/common/scene_check_log.gd")
 const RLWorkersChoice := preload("res://addons/godot_rl/editor/launcher/workers_choice.gd")
+const OutputEcho := preload("res://addons/godot_rl/editor/shell/output_echo.gd")
 const RLToolPort := preload("res://addons/godot_rl/editor/tools/tool_port.gd")
 
 ## A view asked to show the GodotRL screen, at the page of the RLScreenPage script `page` (null: as it is).
@@ -64,6 +65,7 @@ var edited_scene := "":
 			edited_scene = value
 			scene_to_train_changed.emit()
 
+var _output_echo := OutputEcho.new()
 var _dialogs: Array[Window] = []
 ## Files to import once the editor's scan ends.
 var _pending_imports := PackedStringArray()
@@ -75,6 +77,7 @@ func _init(hub_: RLEditorHub = null, runs_: RLRunLibrary = null, editor_: RLEdit
 	editor = editor_
 	tools = RLToolPort.new(hub)
 	hub.message_received.connect(_on_message)
+	hub.process_printed.connect(_on_process_printed)
 
 
 func show_page(page: Script) -> void:
@@ -274,6 +277,10 @@ func _set_editor(next: RLEditorPort) -> void:
 	editor.inspected_object_changed.connect(_on_inspector_changed)
 	editor.edited_scene_changed.connect(scene_to_train_changed.emit)
 	editor.project_edited.connect(project_edited.emit)
+
+
+func _on_process_printed(text: String) -> void:
+	_output_echo.print_in(editor, text)
 
 
 func _on_message(message: RLDebugMessage) -> void:

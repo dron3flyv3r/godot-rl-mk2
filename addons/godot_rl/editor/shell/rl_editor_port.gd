@@ -121,6 +121,11 @@ func has_output_panel() -> bool:
 	return false
 
 
+## Prints `text` in the Output panel, as an error (in red) or as plain text; nothing without an editor.
+func print_output(_text: String, _is_error: bool) -> void:
+	pass
+
+
 ## Brings the Output panel forward; false without one.
 func show_output() -> bool:
 	return false

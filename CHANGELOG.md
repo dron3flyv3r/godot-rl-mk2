@@ -36,6 +36,11 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
   still load; an older version does not load new ones.
 - The **Agent** dock shows an image as one line with its size.
 
+### Fixed
+
+- **The Output panel shows what a game started from the Train menu prints**, while it runs: progress, warnings, errors in red, and the lines
+  of its workers. It stayed empty before.
+
 ### If you extend GodotRL in C#
 
 - **The CPU function of an `OpKind.Map` or `OpKind.Binary` may now run on parts of a tensor from several threads.** Each output may depend

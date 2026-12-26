@@ -97,7 +97,8 @@ it plays your scene for a moment with random actions and reports problems before
 - **Preview model** plays a model in this scene and writes nothing.
 - **Training scene** picks which scene to train.
 
-While a game runs, the entries are greyed out, and **Stop** next to the menu ends it.
+While a game runs, the entries are greyed out, and **Stop** next to the menu ends it. What the game prints shows in Godot's
+**Output** panel.
 
 Training also runs from a terminal:
 

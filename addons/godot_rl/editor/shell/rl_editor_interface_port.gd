@@ -126,6 +126,13 @@ func has_output_panel() -> bool:
 	return EditorInterface.get_dock_by_name(OUTPUT_DOCK) != null
 
 
+func print_output(text: String, is_error: bool) -> void:
+	if is_error:
+		printerr(text)
+	else:
+		print(text)
+
+
 func show_output() -> bool:
 	var dock := EditorInterface.get_dock_by_name(OUTPUT_DOCK)
 	if dock == null:

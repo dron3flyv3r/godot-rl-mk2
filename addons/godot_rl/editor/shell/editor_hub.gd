@@ -15,6 +15,8 @@ const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_
 signal message_received(message: RLDebugMessage)
 ## Another game is attached, the followed game went away, or the launch changed state.
 signal launch_changed()
+## The process the hub started printed `text`: whole lines, each with its end.
+signal process_printed(text: String)
 ## The process the hub started has ended, and all it printed is in output().
 signal process_ended()
 ## A launch did not start: why, in words for the user.
@@ -71,6 +73,7 @@ func run(process_: RLTrainingProcess, request: RLLaunchRequest) -> bool:
 	if not process.start(request):
 		launch_failed.emit(COULD_NOT_START)
 		return false
+	process.output.printed.connect(process_printed.emit)
 	set_process(true)
 	return true
 
@@ -84,8 +87,8 @@ func stop() -> bool:
 	return send(RLStopCommand.new())
 
 
-## What the followed game printed, when it runs in the hub's process; null for a game the editor plays, whose output is in
-## the Output panel.
+## What the followed game printed, when it runs in the hub's process; null for a game the editor plays, which prints in the
+## Output panel by itself.
 func output() -> RLProcessOutput:
 	return process.output if _follows_process() else null
 

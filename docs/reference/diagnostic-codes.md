@@ -606,6 +606,16 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `tool.storage_not_saved` | Error | A tool could not save what it keeps for this run or model. | Check that the disk is not full and that the runs folder can be written to. |
 | `tool.storage_unreadable` | Warning | What a tool saved earlier cannot be read, so the tool starts without it. | Nothing to do: the tool writes the file again when it saves. The file may be damaged, or saved by another version of the tool. |
+| `tool.bad_action` | Error | A [ToolAction] method cannot be a button of the tool. | Write it as 'public Task Name(ToolRun run)', with a name no other action of the tool has. |
+| `tool.bad_group` | Error | A tool's Group is not a group of the toolbox. | Use Inspect, Explain, Compare, Export or a public class of your own that derives from ToolGroup, or leave Group out. |
+| `tool.bad_property` | Error | A tool's [Input] or [Option] property cannot be set by the Tools tab. | Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option]. |
+| `tool.no_constructor` | Error | A tool has no public constructor without parameters, so the Tools tab cannot create it. | Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property. |
+| `tool.no_control` | Warning | A tool has an [Option] whose type has no control, so its page does not show it. | Mark it [Option(Hidden = true)] and edit it from the tool's own view. |
+| `tool.no_input_kind` | Error | A tool has an [Input] of a type the Tools tab cannot load. | Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type. |
+| `tool.no_option_kind` | Error | A tool has an [Option] of a type the Tools tab cannot show. | Use a number, bool, enum, text or another type that has an option kind, or write a public ToolOptionKind for your type. |
+| `tool.not_a_tool` | Error | [RLTool] is on a class that cannot be a tool. | Put [RLTool] on a non-abstract, non-generic class that derives from RLTool. |
+| `tool.option_bad_value` | Error | A tool's option has a value it cannot take (empty, not a number, or something the chosen inputs do not have); the value it had is kept. | Pick another value on the tool's page. |
+| `tool.option_out_of_range` | Error | A tool's option is outside its allowed range; the value it had is kept. | Set it inside the range the message gives. |
 
 ### training
 

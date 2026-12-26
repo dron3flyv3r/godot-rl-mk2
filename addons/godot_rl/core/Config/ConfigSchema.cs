@@ -60,7 +60,7 @@ public sealed record HyperEntry(string Name, PropertyInfo Property, Type ValueTy
 
     /// <summary>A nullable property: null means the feature is off.</summary>
     public bool IsOptional => Nullable.GetUnderlyingType(Property.PropertyType) is not null;
-    public string Label => Attribute.Label ?? KeyName.WordsOf(Property.Name);
+    public string Label => SettingRules.LabelOf(Property, Attribute.Label);
     /// <summary>The entry belongs to the kind a slot holds by default; another kind in that slot has other entries.</summary>
     public bool InSlot => Parts.Any(ConfigSchema.IsSlot);
 
@@ -83,7 +83,7 @@ public sealed record HyperEntry(string Name, PropertyInfo Property, Type ValueTy
 public sealed record SlotEntry(string Name, PropertyInfo Property, Type SlotType, object Default, HyperAttribute Attribute,
                                string Path, IReadOnlyList<PropertyInfo> Parts, string? Group)
 {
-    public string Label => Attribute.Label ?? KeyName.WordsOf(Property.Name);
+    public string Label => SettingRules.LabelOf(Property, Attribute.Label);
 }
 
 /// <summary>
@@ -153,7 +153,7 @@ public sealed class ConfigSchema
             if (member.Entry is { } entry)
                 CheckEntry(entry, value, diagnostics);
             else if (value is null)
-                diagnostics.Error(ConfigCodes.BadValue, member.Part!.Prefix.TrimEnd('.'), $"{KeyName.WordsOf(member.Property.Name)} needs a value.");
+                Report(SettingRules.Missing(KeyName.WordsOf(member.Property.Name)), member.Part!.Prefix.TrimEnd('.'), diagnostics);
             else
                 CheckLevel(member.PartFor(value, diagnostics), value, diagnostics);
         }
@@ -163,7 +163,7 @@ public sealed class ConfigSchema
     {
         if (value is null)
         {
-            if (!entry.IsOptional) diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} needs a value.");
+            if (!entry.IsOptional) Report(SettingRules.Missing(entry.Label), entry.Path, diagnostics);
             return;
         }
         switch (entry.Kind)
@@ -171,8 +171,7 @@ public sealed class ConfigSchema
             case HyperKind.Bool:
                 break;
             case HyperKind.Enum:
-                if (!Enum.IsDefined(entry.ValueType, value))
-                    diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} is {value}, which is not a {entry.ValueType.Name}.");
+                Report(SettingRules.CheckEnum(entry.Label, entry.ValueType, value), entry.Path, diagnostics);
                 break;
             case HyperKind.Schedule:
                 var (low, high) = ((Schedule)value).Bounds;
@@ -212,7 +211,7 @@ public sealed class ConfigSchema
             }
             if (value is null) continue;
             var hyper = m.Property.GetCustomAttribute<HyperAttribute>(inherit: true)!;
-            var label = hyper.Label ?? KeyName.WordsOf(m.Property.Name);
+            var label = SettingRules.LabelOf(m.Property, hyper.Label);
             if (hyper.Summary && m.IsSlot) rows.Add(new SummaryRow(SummaryText.Sentence(label), PartKind.Of((PartConfig)value).Label));
             Summarize(m.PartFor(value, new DiagnosticList()), value, label, qualify, rows);
         }
@@ -253,18 +252,14 @@ public sealed class ConfigSchema
             throw new ArgumentException($"This schema reads {Type.Name}, not {config.GetType().Name}.", nameof(config));
     }
 
-    static void CheckNumber(HyperEntry entry, double value, DiagnosticList diagnostics)
-    {
-        var a = entry.Attribute;
-        if (!double.IsFinite(value))
-            diagnostics.Error(ConfigCodes.BadValue, entry.Path, $"{entry.Label} must be a finite number, not {Format(value)}.");
-        else if (value < a.Min)
-            diagnostics.Error(ConfigCodes.OutOfRange, entry.Path, $"{entry.Label} must be at least {Format(a.Min)}, not {Format(value)}.");
-        else if (value > a.Max)
-            diagnostics.Error(ConfigCodes.OutOfRange, entry.Path, $"{entry.Label} must be at most {Format(a.Max)}, not {Format(value)}.");
-    }
+    static void CheckNumber(HyperEntry entry, double value, DiagnosticList diagnostics) =>
+        Report(SettingRules.CheckNumber(entry.Label, value, entry.Attribute.Min, entry.Attribute.Max), entry.Path, diagnostics);
 
-    static string Format(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+    static void Report(SettingFault? fault, string path, DiagnosticList diagnostics)
+    {
+        if (fault is { } found)
+            diagnostics.Error(found.IsOutOfRange ? ConfigCodes.OutOfRange : ConfigCodes.BadValue, path, found.Message);
+    }
 
     // ---- reading the declarations -------------------------------------------------------------------------------
 
@@ -368,16 +363,8 @@ public sealed class ConfigSchema
         : typeof(Schedule).IsAssignableFrom(t) ? HyperKind.Schedule
         : null;
 
-    static IEnumerable<PropertyInfo> PropertiesBaseFirst(Type type)
-    {
-        var chain = new List<Type>();
-        for (var t = type; t is not null && t != typeof(object); t = t.BaseType) chain.Add(t);
-        chain.Reverse();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var t in chain)
-            foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).OrderBy(p => p.MetadataToken))
-                if (seen.Add(p.Name)) yield return p;
-    }
+    static IEnumerable<PropertyInfo> PropertiesBaseFirst(Type type) =>
+        DeclaredMembers.PropertiesBaseFirst(type, BindingFlags.Public | BindingFlags.Instance).DistinctBy(p => p.Name, StringComparer.Ordinal);
 
     static void Collect(Level level, List<HyperEntry> entries, List<SlotEntry> slots)
     {
@@ -490,29 +477,25 @@ public sealed class ConfigSchema
     {
         value = null;
         if (json.ValueKind == JsonValueKind.Null) return entry.IsOptional;
-        bool number = json.ValueKind == JsonValueKind.Number;
         switch (entry.Kind)
         {
-            case HyperKind.Bool when json.ValueKind is JsonValueKind.True or JsonValueKind.False:
-                value = json.GetBoolean();
+            case HyperKind.Bool when SettingJson.TryRead(json, out bool b):
+                value = b;
                 return true;
-            case HyperKind.Int when number && json.TryGetInt32(out int i):
+            case HyperKind.Int when SettingJson.TryRead(json, out int i):
                 value = i;
                 return true;
-            case HyperKind.Long when number && json.TryGetInt64(out long l):
+            case HyperKind.Long when SettingJson.TryRead(json, out long l):
                 value = l;
                 return true;
-            case HyperKind.Float when number && json.TryGetSingle(out float f):
+            case HyperKind.Float when SettingJson.TryRead(json, out float f):
                 value = f;
                 return true;
-            case HyperKind.Double when number && json.TryGetDouble(out double d):
+            case HyperKind.Double when SettingJson.TryRead(json, out double d):
                 value = d;
                 return true;
-            case HyperKind.Enum when json.ValueKind == JsonValueKind.String
-                                     && Enum.TryParse(entry.ValueType, json.GetString(), ignoreCase: false, out var e)
-                                     && Enum.IsDefined(entry.ValueType, e!):
-                value = e;
-                return true;
+            case HyperKind.Enum:
+                return SettingJson.TryReadEnum(json, entry.ValueType, out value);
             case HyperKind.Schedule:
                 value = Schedule.ReadJson(json);
                 return value is not null;

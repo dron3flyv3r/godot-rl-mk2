@@ -13,11 +13,12 @@ public sealed class TrainingRun
 {
     readonly Dictionary<Metric, Series> _series;
 
-    TrainingRun(string folder, RunRecord record, bool isLive, Dictionary<Metric, Series> series)
+    TrainingRun(string folder, RunRecord record, bool isLive, IReadOnlyList<Metric> metrics, Dictionary<Metric, Series> series)
     {
         Folder = folder;
         Name = record.Name;
         IsLive = isLive;
+        Metrics = metrics;
         _series = series;
     }
 
@@ -25,6 +26,8 @@ public sealed class TrainingRun
     public string Name { get; }
     /// <summary>It was training when it was read.</summary>
     public bool IsLive { get; }
+    /// <summary>Every metric the run recorded, in the order it first did.</summary>
+    public IReadOnlyList<Metric> Metrics { get; }
 
     public bool Has(Metric metric) => _series.ContainsKey(metric);
 
@@ -47,7 +50,7 @@ public sealed class TrainingRun
         var points = record is null ? [] : ReadMetrics(Path.Combine(folder, RunFolder.Metrics), found);
         diagnostics.AddRange(found);
         if (record is null || found.HasErrors) throw new DiagnosticException(found);
-        return new TrainingRun(folder, record, record.IsLiveAt(DateTime.UtcNow), SeriesOf(points));
+        return new TrainingRun(folder, record, record.IsLiveAt(DateTime.UtcNow), points.Select(p => p.Metric).Distinct().ToArray(), SeriesOf(points));
     }
 
     static IReadOnlyList<MetricPoint> ReadMetrics(string path, DiagnosticList diagnostics)

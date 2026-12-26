@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 
 namespace GodotRL.Tools;
@@ -18,12 +19,18 @@ public abstract record Table : Result
 
 public sealed record Table<T>(IReadOnlyList<T> Rows, params IReadOnlyList<(string Title, Func<T, object> Value)> Columns) : Table
 {
-    public override IReadOnlyList<string> Titles => throw new NotImplementedException();
+    (string Option, Func<T, object?> Value)? Pick { get; init; }
+
+    public override IReadOnlyList<string> Titles => [.. Columns.Select(column => column.Title)];
     public override int RowCount => Rows.Count;
     public override object Cell(int row, int column) => Columns[column].Value(Rows[row]);
-    public override string? PickedOption => throw new NotImplementedException();
-    public override object? PickedValue(int row) => throw new NotImplementedException();
+    public override string? PickedOption => Pick?.Option;
+    public override object? PickedValue(int row) => Pick?.Value(Rows[row]);
 
     /// <summary>A click on a row sets <paramref name="option"/> (<c>() =&gt; Layer</c>), and the tool runs again.</summary>
-    public Table<T> Picks<TValue>(Expression<Func<TValue>> option, Func<T, TValue> value) => throw new NotImplementedException();
+    public Table<T> Picks<TValue>(Expression<Func<TValue>> option, Func<T, TValue> value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return this with { Pick = (OptionExpression.NameOf(option), row => value(row)) };
+    }
 }

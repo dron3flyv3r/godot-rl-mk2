@@ -370,7 +370,6 @@ in the guides' snippets:
 | `Init` | `GodotRL.NN` |
 | `InputDomain` | `GodotRL.Testing` |
 | `KernelContext` | `GodotRL.Inference` |
-| `Key` | `GodotRL.Keys` |
 | `Knob` | `GodotRL.Keys` |
 | `LayerCategory` | `GodotRL.NN.Layers` |
 | `LayerConformance` | `GodotRL.Testing` |

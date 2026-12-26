@@ -14,6 +14,9 @@ public abstract class ToolInputKind : Descriptor
     /// <summary>False for a service or for what follows from the subject: the page shows no picker.</summary>
     public virtual bool HasPicker => true;
 
+    /// <summary>False when a loaded value belongs to the tool it was loaded for, so no other tool may get it.</summary>
+    public virtual bool IsShared => true;
+
     /// <summary>What the subject offers, the best choice first.</summary>
     public abstract IReadOnlyList<ToolCandidate> Candidates(ToolSubject subject);
 
@@ -30,7 +33,7 @@ public abstract class ToolInputKind<T> : ToolInputKind where T : class
 {
     public sealed override Type ValueType => typeof(T);
 
-    /// <summary>On a background thread. The value is shared between tools, so it must not change.</summary>
+    /// <summary>On a background thread. The value is shared between tools (see <see cref="ToolInputKind.IsShared"/>), so it must not change.</summary>
     public abstract T Load(ToolCandidate candidate, ToolLoadContext context);
 
     internal sealed override object LoadValue(ToolCandidate candidate, ToolLoadContext context) => Load(candidate, context);

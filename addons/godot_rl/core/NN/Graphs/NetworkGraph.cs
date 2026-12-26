@@ -107,7 +107,7 @@ public sealed class NetworkGraph
     /// The per-row output shape of every input and node by id, in graph order; a node whose inputs are unknown or
     /// whose layer rejects them is reported (<c>network.bad_node</c> or the layer's code) and left out.
     /// </summary>
-    internal Dictionary<string, Shape> Shapes(DiagnosticList diagnostics) => Walk(diagnostics).Shapes;
+    public IReadOnlyDictionary<string, Shape> Shapes(DiagnosticList diagnostics) => Walk(diagnostics).Shapes;
 
     /// <summary>
     /// What each node's layer says about it (output shape, parameter count, state size, summary) by node id, in graph

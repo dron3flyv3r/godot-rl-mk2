@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using GodotRL.Diagnostics;
 using GodotRL.Keys;
 
 namespace GodotRL.Training.Session;
@@ -21,6 +22,10 @@ namespace GodotRL.Training.Session;
 /// </summary>
 public sealed class MetricsWriter(RunFolder folder) : TrainingCallback, IDisposable
 {
+    public static readonly DiagnosticCode BadFile = new("metrics.bad_file", Severity.Error,
+        "A run's metrics file cannot be read.",
+        "The run folder is damaged or from another version: train again, or remove the run.");
+
     public static ReadOnlySpan<byte> Magic => "GDRLMET2"u8;
     public RunFolder Folder { get; } = folder;
 

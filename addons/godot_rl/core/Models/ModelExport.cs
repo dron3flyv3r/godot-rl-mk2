@@ -263,7 +263,7 @@ public static class ModelExport
         var layout = runtime.Layout;
         var observations = cases.Observations(model.Header.Observations.TotalSize, out int rows);
         var masks = cases.Masks(layout, rows);
-        var expected = TrainingParameters(model, policy, observations, rows);
+        var expected = TrainingParameters(model, policy, observations, rows, diagnostics);
 
         var parameters = new float[rows * layout.ParameterSize];
         runtime.Parameters(observations, rows, parameters);
@@ -317,27 +317,23 @@ public static class ModelExport
     }
 
     /// <summary>The policy head's rows from the training modules: fragment nodes (weights from the file), then the policy.</summary>
-    static float[] TrainingParameters(ModelFile model, PolicyModel policy, float[] observations, int rows)
+    static float[] TrainingParameters(ModelFile model, PolicyModel policy, float[] observations, int rows, DiagnosticList diagnostics)
     {
         using var noGrad = Autograd.NoGrad();
         var input = Tensor.From(observations, rows, model.Header.Observations.TotalSize);
-        input = ThroughFragments(model, policy, input);
+        input = ThroughFragments(model, policy, input, diagnostics);
         return policy.Forward(new PolicyInput(input, Heads: [Std.Heads.Policy]))[Std.Heads.Policy].ToArray();
     }
 
     /// <summary>The observation after the file's fragment nodes (the nodes the policy graph does not have), run as training layers.</summary>
-    static Tensor ThroughFragments(ModelFile model, PolicyModel policy, Tensor observations)
+    static Tensor ThroughFragments(ModelFile model, PolicyModel policy, Tensor observations, DiagnosticList diagnostics)
     {
         var graph = model.Header.Graph;
         var fragment = graph.Nodes.Where(n => policy.Graph.FindNode(n.Id) is null).ToArray();
         if (fragment.Length == 0) return observations;
         var network = new GraphNetwork(new NetworkGraph(graph.Inputs, fragment, []));
-        foreach (var (path, tensor) in network.NamedTensors())
-            if (model.Header.Blocks.TryGetValue(path, out var block)) tensor.Write(model.Block(block.Offset, block.Count).Span);
-        var inputs = new Tensor[graph.Inputs.Count];
-        for (int i = 0, at = 0; i < inputs.Length; at += graph.Inputs[i].Shape.Size, i++)
-            inputs[i] = observations.SliceLast(at, graph.Inputs[i].Shape.Size);
-        network.Forward(new GraphNetworkInput(inputs.Length == 1 ? new LayerInputs(inputs[0]) : new LayerInputs(inputs)));
+        ModelWeights.CopyTo(network, model, diagnostics);
+        network.Forward(new GraphNetworkInput(ModelInputs.Split(graph, observations)));
         var parts = new Tensor[graph.Inputs.Count];
         for (int i = 0; i < parts.Length; i++) parts[i] = network.ValueOf(PolicyReadOf(graph, policy.Graph, graph.Inputs[i].Id))!;
         return parts.Length == 1 ? parts[0] : Tensor.Concat(parts);

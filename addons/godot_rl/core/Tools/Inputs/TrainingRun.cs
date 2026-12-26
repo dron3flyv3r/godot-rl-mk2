@@ -1,17 +1,70 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GodotRL.Diagnostics;
 using GodotRL.Keys;
+using GodotRL.Training.Session;
 
 namespace GodotRL.Tools;
 
 /// <summary>A run's folder at one moment: its name, state and metrics so far.</summary>
 public sealed class TrainingRun
 {
-    public string Folder => throw new NotImplementedException();
-    public string Name => throw new NotImplementedException();
-    public bool IsLive => throw new NotImplementedException();
+    readonly Dictionary<Metric, Series> _series;
 
-    public bool Has(Metric metric) => throw new NotImplementedException();
+    TrainingRun(string folder, RunRecord record, bool isLive, Dictionary<Metric, Series> series)
+    {
+        Folder = folder;
+        Name = record.Name;
+        IsLive = isLive;
+        _series = series;
+    }
+
+    public string Folder { get; }
+    public string Name { get; }
+    /// <summary>It was training when it was read.</summary>
+    public bool IsLive { get; }
+
+    public bool Has(Metric metric) => _series.ContainsKey(metric);
 
     /// <summary>The metric over the run's steps; empty when the run has none.</summary>
-    public Series Of(Metric metric) => throw new NotImplementedException();
+    public Series Of(Metric metric)
+    {
+        ArgumentNullException.ThrowIfNull(metric);
+        return _series.TryGetValue(metric, out var series) ? series : new Series(metric.Label, [], []);
+    }
+
+    /// <summary>
+    /// Reads the folder of one behavior (the one with run.json); throws a <see cref="DiagnosticException"/> (also written to
+    /// <paramref name="diagnostics"/>) when it cannot. A run that has no metrics yet is a run without metrics.
+    /// </summary>
+    public static TrainingRun Load(string folder, DiagnosticList diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        var found = new DiagnosticList();
+        var record = RunRecord.Read(folder, found);
+        var points = record is null ? [] : ReadMetrics(Path.Combine(folder, RunFolder.Metrics), found);
+        diagnostics.AddRange(found);
+        if (record is null || found.HasErrors) throw new DiagnosticException(found);
+        return new TrainingRun(folder, record, record.IsLiveAt(DateTime.UtcNow), SeriesOf(points));
+    }
+
+    static IReadOnlyList<MetricPoint> ReadMetrics(string path, DiagnosticList diagnostics)
+    {
+        if (!File.Exists(path)) return [];
+        try
+        {
+            return MetricsWriter.Read(path);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            diagnostics.Error(MetricsWriter.BadFile, path, e.Message);
+            return [];
+        }
+    }
+
+    static Dictionary<Metric, Series> SeriesOf(IReadOnlyList<MetricPoint> points) =>
+        points.GroupBy(p => p.Metric).ToDictionary(g => g.Key,
+            g => new Series(g.Key.Label, g.Select(p => (float)p.Step).ToArray(), g.Select(p => p.Value).ToArray()));
 }

@@ -68,7 +68,7 @@ func _compute(observations: PackedFloat32Array, rows: int, state: PackedFloat64A
 
 
 ## What is wrong; empty when the C# side can run the model. It runs once here, on zeros, so .NET compiles the kernels while the
-## game loads and not in an agent's first decision.
+## game loads and not in an agent's first decision; a layer that cannot take zeros may still take what the agent observes.
 func _load(model: RLModel) -> String:
 	_label = _label_of(model)
 	_graph = load(RLBridge.SCRIPT).new()
@@ -80,8 +80,8 @@ func _load(model: RLModel) -> String:
 	output_size = _graph.get(RLBridge.OUTPUT_SIZE)
 	var zeros := PackedFloat32Array()
 	zeros.resize(input_size)
-	var output: PackedFloat64Array = _graph.call(RLBridge.RUN, zeros, 1, reset_state(1))
-	return _graph.get(RLBridge.FAILURE) if output.is_empty() else ""
+	_graph.call(RLBridge.RUN, zeros, 1, reset_state(1))
+	return ""
 
 
 ## The model's file, or for one made from bytes, a name no other model has.

@@ -140,6 +140,8 @@ func set_behavior(value: RLBehavior) -> void:
 	if _external and value != _behavior:
 		RLLog.warn_once(BEHAVIOR_CHANGED, "The behavior changed during training; training keeps the old one.", _path())
 	_behavior = value
+	if _body.is_inside_tree():
+		_load_policy()
 
 
 func decision_mode() -> RLBehavior.DecisionMode:
@@ -167,6 +169,8 @@ func model_override() -> RLModel:
 ## Plays this model whatever the behavior's mode (a game switching an agent to its trained model).
 func set_model_override(model: RLModel) -> void:
 	_model_override = model
+	if _body.is_inside_tree():
+		_load_policy()
 
 
 ## The agent's RLActionSet member, found once; null when it has none (reported).
@@ -805,12 +809,13 @@ func _source() -> RefCounted:
 			return _random
 
 
-## Making a policy takes long for one tick, above all the first one of a .NET game, so it is not left to the first decision.
+## Making a policy takes long for one tick, above all the first one of a .NET game, so it is made when the agent gets its model or
+## enters the tree, not in the next decision.
 func _load_policy() -> void:
 	var model := _model_override
 	if model == null and _behavior != null and _behavior.mode == RLBehavior.BehaviorMode.INFERENCE:
 		model = _behavior.model
-	if model != null and not Engine.is_editor_hint():
+	if model != null and (_inference == null or _inference.model != model) and not Engine.is_editor_hint():
 		_loaded_policy = model.shared_policy()
 
 

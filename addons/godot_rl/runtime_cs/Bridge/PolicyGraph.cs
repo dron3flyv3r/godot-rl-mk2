@@ -24,6 +24,7 @@ public partial class PolicyGraph : RefCounted
 
     KernelGraph _graph = null!;
     double[] _output = [];
+    float[] _freshState = [];
     float[] _state = [];
     float[] _nextState = [];
     double[] _nextStateOut = [];
@@ -42,6 +43,8 @@ public partial class PolicyGraph : RefCounted
         {
             var problems = new DiagnosticList();
             if (StoredGraph.Read(graphJson, weights, problems) is not { } graph) return string.Join(" ", problems.All);
+            _freshState = new float[graph.StateSize];
+            graph.ResetState(_freshState, 1);
             _graph = graph;
             return "";
         }
@@ -60,29 +63,29 @@ public partial class PolicyGraph : RefCounted
     /// </summary>
     public double[] Run(float[] observations, int rows, double[] state)
     {
-        int stateValues = rows * StateSize;
-        Fit(ref _state, stateValues);
-        Fit(ref _nextState, stateValues);
-        for (int i = 0; i < stateValues; i++) _state[i] = (float)state[i];
         try
         {
+            int stateValues = rows * StateSize;
+            Fit(ref _state, stateValues);
+            Fit(ref _nextState, stateValues);
+            for (int i = 0; i < stateValues; i++) _state[i] = (float)state[i];
             _graph.Run(observations, _state, _nextState, rows);
+            return Widened(_graph.Output(Std.Heads.Policy), ref _output);
         }
         catch (Exception e)
         {
             Failure = Described(e);
             return [];
         }
-        return Widened(_graph.Output(Std.Heads.Policy), ref _output);
     }
 
     public double[] NextState() => Widened(_nextState, ref _nextStateOut);
 
     public double[] ResetState(int rows)
     {
-        var fresh = new float[rows * StateSize];
-        _graph.ResetState(fresh, rows);
-        return Array.ConvertAll(fresh, value => (double)value);
+        var fresh = new double[rows * StateSize];
+        for (int i = 0; i < fresh.Length; i++) fresh[i] = _freshState[i % StateSize];
+        return fresh;
     }
 
     static string Described(Exception e) => $"{e.GetType().Name}: {e.Message}";

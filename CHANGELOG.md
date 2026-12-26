@@ -17,8 +17,16 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
 - **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor
   reads drawn pixels. See [Share slow work between sensors](docs/systems/sensors.md#share-slow-work-between-sensors).
 
+### Fixed
+
+- **A game exported from the .NET editor no longer crashes when it starts.** Versions 0.2.0 and 0.2.1 have this fault too. Exports without
+  .NET were not affected.
+
 ### Changed
 
+- **Agents decide much faster in a game with .NET**, which now runs networks in C#, as training does: about 0.1 ms instead of 60 ms for a 64
+  by 64 color picture, and 0.006 ms instead of 0.12 ms for a small network. Models need no new export. A game without .NET plays as
+  before. See [Run a model yourself](docs/systems/behaviors-and-models.md#run-a-model-yourself).
 - **Networks with image layers learn six to seven times as fast** (`RLConvNetwork`, `RLConv2D`), measured on a laptop with 16 cores. The
   result is the same for any number of cores.
 - **All agents that decide in the same tick see the same moment.** Every agent now begins its episode before any of them observes.

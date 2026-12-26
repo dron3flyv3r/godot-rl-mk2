@@ -155,6 +155,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"game_export.train_mode": "Set the behavior's Mode to Inference and give it a model. Leave it if only a training scene uses it.",
 	&"grid.too_many_objects": "Make the grid smaller, or give the objects it should see a collision layer of their own and set the sensor's collision_mask to it.",
 	&"inference.bad_weights": "Export the model again from its run.",
+	&"inference.csharp_failed": "Make the C# code the message names accept every value the agent can observe.",
 	&"inference.csharp_unavailable": "Give a layer of your own a C# kernel, or export the model again from its run. The message says what is wrong.",
 	&"inference.mismatch": "Export the model again from its run; if it persists, this points at a bug in GodotRL or in an extension, not in your game: report it with the full message.",
 	&"inference.no_kernel": "Play the model in the .NET build, or train it with layers the GDScript runtime supports (the export warns about them).",

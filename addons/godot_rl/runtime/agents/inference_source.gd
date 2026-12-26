@@ -75,12 +75,15 @@ func bind(model_: RLModel, actions: RLSchema, observation_size: int, determinist
 	return true
 
 
+## The last actions again when the network could not run (which is then logged).
 func act(_runtime: RefCounted, observation: PackedFloat32Array, mask: PackedByteArray) -> PackedFloat32Array:
 	var slots := agent.policy.layout.slots
 	for i in slots.size():
 		for c in slots[i].mask_size:
 			_model_mask[slots[i].mask + c] = mask[_fields[i].mask_offset + c]
 	var actions := agent.act(observation, _model_mask)
+	if actions.is_empty():
+		return _values
 	for i in slots.size():
 		var slot := slots[i]
 		var field := _fields[i]

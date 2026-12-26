@@ -18,7 +18,7 @@ public partial class PolicyGraph : RefCounted
     {
         public const string Script = "res://addons/godot_rl/runtime_cs/Bridge/PolicyGraph.cs";
         public const string Load = nameof(PolicyGraph.Load), Run = nameof(PolicyGraph.Run), NextState = nameof(PolicyGraph.NextState),
-            ResetState = nameof(PolicyGraph.ResetState), InputSize = nameof(PolicyGraph.InputSize),
+            ResetState = nameof(PolicyGraph.ResetState), Failure = nameof(PolicyGraph.Failure), InputSize = nameof(PolicyGraph.InputSize),
             StateSize = nameof(PolicyGraph.StateSize), OutputSize = nameof(PolicyGraph.OutputSize);
     }
 
@@ -26,6 +26,7 @@ public partial class PolicyGraph : RefCounted
     double[] _output = [];
     float[] _state = [];
     float[] _nextState = [];
+    double[] _nextStateOut = [];
 
     public int InputSize => _graph.InputSize;
     public int StateSize => _graph.StateSize;
@@ -46,22 +47,36 @@ public partial class PolicyGraph : RefCounted
         }
         catch (Exception e)
         {
-            return $"{e.GetType().Name}: {e.Message}";
+            return Described(e);
         }
     }
 
-    /// <summary>The policy head's rows; the rows' next state is then in <see cref="NextState"/>.</summary>
+    /// <summary>Why the last <see cref="Run"/> gave no rows.</summary>
+    public string Failure { get; private set; } = "";
+
+    /// <summary>
+    /// The policy head's rows; the rows' next state is then in <see cref="NextState"/>. Empty when a kernel threw (one of the
+    /// game's own may, on values it does not expect): <see cref="Failure"/> says why, and there is no next state.
+    /// </summary>
     public double[] Run(float[] observations, int rows, double[] state)
     {
         int stateValues = rows * StateSize;
         Fit(ref _state, stateValues);
         Fit(ref _nextState, stateValues);
         for (int i = 0; i < stateValues; i++) _state[i] = (float)state[i];
-        _graph.Run(observations, _state, _nextState, rows);
+        try
+        {
+            _graph.Run(observations, _state, _nextState, rows);
+        }
+        catch (Exception e)
+        {
+            Failure = Described(e);
+            return [];
+        }
         return Widened(_graph.Output(Std.Heads.Policy), ref _output);
     }
 
-    public double[] NextState() => Array.ConvertAll(_nextState, value => (double)value);
+    public double[] NextState() => Widened(_nextState, ref _nextStateOut);
 
     public double[] ResetState(int rows)
     {
@@ -69,6 +84,8 @@ public partial class PolicyGraph : RefCounted
         _graph.ResetState(fresh, rows);
         return Array.ConvertAll(fresh, value => (double)value);
     }
+
+    static string Described(Exception e) => $"{e.GetType().Name}: {e.Message}";
 
     static void Fit(ref float[] values, int count)
     {

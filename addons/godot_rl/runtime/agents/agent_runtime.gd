@@ -96,6 +96,8 @@ var _mask := PackedByteArray()
 var _heuristic := HeuristicSource.new()
 var _random: RLRandomSource
 var _inference: RLInferenceSource
+## The policy of the model this agent will play, made while the scene loads; _inference holds it from the first decision on.
+var _loaded_policy: RLPolicy
 var _external_source := ExternalSource.new()
 ## The game's heuristic plays this agent whatever its behavior says: a self-play opponent, or a side you play yourself.
 var _plays_heuristic := false
@@ -194,6 +196,7 @@ func entered_tree() -> void:
 	if _episode.phase == EpisodeStateMachine.RLAgentPhase.UNBOUND and not settings.starts_in_match:
 		_episode.sit_out()
 	_episode.bind()
+	_load_policy()
 
 
 ## The agent left the tree: release the slot.
@@ -802,6 +805,15 @@ func _source() -> RefCounted:
 			return _random
 
 
+## Making a policy takes long for one tick, above all the first one of a .NET game, so it is not left to the first decision.
+func _load_policy() -> void:
+	var model := _model_override
+	if model == null and _behavior != null and _behavior.mode == RLBehavior.BehaviorMode.INFERENCE:
+		model = _behavior.model
+	if model != null and not Engine.is_editor_hint():
+		_loaded_policy = model.shared_policy()
+
+
 func _bound_inference(model: RLModel) -> RefCounted:
 	if _inference != null and _inference.model == model:
 		return _inference
@@ -816,6 +828,7 @@ func _bound_inference(model: RLModel) -> RefCounted:
 			RLLog.report(diagnostic)
 		return null
 	_inference = source
+	_loaded_policy = null
 	_warn_if_trained_at_another_period(model)
 	return _inference
 

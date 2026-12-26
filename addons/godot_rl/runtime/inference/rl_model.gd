@@ -88,7 +88,7 @@ func block(offset: int, count: int) -> PackedFloat32Array:
 ## The `RLPolicy` that runs this model, shared by everyone who asks while one of them holds it. Null when the model
 ## cannot run; `diagnostics` then says why.
 ##
-## It runs in C# in a game with .NET and in GDScript in every other game.
+## It runs in C# in a game with .NET, and in GDScript in every other game and in the editor.
 ##
 ## The model keeps only a weak reference, so it does not keep its policy alive.
 func shared_policy(diagnostics: Array[RLDiagnostic] = []) -> RLPolicy:

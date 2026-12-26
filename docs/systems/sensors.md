@@ -520,7 +520,8 @@ Measure yours before you train for long: train one update, then read **Decision 
 <summary><b>Read more:</b> where the numbers come from</summary>
 
 The pictures were timed in release exports for Linux, the grids in the editor's Godot, which is a little slower. All on a Core Ultra 7
-155H. The time for drawing the picture is not in them, and the first decision of a .NET game takes a few milliseconds more.
+155H. The time for drawing the picture is not in them. A .NET game needs about a tenth of a second to get its first model ready, while the scene
+with the agent loads.
 
 </details>
 

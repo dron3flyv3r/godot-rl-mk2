@@ -21,6 +21,8 @@ class RLOrder:
 	var making: RLToolInputMaking
 	## What the tool showed when it was told to use what is ready; null before that.
 	var chosen_at: RLToolMoment
+	## The tool uses what was made; it stays only for its warning.
+	var is_taken := false
 
 	func is_for(tool: RLOpenTool) -> bool:
 		return tool != null and tool.tool_id == tool_id and tool.subject == subject
@@ -69,7 +71,7 @@ func dismiss(tool: RLOpenTool) -> void:
 ## Has `tool` use what is ready for it; true when it was told so just now. The owner calls it each frame while on screen.
 func deliver(tool: RLOpenTool) -> bool:
 	var order := _order_of(tool)
-	if order == null or order.making.state != RLToolInputMaking.RLState.READY or tool.handle == null or tool.moment == null:
+	if order == null or order.is_taken or order.making.state != RLToolInputMaking.RLState.READY or tool.handle == null or tool.moment == null:
 		return false
 	if order.chosen_at != null:
 		_see_whether_it_was_taken(tool, order)
@@ -107,7 +109,9 @@ func _see_whether_it_was_taken(tool: RLOpenTool, order: RLOrder) -> void:
 	if not input.chosen.has(order.making.key):
 		order.making.fail(NOT_OFFERED)
 	elif input.offers(order.making.key):
-		_drop(order)
+		order.is_taken = true
+		if order.making.warning.is_empty():
+			_drop(order)
 
 
 func _input_of(tool: RLOpenTool, order: RLOrder) -> RLToolInput:

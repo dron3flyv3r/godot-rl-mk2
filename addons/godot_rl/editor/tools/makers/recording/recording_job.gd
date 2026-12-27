@@ -22,6 +22,8 @@ const STOP_NOW := "Stop now"
 const NOT_STARTED := "The game could not be started."
 const CRASHED := "The game stopped with an error before anything was recorded (exit code %s)."
 const NOT_WRITTEN := "The recording could not be written. Check that the disk is not full and that the runs folder can be written to."
+const CUT_SHORT := "The recording is cut short: the disk is full or the runs folder cannot be written to any more. The tool uses the steps that were written."
+const CRASHED_LATER := "The game stopped with an error while it recorded (exit code %s). The tool uses the steps that were written."
 const FITS_NOBODY := "Nothing was recorded: no agent in the scene has the observations and actions this model was trained with. Choose another scene."
 const EMPTY := "Nothing was recorded: no agent made a decision with this model before the game ended."
 
@@ -80,16 +82,26 @@ func _on_process_ended() -> void:
 	_let_go()
 	# The game makes the file with its first step. One that was ended by force has not finished it.
 	if RLRecordingFile.take(path):
-		succeed(path.get_file())
+		succeed(path.get_file(), _what_is_missing())
 	else:
 		fail(_why_nothing_was_recorded())
+
+
+func _what_is_missing() -> String:
+	if _was_said(RecordingCodes.NOT_WRITTEN):
+		return CUT_SHORT
+	return CRASHED_LATER % RLLauncherStatus.exit_code_text(_process.exit_code()) if _has_crashed() else ""
+
+
+func _has_crashed() -> bool:
+	return _process.exit_code() != 0 and not _is_asked_to_stop
 
 
 func _why_nothing_was_recorded() -> String:
 	var problems := _process.status.problems
 	if not problems.is_empty():
 		return problems[0].message
-	if _process.exit_code() != 0 and not _is_asked_to_stop:
+	if _has_crashed():
 		return CRASHED % RLLauncherStatus.exit_code_text(_process.exit_code())
 	if _was_said(RecordingCodes.NOT_WRITTEN):
 		return NOT_WRITTEN

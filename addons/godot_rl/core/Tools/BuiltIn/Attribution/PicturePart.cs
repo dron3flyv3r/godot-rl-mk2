@@ -11,7 +11,7 @@ sealed class PicturePart(StepPictures pictures, ExplainedPicture explained, Pict
     public IEnumerable<Result> Beside(RecordedStep step)
     {
         yield return new PictureView(pictures.Of(step), $"What the agent saw{NameOf(", ")}");
-        yield return Result.Column(new PictureView(explained.Mattered(step, look), $"What mattered{NameOf(", ")}"), new Text(explained.Method.AboutBrightSpots(action)));
+        yield return Result.Column(new PictureView(explained.Mattered(step, look), $"What mattered{NameOf(", ")}"), new Text(CheckedMethod.AboutBrightSpots(explained.Method, action)));
     }
 
     /// <summary>The steps to click; the number is the brightest spot's.</summary>

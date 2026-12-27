@@ -16,15 +16,17 @@ internal static class CheckedMethod
     /// <summary>One array for each of <paramref name="inputs"/>.</summary>
     public static IReadOnlyList<float[]> Explain(AttributionMethod method, AttributionRequest request, IReadOnlyList<ObservationKey> inputs)
     {
-        var answers = Ask(method, request, inputs);
+        var answers = Ask(method, () => method.ExplainEach(request, inputs));
         if (answers is null || answers.Count != inputs.Count) throw Bad(method, $"{answers?.Count.ToString() ?? "nothing"} for {inputs.Count} inputs");
         for (int i = 0; i < inputs.Count; i++) Check(method, request, inputs[i], answers[i]);
         return answers;
     }
 
-    static IReadOnlyList<float[]> Ask(AttributionMethod method, AttributionRequest request, IReadOnlyList<ObservationKey> inputs)
+    public static string AboutBrightSpots(AttributionMethod method, string action) => Ask(method, () => method.AboutBrightSpots(action));
+
+    static T Ask<T>(AttributionMethod method, Func<T> question)
     {
-        try { return method.ExplainEach(request, inputs); }
+        try { return question(); }
         catch (Exception e) when (e is not (OperationCanceledException or DiagnosticException))
         {
             var failure = ToolFailure.Of(e, method.GetType(), method.Id, ExplainingCodes.MethodThrew);

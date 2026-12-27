@@ -27,6 +27,8 @@ var stop_text := ""
 var key := ""
 ## Why nothing was made.
 var reason := ""
+## What the user must know about something that is ready, such as that a part of it is missing; empty: nothing.
+var warning := ""
 
 
 # docs: hook
@@ -52,9 +54,10 @@ func report(fraction_: float, text: String) -> void:
 	changed.emit()
 
 
-## It is ready: the input kind offers it under `key_` from now on.
-func succeed(key_: String) -> void:
+## It is ready: the input kind offers it under `key_` from now on. The page shows `warning_` until the user closes it.
+func succeed(key_: String, warning_ := "") -> void:
 	key = key_
+	warning = warning_
 	_end(RLState.READY)
 
 

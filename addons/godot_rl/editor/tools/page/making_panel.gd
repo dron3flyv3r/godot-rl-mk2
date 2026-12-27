@@ -1,12 +1,12 @@
 @tool
 extends VBoxContainer
-## What is being made for the open tool: how far it is, with the button that ends it early; or why nothing was made, with what the
-## program printed. Hidden while there is nothing. Preloaded, no class_name.
+## What is being made for the open tool: how far it is, with the button that ends it early; or why nothing was made or
+## what is wrong with it, with what the program printed. Hidden while there is nothing. Preloaded, no class_name.
 
 const RLToneLabel := preload("res://addons/godot_rl/editor/ui/tone_label.gd")
 const RLLaunchProblemDialog := preload("res://addons/godot_rl/editor/launcher/launch_problem_dialog.gd")
 
-## The user has read the reason.
+## The user has read the reason or the warning.
 signal dismissed()
 
 var title_label := RLToneLabel.new(RLToneLabel.RLTone.NORMAL, true)
@@ -15,13 +15,14 @@ var progress_label := RLToneLabel.new(RLToneLabel.RLTone.DIM, true)
 var stop := Button.new()
 var note_label := RLToneLabel.new(RLToneLabel.RLTone.DIM, true)
 var reason_label := RLToneLabel.new(RLToneLabel.RLTone.ERROR, true)
+var warning_label := RLToneLabel.new(RLToneLabel.RLTone.WARNING, true)
 var show_output := Button.new()
 var close := Button.new()
 
 var _context: RLEditorContext
 var _making: RLToolInputMaking
 var _work := VBoxContainer.new()
-var _failure := VBoxContainer.new()
+var _outcome := VBoxContainer.new()
 
 
 func _init(context: RLEditorContext) -> void:
@@ -43,9 +44,9 @@ func _init(context: RLEditorContext) -> void:
 	var buttons := HFlowContainer.new()
 	buttons.add_child(show_output)
 	buttons.add_child(close)
-	_failure.add_child(reason_label)
-	_failure.add_child(buttons)
-	add_child(_failure)
+	for part: Control in [reason_label, warning_label, buttons]:
+		_outcome.add_child(part)
+	add_child(_outcome)
 	show_making(null)
 
 
@@ -53,13 +54,19 @@ func _init(context: RLEditorContext) -> void:
 func show_making(making: RLToolInputMaking) -> void:
 	_making = making
 	_work.visible = making != null and making.is_working()
-	_failure.visible = making != null and making.state == RLToolInputMaking.RLState.FAILED
-	visible = _work.visible or _failure.visible
+	_outcome.visible = making != null and not _what_to_read().is_empty()
+	visible = _work.visible or _outcome.visible
 	if _work.visible:
 		_show_progress()
-	elif _failure.visible:
+	elif _outcome.visible:
 		reason_label.say(making.reason)
+		warning_label.say(making.warning)
 		show_output.visible = making.output() != null and not making.output().is_empty()
+
+
+## The reason of what failed, or the warning of what is ready.
+func _what_to_read() -> String:
+	return _making.reason if _making.state == RLToolInputMaking.RLState.FAILED else _making.warning
 
 
 func _show_progress() -> void:
@@ -77,4 +84,4 @@ func _show_progress() -> void:
 func _show_output() -> void:
 	var dialog := RLLaunchProblemDialog.new()
 	_context.host_dialog(dialog)
-	dialog.show_reason(_making.reason, _making.output())
+	dialog.show_reason(_what_to_read(), _making.output())

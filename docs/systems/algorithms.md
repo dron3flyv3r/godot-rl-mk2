@@ -161,10 +161,6 @@ Too high and the reward swings or collapses. Too low and it barely moves. Change
 The optimizer is an `RLAdamConfig`, the only kind built in. **Max Grad Norm** (on, 0.5) caps one learning step, so a single
 odd batch cannot wreck the agent.
 
-> [!NOTE]
-> Type the variable as `Resource` here, not `RLPpoConfig`: see
-> [the compile error](#cannot-find-member-learningrate-in-base-null).
-
 ## Keep the agent trying new things
 
 Raise `EntropyCoef` to make the agent try more:

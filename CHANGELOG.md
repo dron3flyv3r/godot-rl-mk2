@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 Agents can now learn from pictures: a grid of the things around them, or a camera.
 

@@ -2,6 +2,11 @@
 
 Reinforcement learning for Godot: train, run and ship agents entirely inside the editor.
 
+> [!NOTE]
+> These pages describe the development version, which can be ahead of the newest release. The
+> [changelog](../CHANGELOG.md) lists what is not released yet. For the docs of a release, choose its tag in the branch menu on
+> GitHub.
+
 ## Start
 
 - [Basic setup](start/basic-setup.md): the steps every RL project takes, whatever the game.

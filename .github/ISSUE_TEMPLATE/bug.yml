@@ -1,0 +1,60 @@
+name: Something is broken
+description: An error, a crash, or something that does not work as the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: The steps from an empty project, or a small project as a zip. A sketch of the scene tree and the agent script helps.
+  - type: textarea
+    id: output
+    attributes:
+      label: Errors
+      description: The lines of the Output panel or the console. Remove anything private, such as folder names.
+      render: text
+  - type: input
+    id: plugin-version
+    attributes:
+      label: GodotRL version
+      description: From **Project > Project Settings > Plugins**. With a development version, add the commit.
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: godot-version
+    attributes:
+      label: Godot version
+      description: From the bottom of the editor. Say whether it is the .NET build.
+      placeholder: 4.8 stable, .NET
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Web
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - In the editor
+        - While training
+        - While playing a trained model
+        - In an exported game

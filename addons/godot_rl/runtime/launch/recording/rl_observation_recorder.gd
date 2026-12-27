@@ -13,7 +13,7 @@ const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording
 const RLRecordedAgent := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agent.gd")
 const RecordedAgents := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agents.gd")
 const RLRowBytes := preload("res://addons/godot_rl/runtime/launch/recording/row_bytes.gd")
-const GamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
+const RLGamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 ## A game without a window that nobody can start ends when no agent decided for so long, in seconds of game time.
 const PATIENCE_SECONDS := 60.0
@@ -23,7 +23,7 @@ static var current: RLObservationRecorder
 
 var _request: RLLaunchRequest
 var _options: RLRecordOptions
-var _pace: GamePace
+var _pace: RLGamePace
 var _file: RLRecordingFile
 var _row_bytes: RLRowBytes
 ## What the recorded agents see and do; an agent with another spec is left out.
@@ -44,7 +44,7 @@ func _init(request: RLLaunchRequest) -> void:
 	name = &"RLObservationRecorder"
 	_request = request
 	_options = request.options
-	_pace = GamePace.new(_options.real_time)
+	_pace = RLGamePace.new(_options.real_time)
 	process_physics_priority = AgentStepper.PRIORITY + 1
 	process_priority = AgentStepper.PRIORITY
 

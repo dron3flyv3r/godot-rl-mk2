@@ -39,6 +39,8 @@ public sealed partial class ToolSession
     IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> _optionCandidates = new Dictionary<string, IReadOnlyList<ToolCandidate>>();
     IReadOnlyDictionary<string, OptionSetting> _settings = new Dictionary<string, OptionSetting>();
     IReadOnlyList<Diagnostic> _refusedOptions = [];
+    /// <summary>The names of the options the tool last left out of its page; null until it said so, when it does.</summary>
+    IReadOnlySet<string>? _leftOut;
     /// <summary>What went wrong in the last action: shown until the next one, also when the tool ran again since.</summary>
     IReadOnlyList<Diagnostic> _actionProblems = [];
 
@@ -168,7 +170,11 @@ public sealed partial class ToolSession
         return new ToolStep(new ToolCall(this, ToolCallKind.Prepare), async call =>
         {
             await open.Prepare(call);
-            open.IsPrepared = !call.IsCancelled;
+            if (call.IsCancelled) return;
+            open.Arrange();
+            open.IsPrepared = true;
+            lock (_gate)
+                if (IsCurrent(call)) TakeArrangement(open);
         });
     }
 
@@ -313,11 +319,17 @@ public sealed partial class ToolSession
     static IEnumerable<(string, ToolCandidate)> Offers(InputPlan? plan) =>
         plan?.Inputs.SelectMany(input => input.Offered.Select(candidate => (input.Entry.Name, candidate))) ?? [];
 
+    void TakeArrangement(OpenTool open)
+    {
+        _leftOut = open.LeftOut;
+        Publish(_state);
+    }
+
     /// <summary>Sets the tool's option properties; false when the call is out of date or an option has no value.</summary>
     bool ApplyOptions(ToolCall call, OpenTool open)
     {
         if (FitOptions(call, open) is not { } options) return false;
-        if (options.MissingReason() is { } reason)
+        if (options.MissingReason(open.LeftOut) is { } reason)
         {
             lock (_gate)
                 if (IsCurrent(call)) BecomeUnavailable(reason);

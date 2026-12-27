@@ -25,6 +25,8 @@ func _init() -> void:
 func _show_tree() -> void:
 	var rows: Array = tree[TableResult.RLKeys.ROWS]
 	table.show_rows(PackedStringArray(tree[TableResult.RLKeys.TITLES]), rows, tree.has(ResultTree.RLKeys.HELD))
+	if tree.has(ResultTree.RLKeys.CHOSEN):
+		_mark(tree[ResultTree.RLKeys.CHOSEN])
 	_note.say(NO_ROWS if rows.is_empty() else "")
 	fill_height(rows.size() > DataTable.MOST_ROWS_ASKED)
 
@@ -41,6 +43,12 @@ func csv() -> String:
 func look_like(other: VBoxContainer) -> void:
 	table.sort_by(other.table.sorted_by(), other.table.is_descending())
 	table.scroll_to.call_deferred(other.table.first_in_view())
+
+
+## The rows the tool's option is set to now: the marked one stays when it is one of them.
+func _mark(chosen: Array) -> void:
+	if not chosen.has(table.picked()):
+		table.mark_row(chosen[0] if not chosen.is_empty() else -1)
 
 
 func _on_row_picked(row: int) -> void:

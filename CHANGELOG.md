@@ -16,8 +16,8 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
   quarter of the memory. See [Give it a picture](docs/systems/observations.md#give-it-a-picture).
 - **Tools tab.** Every run and model has a toolbox. **Weights** shows how each layer's weights are spread, and **Training health** warns
   when a run goes wrong and says what to try. See [Look into a run or a model](docs/systems/editor-and-debugging.md#look-into-a-run-or-a-model).
-- **Your own tools.** One C# class adds an analysis or an export to the Tools tab, with options, charts, file buttons and, if you want, a
-  page of your own. It can show on the Charts tab too. See [Write a tool](docs/guides/write-a-tool.md).
+- **Your own tools.** One C# class adds an analysis or an export to the Tools tab, with options, charts, pictures, file buttons and, if
+  you want, a page of your own. It can show on the Charts tab too. See [Write a tool](docs/guides/write-a-tool.md).
 - **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor
   reads drawn pixels. See [Share slow work between sensors](docs/systems/sensors.md#share-slow-work-between-sensors).
 

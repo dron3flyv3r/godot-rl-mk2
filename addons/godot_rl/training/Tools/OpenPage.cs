@@ -54,10 +54,10 @@ sealed class OpenPage(ToolSession session, OwnViews views, Action<OpenPage> clos
         if (Kind.Schema.Actions.FirstOrDefault(entry => entry.Name == action) is { } entry) session.Press(entry);
     }
 
-    public void Pick(int held, int row, bool ofAction)
+    public void Pick(int held, int index, bool ofAction)
     {
-        if (Held(held, ofAction) is not Table table || row < 0 || row >= table.RowCount || OptionNamed(table.PickedOption) is not { } option) return;
-        try { session.SetOption(option, table.PickedValue(row)); }
+        if (Held(held, ofAction) is not IPickable result || index < 0 || index >= result.PickCount || OptionNamed(result.PickedOption) is not { } option) return;
+        try { session.SetOption(option, result.PickedValue(index)); }
         catch (Exception e) { Add(_resultProblems, ToolFailure.Of(e, Kind).Problems); }
     }
 

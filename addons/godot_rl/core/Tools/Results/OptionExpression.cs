@@ -18,6 +18,17 @@ internal static class OptionExpression
         return property.Name;
     }
 
+    /// <summary>What the option is set to now.</summary>
+    public static object? ValueOf<TValue>(Expression<Func<TValue>> option) => Read(option.Body);
+
+    static object? Read(Expression? e) => e switch
+    {
+        ConstantExpression constant => constant.Value,
+        MemberExpression { Member: FieldInfo field } member => field.GetValue(Read(member.Expression)),
+        MemberExpression { Member: PropertyInfo property } member => property.GetValue(Read(member.Expression)),
+        _ => null,
+    };
+
     /// <summary>The tool itself, or a variable the compiler keeps it in (an async method, a lambda that also uses locals).</summary>
     static bool IsTool(Expression owner) => typeof(RLTool).IsAssignableFrom(owner.Type) && IsVariable(owner);
 

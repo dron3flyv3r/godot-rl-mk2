@@ -38,8 +38,8 @@ public partial class OpenToolHandle : RefCounted
     public void Press(string action) => _page?.Press(action);
     public void Cancel() => _page?.Session.Cancel();
 
-    /// <summary>A click on a row of the table whose tree node carries <paramref name="held"/>; <paramref name="ofAction"/> when it is in the action's result.</summary>
-    public void Pick(int held, int row, bool ofAction) => _page?.Pick(held, row, ofAction);
+    /// <summary>A click on an item (a table's row, a picture of a strip) of the result whose tree node carries <paramref name="held"/>; <paramref name="ofAction"/> when it is in the action's result.</summary>
+    public void Pick(int held, int index, bool ofAction) => _page?.Pick(held, index, ofAction);
 
     /// <summary>
     /// The tool's own page (an RLToolView), or null: then the page draws the result and the option controls itself. The bridge frees it

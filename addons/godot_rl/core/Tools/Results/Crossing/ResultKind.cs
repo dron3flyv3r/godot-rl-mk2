@@ -12,7 +12,7 @@ public abstract class ResultKind : Descriptor
 {
     internal abstract Type ResultType { get; }
 
-    /// <summary>The record's fields as strings, numbers, bools, float arrays, lists and dictionaries of these.</summary>
+    /// <summary>The record's fields as strings, numbers, bools, float arrays, byte arrays (pixels), lists and dictionaries of these.</summary>
     internal abstract Dictionary<string, object> FieldsOf(Result result, ResultTree tree);
 }
 

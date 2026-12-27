@@ -343,6 +343,8 @@ in the guides' snippets:
 | `Card` | `GodotRL.Tools` |
 | `Catalog` | `GodotRL.Discovery` |
 | `ChoiceOptionKind` | `GodotRL.Tools` |
+| `Choices` | `GodotRL.Tools` |
+| `ColorScale` | `GodotRL.Tools` |
 | `Column` | `GodotRL.Tools` |
 | `ConfigCodes` | `GodotRL.Config` |
 | `ConfigSchema` | `GodotRL.Config` |
@@ -383,6 +385,7 @@ in the guides' snippets:
 | `LayerExport` | `GodotRL.NN.Layers` |
 | `LayerInputs` | `GodotRL.NN.Layers` |
 | `LayerModule` | `GodotRL.NN.Layers` |
+| `LayerRef` | `GodotRL.Tools` |
 | `LayerSettings` | `GodotRL.NN.Layers` |
 | `LayerType` | `GodotRL.NN.Layers` |
 | `LearningMode` | `GodotRL.Data` |
@@ -412,10 +415,15 @@ in the guides' snippets:
 | `Optimizer` | `GodotRL.Optim` |
 | `OptimizerConfig` | `GodotRL.Optim` |
 | `OptimizerSlot` | `GodotRL.Optim` |
+| `OptionForm` | `GodotRL.Tools` |
+| `OptionLook` | `GodotRL.Tools` |
 | `OutputFolder` | `GodotRL.Tools` |
 | `ParamController` | `GodotRL.Curriculum` |
 | `ParamDraw` | `GodotRL.Curriculum` |
 | `ParamSpec` | `GodotRL.NN` |
+| `Picture` | `GodotRL.Tools` |
+| `PictureItem` | `GodotRL.Tools` |
+| `PictureStrip` | `GodotRL.Tools` |
 | `Policy` | `GodotRL.Inference` |
 | `PolicyAgent` | `GodotRL.Inference` |
 | `PolicyDecider` | `GodotRL.Training` |

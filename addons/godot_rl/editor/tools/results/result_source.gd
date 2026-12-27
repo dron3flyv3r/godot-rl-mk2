@@ -25,10 +25,11 @@ func handle() -> RefCounted:
 	return _handle.get_ref()
 
 
-func pick(held: int, row: int) -> void:
+## A click on an item (a row, a picture) of the result with the number `held`.
+func pick(held: int, item: int) -> void:
 	var tool: Object = handle()
 	if tool != null:
-		tool.Pick(held, row, of_action)
+		tool.Pick(held, item, of_action)
 
 
 ## The control of an own result, or null when its tool is closed.

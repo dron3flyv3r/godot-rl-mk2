@@ -28,7 +28,7 @@ public sealed class TableResultKind : ResultKind<Table>
             [Keys.Rows] = new List<object>(Enumerable.Range(0, result.RowCount).Select(row =>
                 new List<object>(Enumerable.Range(0, columns).Select(column => Plain(result.Cell(row, column)))))),
         };
-        if (result.PickedOption is not null) fields[ResultTree.Keys.Held] = tree.Hold(result);
+        tree.AddPicks(fields, result);
         return fields;
     }
 

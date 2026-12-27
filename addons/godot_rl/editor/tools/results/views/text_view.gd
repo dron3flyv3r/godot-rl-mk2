@@ -3,6 +3,7 @@ extends "res://addons/godot_rl/editor/tools/results/result_view.gd"
 ## A sentence. One that is good news, a warning or a problem has the editor's colour and icon for it.
 
 const TextResult := preload("res://addons/godot_rl/editor/tools/results/text_result.gd")
+const ToneColor := preload("res://addons/godot_rl/editor/tools/results/tone_color.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const ICONS := {TextResult.RLTextTone.GOOD: &"StatusSuccess", TextResult.RLTextTone.WARNING: &"StatusWarning", TextResult.RLTextTone.PROBLEM: &"StatusError"}
@@ -36,21 +37,10 @@ func _notification(what: int) -> void:
 
 
 func _show_tone() -> void:
-	var color := _color()
+	var color := ToneColor.of(self, _tone, RLTheme.text(self))
 	if _label.get_theme_color(&"font_color") != color:
 		_label.add_theme_color_override(&"font_color", color)
 	_icon.texture = RLTheme.icon_or_null(self, ICONS.get(_tone, &""))
 	_icon.visible = _icon.texture != null
 	if _icon.visible:
 		_icon.custom_minimum_size.y = get_theme_stylebox(&"normal", &"Label").get_minimum_size().y + RLTheme.line_height(self)
-
-
-func _color() -> Color:
-	match _tone:
-		TextResult.RLTextTone.GOOD:
-			return RLTheme.success(self)
-		TextResult.RLTextTone.WARNING:
-			return RLTheme.warning(self)
-		TextResult.RLTextTone.PROBLEM:
-			return RLTheme.error(self)
-	return RLTheme.text(self)

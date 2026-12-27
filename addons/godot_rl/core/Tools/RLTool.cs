@@ -15,6 +15,9 @@ public abstract class RLTool
     /// <summary>Heavy work that depends on the inputs only, once per set of inputs; keep it in fields. The options are not set yet.</summary>
     protected internal virtual Task Prepare(ToolRun run) => Task.CompletedTask;
 
+    /// <summary>Leaves options out of the page that mean nothing for these inputs. Called after <see cref="Prepare"/>; the options are not set yet.</summary>
+    protected internal virtual void Arrange(OptionForm form) { }
+
     /// <summary>Computes and shows. No side effects: those belong in a <see cref="ToolActionAttribute"/> method.</summary>
     protected internal abstract Task Run(ToolRun run);
 }

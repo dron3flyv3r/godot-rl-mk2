@@ -58,6 +58,24 @@ static func step_of(value: float, range_: Vector2) -> int:
 	return clampi(roundi(share * (STEPS - 1)), 0, STEPS - 1)
 
 
+## A picture of `size` pixels, one for each value and row by row; a pixel without a value (NaN) is clear. `steps`: STEPS colours.
+static func image_of(values: PackedFloat32Array, size: Vector2i, range_: Vector2, steps: PackedColorArray) -> Image:
+	var inks := PackedInt32Array()
+	for color in steps:
+		inks.append(color.to_abgr32())
+	var pixels := PackedInt32Array()
+	pixels.resize(size.x * size.y)
+	var low := float(range_.x)
+	var steps_a_unit := (STEPS - 1) / (float(range_.y) - low) if range_.y > range_.x else 0.0
+	for i in mini(pixels.size(), values.size()):
+		var value := values[i]
+		if steps_a_unit > 0.0 and is_finite(value):
+			pixels[i] = inks[clampi(roundi((value - low) * steps_a_unit), 0, STEPS - 1)]
+		elif not is_nan(value):
+			pixels[i] = inks[step_of(value, range_)]
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, pixels.to_byte_array())
+
+
 ## The one of `choices` that is easiest to read on `background`.
 static func readable_on(background: Color, choices: PackedColorArray) -> Color:
 	var best := choices[0]

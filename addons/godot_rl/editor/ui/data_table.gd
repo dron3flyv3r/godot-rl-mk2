@@ -122,6 +122,12 @@ func picked() -> int:
 	return _picked
 
 
+## Marks a row, by its given index, without a word; -1 for none.
+func mark_row(row: int) -> void:
+	_picked = row
+	_fill()
+
+
 ## The first row in view, counted from the top of the sorted table.
 func first_in_view() -> int:
 	return int(_bar.value)

@@ -164,10 +164,11 @@ func _begin_file(core: RefCounted) -> bool:
 	return true
 
 
-func _model_of(core: RefCounted) -> Dictionary:
+## The header's entry of the model that plays; null when none does.
+func _model_of(core: RefCounted) -> Variant:
 	var model: RLModel = core.playing_model()
 	if model == null:
-		return {}
+		return null
 	return RecordingHeader.model_of(model, model.resource_path if not model.resource_path.is_empty() else _request.model)
 
 

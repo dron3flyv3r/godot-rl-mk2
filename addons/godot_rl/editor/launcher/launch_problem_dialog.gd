@@ -46,12 +46,12 @@ func _init() -> void:
 	copy_button.pressed.connect(func() -> void: DisplayServer.clipboard_set(_output.text))
 
 
-## Says `reason` and opens the dialog.
-func show_reason(reason: String) -> void:
+## Says `reason` and opens the dialog, with the `output` of the game (null: none).
+func show_reason(reason: String, output: RLProcessOutput = null) -> void:
 	title = TITLE
 	lead.text = reason
 	details.text = ""
-	_open(null, "")
+	_open(output, "")
 
 
 ## Says what kept the scene of `report` (the report of a launch that could not run) from running, and opens the dialog;

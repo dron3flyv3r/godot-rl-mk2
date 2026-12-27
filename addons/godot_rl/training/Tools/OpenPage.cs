@@ -156,6 +156,7 @@ sealed class OpenPage(ToolSession session, OwnViews views, Action<OpenPage> clos
         {
             [OpenToolHandle.Keys.Phase] = state.Phase.ToString().ToSnakeCase(),
             [OpenToolHandle.Keys.Reason] = state.Reason,
+            [OpenToolHandle.Keys.MissingInput] = state.MissingInput?.Name ?? "",
             [OpenToolHandle.Keys.Fraction] = state.Fraction,
             [OpenToolHandle.Keys.ProgressText] = state.ProgressText,
             [OpenToolHandle.Keys.Problems] = EditorProblems.Of([.. state.Problems, .. _declarationProblems, .. _viewProblems, .. _resultProblems]),

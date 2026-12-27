@@ -1,0 +1,103 @@
+@tool
+extends RLToolInputMaking
+## A game that records what its agents see, followed through the editor's hub: how many steps it has, and the file when it ends. It ends
+## with the editor or the plugin, and what it wrote until then stays. Preloaded, no class_name.
+
+const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
+const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
+const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
+const ModelLaunches := preload("res://addons/godot_rl/editor/common/model_launches.gd")
+const RecordingCodes := preload("res://addons/godot_rl/runtime/launch/recording/recording_codes.gd")
+const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
+const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
+
+const TITLE := "Recording %s"
+const STARTING := "The game is starting…"
+const STOPPING := "Stopping…"
+const NOTE := "The tool opens by itself when the recording is done."
+const STOP := "Stop and use it"
+const STOP_NOW := "Stop now"
+const NOT_STARTED := "The game could not be started."
+const CRASHED := "The game stopped with an error before anything was recorded (exit code %s)."
+const NOT_WRITTEN := "The recording could not be written. Check that the disk is not full and that the runs folder can be written to."
+const EMPTY := "Nothing was recorded: no agent made a decision with this model before the game ended."
+
+## The file the game writes.
+var path := ""
+
+var _hub: RLEditorHub
+var _process: RLTrainingProcess
+var _is_asked_to_stop := false
+
+
+## Starts the game of `request` (ModelLaunches.recording). When it cannot start, the job has failed with the reason.
+func start(context: RLEditorContext, request: RLLaunchRequest, is_headless: bool) -> void:
+	path = ModelLaunches.file_of(request)
+	title = TITLE % request.scene.get_file()
+	progress_text = STARTING
+	note = NOTE
+	stop_text = STOP
+	_hub = context.hub
+	_hub.launch_failed.connect(fail)
+	var is_started := EditorLaunches.start(context, request, is_headless)
+	_hub.launch_failed.disconnect(fail)
+	if not is_started:
+		if state == RLState.WORKING:
+			fail(NOT_STARTED)
+		return
+	_process = _hub.process
+	_hub.message_received.connect(_on_message)
+	_hub.process_ended.connect(_on_process_ended)
+	_hub.tree_exiting.connect(_on_editor_closing)
+
+
+## Asks the game to end, and ends it when it is asked again: it may hang, or not listen yet.
+func stop() -> void:
+	if _is_asked_to_stop or not _hub.stop():
+		_process.kill()
+	_is_asked_to_stop = true
+	stop_text = STOP_NOW
+	report(fraction, STOPPING)
+
+
+func output() -> RLProcessOutput:
+	return _process.output if _process != null else null
+
+
+func _on_message(message: RLDebugMessage) -> void:
+	var recorded := message as RLRecordingReport
+	if recorded != null and not _is_asked_to_stop:
+		report(float(recorded.steps) / recorded.asked_steps, "%s of %s steps · %s %s" % [NumberText.grouped(recorded.steps),
+				NumberText.grouped(recorded.asked_steps), NumberText.grouped(recorded.episodes), "episode" if recorded.episodes == 1 else "episodes"])
+
+
+func _on_process_ended() -> void:
+	if _hub.process != _process:
+		return
+	_let_go()
+	# The game makes the file with its first step.
+	if FileAccess.file_exists(path):
+		succeed(path.get_file())
+	else:
+		fail(_why_nothing_was_recorded())
+
+
+func _why_nothing_was_recorded() -> String:
+	var problems := _process.status.problems
+	if not problems.is_empty():
+		return problems[0].message
+	if _process.exit_code() != 0 and not _is_asked_to_stop:
+		return CRASHED % RLLauncherStatus.exit_code_text(_process.exit_code())
+	return NOT_WRITTEN if _process.output.text.contains("[%s]" % RecordingCodes.NOT_WRITTEN) else EMPTY
+
+
+## Nobody is left to follow it, and a game without a window would go on unseen.
+func _on_editor_closing() -> void:
+	_let_go()
+	_process.kill()
+
+
+func _let_go() -> void:
+	_hub.message_received.disconnect(_on_message)
+	_hub.process_ended.disconnect(_on_process_ended)
+	_hub.tree_exiting.disconnect(_on_editor_closing)

@@ -254,7 +254,8 @@ Open the **GodotRL** tab, choose **Models** and click a model:
 - **Decision rate**: **Trained at**, **Decision period** and **Repeat actions**.
 
 The **Network** tab draws the model's layers. **Use for behavior…** opens the same dialog as **Use Model…**.
-**Play in current scene** runs the open scene, if it already plays this model.
+**Play in current scene** runs the open scene with this model. The scene can use the model already, or have agents with the behavior it
+was trained for, so you can look at a model a run kept before you use it. Your scene and behaviors stay as they are.
 
 ## Ship your game, also to the web
 

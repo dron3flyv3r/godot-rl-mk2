@@ -22,6 +22,7 @@ const PROBLEM_CHARS := 48
 const STARTING := "Starting"
 const MODEL_SAVED := "model saved"
 const CALIBRATING := "Calibrating"
+const PLAYING := "Playing"
 
 
 ## The whole line: the head, then the figures.
@@ -37,7 +38,7 @@ static func head(launcher: RLLauncherStatus) -> String:
 		RLLauncherStatus.RLLauncherState.TRAINING:
 			return _training_head(launcher)
 		RLLauncherStatus.RLLauncherState.PLAYING:
-			return _joined("Playing", _scene_of(launcher))
+			return _joined(launcher.request.mode.label() if launcher.request != null else PLAYING, _scene_of(launcher))
 		RLLauncherStatus.RLLauncherState.FINISHED:
 			return _finished(launcher)
 		RLLauncherStatus.RLLauncherState.PROBLEM:
@@ -90,7 +91,7 @@ static func tooltip(launcher: RLLauncherStatus) -> String:
 	elif launcher.state == RLLauncherStatus.RLLauncherState.FINISHED or launcher.state == RLLauncherStatus.RLLauncherState.PROBLEM:
 		lines.append("Click to open the GodotRL screen.")
 	elif launcher.is_busy():
-		lines.append("Click to open the GodotRL screen. Stop ends the run and saves it.")
+		lines.append("Click to open the GodotRL screen. " + ("Stop ends the run and saves it." if _saves(launcher) else "Stop ends the game."))
 	return "\n".join(lines)
 
 
@@ -129,6 +130,11 @@ static func _training_head(launcher: RLLauncherStatus) -> String:
 	if _is_calibrating(launcher):
 		return _joined(CALIBRATING, _behaviors(launcher))
 	return _joined(ActiveWords.PAUSED, _behaviors(launcher)) if launcher.paused else _behaviors(launcher)
+
+
+## Whether stopping writes the models: a play or a recording has none.
+static func _saves(launcher: RLLauncherStatus) -> bool:
+	return launcher.request == null or launcher.request.mode.builds_sessions()
 
 
 static func _is_calibrating(launcher: RLLauncherStatus) -> bool:

@@ -202,13 +202,13 @@ public sealed partial class ToolSession
     }
 
     void Start(ToolPhase phase) =>
-        Publish(_state with { Phase = phase, Reason = "", Fraction = 0, ProgressText = "", Problems = CurrentProblems() });
+        Publish(_state with { Phase = phase, Reason = "", MissingInput = null, Fraction = 0, ProgressText = "", Problems = CurrentProblems() });
 
     async Task Open(ToolCall call)
     {
         lock (_gate) _lookedAt = _options.Clock.GetTimestamp();
         var plan = PlanInputs();
-        string? missing = plan.MissingReason();
+        var missing = plan.Missing();
         lock (_gate)
         {
             if (!IsCurrent(call)) return;
@@ -220,7 +220,7 @@ public sealed partial class ToolSession
                 _loaded = [];
                 _runWanted = false;
                 _action = null;
-                BecomeUnavailable(missing);
+                BecomeUnavailable(missing.Reason, missing.Entry);
                 Publish(_state with { Inputs = null });
                 return;
             }
@@ -294,7 +294,7 @@ public sealed partial class ToolSession
         try
         {
             plan = PlanInputs();
-            isComplete = plan.MissingReason() is null;
+            isComplete = plan.Missing() is null;
         }
         catch (Exception) { return Task.CompletedTask; }
         lock (_gate)
@@ -396,8 +396,8 @@ public sealed partial class ToolSession
         Publish(_state with { Phase = ToolPhase.Failed, Reason = failure.Reason, Problems = problems });
     }
 
-    void BecomeUnavailable(string reason) =>
-        Publish(_state with { Phase = ToolPhase.Unavailable, Reason = reason, Shown = null, Problems = CurrentProblems() });
+    void BecomeUnavailable(string reason, ToolInputEntry? missing = null) =>
+        Publish(_state with { Phase = ToolPhase.Unavailable, Reason = reason, MissingInput = missing, Shown = null, Problems = CurrentProblems() });
 
     IReadOnlyList<Diagnostic> CurrentProblems(OpenTool? open = null) =>
         [.. (open ?? _open)?.Problems ?? [], .. _refusedOptions, .. _actionProblems];

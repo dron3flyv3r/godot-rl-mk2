@@ -11,6 +11,7 @@ const RLToolMemory := preload("res://addons/godot_rl/editor/tools/tool_memory.gd
 const RLOpenTool := preload("res://addons/godot_rl/editor/tools/open_tool.gd")
 const RLToolMoment := preload("res://addons/godot_rl/editor/tools/tool_moment.gd")
 const RLToolboxList := preload("res://addons/godot_rl/editor/tools/page/toolbox_list.gd")
+const RLInputDesk := preload("res://addons/godot_rl/editor/tools/page/input_desk.gd")
 const RLInputPickers := preload("res://addons/godot_rl/editor/tools/page/input_pickers.gd")
 const RLToolPanel := preload("res://addons/godot_rl/editor/tools/page/tool_panel.gd")
 const RLToneLabel := preload("res://addons/godot_rl/editor/ui/tone_label.gd")
@@ -30,7 +31,9 @@ const TOOLBOX_LINES := 12.0
 var notice := RLToneLabel.new(RLToneLabel.RLTone.WARNING, true)
 ## The side and the tool.
 var body := BoxContainer.new()
-var pickers := RLInputPickers.new()
+## What is missing and being made.
+var desk: RLInputDesk
+var pickers: RLInputPickers
 var toolbox_list := RLToolboxList.new()
 var panel: RLToolPanel
 var toolbox := RLToolbox.new()
@@ -60,13 +63,15 @@ func _init(context: RLEditorContext) -> void:
 	_memory = RLToolMemory.new(context.editor)
 	_port.unloading.connect(_on_unloading)
 	_port.loaded.connect(_on_loaded)
+	desk = RLInputDesk.new(context)
+	pickers = RLInputPickers.new(desk)
 	add_child(notice)
 	_side.add_child(pickers)
 	_side.add_child(toolbox_list)
 	body.add_child(_side)
 	body.add_child(_line_beside)
 	body.add_child(_line_under)
-	panel = RLToolPanel.new(context)
+	panel = RLToolPanel.new(context, desk)
 	body.add_child(panel)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.resized.connect(_arrange)
@@ -132,6 +137,9 @@ func _process(delta: float) -> void:
 		_look()
 	if tool != null:
 		tool.poll(delta)
+		if desk.deliver(tool):
+			# A tool that could not open may do so now.
+			_look()
 	panel.tick(delta)
 
 
@@ -170,6 +178,7 @@ func _replace_tool(tool_id: String) -> void:
 		tool.saved_changed.disconnect(_on_saved_changed)
 		tool.released.disconnect(_save)
 	_has_changes = false
+	desk.makers.refresh()
 	tool = RLOpenTool.new(_port, tool_id, _subject, _memory.saved_of(tool_id))
 	pickers.show_tool(null)
 	pickers.show_tool(tool)

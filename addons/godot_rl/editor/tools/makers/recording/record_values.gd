@@ -1,0 +1,38 @@
+@tool
+extends RefCounted
+## What this user last recorded with in this project: the Record dialog opens with it. Preloaded, no class_name.
+
+const DEFAULT_STEPS := 1000
+
+static var steps_key := RLUiStateKey.new(&"recording/steps", DEFAULT_STEPS)
+static var window_key := RLUiStateKey.new(&"recording/window", false)
+static var slow_key := RLUiStateKey.new(&"recording/slow", false)
+## Behavior name -> scene.
+static var scenes_key := RLUiStateKey.new(&"recording/scenes", {})
+
+var steps := DEFAULT_STEPS
+var shows_window := false
+var is_slow := false
+
+var _editor: RLEditorPort
+
+
+func _init(editor: RLEditorPort) -> void:
+	_editor = editor
+	steps = editor.project_state(steps_key)
+	shows_window = editor.project_state(window_key)
+	is_slow = editor.project_state(slow_key)
+
+
+## Empty for a behavior that was not recorded yet.
+func scene_of(behavior: String) -> String:
+	return (_editor.project_state(scenes_key) as Dictionary).get(behavior, "")
+
+
+func save(behavior: String, scene: String) -> void:
+	_editor.set_project_state(steps_key, steps)
+	_editor.set_project_state(window_key, shows_window)
+	_editor.set_project_state(slow_key, is_slow)
+	var scenes := (_editor.project_state(scenes_key) as Dictionary).duplicate()
+	scenes[behavior] = scene
+	_editor.set_project_state(scenes_key, scenes)

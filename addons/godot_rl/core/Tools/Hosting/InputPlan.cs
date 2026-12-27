@@ -9,6 +9,9 @@ namespace GodotRL.Tools;
 /// <summary>What one input will be loaded from.</summary>
 sealed record PlannedInput(ToolInputEntry Entry, IReadOnlyList<ToolCandidate> Offered, IReadOnlyList<ToolCandidate> Chosen, IReadOnlyList<string> Stamps);
 
+/// <summary>A required input without a value, and why the user has none.</summary>
+sealed record MissingInput(ToolInputEntry Entry, string Reason);
+
 /// <summary>The files behind a set of inputs at one moment, before anything is loaded.</summary>
 sealed class InputPlan
 {
@@ -28,12 +31,12 @@ sealed class InputPlan
     public static InputPlan Of(RLToolKind kind, ToolSubject subject, IReadOnlyDictionary<string, IReadOnlyList<string>> choices) =>
         new(kind.Id, subject, kind.Schema.Inputs.Select(entry => Plan(entry, subject, choices.GetValueOrDefault(entry.Name))).ToArray());
 
-    /// <summary>Why a required input has no value; null when all have one.</summary>
-    public string? MissingReason()
+    /// <summary>The first required input that has no value; null when all have one.</summary>
+    public MissingInput? Missing()
     {
         foreach (var (entry, offered, chosen, _) in Inputs)
             if (chosen.Count == 0 && !entry.IsOptional)
-                return offered.Count == 0 ? entry.Kind.NoneReason(_subject) : $"Choose at least one: {entry.Label}.";
+                return new(entry, offered.Count == 0 ? entry.Kind.NoneReason(_subject) : $"Choose at least one: {entry.Label}.");
         return null;
     }
 

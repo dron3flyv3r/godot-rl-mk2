@@ -314,6 +314,7 @@ methods of its place, and a built-in view to read:
 | Settings that show what they inherit | `RLInheritRule` | `handles`, `settings`, `inherited_text` | built-ins beside it |
 | A card beside the network view | `RLNetworkCard` | `build_body`, `is_relevant`, `show` | built-ins beside it |
 | A command in **Project > Tools** | `RLEditorAction` | `activate`, `before_run` | `RLGenerateCodeAction` |
+| A button that makes what a tool needs | `RLToolInputMaker` | `input_kind`, `button_text`, `open`, `file_of` | `RLRecordingMaker` |
 | A way to launch a scene | `RLLaunchMode` | `id`, `label`, `writes_run`, `is_check` | `RLTrainMode` |
 | A scene-check rule | `RLSceneCheckRule` | `observe_agent`, `finish` | `RLObservationRangeRule` |
 | The fix for your rule | `RLCheckAdvice` | `codes`, `how_to_fix` | none built in |

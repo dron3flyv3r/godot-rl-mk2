@@ -11,14 +11,15 @@ public partial class OpenToolHandle : RefCounted
     public static class Keys
     {
         /// <summary><c>phase</c> is a <see cref="ToolPhase"/> name in snake_case; <c>result</c> and <c>action_result</c> are result trees or absent; the
-        /// same result is the same Dictionary (<c>is_same</c>). <c>own_page</c> is true while the tool has a page of its own to build; it turns false when
+        /// same result is the same Dictionary (<c>is_same</c>). <c>missing_input</c> names the input whose lack
+        /// makes the tool unavailable, else "". <c>own_page</c> is true while the tool has a page of its own to build; it turns false when
         /// that page failed, which is freed by then, and the normal page takes its place.</summary>
-        public const string Phase = "phase", Reason = "reason", Fraction = "fraction", ProgressText = "progress_text", Problems = "problems",
+        public const string Phase = "phase", Reason = "reason", MissingInput = "missing_input", Fraction = "fraction", ProgressText = "progress_text", Problems = "problems",
             Result = "result", ActionResult = "action_result", OwnPage = "own_page", Inputs = "inputs", Options = "options", Actions = "actions";
         /// <summary>Of an input, an option or an action. <c>name</c> is what the methods take.</summary>
         public const string Name = "name", Label = "label";
-        /// <summary>Of an input: only those with a picker and more than one candidate are listed. <c>chosen</c> is an Array of candidate keys.</summary>
-        public const string Candidates = "candidates", Chosen = "chosen", IsList = "is_list";
+        /// <summary>Of an input: every one whose kind has a picker is listed. <c>kind</c> is its <see cref="ToolInputKind"/>'s id; <c>chosen</c> is an Array of candidate keys.</summary>
+        public const string Kind = "kind", Candidates = "candidates", Chosen = "chosen", IsList = "is_list";
         /// <summary>Of a candidate, beside its label.</summary>
         public const string Key = "key";
         /// <summary>Of an option (hidden ones are not listed): <c>control</c> is a <see cref="ToolOptionControl"/> name in snake_case; <c>min</c> and <c>max</c> are absent without a limit; <c>value</c> is null when empty.</summary>

@@ -8,6 +8,9 @@ const RLToolEntry := preload("res://addons/godot_rl/editor/tools/tool_entry.gd")
 const RLToolMoment := preload("res://addons/godot_rl/editor/tools/tool_moment.gd")
 const RLToolAction := preload("res://addons/godot_rl/editor/tools/tool_action.gd")
 const RLOptionControls := preload("res://addons/godot_rl/editor/tools/options/option_controls.gd")
+const RLInputDesk := preload("res://addons/godot_rl/editor/tools/page/input_desk.gd")
+const RLMakerButton := preload("res://addons/godot_rl/editor/tools/page/maker_button.gd")
+const RLMakingPanel := preload("res://addons/godot_rl/editor/tools/page/making_panel.gd")
 const RLToolStatus := preload("res://addons/godot_rl/editor/tools/page/tool_status.gd")
 const RLResultArea := preload("res://addons/godot_rl/editor/tools/page/result_area.gd")
 const RLResultViews := preload("res://addons/godot_rl/editor/tools/results/result_views.gd")
@@ -25,11 +28,16 @@ var form := VBoxContainer.new()
 var actions := HFlowContainer.new()
 var options: RLOptionControls
 var status: RLToolStatus
+## Makes the input whose lack the status gives as the reason.
+var make_missing: RLMakerButton
+## What is being made for the tool.
+var making: RLMakingPanel
 var action_result := RLResultArea.new(true)
 var result := RLResultArea.new()
 ## The tool's own page; null without one, and freed by C# before a build.
 var own_page: Control
 
+var _desk: RLInputDesk
 var _tool: RLOpenTool
 var _source := ""
 var _content := VBoxContainer.new()
@@ -40,7 +48,9 @@ var _asked_for_own_page := false
 var _placed_options: Array[RLOptionControls] = []
 
 
-func _init(context: RLEditorContext) -> void:
+func _init(context: RLEditorContext, desk: RLInputDesk) -> void:
+	_desk = desk
+	_desk.changed.connect(_show_making)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -53,6 +63,11 @@ func _init(context: RLEditorContext) -> void:
 	status.cancel_pressed.connect(func() -> void: _tool.cancel())
 	status.again_pressed.connect(func() -> void: _tool.reopen())
 	add_child(status)
+	make_missing = RLMakerButton.new(desk)
+	add_child(make_missing)
+	making = RLMakingPanel.new(context)
+	making.dismissed.connect(func() -> void: _desk.dismiss(_tool))
+	add_child(making)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_child(action_result)
@@ -95,6 +110,7 @@ func refresh() -> void:
 	if moment == null:
 		return
 	status.show_moment(moment, _source)
+	_show_making()
 	_show_own_page(moment)
 	var has_own_page := is_instance_valid(own_page)
 	options.visible = not has_own_page
@@ -133,6 +149,7 @@ func _replace_tool(tool: RLOpenTool) -> void:
 	_clear_actions()
 	form.visible = tool != null
 	status.show_moment(null, "")
+	_show_making()
 	if tool != null:
 		options = RLOptionControls.new(tool)
 		form.add_child(options)
@@ -200,6 +217,16 @@ func _show_actions(moment: RLToolMoment) -> void:
 	actions.visible = not _actions.is_empty()
 	for button: Button in actions.get_children():
 		button.disabled = moment.phase in [RLToolMoment.RLPhase.ACTING, RLToolMoment.RLPhase.UNAVAILABLE]
+
+
+## While the missing input is being made, its progress stands in place of the reason.
+func _show_making() -> void:
+	making.show_making(_desk.making_for(_tool))
+	var moment := _tool.moment if _tool != null else null
+	var missing := moment.missing_input if moment != null else null
+	var is_being_made := missing != null and _desk.is_working_for(_tool)
+	status.visible = not is_being_made
+	make_missing.offer(_tool, missing if missing != null and missing.candidates.is_empty() and not is_being_made else null)
 
 
 func _place_actions(place: Control) -> void:

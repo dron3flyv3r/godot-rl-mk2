@@ -34,11 +34,11 @@ sealed class PageSnapshot
 
     public Array Inputs() => ArrayOf(
         from input in _inputs
-        where input.Candidates.Count > 1
         select new Dictionary
         {
             [OpenToolHandle.Keys.Name] = input.Entry.Name,
             [OpenToolHandle.Keys.Label] = input.Entry.Label,
+            [OpenToolHandle.Keys.Kind] = input.Entry.Kind.Id,
             [OpenToolHandle.Keys.Candidates] = Candidates(input.Candidates),
             [OpenToolHandle.Keys.Chosen] = new Array(input.Chosen.Select(key => Variant.From(key))),
             [OpenToolHandle.Keys.IsList] = input.Entry.IsList,

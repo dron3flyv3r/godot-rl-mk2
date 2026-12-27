@@ -8,6 +8,7 @@ extends Node
 ## errors, the scene could not run or an error ended the run before anything trained. start() runs a request under any parent, in this process.
 
 const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
+const ModelCasting := preload("res://addons/godot_rl/runtime/launch/model_casting.gd")
 const SideCasting := preload("res://addons/godot_rl/runtime/launch/side_casting.gd")
 
 ## The run ended. `check` is the report of a scene check, else null.
@@ -63,12 +64,29 @@ func _ready() -> void:
 		scene_root = null
 		_fail(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, LaunchCodes.NO_ACADEMY, request.scene, "The scene has no RLAcademy to train or check it."))
 		return
+	if not request.model.is_empty() and not request.mode.builds_sessions() and not _cast_model():
+		scene_root.free()
+		scene_root = null
+		return
 	for academy in academies:
 		request.apply_to(academy)
 		academy.quit_when_done = RLAcademy.QuitWhen.NEVER
 	if not request.side_players.is_empty() and not request.mode.builds_sessions():
 		add_child(SideCasting.new(request.side_players))
+	request.mode.prepare(scene_root, request)
 	add_child(scene_root)
+
+
+## The request's model plays the agents it fits; false, with the launch failed, when its file cannot be used.
+func _cast_model() -> bool:
+	var found: Array[RLDiagnostic] = []
+	var casting := ModelCasting.of_file(request.model, found)
+	if casting == null:
+		var why := " ".join(found.map(func(problem: RLDiagnostic) -> String: return problem.message))
+		_fail(RLDiagnostic.make(RLDiagnostic.RLSeverity.ERROR, LaunchCodes.MODEL_UNREADABLE, request.model, why))
+		return false
+	add_child(casting)
+	return true
 
 
 ## The scene cannot run: the editor gets a failed scene check naming the problem, whatever the mode.

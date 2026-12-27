@@ -423,6 +423,11 @@ func awaits_actions() -> bool:
 	return _awaiting_actions
 
 
+## Whether the agent decided in this tick; between the decisions and the actions of a tick (AgentStepper.decided).
+func has_decided() -> bool:
+	return _decided
+
+
 ## This decision's observation row (valid after tick_decide()).
 func observation() -> PackedFloat32Array:
 	return _observation
@@ -807,15 +812,24 @@ func _source() -> RefCounted:
 			return _random
 
 
+## The model that acts for this agent; null for the heuristic, random actions and an outside decider.
+func playing_model() -> RLModel:
+	return null if _external or _plays_heuristic else _model_to_play()
+
+
+func _model_to_play() -> RLModel:
+	if _model_override != null:
+		return _model_override
+	return _behavior.model if _behavior != null and _behavior.mode == RLBehavior.BehaviorMode.INFERENCE else null
+
+
 ## Making a policy takes long for one tick, above all the first one of a .NET game, so it is made when the agent gets its model or
 ## enters the tree, not in the next decision. An agent outside the tree, or one that was freed while the game still holds this,
 ## needs none.
 func _load_policy() -> void:
 	if not is_instance_valid(_body) or not _body.is_inside_tree() or Engine.is_editor_hint():
 		return
-	var model := _model_override
-	if model == null and _behavior != null and _behavior.mode == RLBehavior.BehaviorMode.INFERENCE:
-		model = _behavior.model
+	var model := _model_to_play()
 	if model != null and (_inference == null or _inference.model != model):
 		_loaded_policy = model.shared_policy()
 

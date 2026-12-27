@@ -49,3 +49,20 @@ func expected_codes() -> Array[StringName]:
 ## Override to run scenes without an RLAcademy. True unless overridden.
 func needs_academy() -> bool:
 	return true
+
+
+# docs: hook
+## Override to give the mode settings of its own: a new RLLaunchOptions of your class. None unless overridden.
+##
+## A request of this mode holds them in RLLaunchRequest.options, and they reach the game's process with it.
+func new_options() -> RLLaunchOptions:
+	return null
+
+
+# docs: hook
+## Override to add nodes to the scene before it runs. Nothing is added unless overridden.
+##
+## `scene_root` is not in the tree yet. Add a node with INTERNAL_MODE_BACK, so the game's own code does not find it
+## among its children.
+func prepare(_scene_root: Node, _request: RLLaunchRequest) -> void:
+	pass

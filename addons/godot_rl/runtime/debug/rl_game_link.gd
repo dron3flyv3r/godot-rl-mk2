@@ -27,7 +27,7 @@ static var current: RLGameLink
 ## The channel to the editor; set before the link enters the tree to use another than the debugger's.
 var channel: RefCounted
 ## The launch request that started this game (runtime/launch/launch_request.gd), or null.
-var launch: RefCounted
+var launch: RLLaunchRequest
 var watch := AgentWatch.new()
 ## The reward sources (names) whose reward in a step pauses the game; empty: none (RLPauseOnRewardCommand).
 var pause_sources := PackedStringArray()
@@ -52,6 +52,13 @@ static func ensure(root: Node) -> RLGameLink:
 	var link := RLGameLink.new()
 	root.add_child.call_deferred(link)
 	return link
+
+
+## The launch `node` runs in: that of the launcher above it; null when nobody launched its scene.
+static func launch_of(node: Node) -> RLLaunchRequest:
+	if not is_instance_valid(current) or current.launch == null or not current.is_inside_tree():
+		return null
+	return current.launch if current.get_parent().is_ancestor_of(node) else null
 
 
 func _init() -> void:

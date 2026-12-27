@@ -336,6 +336,8 @@ in the guides' snippets:
 | `AlgorithmTrainer` | `GodotRL.Algorithms` |
 | `AlgorithmTraits` | `GodotRL.Algorithms` |
 | `AssemblyUnload` | `GodotRL.Discovery` |
+| `AttributionMethod` | `GodotRL.Tools` |
+| `AttributionRequest` | `GodotRL.Tools` |
 | `Availability` | `GodotRL.Tools` |
 | `BackwardContext` | `GodotRL.Tensors` |
 | `Bars` | `GodotRL.Tools` |
@@ -437,6 +439,8 @@ in the guides' snippets:
 | `RLSensor2D` | `GodotRL` |
 | `RLTool` | `GodotRL.Tools` |
 | `RLToolKind` | `GodotRL.Tools` |
+| `RecordedEpisode` | `GodotRL.Tools` |
+| `Recording` | `GodotRL.Tools` |
 | `Reduce` | `GodotRL.Keys` |
 | `Result` | `GodotRL.Tools` |
 | `ResultSlot` | `GodotRL.Tools` |

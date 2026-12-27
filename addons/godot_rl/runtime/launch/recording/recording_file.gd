@@ -6,9 +6,11 @@ extends RefCounted
 ##   end:  u8 2, u16 agent, u32 episode, u8 result (RL.EpisodeResult), f32 reward of the last step
 ##
 ## A step's reward is that of the step before it. Records are collected and written together, whole ones only and at least
-## twice a second, so a game that is killed leaves a file whose last record alone may be cut.
+## twice a second, so a game that is killed leaves a file whose last record alone may be cut. Until it is closed the file has
+## UNFINISHED behind its name, so nobody takes it for a whole one.
 
 const MAGIC := "GDRLREC1"
+const UNFINISHED := ".part"
 const STEP := 1
 const END := 2
 const FLUSH_MSEC := 500
@@ -27,7 +29,7 @@ var _flushed_at := 0
 func open(path_: String, header: String) -> bool:
 	path = path_
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	_file = FileAccess.open(path, FileAccess.WRITE)
+	_file = FileAccess.open(path + UNFINISHED, FileAccess.WRITE)
 	if _file == null:
 		return false
 	var json := header.to_utf8_buffer()
@@ -70,14 +72,21 @@ func write_when_due() -> bool:
 	return _write()
 
 
-## Writes the rest; false when the disk did not take it.
+## Gives what a game left at `path` its name; true when there is something. A game that ended by itself has done so.
+static func take(path_: String) -> bool:
+	if FileAccess.file_exists(path_ + UNFINISHED):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(path_ + UNFINISHED), ProjectSettings.globalize_path(path_))
+	return FileAccess.file_exists(path_)
+
+
+## Writes the rest and gives the file its name; false when the disk did not take it.
 func close() -> bool:
 	if _file == null:
 		return true
 	var is_written := _write()
 	_file.close()
 	_file = null
-	return is_written
+	return take(path) and is_written
 
 
 func _write() -> bool:

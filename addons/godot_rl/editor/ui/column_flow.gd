@@ -142,7 +142,7 @@ func _column_width(shown: Array[Control]) -> float:
 
 
 func _h_gap() -> float:
-	return RLTheme.font_size(self) * gap_em if gap_em > 0.0 else get_theme_constant(&"h_separation", &"GridContainer")
+	return RLTheme.font_size(self) * gap_em if gap_em > 0.0 else float(get_theme_constant(&"h_separation", &"GridContainer"))
 
 
 func _v_gap() -> float:

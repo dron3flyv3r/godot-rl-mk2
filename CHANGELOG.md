@@ -16,6 +16,10 @@ Agents can now learn from pictures: a grid of the things around them, or a camer
   quarter of the memory. See [Give it a picture](docs/systems/observations.md#give-it-a-picture).
 - **Tools tab.** Every run and model has a toolbox. **Weights** shows how each layer's weights are spread, and **Training health** warns
   when a run goes wrong and says what to try. See [Look into a run or a model](docs/systems/editor-and-debugging.md#look-into-a-run-or-a-model).
+- **See why an agent acts as it does.** **Record…** on the Tools tab plays a scene with your model and writes down what the agent saw and did.
+  **Input attribution** then shows which part of the picture, or which observations, decided each action, and **Filters** what the image
+  layers of a network react to. See [Why did the agent do that?](docs/guides/why-did-the-agent-do-that.md)
+- **Play any model from the Models page**, also one the scene does not use yet, when the scene has agents of its behavior.
 - **Your own tools.** One C# class adds an analysis or an export to the Tools tab, with options, charts, pictures, file buttons and, if
   you want, a page of your own. It can show on the Charts tab too. See [Write a tool](docs/guides/write-a-tool.md).
 - **Sensors can share slow work.** `_prepare()` runs on every sensor before any of them writes, and `_needs_rendering()` says that a sensor

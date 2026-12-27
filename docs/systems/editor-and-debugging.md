@@ -151,6 +151,12 @@ Open the **Tools** tab of a run or a model and pick a tool. **Weights** shows ho
 
 ![The Training health tool on a healthy run: a green line for each check, with the chart behind it](images/editor-and-debugging-training-health.png)
 
+- **Input attribution** shows which part of a picture, or which observations, made the agent act as it did.
+- **Filters** shows what the image layers of a network react to.
+
+The last two work on a recording of the agent playing. Press **Record…** on their page to make one. See
+[Why did the agent do that?](../guides/why-did-the-agent-do-that.md)
+
 A grey tool says what it needs. Your options are kept for the next time. Each card's menu copies its data as CSV or saves a picture.
 The tab needs the .NET build of Godot and a built project. To add a tool, see [Write a tool](../guides/write-a-tool.md).
 

@@ -8,6 +8,7 @@ const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const ModelLaunches := preload("res://addons/godot_rl/editor/common/model_launches.gd")
 const RecordingCodes := preload("res://addons/godot_rl/runtime/launch/recording/recording_codes.gd")
+const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording/recording_file.gd")
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
@@ -75,8 +76,8 @@ func _on_process_ended() -> void:
 	if _hub.process != _process:
 		return
 	_let_go()
-	# The game makes the file with its first step.
-	if FileAccess.file_exists(path):
+	# The game makes the file with its first step. One that was ended by force has not finished it.
+	if RLRecordingFile.take(path):
 		succeed(path.get_file())
 	else:
 		fail(_why_nothing_was_recorded())
@@ -95,6 +96,7 @@ func _why_nothing_was_recorded() -> String:
 func _on_editor_closing() -> void:
 	_let_go()
 	_process.kill()
+	RLRecordingFile.take(path)
 
 
 func _let_go() -> void:

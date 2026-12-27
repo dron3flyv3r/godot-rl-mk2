@@ -25,7 +25,7 @@ public sealed class RecordingInput : ToolInputKind<Recording>
     public override string NoneReason(ToolSubject subject) =>
         SubjectModels.Of(subject).Count == 0 ? "There is no model yet that a recording could be made with."
         : RecordingFolder.ListIn(RecordingFolder.Of(subject)).Count == 0 ? "Nothing has been recorded yet."
-        : "No recording fits this model yet: they are of agents that see or do something else.";
+        : "No recording fits this model yet. The agents in the others see or do something else.";
 
     public override string Stamp(ToolCandidate candidate, ToolSubject subject) => FileStamp.Of(PathOf(candidate, subject));
 

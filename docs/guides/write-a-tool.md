@@ -21,13 +21,14 @@ public sealed class LastReward : RLTool
 
 Save it anywhere in your project and build. **Last reward** is now in the toolbox of every run, under **Other**.
 
-**Steps:** [add options](#add-options) · [show a table and a chart](#show-a-table-and-a-chart) · [follow a live run](#follow-a-live-run) · [say when it cannot run](#say-when-it-cannot-run) · [write files](#write-files) · [show it on the Charts tab](#show-it-on-the-charts-tab) · [draw a page of your own](#draw-a-page-of-your-own) · [test it](#test-it)
+**Steps:** [add options](#add-options) · [show a table and a chart](#show-a-table-and-a-chart) · [follow a live run](#follow-a-live-run) · [read a recorded game](#read-a-recorded-game) · [say when it cannot run](#say-when-it-cannot-run) · [write files](#write-files) · [show it on the Charts tab](#show-it-on-the-charts-tab) · [draw a page of your own](#draw-a-page-of-your-own) · [test it](#test-it)
 
 ## What you'll build
 
 ```text
 BestMoments      the best parts of a run in a table; a click shows one as a chart, a button saves them
 WeightPictures   each layer's weights as a picture; a click shows one large
+SlowestEpisodes  what an agent did in a recorded game
 TryInputs        a tool with its own page: move a slider for each input and watch the network
 ```
 
@@ -157,7 +158,7 @@ patch of it.
 | `Choices` | a row of buttons with a note, such as episodes and how they ended; `Picks` |
 | `Arrows` | directions from one middle, such as an action of two values |
 | `Files` | what an action wrote |
-| `Card`, `Column`, `Row`, `Pages` | other results: with a title, under or beside each other, or one at a time |
+| `Card`, `Column`, `Row`, `Pages` | other results: with a title, under or beside each other, or one at a time. `Shares` says how wide each part of a row is |
 
 > [!NOTE]
 > A long `Run` should call `run.Report(0.5, "Half way")` to show progress, and pass `run.Cancellation` on or check it often.
@@ -180,6 +181,33 @@ With `Follow`, the tool runs again while the run trains, at most every few secon
 [Input(Follow = true)] public required TrainingRun Training { get; init; }
 ```
 <!-- /snippet -->
+
+## Read a recorded game
+
+A `Recording` is what agents saw, did and earned while a game played. The page has a **Record…** button for a tool that needs one:
+
+<!-- snippet: research_tools.recording -->
+```csharp
+[RLTool("guide.slowest_episodes", Name = "Slowest episodes", Summary = "Which attempts took longest", Group = typeof(Inspect))]
+public sealed class SlowestEpisodes : RLTool
+{
+    [Input] public required Recording Recording { get; init; }
+
+    protected override Task Run(ToolRun run)
+    {
+        run.Show(new Table<RecordedEpisode>([.. Recording.Episodes.OrderByDescending(episode => episode.Steps.Count)],
+            ("Episode", episode => episode.Number), ("Steps", episode => episode.Steps.Count), ("Ended", episode => $"{episode.Ending}")));
+        return Task.CompletedTask;
+    }
+}
+```
+<!-- /snippet -->
+
+`Recording.Values(step, input)` gives what the agent observed, and `Model.Pass(Recording.Rows(steps))` what a model answers to it.
+Add `[Input] public required ModelNetwork Model` for that: only recordings that fit the model are offered.
+
+A tool that needs a certain layer says so on the input, `[Input, WithLayers("This model has no image layers.", typeof(Conv2DLayer))]`.
+Other models are not offered, and the toolbox shows your reason.
 
 ## Say when it cannot run
 
@@ -372,6 +400,28 @@ public override SeededRun Load(ToolCandidate candidate, ToolLoadContext context)
     new(SeedOf(candidate.Key) ?? 0, TrainingRun.Load(candidate.Key, context.Diagnostics));
 ```
 <!-- /snippet -->
+
+**A way to explain an action** is offered by **Input attribution** and by any tool with an `AttributionMethod` option. This one hides one
+value after the other and sees how much the action changes:
+
+<!-- snippet: research_tools.method -->
+```csharp
+public sealed class HideOneValue : AttributionMethod
+{
+    public override string Id => "guide.hide_one";
+    public override string Label => "Hide one value";
+    public override bool Fits(ObservationKey input) => input == ObservationKey.Vector;
+
+    public override float[] Explain(AttributionRequest request)
+    {
+        var hidden = OneHiddenInEachRow(request);
+        return request.Output.Changes(request.Run(hidden), request.Run(request.Observation));
+    }
+```
+<!-- /snippet -->
+
+An input that a user can have made, as **Record…** makes a recording, has a maker in the editor. See
+[Extend the editor](extend-the-editor.md).
 
 ## Test it
 

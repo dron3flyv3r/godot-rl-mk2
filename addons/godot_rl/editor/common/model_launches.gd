@@ -24,7 +24,7 @@ static func recording(scene: String, model: String, behavior: String, steps: int
 	options.file = RLRecordMode.new_file(runs_folder, scene)
 	options.behavior = behavior
 	options.real_time = is_slow
-	var request := RLRecordMode.record(scene, options)
+	var request := RLLaunchRequest.record(scene, options)
 	request.model = model
 	return request
 

@@ -85,7 +85,7 @@ func deliver(tool: RLOpenTool) -> bool:
 
 ## Follows `making`, for `input` of the tool `tool_id` on `subject`; it takes the place of what that tool had made before.
 func begin(making: RLToolInputMaking, tool_id: String, subject: Dictionary, input: RLToolInput) -> void:
-	for before in _orders.filter(func(order: RLOrder) -> bool: return order.tool_id == tool_id and order.subject == subject):
+	for before in _orders.filter(func(old: RLOrder) -> bool: return old.tool_id == tool_id and old.subject == subject):
 		_drop(before)
 	var order := RLOrder.new()
 	order.tool_id = tool_id

@@ -57,7 +57,10 @@ func show_input(input_: RLToolInput, is_locked: bool) -> void:
 	if picker is RLCandidateChecklist:
 		(picker as RLCandidateChecklist).show_candidates(input.candidates, input.chosen)
 	else:
-		(picker as RLCandidateButton).show_candidates(input.candidates, input.chosen[0] if not input.chosen.is_empty() else null)
+		var chosen: Variant = null
+		if not input.chosen.is_empty():
+			chosen = input.chosen[0]
+		(picker as RLCandidateButton).show_candidates(input.candidates, chosen)
 
 
 func _button() -> Button:

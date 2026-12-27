@@ -5,7 +5,7 @@ extends RLToolInputMaker
 
 const RLRecordDialog := preload("res://addons/godot_rl/editor/tools/makers/recording/record_dialog.gd")
 const RLRecordPlan := preload("res://addons/godot_rl/editor/tools/makers/recording/record_plan.gd")
-const RecordingFile := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_file.gd")
+const ModelLaunches := preload("res://addons/godot_rl/editor/common/model_launches.gd")
 const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
 
 ## The id of the input kind of models (ModelNetworkInput in C#).
@@ -34,7 +34,7 @@ func open(context: RLEditorContext, asked: RLToolInputAsk, begun: Callable) -> v
 
 
 func file_of(asked: RLToolInputAsk, key: String) -> String:
-	return asked.runs_folder().path_join(RecordingFile.FOLDER).path_join(key)
+	return asked.runs_folder().path_join(ModelLaunches.RECORDINGS_FOLDER).path_join(key)
 
 
 ## Label by file: what the tool offers, else the models of the run or model the page is on.

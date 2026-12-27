@@ -43,7 +43,7 @@ func maker_of(input: RLToolInput) -> RLToolInputMaker:
 
 ## Has the maker ask the user what to make for `input` of `tool`.
 func open(tool: RLOpenTool, input: RLToolInput) -> void:
-	maker_of(input).open(context, ask(tool, input), _begin.bind(tool.tool_id, tool.subject, input))
+	maker_of(input).open(context, ask(tool, input), begin.bind(tool.tool_id, tool.subject, input))
 
 
 func ask(tool: RLOpenTool, input: RLToolInput) -> RLToolInputAsk:
@@ -83,7 +83,8 @@ func deliver(tool: RLOpenTool) -> bool:
 	return true
 
 
-func _begin(making: RLToolInputMaking, tool_id: String, subject: Dictionary, input: RLToolInput) -> void:
+## Follows `making`, for `input` of the tool `tool_id` on `subject`; it takes the place of what that tool had made before.
+func begin(making: RLToolInputMaking, tool_id: String, subject: Dictionary, input: RLToolInput) -> void:
 	for before in _orders.filter(func(order: RLOrder) -> bool: return order.tool_id == tool_id and order.subject == subject):
 		_drop(before)
 	var order := RLOrder.new()

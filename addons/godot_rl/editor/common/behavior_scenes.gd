@@ -13,8 +13,18 @@ const BEHAVIOR_SCRIPT := "res://addons/godot_rl/runtime/rl_behavior.gd"
 
 static func of(behavior_name: String, root := "res://") -> PackedStringArray:
 	var dependencies: RLProjectDependencies = RLProjectDependencies.scan(root)
+	return _ranked(holders(behavior_name, root, dependencies), dependencies, root)
+
+
+## The scenes whose agents play the model file `model`, for one that does not say what it was trained as.
+static func playing(model: String, root := "res://") -> PackedStringArray:
+	return _ranked(PackedStringArray([model]), RLProjectDependencies.scan(root), root)
+
+
+## The scenes among `holders_` and what uses them, the one a game would start with first.
+static func _ranked(holders_: PackedStringArray, dependencies: RLProjectDependencies, root: String) -> PackedStringArray:
 	var found := {}
-	for holder in _holders(behavior_name, root, dependencies):
+	for holder in holders_:
 		for path in PackedStringArray([holder]) + dependencies.users_closure(holder):
 			if _is_scene(path):
 				found[path] = true
@@ -27,23 +37,17 @@ static func of(behavior_name: String, root := "res://") -> PackedStringArray:
 	return PackedStringArray(scenes)
 
 
-## Whether the agents of `scene` have the behavior.
-static func has_behavior(scene: String, behavior_name: String, dependencies: RLProjectDependencies, root := "res://") -> bool:
-	return Array(_holders(behavior_name, root, dependencies)).any(func(holder: String) -> bool:
-		return holder == scene or dependencies.users_closure(holder).has(scene))
-
-
 ## The behavior files of this name, and the scenes that hold a behavior of this name that is in no file.
-static func _holders(behavior_name: String, root: String, dependencies: RLProjectDependencies) -> PackedStringArray:
-	var holders := PackedStringArray()
+static func holders(behavior_name: String, root: String, dependencies: RLProjectDependencies) -> PackedStringArray:
+	var found := PackedStringArray()
 	for path in BehaviorFiles.find(root):
 		var behavior := load(path) as RLBehavior
 		if behavior != null and behavior.get_display_name() == behavior_name:
-			holders.append(path)
+			found.append(path)
 	for path in dependencies.users_of(BEHAVIOR_SCRIPT):
 		if _is_scene(path) and _has_its_own(path, behavior_name):
-			holders.append(path)
-	return holders
+			found.append(path)
+	return found
 
 
 static func _has_its_own(scene: String, behavior_name: String) -> bool:

@@ -7,7 +7,7 @@ const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const ModelLaunches := preload("res://addons/godot_rl/editor/common/model_launches.gd")
-const RecordingFile := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_file.gd")
+const RecordingCodes := preload("res://addons/godot_rl/runtime/launch/recording/recording_codes.gd")
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
 const RLLauncherStatus := preload("res://addons/godot_rl/editor/common/launcher_status.gd")
 
@@ -19,26 +19,25 @@ const STOP := "Stop and use it"
 const STOP_NOW := "Stop now"
 const NOT_STARTED := "The game could not be started."
 const CRASHED := "The game stopped with an error before anything was recorded (exit code %s)."
-const EMPTY := "Nothing was recorded: the game ended before an agent had finished a step."
+const NOT_WRITTEN := "The recording could not be written. Check that the disk is not full and that the runs folder can be written to."
+const EMPTY := "Nothing was recorded: no agent made a decision with this model before the game ended."
 
+## The file the game writes.
 var path := ""
-var steps := 0
 
 var _hub: RLEditorHub
 var _process: RLTrainingProcess
 var _is_asked_to_stop := false
 
 
-## Starts the game of `request`, which writes `steps_` steps to `path_`. When it cannot start, it has failed with the reason.
-func start(context: RLEditorContext, request: RLLaunchRequest, path_: String, steps_: int, is_headless: bool) -> void:
-	path = path_
-	steps = steps_
+## Starts the game of `request` (ModelLaunches.recording). When it cannot start, the job has failed with the reason.
+func start(context: RLEditorContext, request: RLLaunchRequest, is_headless: bool) -> void:
+	path = ModelLaunches.file_of(request)
 	title = TITLE % request.scene.get_file()
 	progress_text = STARTING
 	note = NOTE
 	stop_text = STOP
 	_hub = context.hub
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	_hub.launch_failed.connect(fail)
 	var is_started := EditorLaunches.start(context, request, is_headless)
 	_hub.launch_failed.disconnect(fail)
@@ -66,21 +65,21 @@ func output() -> RLProcessOutput:
 
 
 func _on_message(message: RLDebugMessage) -> void:
-	var recorded := ModelLaunches.recorded_in(message)
+	var recorded := message as RLRecordingReport
 	if recorded != null and not _is_asked_to_stop:
-		report(float(recorded.steps) / steps, "%s of %s steps · %s %s" % [NumberText.grouped(recorded.steps), NumberText.grouped(steps),
-				NumberText.grouped(recorded.episodes), "episode" if recorded.episodes == 1 else "episodes"])
+		report(float(recorded.steps) / recorded.asked_steps, "%s of %s steps · %s %s" % [NumberText.grouped(recorded.steps),
+				NumberText.grouped(recorded.asked_steps), NumberText.grouped(recorded.episodes), "episode" if recorded.episodes == 1 else "episodes"])
 
 
 func _on_process_ended() -> void:
 	if _hub.process != _process:
 		return
 	_let_go()
-	if RecordingFile.holds_steps(path):
+	# The game makes the file with its first step.
+	if FileAccess.file_exists(path):
 		succeed(path.get_file())
-		return
-	DirAccess.remove_absolute(path)
-	fail(_why_nothing_was_recorded())
+	else:
+		fail(_why_nothing_was_recorded())
 
 
 func _why_nothing_was_recorded() -> String:
@@ -89,7 +88,7 @@ func _why_nothing_was_recorded() -> String:
 		return problems[0].message
 	if _process.exit_code() != 0 and not _is_asked_to_stop:
 		return CRASHED % RLLauncherStatus.exit_code_text(_process.exit_code())
-	return EMPTY
+	return NOT_WRITTEN if _process.output.text.contains("[%s]" % RecordingCodes.NOT_WRITTEN) else EMPTY
 
 
 ## Nobody is left to follow it, and a game without a window would go on unseen.

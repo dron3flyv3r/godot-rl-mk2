@@ -5,7 +5,7 @@ extends RLPlanDialog
 
 const RLRecordPlan := preload("res://addons/godot_rl/editor/tools/makers/recording/record_plan.gd")
 const RLRecordValues := preload("res://addons/godot_rl/editor/tools/makers/recording/record_values.gd")
-const RecordingFile := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_file.gd")
+const RecordingSize := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_size.gd")
 const BehaviorScenes := preload("res://addons/godot_rl/editor/common/behavior_scenes.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
@@ -15,8 +15,8 @@ const TITLE := "Record what the agent sees"
 const STEP_CHOICES: Array[int] = [500, 1000, 2000, 5000, 10000]
 const OTHER_SCENE := "Other scene…"
 const NO_SCENE := "No scene"
-const NEEDS_WINDOW := "This model sees a camera picture, so the game needs a window."
-const WINDOW_NOTE := "The window opens in front of the editor. You can go on working behind it, but do not minimize it."
+const NEEDS_WINDOW := "This model sees a camera picture, so the game needs a window. "
+const WINDOW_NOTE := "The window opens in front of the editor. You can click back and go on working, but do not minimize it."
 const SIZE_NOTE := "The recording takes about %s."
 const WIDTH_IN_LINES := 24.0
 
@@ -31,6 +31,8 @@ var _values: RLRecordValues
 var _header: RLModelHeader
 var _behavior := ""
 var _scene := ""
+## The scenes whose agents have the behavior, and those and the ones the user chose.
+var _with_behavior := PackedStringArray()
 var _scenes := PackedStringArray()
 ## Scene -> whether its game needs a window; finding out opens the scene.
 var _needs_window: Dictionary[String, bool] = {}
@@ -76,13 +78,14 @@ func _init(context_: RLEditorContext, asked: RLToolInputAsk, models: Dictionary[
 func plan() -> RLPlan:
 	var made := RLRecordPlan.new()
 	var state := context.tools.state()
-	if not EditorLaunches.is_available() or state in [RLToolPort.RLState.NO_DOTNET, RLToolPort.RLState.NOT_BUILT]:
-		made.editor_problem = RLToolPort.EXPLANATIONS[state if state != RLToolPort.RLState.READY else RLToolPort.RLState.NO_DOTNET]
+	made.has_dotnet = EditorLaunches.is_available() and state != RLToolPort.RLState.NO_DOTNET
+	made.is_built = state != RLToolPort.RLState.NOT_BUILT
 	made.is_game_running = context.hub.is_busy()
 	made.scene = _scene
 	made.model = _chosen_model()
 	made.header = _header
 	made.behavior = _behavior
+	made.has_behavior = _with_behavior.has(_scene)
 	made.steps = steps_picker.get_selected_id()
 	made.is_window_needed = _is_window_needed()
 	made.shows_window = _wants_window
@@ -96,12 +99,10 @@ func refresh() -> void:
 	window_check.set_pressed_no_signal(made.has_window())
 	window_check.disabled = made.is_window_needed or made.is_slow
 	var notes := PackedStringArray()
-	if made.is_window_needed:
-		notes.append(NEEDS_WINDOW)
 	if made.has_window():
-		notes.append(WINDOW_NOTE)
+		notes.append((NEEDS_WINDOW if made.is_window_needed else "") + WINDOW_NOTE)
 	if made.header != null:
-		notes.append(SIZE_NOTE % RecordingFile.size_text(made.file_bytes()))
+		notes.append(SIZE_NOTE % RecordingSize.text(made.file_bytes()))
 	note_label.text = " ".join(notes)
 	super()
 
@@ -143,10 +144,12 @@ func _read_model() -> void:
 	var model := RLModel.load_file(_chosen_model(), problems)
 	_header = model.header if model != null else null
 	var behavior := _header.trained_as() if _header != null else ""
-	if behavior == _behavior and not _scenes.is_empty():
+	if behavior == _behavior and not behavior.is_empty() and not _scenes.is_empty():
 		return
 	_behavior = behavior
-	_scenes = BehaviorScenes.of(behavior, context.project_root) if not behavior.is_empty() else PackedStringArray()
+	_with_behavior = BehaviorScenes.of(behavior, context.project_root) if not behavior.is_empty() else PackedStringArray()
+	_scenes = _with_behavior.duplicate() if not behavior.is_empty() \
+			else BehaviorScenes.playing(ProjectSettings.localize_path(_chosen_model()), context.project_root)
 	var last := _values.scene_of(behavior)
 	if ResourceLoader.exists(last) and not _scenes.has(last):
 		_scenes.append(last)

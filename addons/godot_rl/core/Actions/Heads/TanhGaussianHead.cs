@@ -47,6 +47,12 @@ public sealed class TanhGaussianHead : ActionHeadKind
         return true;
     }
 
+    public override Tensor Readout(Tensor parameters, in BranchSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return parameters.SliceLast(0, slot.ValueSize).Tanh().Affine(slot.Range.Scale, slot.Range.Shift);
+    }
+
     public override IHeadKernel Kernel(in BranchSlot slot) => new SquashedKernel(slot.Range, slot.ValueSize);
 
     /// <summary><c>log(1 − a² + ε)</c> per value: the log-derivative of tanh at the pre-squash value.</summary>

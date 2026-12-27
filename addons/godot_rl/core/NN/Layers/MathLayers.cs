@@ -26,7 +26,7 @@ public sealed record MapSettings(OpKind Op,
         : default;
 }
 
-[Layer("map", Name = "Map", Category = LayerCategory.Math, Export = LayerExport.Node)]
+[Layer("map", Name = "Map", Category = LayerCategory.Math, KeepsUnits = true, Export = LayerExport.Node)]
 public sealed class MapLayer : LayerModule<MapSettings>
 {
     public MapLayer(MapSettings settings, ShapeList inputs) : base(settings)
@@ -49,7 +49,7 @@ public sealed class MapLayer : LayerModule<MapSettings>
 /// </summary>
 public sealed record BinarySettings(OpKind Op) : LayerSettings;
 
-[Layer("binary", Name = "Binary", Category = LayerCategory.Math, Inputs = 2, Export = LayerExport.Node)]
+[Layer("binary", Name = "Binary", Category = LayerCategory.Math, Inputs = 2, KeepsUnits = true, Export = LayerExport.Node)]
 public sealed class BinaryLayer : LayerModule<BinarySettings>
 {
     public BinaryLayer(BinarySettings settings, ShapeList inputs) : base(settings)

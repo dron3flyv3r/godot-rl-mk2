@@ -61,6 +61,7 @@ internal sealed class ModuleLayerType(Type moduleType, Type settingsType, LayerA
     public override int MinInputs => attribute.MinInputs > 0 ? attribute.MinInputs : attribute.Inputs;
     public override int MaxInputs => attribute.MaxInputs > 0 ? attribute.MaxInputs : attribute.Inputs;
     public override LayerExport ExportAs => attribute.Export;
+    public override bool KeepsUnits => attribute.KeepsUnits;
     public override bool IsRecurrent => !typeof(TensorModule).IsAssignableFrom(ModuleType);
 
     public override LayerReport Analyze(LayerSettings settings, ShapeList inputs)

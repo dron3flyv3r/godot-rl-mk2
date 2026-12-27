@@ -13,7 +13,7 @@ public sealed record LayerNormSettings(
 /// Normalizes each group of last-axis values to mean 0 and variance 1, then scales by <c>gamma</c> and shifts by
 /// <c>beta</c> (one each per last-axis value). The output has the input's shape.
 /// </summary>
-[Layer("layer_norm", Name = "LayerNorm", Category = LayerCategory.Dense, Export = LayerExport.Node)]
+[Layer("layer_norm", Name = "LayerNorm", Category = LayerCategory.Dense, KeepsUnits = true, Export = LayerExport.Node)]
 public sealed class LayerNormLayer : LayerModule<LayerNormSettings>
 {
     public static readonly ParamSpec Gamma = ParamSpec.Scale("gamma");

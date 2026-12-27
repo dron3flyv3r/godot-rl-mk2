@@ -28,6 +28,8 @@ public abstract class LayerType : Descriptor
     public virtual int MaxInputs => 1;
     public virtual LayerExport ExportAs => LayerExport.Operations;
     public virtual bool IsRecurrent => false;
+    /// <summary>See <see cref="LayerAttribute.KeepsUnits"/>.</summary>
+    public virtual bool KeepsUnits => false;
     /// <summary>Only a layer exported as its own node runs as a GDScript kernel; the others lower to operations.</summary>
     public override bool NeedsGdKernel => ExportAs == LayerExport.Node;
     /// <summary>What the editor's "Add layer" creates; null when the settings have required fields only.</summary>

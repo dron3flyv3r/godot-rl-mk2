@@ -460,6 +460,11 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `recording.not_written` | Error | The recording cannot be written. | Check that the runs folder can be written to and that the disk is not full. |
 | `recording.nothing_recorded` | Error | The game was recorded, but no agent decided anything, so there is no recording. | Choose a scene in which agents with this behavior play, and let the game run until they do. A game that waits in a menu has to be shown in a window, so you can start it. |
 | `recording.other_specs` | Warning | Some agents see or do other things than the recorded ones, and a recording holds one kind of agent only, so they are left out. | Name the behavior to record, and give all its agents the same observations and actions. |
+| `recording.bad_header` | Error | The start of a recording file is damaged: it does not say what the agent saw and did. | Record the scene again on the Tools tab. |
+| `recording.damaged` | Warning | A recording file is damaged in the middle; only the steps before that place are used. | The steps before it are fine to look at. Record the scene again to have them all. |
+| `recording.empty` | Error | A recording ended before one whole step was written. | Record the scene again, and let it run until an agent has acted. |
+| `recording.not_a_recording` | Error | The file is not a recording, or one of a GodotRL version with another file format. | Record the scene again on the Tools tab. |
+| `recording.unreadable` | Error | A recording file cannot be read. | Check that the file is still there and that no other program locks it, or record the scene again on the Tools tab. |
 
 ### replay
 

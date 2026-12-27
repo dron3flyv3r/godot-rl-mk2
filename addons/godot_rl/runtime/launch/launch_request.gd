@@ -129,6 +129,15 @@ static func resume(scene_: String, run_folder: String) -> RLLaunchRequest:
 	return request
 
 
+## A request that plays `scene_` and records what its agents saw, did and earned, for the tools of the Tools page. Without
+## `options_` it records with the defaults of RLRecordOptions.
+static func record(scene_: String, options_ := RLRecordOptions.new()) -> RLLaunchRequest:
+	var request := play(scene_)
+	request.mode = RLRecordMode.new()
+	request.options = options_
+	return request
+
+
 ## A request that plays the matches of `scene_` at normal speed with `players` on the sides they name.
 static func play_sides(scene_: String, players: Array[RLSidePlayer]) -> RLLaunchRequest:
 	var request := play(scene_)

@@ -39,17 +39,22 @@ class RLInputKeys:
 
 ## `core` is the first agent recorded.
 static func text_for(core: RefCounted, model: Dictionary, scene: String, agents: int) -> String:
-	var behavior: RLBehavior = core.behavior()
 	return CoreJson.text_of({
 		OBSERVATION: observation_of(core.observation_spec()),
 		ACTIONS: core.action_spec()[SpecKeys.RLActionBranchKeys.BRANCHES],
 		MODEL: model if not model.is_empty() else null,
-		BEHAVIOR: behavior.get_display_name() if behavior != null else "",
+		BEHAVIOR: behavior_of(core),
 		SCENE: scene,
 		CREATED: Time.get_datetime_string_from_system(true) + "Z",
 		AGENTS: agents,
 		SCALED: true,
 	})
+
+
+## The name of the agent's behavior; empty without one.
+static func behavior_of(core: RefCounted) -> String:
+	var behavior: RLBehavior = core.behavior()
+	return behavior.get_display_name() if behavior != null else ""
 
 
 ## `file` is where the model was read from.

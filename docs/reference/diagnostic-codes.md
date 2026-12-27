@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [recording](#recording) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -450,6 +450,16 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `play_against.not_started` | Error | The match could not be started from the editor. | Stop the game that is running, then play again. |
+
+### recording
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `recording.bad_header` | Error | The start of a recording file is damaged: it does not say what the agent saw and did. | Record the scene again on the Tools tab. |
+| `recording.damaged` | Warning | A recording file is damaged in the middle; only the steps before that place are used. | The steps before it are fine to look at. Record the scene again to have them all. |
+| `recording.empty` | Error | A recording ended before one whole step was written. | Record the scene again, and let it run until an agent has acted. |
+| `recording.not_a_recording` | Error | The file is not a recording, or one of a GodotRL version with another file format. | Record the scene again on the Tools tab. |
+| `recording.unreadable` | Error | A recording file cannot be read. | Check that the file is still there and that no other program locks it, or record the scene again on the Tools tab. |
 
 ### replay
 

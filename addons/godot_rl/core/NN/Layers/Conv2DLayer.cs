@@ -21,7 +21,7 @@ public sealed record Conv2DSettings(
 /// W laid out <c>[kh, kw, channels, filters]</c> (the model file and GDScript depend on it).
 /// </summary>
 [Layer("conv2d", Name = "Conv2D", Category = LayerCategory.Convolution, Export = LayerExport.Node)]
-public sealed class Conv2DLayer : LayerModule<Conv2DSettings>
+public sealed class Conv2DLayer : LayerModule<Conv2DSettings>, IWindowLayer
 {
     public static readonly ParamSpec Weight = ParamSpec.Weight("weight");
     public static readonly ParamSpec Bias = ParamSpec.Bias("bias");

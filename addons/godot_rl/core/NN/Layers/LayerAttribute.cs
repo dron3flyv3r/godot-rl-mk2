@@ -28,6 +28,11 @@ public sealed class LayerAttribute(string id) : Attribute
     public int MinInputs { get; init; }
     public int MaxInputs { get; init; }
     public LayerExport Export { get; init; } = LayerExport.Operations;
+    /// <summary>
+    /// The output has the input's units: value i of the last axis is input i's, transformed or normalized (an activation, a normalization,
+    /// a pool over the grid). A tool that switches a unit off then follows it through this layer. Of several inputs, all but one are stored values.
+    /// </summary>
+    public bool KeepsUnits { get; init; }
     /// <summary>Accepts inputs with variable dimensions (not built yet).</summary>
     public bool VariableDims { get; init; }
 }

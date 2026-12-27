@@ -37,6 +37,9 @@ public sealed class CategoricalHead : ActionHeadKind
         return true;
     }
 
+    /// <summary>The logits: the same as log probabilities but for one number a row, which no comparison of choices sees.</summary>
+    public override Tensor Readout(Tensor parameters, in BranchSlot slot) => parameters;
+
     public override IHeadKernel Kernel(in BranchSlot slot) => new ChoiceKernel();
 
     /// <summary>Two different choices whose logits are equal within the tolerance.</summary>

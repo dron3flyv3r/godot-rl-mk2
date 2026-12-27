@@ -13,8 +13,8 @@ public sealed record MaxPool2DSettings(
     [property: Hyper(Min = 0, SoftMax = 4, Help = "Columns between windows; 0 is the window's width.")] int StrideWidth = 0) : LayerSettings;
 
 /// <summary>The maximum of each window, per channel, of a <c>[height, width, channels]</c> grid (no padding).</summary>
-[Layer("max_pool2d", Name = "MaxPool2D", Category = LayerCategory.Convolution, Export = LayerExport.Node)]
-public sealed class MaxPool2DLayer : LayerModule<MaxPool2DSettings>
+[Layer("max_pool2d", Name = "MaxPool2D", Category = LayerCategory.Convolution, KeepsUnits = true, Export = LayerExport.Node)]
+public sealed class MaxPool2DLayer : LayerModule<MaxPool2DSettings>, IWindowLayer
 {
     public MaxPool2DLayer(MaxPool2DSettings settings, ShapeList inputs) : base(settings)
     {

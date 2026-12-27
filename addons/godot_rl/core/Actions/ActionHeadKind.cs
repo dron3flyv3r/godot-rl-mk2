@@ -118,6 +118,24 @@ public abstract class ActionHeadKind : Descriptor
     /// </summary>
     public virtual bool ExploreAgain(in HeadWeights weights) => false;
 
+    /// <summary>
+    /// What the head says as numbers that can be compared and explained, [rows, values], with gradients: the score of each choice, or each value
+    /// of the action in agent units before it is cut to its range. <paramref name="parameters"/> is this branch's slice. The default follows
+    /// <see cref="Preview"/>: the log probability of each choice, or the first parameters as means.
+    /// </summary>
+    public virtual Tensor Readout(Tensor parameters, in BranchSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (Preview != HeadPreview.Probabilities) return parameters.SliceLast(0, slot.ValueSize).Affine(slot.Range.Scale, slot.Range.Shift);
+        if (slot.ValueSize != 1) return parameters;
+        int rows = parameters.SizeOf(0);
+        var distribution = Build(parameters, slot, default);
+        var scores = new Tensor[slot.PreviewSize];
+        for (int choice = 0; choice < scores.Length; choice++)
+            scores[choice] = distribution.LogProb(Tensor.Full(choice, rows, 1)).Reshape(rows, 1);
+        return Tensor.Concat(scores);
+    }
+
     public virtual HeadPreview Preview => Caps.HasFlag(HeadCaps.Discrete) ? HeadPreview.Probabilities : HeadPreview.MeanAndStd;
     public virtual void Check(ActionBranch branch, DiagnosticList diagnostics) { }
 }

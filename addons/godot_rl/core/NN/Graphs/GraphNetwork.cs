@@ -76,6 +76,7 @@ public sealed class GraphNetwork : Module<GraphNetworkInput, GraphOutputs>
     readonly Tensor[][] _gathered;
     readonly Tensor[] _nextStates;
     readonly Tensor[] _stateParts;
+    readonly Tensor?[] _unitMasks;
     IReadOnlyList<Head>? _lastHeads;
     bool[]? _lastNeeded;
 
@@ -127,6 +128,7 @@ public sealed class GraphNetwork : Module<GraphNetworkInput, GraphOutputs>
         foreach (int size in _stateSizes)
             if (size > 0) memoryNodes++;
         _stateParts = new Tensor[memoryNodes];
+        _unitMasks = new Tensor?[_modules.Length];
     }
 
     public NetworkGraph Graph { get; }
@@ -135,6 +137,18 @@ public sealed class GraphNetwork : Module<GraphNetworkInput, GraphOutputs>
 
     /// <summary>The last forward pass's value of an input or node.</summary>
     internal Tensor? ValueOf(string id) => _valueOf.TryGetValue(id, out int index) ? _values[index] : null;
+
+    /// <summary>
+    /// From now on the node's values are multiplied with <paramref name="mask"/>, one factor for each place of the last axis; a mask it has already stays
+    /// in force. Only for a network of one's own: a look at what happens without a unit.
+    /// </summary>
+    internal void MaskUnits(string node, Tensor mask)
+    {
+        int n = _valueOf[node] - Graph.Inputs.Count;
+        _unitMasks[n] = _unitMasks[n] is { } before ? before * mask : mask;
+    }
+
+    internal void MaskUnitsLike(GraphNetwork other) => other._unitMasks.CopyTo(_unitMasks, 0);
 
     protected override GraphOutputs Compute(GraphNetworkInput inputs, in ForwardContext ctx)
     {
@@ -167,6 +181,7 @@ public sealed class GraphNetwork : Module<GraphNetworkInput, GraphOutputs>
                 nextStates![n] = next;
             }
             else y = ((TensorModule)_modules[n]).Forward(x, ctx);
+            if (_unitMasks[n] is { } mask) y *= mask;
             _values[Graph.Inputs.Count + n] = ToRows(y, rows);
         }
 

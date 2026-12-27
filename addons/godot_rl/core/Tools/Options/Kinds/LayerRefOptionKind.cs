@@ -26,5 +26,5 @@ public sealed class LayerRefOptionKind : ChoiceOptionKind<LayerRef>
             ? layers.Where(layer => only.Layers.Contains(ClassOf(layer.Node.Layer)))
             : layers;
 
-    static Type ClassOf(LayerType layer) => layer is ModuleLayerType module ? module.ModuleType : layer.GetType();
+    internal static Type ClassOf(LayerType layer) => layer is ModuleLayerType module ? module.ModuleType : layer.GetType();
 }

@@ -50,3 +50,8 @@ func _show_arrows() -> void:
 		texts.append("%s, %s" % [NumberText.short(x), NumberText.short(y)])
 	dial.show_arrows(PackedStringArray(tree[ArrowsResult.RLKeys.LABELS]), ends, texts,
 			ToneColor.of_all(self, tree[ArrowsResult.RLKeys.TONES], RLTheme.accent(self)), tree.get(ArrowsResult.RLKeys.REACH, 0.0))
+
+
+## Still easy to read when small.
+func narrowest_em() -> float:
+	return NARROWEST_EM * 0.5

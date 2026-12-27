@@ -41,3 +41,8 @@ func csv() -> String:
 	if not picture.has_values():
 		return ""
 	return CsvText.of(range(picture.size.y).map(func(row: int) -> Array: return Array(picture.values.slice(row * picture.size.x, (row + 1) * picture.size.x))))
+
+
+## Still easy to read when small.
+func narrowest_em() -> float:
+	return NARROWEST_EM * 0.5

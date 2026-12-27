@@ -27,6 +27,13 @@ func csv() -> String:
 	return BLANK_LINE.join(parts)
 
 
+func narrowest_em() -> float:
+	var widest := 0.0
+	for view in views():
+		widest = maxf(widest, view.narrowest_em())
+	return widest if widest > 0.0 else super()
+
+
 func follow(sync: RLChartSync) -> void:
 	for view in views():
 		view.follow(sync)

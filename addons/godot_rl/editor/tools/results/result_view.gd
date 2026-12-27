@@ -7,6 +7,8 @@ extends VBoxContainer
 const RLResultSource := preload("res://addons/godot_rl/editor/tools/results/result_source.gd")
 const RLChartSync := preload("res://addons/godot_rl/editor/runs/charts/chart_sync.gd")
 
+const NARROWEST_EM := 16.0
+
 ## The kind of the tree the view was made for.
 var kind := ""
 ## Set before the first show_result().
@@ -40,6 +42,11 @@ func follow(_sync: RLChartSync) -> void:
 ## Shows what `other`, a view of the same tree, shows after what the user did to it.
 func look_like(_other: VBoxContainer) -> void:
 	pass
+
+
+## In a row, the width in font sizes below which it goes under the others.
+func narrowest_em() -> float:
+	return NARROWEST_EM
 
 
 ## Whether the view takes the height that is left on the page, or only what it needs.

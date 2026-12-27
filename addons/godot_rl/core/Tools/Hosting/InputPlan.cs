@@ -36,7 +36,7 @@ sealed class InputPlan
     {
         foreach (var (entry, offered, chosen, _) in Inputs)
             if (chosen.Count == 0 && !entry.IsOptional)
-                return new(entry, offered.Count == 0 ? entry.Kind.NoneReason(_subject) : $"Choose at least one: {entry.Label}.");
+                return new(entry, offered.Count == 0 ? entry.NoneReason(_subject) : $"Choose at least one: {entry.Label}.");
         return null;
     }
 
@@ -74,7 +74,7 @@ sealed class InputPlan
     {
         try
         {
-            var offered = entry.Kind.Candidates(subject);
+            var offered = entry.Candidates(subject);
             var chosen = Choose(entry, offered, keys);
             return new(entry, offered, chosen, chosen.Select(candidate => entry.Kind.Stamp(candidate, subject)).ToArray());
         }

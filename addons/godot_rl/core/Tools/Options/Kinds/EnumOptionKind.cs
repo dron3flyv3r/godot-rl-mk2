@@ -19,7 +19,7 @@ public sealed class EnumOptionKind : ToolOptionKind
     internal override bool Takes(Type type) => type.IsEnum;
 
     internal override IReadOnlyList<ToolCandidate> CandidatesOf(ToolOptionContext context) =>
-        [.. Enum.GetNames(EnumOf(context.Property)).Select(name => new ToolCandidate(name, KeyName.WordsOf(name)))];
+        [.. Enum.GetNames(EnumOf(context.Property)).Select(name => new ToolCandidate(name, KeyName.PhraseOf(name)))];
 
     internal override JsonElement WriteValue(object value) => OptionJson.Of(value.ToString()!);
 

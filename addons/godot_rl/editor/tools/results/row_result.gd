@@ -5,3 +5,4 @@ extends RefCounted
 
 class RLKeys:
 	const ITEMS := "items"
+	const SHARES := "shares"

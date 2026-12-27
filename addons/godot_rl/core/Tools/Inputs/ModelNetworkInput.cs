@@ -39,5 +39,5 @@ public sealed class ModelNetworkInput : ToolInputKind<ModelNetwork>
         return ModelNetwork.Load(PathOf(candidate, context.Subject), context.Diagnostics);
     }
 
-    static string PathOf(ToolCandidate candidate, ToolSubject subject) => Path.Combine(subject.RunFolder ?? "", candidate.Key);
+    internal static string PathOf(ToolCandidate candidate, ToolSubject subject) => Path.Combine(subject.RunFolder ?? "", candidate.Key);
 }

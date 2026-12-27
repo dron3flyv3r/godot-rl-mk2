@@ -115,6 +115,15 @@ internal static class KeyName
         return b.ToString();
     }
 
+    /// <summary>The words of a member name as they stand in a sentence that starts with them: <c>MostNeeded</c> gives "Most needed". An acronym stays one.</summary>
+    public static string PhraseOf(string memberName)
+    {
+        string[] words = WordsOf(memberName).Split(' ');
+        for (int i = 1; i < words.Length; i++)
+            if (words[i].Length > 1 && !char.IsUpper(words[i][1])) words[i] = words[i].ToLowerInvariant();
+        return string.Join(' ', words);
+    }
+
     /// <summary><c>JumpHeight</c> → <c>jump_height</c>; an acronym stays one word (<c>MaxKL</c> → <c>max_kl</c>).</summary>
     public static string SnakeOf(string memberName)
     {

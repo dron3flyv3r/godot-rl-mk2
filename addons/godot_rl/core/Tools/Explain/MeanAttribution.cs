@@ -20,8 +20,14 @@ public sealed record MeanAttribution(ObservationKey Input, IReadOnlyList<float> 
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(recording);
-        var steps = StepAttributions.Of(method, output, input, recording, recording.Sample(most), progress, cancellation);
-        return new MeanAttribution(input, [.. Enumerable.Range(0, steps[0].Values.Length).Select(i => (float)steps.Average(step => Math.Abs((double)step.Values[i])))]);
+        return Of(input, StepAttributions.Of(method, output, input, recording, recording.Sample(most), progress, cancellation));
+    }
+
+    /// <summary>Over steps that are explained already.</summary>
+    public static MeanAttribution Of(ObservationKey input, IReadOnlyList<StepAttribution> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        return new MeanAttribution(input, steps.Count == 0 ? [] : [.. Enumerable.Range(0, steps[0].Values.Length).Select(i => (float)steps.Average(step => Math.Abs((double)step.Values[i])))]);
     }
 
     static float[] SharesOf(IReadOnlyList<float> values)

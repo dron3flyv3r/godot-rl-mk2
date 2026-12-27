@@ -23,7 +23,8 @@ internal static class SubjectModels
             if (RunModels.In(run).FirstOrDefault() is { } first) yield return Path.Combine(run, first.FileName);
     }
 
-    static ModelHeader? HeaderOf(string path)
+    /// <summary>Null when the file cannot be read.</summary>
+    public static ModelHeader? HeaderOf(string path)
     {
         string stamp = FileStamp.Of(path);
         if (Known.TryGetValue(path, out var known) && known.Stamp == stamp) return known.Header;

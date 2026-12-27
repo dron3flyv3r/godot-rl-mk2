@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using GodotRL.Discovery;
 
 namespace GodotRL.Tools;
@@ -11,6 +12,9 @@ public sealed class RowResultKind : ResultKind<Row>
     public static class Keys
     {
         public const string Items = "items";
+
+        /// <summary>A float array, see <see cref="Row.Shares"/>.</summary>
+        public const string Shares = "shares";
     }
 
     public override string Id => "row";
@@ -19,5 +23,6 @@ public sealed class RowResultKind : ResultKind<Row>
     internal override Dictionary<string, object> Fields(Row result, ResultTree tree) => new()
     {
         [Keys.Items] = tree.Nodes(result.Items),
+        [Keys.Shares] = result.Shares.ToArray(),
     };
 }

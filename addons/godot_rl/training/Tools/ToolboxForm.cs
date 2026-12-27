@@ -15,7 +15,7 @@ static class ToolboxForm
 
     public static Dictionary Of(ToolSubject subject)
     {
-        var missing = new System.Collections.Generic.Dictionary<ToolInputKind, string>();
+        var missing = new System.Collections.Generic.Dictionary<(ToolInputKind, InputFilterAttribute?), string>();
         var tools = from tool in Catalog<RLToolKind>.All
                     orderby tool.Group.Order, tool.Group.Label, tool.IsBuiltin descending, tool.Label
                     select (Variant)Tool(tool, FirstMissing(tool, subject, missing));
@@ -38,21 +38,21 @@ static class ToolboxForm
         [ToolBridge.Keys.RunChart] = tool.ToolType.IsDefined(typeof(RunChartAttribute), inherit: false),
     };
 
-    /// <param name="known">The reasons already looked up, "" for a kind with something to offer: many tools want the same kind.</param>
-    static string FirstMissing(RLToolKind tool, ToolSubject subject, System.Collections.Generic.Dictionary<ToolInputKind, string> known)
+    /// <param name="known">The reasons already looked up, "" for an input with something to offer: many tools want the same.</param>
+    static string FirstMissing(RLToolKind tool, ToolSubject subject, System.Collections.Generic.Dictionary<(ToolInputKind, InputFilterAttribute?), string> known)
     {
         foreach (var input in tool.Schema.Inputs.Where(input => !input.IsOptional))
         {
-            if (!known.TryGetValue(input.Kind, out string? reason)) known[input.Kind] = reason = ReasonOf(input.Kind, subject);
+            if (!known.TryGetValue((input.Kind, input.Filter), out string? reason)) known[(input.Kind, input.Filter)] = reason = ReasonOf(input, subject);
             if (reason.Length > 0) return reason;
         }
         return "";
     }
 
     /// <summary>A kind that throws is the open page's to explain, so its tool stays open to a click.</summary>
-    static string ReasonOf(ToolInputKind kind, ToolSubject subject)
+    static string ReasonOf(ToolInputEntry input, ToolSubject subject)
     {
-        try { return kind.Candidates(subject).Count > 0 ? "" : kind.NoneReason(subject); }
+        try { return input.Candidates(subject).Count > 0 ? "" : input.NoneReason(subject); }
         catch (Exception) { return ""; }
     }
 

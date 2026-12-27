@@ -44,3 +44,8 @@ func _show_tone() -> void:
 	_icon.visible = _icon.texture != null
 	if _icon.visible:
 		_icon.custom_minimum_size.y = get_theme_stylebox(&"normal", &"Label").get_minimum_size().y + RLTheme.line_height(self)
+
+
+## Still easy to read when small.
+func narrowest_em() -> float:
+	return NARROWEST_EM * 0.5

@@ -48,7 +48,8 @@ internal sealed class ToolSchemaReader(IReadOnlyList<ToolInputKind> inputKinds, 
             problems.Error(ToolDeclarationCodes.NoInputKind, "", $"No input kind loads a {ToolProperty.NameOf(type)}.");
             return null;
         }
-        return new ToolInputEntry(property.Name, SettingRules.LabelOf(property, null), property, kind, ToolProperty.IsNullable(property), isList, attribute.Follow);
+        return new ToolInputEntry(property.Name, SettingRules.LabelOf(property, null), property, kind, ToolProperty.IsNullable(property), isList, attribute.Follow,
+            property.GetCustomAttribute<InputFilterAttribute>(inherit: true));
     }
 
     ToolInputKind? InputKindOf(Type type) => inputKinds.FirstOrDefault(k => k.ValueType == type);

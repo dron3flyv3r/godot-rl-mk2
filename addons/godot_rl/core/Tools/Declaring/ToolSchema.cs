@@ -1,11 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace GodotRL.Tools;
 
 /// <summary>One <c>[Input]</c> property.</summary>
-public sealed record ToolInputEntry(string Name, string Label, PropertyInfo Property, ToolInputKind Kind, bool IsOptional, bool IsList, bool Follow);
+public sealed record ToolInputEntry(string Name, string Label, PropertyInfo Property, ToolInputKind Kind, bool IsOptional, bool IsList, bool Follow,
+                                    InputFilterAttribute? Filter = null)
+{
+    /// <summary>What the kind offers for the subject and the property takes.</summary>
+    public IReadOnlyList<ToolCandidate> Candidates(ToolSubject subject) =>
+        Filter is null ? Kind.Candidates(subject) : [.. Kind.Candidates(subject).Where(candidate => Filter.Takes(candidate, subject))];
+
+    /// <summary>Why there are none.</summary>
+    public string NoneReason(ToolSubject subject) => Filter is null || Kind.Candidates(subject).Count == 0 ? Kind.NoneReason(subject) : Filter.Reason;
+}
 
 /// <summary>One <c>[Option]</c> property.</summary>
 public sealed record ToolOptionEntry(string Name, string Label, PropertyInfo Property, ToolOptionKind Kind, bool IsOptional, OptionAttribute Attribute)

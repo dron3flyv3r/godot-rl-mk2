@@ -10,6 +10,7 @@ extends VBoxContainer
 ## raw-values band and the zoom (ChartSync); hovering one shows its values in a tooltip inside it. Preloaded, no
 ## class_name.
 
+const RLPageScroll := preload("res://addons/godot_rl/editor/ui/page_scroll.gd")
 const RLRunSet := preload("res://addons/godot_rl/editor/runs/run_set.gd")
 const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RLChartCard := preload("res://addons/godot_rl/editor/runs/chart_card.gd")
@@ -44,7 +45,7 @@ var cards := {}
 var tiles := {}
 ## RLMetric.RLMetricGroup -> its ChartGroup.
 var groups := {}
-var scroll := ScrollContainer.new()
+var scroll := RLPageScroll.new()
 ## The settings and zoom every chart shares.
 var sync := RLChartSync.new()
 ## The charts of the project's layout, or null without a layout store.

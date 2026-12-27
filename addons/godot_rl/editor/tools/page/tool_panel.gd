@@ -15,6 +15,7 @@ const RLToolStatus := preload("res://addons/godot_rl/editor/tools/page/tool_stat
 const RLResultArea := preload("res://addons/godot_rl/editor/tools/page/result_area.gd")
 const RLResultViews := preload("res://addons/godot_rl/editor/tools/results/result_views.gd")
 const RLToneLabel := preload("res://addons/godot_rl/editor/ui/tone_label.gd")
+const RLPageScroll := preload("res://addons/godot_rl/editor/ui/page_scroll.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const CHOOSE := "Choose a tool."
@@ -41,7 +42,7 @@ var _desk: RLInputDesk
 var _tool: RLOpenTool
 var _source := ""
 var _content := VBoxContainer.new()
-var _scroll := ScrollContainer.new()
+var _scroll := RLPageScroll.new()
 var _actions: Array[RLToolAction] = []
 var _asked_for_own_page := false
 ## The option controls an own page put where it wants them.

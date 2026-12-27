@@ -22,6 +22,7 @@ const PROBLEM_CHARS := 48
 const STARTING := "Starting"
 const MODEL_SAVED := "model saved"
 const CALIBRATING := "Calibrating"
+const PLAYING := "Playing"
 
 
 ## The whole line: the head, then the figures.
@@ -37,7 +38,7 @@ static func head(launcher: RLLauncherStatus) -> String:
 		RLLauncherStatus.RLLauncherState.TRAINING:
 			return _training_head(launcher)
 		RLLauncherStatus.RLLauncherState.PLAYING:
-			return _joined("Playing", _scene_of(launcher))
+			return _joined(launcher.request.mode.label() if launcher.request != null else PLAYING, _scene_of(launcher))
 		RLLauncherStatus.RLLauncherState.FINISHED:
 			return _finished(launcher)
 		RLLauncherStatus.RLLauncherState.PROBLEM:

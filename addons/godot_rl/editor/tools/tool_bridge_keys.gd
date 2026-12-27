@@ -28,6 +28,7 @@ class RLSubject:
 class RLPage:
 	const PHASE := "phase"
 	const REASON := "reason"
+	const MISSING_INPUT := "missing_input"
 	const FRACTION := "fraction"
 	const PROGRESS_TEXT := "progress_text"
 	const PROBLEMS := "problems"
@@ -39,6 +40,7 @@ class RLPage:
 	const ACTIONS := "actions"
 	const NAME := "name"
 	const LABEL := "label"
+	const KIND := "kind"
 	const CANDIDATES := "candidates"
 	const CHOSEN := "chosen"
 	const IS_LIST := "is_list"

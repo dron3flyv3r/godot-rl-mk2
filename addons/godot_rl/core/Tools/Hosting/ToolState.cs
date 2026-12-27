@@ -19,6 +19,8 @@ public enum ToolPhase : byte
 public sealed record ToolState(long Version, ToolPhase Phase)
 {
     public string Reason { get; init; } = "";
+    /// <summary>The required input that has no value, while that is why the tool is unavailable.</summary>
+    public ToolInputEntry? MissingInput { get; init; }
     public double Fraction { get; init; }
     public string ProgressText { get; init; } = "";
     /// <summary>The last result shown; it stays while the tool runs again and when that run fails. Null when the inputs are missing or could not be loaded.</summary>

@@ -13,6 +13,8 @@ enum RLPhase { UNAVAILABLE, LOADING, RUNNING, ACTING, DONE, FAILED }
 var phase := RLPhase.LOADING
 ## Why it is unavailable, why it failed, or that it was cancelled.
 var reason := ""
+## The input without which the tool cannot work, when that is the reason; else null.
+var missing_input: RLToolInput
 ## How far it is, 0 to 1; 0 as long as the tool did not say.
 var fraction := 0.0
 var progress_text := ""
@@ -35,6 +37,7 @@ static func of(form: Dictionary) -> RefCounted:
 	moment.result = _tree_in(form, Keys.RLPage.RESULT)
 	moment.action_result = _tree_in(form, Keys.RLPage.ACTION_RESULT)
 	moment.inputs.assign(form.get(Keys.RLPage.INPUTS, []).map(RLToolInput.of))
+	moment.missing_input = moment.input_named(form.get(Keys.RLPage.MISSING_INPUT, ""))
 	moment.options.assign(form.get(Keys.RLPage.OPTIONS, []).map(RLToolOption.of))
 	moment.actions.assign(form.get(Keys.RLPage.ACTIONS, []).map(RLToolAction.of))
 	return moment
@@ -52,6 +55,14 @@ func was_cancelled() -> bool:
 ## Whether the tool has its inputs and works: an own page can be made.
 func has_tool() -> bool:
 	return phase in [RLPhase.RUNNING, RLPhase.ACTING] or (phase == RLPhase.DONE and not was_cancelled())
+
+
+## Null when the user cannot choose an input of this name.
+func input_named(name: String) -> RLToolInput:
+	for input in inputs:
+		if input.name == name:
+			return input
+	return null
 
 
 static func _tree_in(form: Dictionary, key: String) -> Dictionary:

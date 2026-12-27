@@ -7,6 +7,10 @@ extends Node
 ## An agent's stepper index is its slot in agents(). A released slot is null until the next claim takes
 ## it, so an index names one agent for as long as version() stays the same.
 
+## Every agent that decides in this tick has its actions and has not acted on them yet. Only while the agents play: a
+## training session gives its agents their actions itself.
+signal decided()
+
 const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
 const PRIORITY := 1_000_000_000
 const SCRIPT_PATH := "res://addons/godot_rl/runtime/agents/agent_stepper.gd"
@@ -349,6 +353,7 @@ func queue_record(index: int, metric: StringName, reduce: int, format: int, labe
 func tick() -> void:
 	close_all()
 	begin_all()
+	decided.emit()
 	end_all()
 
 

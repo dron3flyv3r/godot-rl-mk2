@@ -32,6 +32,8 @@ class RLKeys:
 	const WORKERS := &"workers"
 	const RECALIBRATE := &"recalibrate"
 	const SIDE_PLAYERS := &"side_players"
+	const MODEL := &"model"
+	const OPTIONS := &"options"
 
 
 class RLArgs:
@@ -55,8 +57,13 @@ class RLArgs:
 		return str(str_to_var(plain)) if is_quoted else plain
 
 
-## What the launch does with the scene: an RLTrainMode unless you set another.
-var mode: RLLaunchMode = RLTrainMode.new()
+## What the launch does with the scene: an RLTrainMode unless you set another. Setting it gives `options` the mode's own.
+var mode: RLLaunchMode = RLTrainMode.new():
+	set(value):
+		mode = value
+		options = value.new_options()
+## The settings of the mode, of the class the mode names (RLLaunchMode.new_options()); null for a mode without any.
+var options: RLLaunchOptions
 ## The scene to run (res:// path).
 var scene := ""
 ## A run folder to continue from its newest checkpoint; empty: a new run.
@@ -84,6 +91,11 @@ var recalibrate := false
 ## Who plays which side of a match (RLSidePlayer.side), when the launch does not train. Other sides play as their
 ## behaviors say.
 var side_players: Array[RLSidePlayer] = []
+## A model file that plays every agent it fits, whatever their behaviors say, when the launch does not train. Empty: the
+## agents play as their behaviors say.
+##
+## The file may lie outside the project, such as a checkpoint in a run folder.
+var model := ""
 
 
 ## A request that trains `scene_`.
@@ -151,6 +163,10 @@ func to_dict() -> Dictionary:
 		data[RLKeys.WORKERS] = int(workers)
 	if recalibrate:
 		data[RLKeys.RECALIBRATE] = true
+	if not model.is_empty():
+		data[RLKeys.MODEL] = model
+	if options != null:
+		data[RLKeys.OPTIONS] = options.to_dict()
 	if not side_players.is_empty():
 		data[RLKeys.SIDE_PLAYERS] = side_players.map(func(player: RLSidePlayer) -> Dictionary: return player.to_dict())
 	return data
@@ -179,6 +195,10 @@ static func from_dict(data: Dictionary) -> RLLaunchRequest:
 	if data.has(RLKeys.WORKERS):
 		request.workers = int(data[RLKeys.WORKERS])
 	request.recalibrate = bool(data.get(RLKeys.RECALIBRATE, false))
+	request.model = String(data.get(RLKeys.MODEL, ""))
+	var given: Variant = data.get(RLKeys.OPTIONS)
+	if request.options != null and given is Dictionary:
+		request.options.from_dict(given)
 	for player: Dictionary in data.get(RLKeys.SIDE_PLAYERS, []):
 		request.side_players.append(RLSidePlayer.from_dict(player))
 	return request

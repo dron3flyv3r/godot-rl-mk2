@@ -1,0 +1,209 @@
+# docs: internal
+class_name RLObservationRecorder
+extends Node
+## Records the game it is in: for every agent that decides, what its network got, what it does and what the step before earned,
+## at the moment between the decisions and the actions of a tick. RLRecordMode adds it to the scene. It ends the game after the
+## steps it was asked for; however the game ends, the file is finished. A game without a recorder does none of this.
+
+const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
+const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
+const RecordingCodes := preload("res://addons/godot_rl/runtime/launch/recording/recording_codes.gd")
+const RecordingHeader := preload("res://addons/godot_rl/runtime/launch/recording/recording_header.gd")
+const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording/recording_file.gd")
+const RLRecordedAgent := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agent.gd")
+const RecordedAgents := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agents.gd")
+const RLRowBytes := preload("res://addons/godot_rl/runtime/launch/recording/row_bytes.gd")
+const GamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
+const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
+## A game without a window that nobody can start ends when no agent decided for so long, in seconds of game time.
+const PATIENCE_SECONDS := 60.0
+
+## The recorder of this game; null when it is not recorded.
+static var current: RLObservationRecorder
+
+var _request: RLLaunchRequest
+var _options: RLRecordOptions
+var _pace: GamePace
+var _file: RLRecordingFile
+var _row_bytes: RLRowBytes
+## What the recorded agents see and do; an agent with another spec is left out.
+var _observation_spec := {}
+var _action_spec := {}
+var _behavior: RLBehavior
+var _agents := RecordedAgents.new()
+## Instance ids of the cores left out for their specs.
+var _left_out := {}
+var _steps := 0
+var _episodes := 0
+var _ticks := 0
+var _is_done := false
+var _cannot_write := false
+
+
+func _init(request: RLLaunchRequest) -> void:
+	name = &"RLObservationRecorder"
+	_request = request
+	_options = request.options
+	_pace = GamePace.new(_options.real_time)
+	process_physics_priority = AgentStepper.PRIORITY + 1
+	process_priority = AgentStepper.PRIORITY
+
+
+func _enter_tree() -> void:
+	current = self
+	AgentStepper.ensure(get_tree()).decided.connect(_on_decided)
+	if is_instance_valid(RLGameLink.current):
+		RLGameLink.current.run_ended.connect(_on_run_ended)
+
+
+func _exit_tree() -> void:
+	_finish()
+	if current == self:
+		current = null
+
+
+func fill(report: RLRecordingReport) -> void:
+	report.steps = _steps
+	report.asked_steps = _options.steps
+	report.episodes = _episodes
+	report.file = ProjectSettings.globalize_path(_file.path) if _file != null else ""
+
+
+func _physics_process(_delta: float) -> void:
+	if _is_done:
+		return
+	_pace.ticked()
+	_ticks += 1
+	if _file == null and DisplayServer.get_name() == "headless" and _ticks >= PhysicsTicks.in_seconds(PATIENCE_SECONDS):
+		_end_game()
+
+
+func _process(_delta: float) -> void:
+	if _is_done:
+		return
+	_pace.frame_ended()
+	if _file != null and not _file.write_when_due():
+		_stop_unwritten()
+
+
+func _on_decided() -> void:
+	if _is_done:
+		return
+	for agent in _agents.living():
+		_note_step_before(agent)
+	for node: Node in AgentStepper.current().agents():
+		if node == null:
+			continue
+		var core: RefCounted = node.call(RLContract.RLAgentContract.CORE)
+		if not core.has_decided():
+			continue
+		var agent := _agent_of(core)
+		if agent != null:
+			_record(agent, core)
+		if _is_done:
+			return
+
+
+func _note_step_before(agent: RLRecordedAgent) -> void:
+	var core := agent.core()
+	var ended := agent.take_end()
+	if ended != null:
+		_file.add_end(agent.number, agent.episode, ended.result, core.close_reward)
+	elif core.closed_step:
+		agent.reward = core.close_reward
+
+
+func _record(agent: RLRecordedAgent, core: RefCounted) -> void:
+	_episodes += int(not agent.is_in_episode)
+	agent.begin_step()
+	_file.add_step(agent.number, agent.episode, agent.step, _row_bytes.of(core.observation()), core.action_set().get_values(), agent.reward)
+	agent.end_step()
+	_steps += 1
+	if _steps >= _options.steps:
+		_end_game()
+
+
+## The agent in the recording; null for one that is not recorded.
+func _agent_of(core: RefCounted) -> RLRecordedAgent:
+	var known := _agents.of(core)
+	if known != null:
+		return known
+	if _left_out.has(core.get_instance_id()) or not _is_asked_for(core):
+		return null
+	if _file == null and not _begin_file(core):
+		return null
+	if core.observation_spec() == _observation_spec and core.action_spec() == _action_spec:
+		return _agents.add(core)
+	_left_out[core.get_instance_id()] = true
+	RLLog.warn_once(RecordingCodes.OTHER_SPECS, "Agents with other observations or actions than the recorded ones are left out.",
+			_request.scene)
+	return null
+
+
+func _is_asked_for(core: RefCounted) -> bool:
+	var behavior: RLBehavior = core.behavior()
+	if not _request.model.is_empty() and core.model_override() == null:
+		return false
+	if not _options.behavior.is_empty():
+		return behavior != null and behavior.get_display_name() == _options.behavior
+	return not _request.model.is_empty() or _row_bytes == null or behavior == _behavior
+
+
+## The first agent recorded says what the recording is of.
+func _begin_file(core: RefCounted) -> bool:
+	_observation_spec = core.observation_spec().duplicate(true)
+	_action_spec = core.action_spec().duplicate(true)
+	_behavior = core.behavior()
+	_row_bytes = RLRowBytes.new(_observation_spec)
+	var file := RLRecordingFile.new()
+	if not file.open(_options.file, RecordingHeader.text_for(core, _model_of(core), _request.scene, _count_agents())):
+		_stop_unwritten()
+		return false
+	_file = file
+	return true
+
+
+func _model_of(core: RefCounted) -> Dictionary:
+	var model: RLModel = core.playing_model()
+	if model == null:
+		return {}
+	return RecordingHeader.model_of(model, model.resource_path if not model.resource_path.is_empty() else _request.model)
+
+
+func _count_agents() -> int:
+	return AgentStepper.current().agents().filter(func(node: Node) -> bool:
+		return node != null and _is_asked_for(node.call(RLContract.RLAgentContract.CORE))).size()
+
+
+func _stop_unwritten() -> void:
+	_cannot_write = true
+	_end_game()
+
+
+func _on_run_ended(_check: RLSceneCheckReport) -> void:
+	_finish()
+
+
+func _end_game() -> void:
+	_finish()
+	if is_instance_valid(RLGameLink.current):
+		RLGameLink.current.stop()
+
+
+func _finish() -> void:
+	if _is_done:
+		return
+	_is_done = true
+	_pace.restore()
+	if _file != null and not _file.close():
+		_cannot_write = true
+	if _cannot_write:
+		RLLog.error_once(RecordingCodes.NOT_WRITTEN, "The recording cannot be written.", _options.file)
+	elif _file == null:
+		RLLog.error_once(RecordingCodes.NOTHING_RECORDED, "No agent decided anything, so nothing was recorded.", _request.scene)
+	else:
+		RLLog.info("Recorded %d steps in %d episodes: %s" % [_steps, _episodes, ProjectSettings.globalize_path(_file.path)])
+	if is_instance_valid(RLGameLink.current):
+		var report := RLRecordingReport.new()
+		fill(report)
+		RLGameLink.current.send(report)

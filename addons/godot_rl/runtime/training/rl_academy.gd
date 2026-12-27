@@ -65,7 +65,18 @@ var _engine: Node
 
 func _enter_tree() -> void:
 	if _engine == null:
+		_obey_launch()
 		_engine = _find_or_make_engine()
+
+
+## An Academy the game makes while it runs does what the launch says too: a launch that only plays trains nothing.
+func _obey_launch() -> void:
+	if has_meta(RLLaunchRequest.META):
+		return
+	var launch := RLGameLink.launch_of(self)
+	if launch != null:
+		launch.apply_to(self)
+		quit_when_done = QuitWhen.NEVER
 
 
 # docs: internal

@@ -9,3 +9,9 @@ const NO_SCENE := &"launch.no_scene"
 ## Error: The scene to train or check has no RLAcademy.
 ## Fix: Add an RLAcademy node to the scene.
 const NO_ACADEMY := &"launch.no_academy"
+## Error: The model file this launch should play cannot be read.
+## Fix: Choose the model again: a run that still trains replaces its oldest versions.
+const MODEL_UNREADABLE := &"launch.model_unreadable"
+## Warning: The model of this launch fits no agent in the scene, so nobody plays it.
+## Fix: Choose a scene whose agents have the observations and actions the model was trained with, or train a new model.
+const MODEL_FITS_NOBODY := &"launch.model_fits_nobody"

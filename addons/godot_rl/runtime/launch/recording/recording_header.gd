@@ -37,19 +37,24 @@ class RLInputKeys:
 	const IMAGE := "image"
 
 
-## `core` is the first agent recorded.
-static func text_for(core: RefCounted, model: Dictionary, scene: String, agents: int) -> String:
-	var behavior: RLBehavior = core.behavior()
+## `core` is the first agent recorded; `model` is model_of(), or null.
+static func text_for(core: RefCounted, model: Variant, scene: String, agents: int) -> String:
 	return CoreJson.text_of({
 		OBSERVATION: observation_of(core.observation_spec()),
 		ACTIONS: core.action_spec()[SpecKeys.RLActionBranchKeys.BRANCHES],
-		MODEL: model if not model.is_empty() else null,
-		BEHAVIOR: behavior.get_display_name() if behavior != null else "",
+		MODEL: model,
+		BEHAVIOR: behavior_of(core),
 		SCENE: scene,
 		CREATED: Time.get_datetime_string_from_system(true) + "Z",
 		AGENTS: agents,
 		SCALED: true,
 	})
+
+
+## The name of the agent's behavior; empty without one.
+static func behavior_of(core: RefCounted) -> String:
+	var behavior: RLBehavior = core.behavior()
+	return behavior.get_display_name() if behavior != null else ""
 
 
 ## `file` is where the model was read from.

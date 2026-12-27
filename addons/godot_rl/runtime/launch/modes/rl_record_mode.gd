@@ -1,4 +1,5 @@
 @tool
+# docs: internal
 class_name RLRecordMode
 extends RLLaunchMode
 ## Plays the scene and records what its agents saw and did, as input for the tools on the Tools page. Nothing trains, and
@@ -6,23 +7,12 @@ extends RLLaunchMode
 ##
 ## What to record is in the request's `options`, an RLRecordOptions.
 
-
-# docs: internal
 ## Where recordings are, below a runs folder.
 const FOLDER := "_recordings"
 const EXTENSION := "rlrec"
 const DEFAULT_RUNS_FOLDER := "user://runs"
 
 
-## A request that records `scene`. Without `options` it records with the defaults of RLRecordOptions.
-static func record(scene: String, options := RLRecordOptions.new()) -> RLLaunchRequest:
-	var request := RLLaunchRequest.play(scene)
-	request.mode = RLRecordMode.new()
-	request.options = options
-	return request
-
-
-# docs: internal
 ## A new file for a recording of `scene`: `<runs folder>/_recordings/<scene>_<time>.rlrec`.
 static func new_file(runs_folder: String, scene: String) -> String:
 	var time := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "_")

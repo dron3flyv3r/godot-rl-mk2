@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [recording](#recording) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -322,6 +322,8 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `launch.bad_worker_args` | Error | The process was started as a worker, but its worker arguments cannot be read, so it cannot join the learner. | Workers are started by the learner (RLMultiProcess); start training from the Train menu rather than by hand. |
 | `launch.duplicate_mode` | Error | Two launch modes use the same id; the second is ignored. | Give each launch mode (RLLaunchMode) its own id. |
 | `launch.ended_early` | Error | The training process ended before the run reported its end, usually because the game crashed or was closed. | Read the error in the output of the game, fix it, and train again. |
+| `launch.model_fits_nobody` | Warning | The model of this launch fits no agent in the scene, so nobody plays it. | Choose a scene whose agents have the observations and actions the model was trained with, or train a new model. |
+| `launch.model_unreadable` | Error | The model file this launch should play cannot be read. | Choose the model again: a run that still trains replaces its oldest versions. |
 | `launch.no_academy` | Error | The scene to train or check has no RLAcademy. | Add an RLAcademy node to the scene. |
 | `launch.no_scene` | Error | No scene was named to train or check, or the scene cannot be loaded. | Open the scene to train, or pick one with Training scene in the Train menu. |
 | `launch.side_model_unreadable` | Error | A model that should play a side of this launch cannot be read, so its agents act as their behavior says. | Choose the version again on the run's Matches tab: a run that still trains replaces its oldest versions. |
@@ -450,6 +452,14 @@ Every code GodotRL reports, what it means and how to fix it. See
 | Code | Severity | What it means | How to fix |
 |---|---|---|---|
 | `play_against.not_started` | Error | The match could not be started from the editor. | Stop the game that is running, then play again. |
+
+### recording
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `recording.not_written` | Error | The recording cannot be written. | Check that the runs folder can be written to and that the disk is not full. |
+| `recording.nothing_recorded` | Error | The game was recorded, but no agent decided anything, so there is no recording. | Choose a scene in which agents with this behavior play, and let the game run until they do. A game that waits in a menu has to be shown in a window, so you can start it. |
+| `recording.other_specs` | Warning | Some agents see or do other things than the recorded ones, and a recording holds one kind of agent only, so they are left out. | Name the behavior to record, and give all its agents the same observations and actions. |
 
 ### replay
 

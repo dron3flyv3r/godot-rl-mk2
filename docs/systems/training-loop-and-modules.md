@@ -160,6 +160,26 @@ func play(scene: String) -> RLLauncher:
 
 Neither writes a run folder.
 
+To let one model file play every agent it fits, whatever their behaviors say, set the request's `model`. The file may lie
+in a run folder.
+
+## Record a game
+
+A **recording** is a file with what the agents saw, did and earned at every decision. Nothing trains, and the game ends
+after the last step:
+
+<!-- snippet: training_loop_and_modules.recording -->
+```gdscript
+func record(scene: String) -> RLLauncher:
+	var options := RLRecordOptions.new()
+	options.steps = 500
+	options.file = "user://first_try.rlrec"
+	return launch(RLLaunchRequest.record(scene, options))
+```
+<!-- /snippet -->
+
+Without a `file` the recording goes to `_recordings` in the runs folder.
+
 ## Resume a run
 
 Pass the run folder, the one named after the date and time:
@@ -672,7 +692,11 @@ func dry_run(scene: String) -> RLLauncher:
 ```
 <!-- /snippet -->
 
-`writes_run()`, `builds_sessions()`, `is_check()` and `needs_academy()` change what a launch does.
+`writes_run()`, `builds_sessions()`, `is_check()` and `needs_academy()` change what a launch does. In `prepare()` a mode adds
+nodes of its own to the scene before it runs.
+
+Settings of your mode go in a class that extends `RLLaunchOptions`, with a typed variable for each. Return a new one from
+`new_options()`, and every request of the mode has it in `options`.
 
 ## Add an extension
 
@@ -824,7 +848,8 @@ What to do with a scene, and with which settings.
 <!-- api: RLLaunchRequest -->
 **Properties**
 
-- `mode`: What the launch does with the scene: an `RLTrainMode` unless you set another.
+- `mode`: What the launch does with the scene: an `RLTrainMode` unless you set another. Setting it gives `options` the mode's own.
+- `options`: The settings of the mode, of the class the mode names (`RLLaunchMode.new_options()`); null for a mode without any.
 - `scene`: The scene to run (res:// path).
 - `resume_from`: A run folder to continue from its newest checkpoint; empty: a new run.
 - `run_name`: The run's name in run.json; empty: the run folder's name.
@@ -835,6 +860,7 @@ What to do with a scene, and with which settings.
 - `workers`: How many worker processes this launch uses, over the `RLMultiProcess` node's own layout: 0 for one process. null keeps the node's.
 - `recalibrate`: Measure the worker layout again before the run.
 - `side_players`: Who plays which side of a match (`RLSidePlayer.side`), when the launch does not train. Other sides play as their behaviors say.
+- `model`: A model file that plays every agent it fits, whatever their behaviors say, when the launch does not train. Empty: the agents play as their behaviors say.
 
 **Functions you call**
 
@@ -842,6 +868,7 @@ What to do with a scene, and with which settings.
 - `preflight(scene: String, ticks := 200) -> RLLaunchRequest`: A request that checks `scene_` with `ticks` physics ticks of random actions and writes nothing.
 - `play(scene: String) -> RLLaunchRequest`: A request that runs `scene_` without training: the agents play their model or heuristic.
 - `resume(scene: String, run_folder: String) -> RLLaunchRequest`: A request that continues a run from its newest checkpoint. `run_folder` is the timestamped folder under the runs folder, the one that holds a folder for each behavior. The folder of a long-term checkpoint (checkpoints/long_term/&lt;seconds> in a run folder) starts a new run from it instead.
+- `record(scene: String, options := RLRecordOptions.new()) -> RLLaunchRequest`: A request that plays `scene_` and records what its agents saw, did and earned, for the tools of the Tools page. Without `options_` it records with the defaults of `RLRecordOptions`.
 - `play_sides(scene: String, players: Array[RLSidePlayer]) -> RLLaunchRequest`: A request that plays the matches of `scene_` at normal speed with `players` on the sides they name.
 - `to_args() -> PackedStringArray`: The request as command-line arguments, for after the "--" of a Godot command line.
 - `from_args(args: PackedStringArray) -> RLLaunchRequest`: The request in `args`; null when they name no scene.
@@ -862,6 +889,30 @@ The base class of launch modes. `RLTrainMode`, checking and playing are built on
 - `is_check() -> bool`: Override to make the run a scene check: the agents act randomly for the request's ticks, then a report is made.
 - `expected_codes() -> Array[StringName]`: Override to leave out of a scene check the diagnostic codes this mode causes on purpose.
 - `needs_academy() -> bool`: Override to run scenes without an `RLAcademy`. True unless overridden.
+- `new_options() -> RLLaunchOptions`: Override to give the mode settings of its own: a new `RLLaunchOptions` of your class. None unless overridden.
+- `prepare(scene_root: Node, request: RLLaunchRequest)`: Override to add nodes to the scene before it runs. Nothing is added unless overridden.
+<!-- /api -->
+
+### RLLaunchOptions
+
+The base class of a launch mode's settings. It has nothing to call: a class that extends it declares a typed variable with a
+default for each setting.
+
+<!-- api: RLLaunchOptions -->
+Everything it has comes from `RefCounted`.
+<!-- /api -->
+
+### RLRecordOptions
+
+What to record.
+
+<!-- api: RLRecordOptions -->
+**Properties**
+
+- `steps`: How many steps to record, all agents together. A step is one decision of one agent. The game ends after the last one.
+- `file`: The file to write (.rlrec). Empty: a new one in `_recordings` below the runs folder.
+- `real_time`: Runs the game at normal speed, to watch it. Off: as fast as the computer can.
+- `behavior`: The name of the behavior whose agents are recorded. Empty: the agents that play the request's model, or without one those of the behavior that decides first.
 <!-- /api -->
 
 ## Modules

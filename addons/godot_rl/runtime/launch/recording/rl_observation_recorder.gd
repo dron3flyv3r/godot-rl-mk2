@@ -13,7 +13,7 @@ const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording
 const RLRecordedAgent := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agent.gd")
 const RecordedAgents := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agents.gd")
 const RLRowBytes := preload("res://addons/godot_rl/runtime/launch/recording/row_bytes.gd")
-const GamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
+const RLGamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
 ## A game without a window that nobody can start ends when no agent decided for so long, in seconds of game time.
 const PATIENCE_SECONDS := 60.0
@@ -23,13 +23,13 @@ static var current: RLObservationRecorder
 
 var _request: RLLaunchRequest
 var _options: RLRecordOptions
-var _pace: GamePace
+var _pace: RLGamePace
 var _file: RLRecordingFile
 var _row_bytes: RLRowBytes
 ## What the recorded agents see and do; an agent with another spec is left out.
 var _observation_spec := {}
 var _action_spec := {}
-var _behavior: RLBehavior
+var _behavior := ""
 var _agents := RecordedAgents.new()
 ## Instance ids of the cores left out for their specs.
 var _left_out := {}
@@ -44,7 +44,7 @@ func _init(request: RLLaunchRequest) -> void:
 	name = &"RLObservationRecorder"
 	_request = request
 	_options = request.options
-	_pace = GamePace.new(_options.real_time)
+	_pace = RLGamePace.new(_options.real_time)
 	process_physics_priority = AgentStepper.PRIORITY + 1
 	process_priority = AgentStepper.PRIORITY
 
@@ -141,19 +141,20 @@ func _agent_of(core: RefCounted) -> RLRecordedAgent:
 
 
 func _is_asked_for(core: RefCounted) -> bool:
-	var behavior: RLBehavior = core.behavior()
-	if not _request.model.is_empty() and core.model_override() == null:
+	var plays_model := not _request.model.is_empty()
+	if plays_model and core.model_override() == null:
 		return false
+	var behavior := RecordingHeader.behavior_of(core)
 	if not _options.behavior.is_empty():
-		return behavior != null and behavior.get_display_name() == _options.behavior
-	return not _request.model.is_empty() or _row_bytes == null or behavior == _behavior
+		return behavior == _options.behavior
+	return plays_model or _row_bytes == null or behavior == _behavior
 
 
 ## The first agent recorded says what the recording is of.
 func _begin_file(core: RefCounted) -> bool:
 	_observation_spec = core.observation_spec().duplicate(true)
 	_action_spec = core.action_spec().duplicate(true)
-	_behavior = core.behavior()
+	_behavior = RecordingHeader.behavior_of(core)
 	_row_bytes = RLRowBytes.new(_observation_spec)
 	var file := RLRecordingFile.new()
 	if not file.open(_options.file, RecordingHeader.text_for(core, _model_of(core), _request.scene, _count_agents())):
@@ -163,10 +164,11 @@ func _begin_file(core: RefCounted) -> bool:
 	return true
 
 
-func _model_of(core: RefCounted) -> Dictionary:
+## The header's entry of the model that plays; null when none does.
+func _model_of(core: RefCounted) -> Variant:
 	var model: RLModel = core.playing_model()
 	if model == null:
-		return {}
+		return null
 	return RecordingHeader.model_of(model, model.resource_path if not model.resource_path.is_empty() else _request.model)
 
 

@@ -43,6 +43,8 @@ sealed class OpenTool
     public IReadOnlyList<Diagnostic> Problems => [.. _loadProblems, .. _prepareProblems, .. _runProblems];
     public IReadOnlyDictionary<string, IReadOnlyList<ToolCandidate>> OptionCandidates { get; }
     public bool IsPrepared { get; set; }
+    /// <summary>The names of the options the tool left out of its page; none before <see cref="Arrange"/>.</summary>
+    public IReadOnlySet<string> LeftOut { get; private set; } = new HashSet<string>();
 
     /// <summary>For each option the first that fits: the edit, the value it had, the class's default, the first candidate.</summary>
     public OptionSet Fit(IReadOnlyDictionary<string, OptionEdit> edits, IReadOnlyDictionary<string, OptionSetting> before)
@@ -71,6 +73,13 @@ sealed class OpenTool
     public void SetOptions(OptionSet options)
     {
         foreach (var (entry, value, _) in options.Settings) Set(entry.Property, value);
+    }
+
+    public void Arrange()
+    {
+        var form = new OptionForm();
+        Tool.Arrange(form);
+        LeftOut = form.Hidden;
     }
 
     public Task Prepare(ToolRun run) => Started(Tool.Prepare(run), nameof(RLTool.Prepare));

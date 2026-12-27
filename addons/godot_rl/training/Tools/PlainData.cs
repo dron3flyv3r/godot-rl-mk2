@@ -23,6 +23,7 @@ static class PlainData
         long whole => whole,
         double number => number,
         float[] row => row,
+        byte[] pixels => pixels,
         IReadOnlyDictionary<string, object> node => ToGodot(node, firstHeld),
         IReadOnlyList<object> items => ToGodot(items, firstHeld),
         _ => throw new ArgumentException($"A result cannot cross to the editor with a {value.GetType().Name} in it."),

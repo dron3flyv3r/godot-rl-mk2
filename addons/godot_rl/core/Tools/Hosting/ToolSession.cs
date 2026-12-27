@@ -85,6 +85,17 @@ public sealed partial class ToolSession : IDisposable
         lock (_gate) return _optionCandidates.GetValueOrDefault(option.Name, []);
     }
 
+    /// <summary>
+    /// Whether the page shows the option for these inputs. A tool that arranges its options shows none until it has, so that none
+    /// comes and goes; while other inputs load, what it said last stays.
+    /// </summary>
+    public bool IsOnPage(ToolOptionEntry option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        if (option.Attribute.Hidden || option.Kind.Control == ToolOptionControl.None) return false;
+        lock (_gate) return _leftOut is { } leftOut ? !leftOut.Contains(option.Name) : !Kind.Schema.ArrangesOptions;
+    }
+
     /// <summary>The value last asked for, else the one in use; null until the tool is loaded for the first time.</summary>
     public JsonElement? OptionValue(ToolOptionEntry option)
     {

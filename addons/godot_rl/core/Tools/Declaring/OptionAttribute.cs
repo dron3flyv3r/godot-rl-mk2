@@ -10,6 +10,8 @@ public sealed class OptionAttribute : Attribute
     public double Max { get; set; } = double.PositiveInfinity;
     public string? Label { get; set; }
     public string? Help { get; set; }
-    /// <summary>No control on the page: the tool's own view edits it.</summary>
+    /// <summary>How the page shows it.</summary>
+    public OptionLook Look { get; set; }
+    /// <summary>No control on the page: a click in the result or the tool's own view edits it.</summary>
     public bool Hidden { get; set; }
 }

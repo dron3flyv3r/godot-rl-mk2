@@ -12,15 +12,25 @@ public sealed class BarsResultKind : ResultKind<Bars>
     public static class Keys
     {
         public const string Labels = "labels", Values = "values", Format = "format";
+        /// <summary>Only when the bars have them.</summary>
+        public const string Notes = "notes", LabelTitle = "label_title", NoteTitle = "note_title", LowTitle = "low_title", HighTitle = "high_title";
     }
 
     public override string Id => "bars";
     public override string Label => "Bars";
 
-    internal override Dictionary<string, object> Fields(Bars result, ResultTree tree) => new()
+    internal override Dictionary<string, object> Fields(Bars result, ResultTree tree)
     {
-        [Keys.Labels] = new List<object>(result.Labels),
-        [Keys.Values] = result.Values.ToArray(),
-        [Keys.Format] = (long)result.Format,
-    };
+        var fields = new Dictionary<string, object>
+        {
+            [Keys.Labels] = new List<object>(result.Labels),
+            [Keys.Values] = result.Values.ToArray(),
+            [Keys.Format] = (long)result.Format,
+        };
+        if (result.Notes.Count > 0) fields[Keys.Notes] = new List<object>(result.Notes);
+        if (result.LabelTitle.Length > 0) fields[Keys.LabelTitle] = result.LabelTitle;
+        if (result.NoteTitle.Length > 0) fields[Keys.NoteTitle] = result.NoteTitle;
+        if (result.Sides is { } sides) (fields[Keys.LowTitle], fields[Keys.HighTitle]) = (sides.Low, sides.High);
+        return fields;
+    }
 }

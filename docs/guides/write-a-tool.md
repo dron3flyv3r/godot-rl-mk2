@@ -27,6 +27,7 @@ Save it anywhere in your project and build. **Last reward** is now in the toolbo
 
 ```text
 BestMoments      the best parts of a run in a table; a click shows one as a chart, a button saves them
+WeightPictures   each layer's weights as a picture; a click shows one large
 TryInputs        a tool with its own page: move a slider for each input and watch the network
 ```
 
@@ -55,6 +56,25 @@ An `[Option]` is a setting the user changes. The page makes the control and keep
 
 Numbers, `bool`, enums and text work, and so do `LayerRef` (a layer of the model), `ActionRef` (one of its actions), `Metric` and
 `OutputFolder`.
+
+A choice between a few things reads well as buttons beside each other:
+
+<!-- snippet: research_tools.buttons -->
+```csharp
+[Option(Look = OptionLook.Buttons)] public required LayerRef Layer { get; set; }
+```
+<!-- /snippet -->
+
+An option that means nothing for some inputs is left out of the page in `Arrange`, which runs after `Prepare`:
+
+<!-- snippet: research_tools.arrange -->
+```csharp
+protected override void Arrange(OptionForm form)
+{
+    if (Model.Layers.Count == 1) form.Hide(() => Layer);
+}
+```
+<!-- /snippet -->
 
 ## Show a table and a chart
 
@@ -96,7 +116,48 @@ Card ChartOf(IReadOnlyList<Moment> moments)
 ```
 <!-- /snippet -->
 
-The other results are `Text`, `Code`, `Bars`, `Histogram`, `Heatmap`, `Files` and `Pages`.
+### Show pictures
+
+A picture is made of colours (`Picture.Colors`, such as what a camera saw) or of numbers, which get the colours of the editor's theme:
+
+<!-- snippet: research_tools.picture -->
+```csharp
+Picture PictureOf(LayerRef layer)
+{
+    var weights = Model.Weights(layer)[0].Value;
+    int rows = weights.SizeOf(0);
+    return Picture.Values(rows, weights.Size / rows, weights.ToArray()) with { Scale = ColorScale.Diverging };
+}
+```
+<!-- /snippet -->
+
+A `PictureStrip` shows many small ones, and a click picks one, as in a table:
+
+<!-- snippet: research_tools.strip -->
+```csharp
+PictureStrip Strip() =>
+    new PictureStrip([.. Model.Layers.Select(layer => new PictureItem(PictureOf(layer), layer.Label))])
+        .Picks(() => Layer, item => Model.Layers[item]);
+```
+<!-- /snippet -->
+
+`Lit(mask)` keeps a picture bright only where a mask is high, `Heat(mask)` shows the mask itself, and `Outlined` and `Cut` point at a
+patch of it.
+
+### All results
+
+| Result | Shows |
+|---|---|
+| `Text`, `Code` | a sentence, or text to copy |
+| `Table` | rows that sort; `Picks` makes them clickable |
+| `LineChart`, `Histogram` | lines over steps, and how values are spread |
+| `Bars` | a bar for each label. `Notes` adds a second text, and `Sides` puts zero in the middle |
+| `Heatmap` | numbers as colours. `PicksColumn` adds a slider under it, and `Bands` names runs of columns |
+| `PictureView`, `PictureStrip` | one picture, or many small ones in a row or a grid; `Picks` |
+| `Choices` | a row of buttons with a note, such as episodes and how they ended; `Picks` |
+| `Arrows` | directions from one middle, such as an action of two values |
+| `Files` | what an action wrote |
+| `Card`, `Column`, `Row`, `Pages` | other results: with a title, under or beside each other, or one at a time |
 
 > [!NOTE]
 > A long `Run` should call `run.Report(0.5, "Half way")` to show progress, and pass `run.Cancellation` on or check it often.

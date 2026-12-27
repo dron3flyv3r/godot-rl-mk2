@@ -7,3 +7,4 @@ class RLKeys:
 	const OWN := "own"
 	const KIND := "kind"
 	const HELD := "held"
+	const CHOSEN := "chosen"

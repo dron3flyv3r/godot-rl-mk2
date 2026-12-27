@@ -23,6 +23,9 @@ public static class ToolDeclarationCodes
     public static readonly DiagnosticCode NoControl = new("tool.no_control", Severity.Warning,
         "A tool has an [Option] whose type has no control, so its page does not show it.",
         "Mark it [Option(Hidden = true)] and edit it from the tool's own view.");
+    public static readonly DiagnosticCode NoButtons = new("tool.no_buttons", Severity.Warning,
+        "A tool asks for buttons for an [Option] that is not a choice, so its page shows the normal control.",
+        "Use Look = OptionLook.Buttons on an enum, a LayerRef or another option with a list of choices, or remove it (in the tool's code).");
     public static readonly DiagnosticCode BadLimits = new("tool.bad_limits", Severity.Error,
         "A tool has an [Option] whose Min is above its Max, so no value fits.",
         "Set Min to the smallest and Max to the largest value the option takes (in the tool's code).");

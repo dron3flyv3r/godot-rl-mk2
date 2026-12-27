@@ -320,6 +320,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"tool.bad_limits": "Set Min to the smallest and Max to the largest value the option takes (in the tool's code).",
 	&"tool.bad_property": "Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option].",
 	&"tool.load_failed": "Check that the file is there and whole, or choose another one on the tool's page.",
+	&"tool.no_buttons": "Use Look = OptionLook.Buttons on an enum, a LayerRef or another option with a list of choices, or remove it (in the tool's code).",
 	&"tool.no_constructor": "Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property.",
 	&"tool.no_control": "Mark it [Option(Hidden = true)] and edit it from the tool's own view.",
 	&"tool.no_input_kind": "Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type.",

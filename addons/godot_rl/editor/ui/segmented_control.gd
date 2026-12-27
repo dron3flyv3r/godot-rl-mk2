@@ -83,6 +83,8 @@ func index_of_id(id: int) -> int:
 		if id_at(i) == id:
 			return i
 	return -1
+
+
 func set_option_icon(index: int, icon: Texture2D) -> void:
 	(_row.get_child(index) as Button).icon = icon
 

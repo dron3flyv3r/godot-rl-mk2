@@ -20,7 +20,7 @@ sealed class PageSnapshot
         State = session.State;
         var schema = session.Kind.Schema;
         _inputs = [.. schema.Inputs.Where(input => input.Kind.HasPicker).Select(input => (input, session.InputCandidates(input), session.ChosenInputs(input)))];
-        _options = [.. schema.Options.Where(HasControl).Select(option => (option, session.OptionCandidates(option), session.OptionValue(option)))];
+        _options = [.. schema.Options.Where(session.IsOnPage).Select(option => (option, session.OptionCandidates(option), session.OptionValue(option)))];
     }
 
     public ToolState State { get; }
@@ -30,7 +30,7 @@ sealed class PageSnapshot
     public bool IsSameAs(PageSnapshot? other) =>
         other is not null && other.State.Version == State.Version
         && _inputs.Zip(other._inputs).All(pair => ReferenceEquals(pair.First.Candidates, pair.Second.Candidates) && pair.First.Chosen.SequenceEqual(pair.Second.Chosen))
-        && _options.Zip(other._options).All(pair => ReferenceEquals(pair.First.Candidates, pair.Second.Candidates) && IsSame(pair.First.Value, pair.Second.Value));
+        && _options.Length == other._options.Length && _options.Zip(other._options).All(pair => ReferenceEquals(pair.First.Candidates, pair.Second.Candidates) && IsSame(pair.First.Value, pair.Second.Value));
 
     public Array Inputs() => ArrayOf(
         from input in _inputs
@@ -60,7 +60,7 @@ sealed class PageSnapshot
         {
             [OpenToolHandle.Keys.Name] = entry.Name,
             [OpenToolHandle.Keys.Label] = entry.Label,
-            [OpenToolHandle.Keys.Control] = entry.Kind.Control.ToString().ToSnakeCase(),
+            [OpenToolHandle.Keys.Control] = entry.Control.ToString().ToSnakeCase(),
             [OpenToolHandle.Keys.Value] = ValueOf(entry, value),
             [OpenToolHandle.Keys.Candidates] = Candidates(candidates),
             [OpenToolHandle.Keys.IsWhole] = entry.Kind.IsWhole,
@@ -79,8 +79,6 @@ sealed class PageSnapshot
         { ValueKind: JsonValueKind.Number } number when !entry.Kind.IsWhole => number.GetDouble(),
         { } json => JsonValue.ToGodot(json),
     };
-
-    static bool HasControl(ToolOptionEntry option) => !option.Attribute.Hidden && option.Kind.Control != ToolOptionControl.None;
 
     static bool IsSame(JsonElement? one, JsonElement? other) => one is { } a && other is { } b ? JsonElement.DeepEquals(a, b) : one is null && other is null;
 

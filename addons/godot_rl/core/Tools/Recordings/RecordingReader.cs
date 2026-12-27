@@ -54,6 +54,8 @@ internal sealed class RecordingReader(Stream stream, RecordingHeader header, str
         stream.ReadExactly(number);
         var packed = new byte[_frames.ObservationBytes];
         stream.ReadExactly(packed);
+        var mask = new byte[_frames.MaskBytes];
+        stream.ReadExactly(mask);
         var action = new float[_frames.ActionValues];
         stream.ReadExactly(MemoryMarshal.AsBytes(action.AsSpan()));
         if (!_open.TryGetValue(whose, out var episode))
@@ -62,7 +64,7 @@ internal sealed class RecordingReader(Stream stream, RecordingHeader header, str
             _episodes.Add(episode);
         }
         episode.Reward(ReadFloat());
-        episode.Add(packed, action);
+        episode.Add(packed, mask, action);
     }
 
     /// <summary>False when the result is none the game can give.</summary>

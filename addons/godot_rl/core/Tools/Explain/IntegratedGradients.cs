@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using GodotRL.Observations;
 using GodotRL.Tensors;
@@ -31,6 +32,14 @@ public sealed class IntegratedGradients : AttributionMethod
     public override float[] Explain(AttributionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return ExplainEach(request, [request.Input])[0];
+    }
+
+    /// <summary>One way from the baseline to the observation gives the parts of every input.</summary>
+    public override IReadOnlyList<float[]> ExplainEach(AttributionRequest request, IReadOnlyList<ObservationKey> inputs)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(inputs);
         var path = new Path(request);
         float[] parts;
         for (int points = Math.Min(FirstPoints, Math.Max(1, MostPoints)); ; points = Math.Min(2 * points, MostPoints))
@@ -40,7 +49,7 @@ public sealed class IntegratedGradients : AttributionMethod
             if (points >= MostPoints || missing <= Tolerance * MathF.Abs(path.Change) + ToleranceOfParts * parts.Sum(MathF.Abs)) break;
         }
         request.Progress?.Invoke(1);
-        return parts.AsSpan(request.Range.Start, request.Range.Count).ToArray();
+        return [.. inputs.Select(input => request.For(input).Range).Select(range => parts.AsSpan(range.Start, range.Count).ToArray())];
     }
 
     /// <summary>The straight line from the baseline to the observation.</summary>

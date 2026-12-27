@@ -22,20 +22,25 @@ sealed class AttributionPage
     public required Expression<Func<int>> PickEpisode { get; init; }
     public required Expression<Func<int>> PickStep { get; init; }
 
-    IEnumerable<IExplainedPart> Parts => Numbers is null ? Pictures : [.. Pictures, Numbers];
+    public required StepStore Store { get; init; }
+
+    IReadOnlyList<IExplainedPart> Parts => Numbers is null ? Pictures : [.. Pictures, Numbers];
 
     public void Fill(ToolRun run)
     {
+        var window = ExplainedWindow.Around(Step, Store.MostSteps(Parts.Sum(part => (long)part.Explained.ValuesPerStep)));
+        Store.Show(Parts.Select(part => part.Explained), window.Steps);
         foreach (var part in Parts) part.Explain(Step, run.Cancellation);
         var parameters = Output.Model.Pass(Recording.Rows([Step]), Memory).Parameters;
-        var work = new ExplainingWork(run, () => Whole(parameters));
-        work.Do($"Explaining episode {Step.Episode.Number}", Step.Episode.Steps, Parts);
-        if (Numbers is not null) work.Do("Explaining the whole recording", Numbers.Sampled, [Numbers]);
-        run.Show(Whole(parameters));
+        var work = new ExplainingWork(run, () => Whole(parameters, window));
+        work.Do($"Explaining episode {Step.Episode.Number}", window.Steps, Parts);
+        if (Numbers is not null) work.Do("Explaining the whole recording", Recording.Sample(MeanAttribution.UsualSteps), [Numbers.OfTheRecording]);
+        run.Show(Whole(parameters, window));
     }
 
-    Column Whole(Tensor parameters) => new([
+    Column Whole(Tensor parameters, ExplainedWindow window) => new([
         .. RecordingNotes.Of(Output.Model, Recording),
+        .. window.Note.Length > 0 ? (Result[])[new Text(window.Note)] : [],
         Pictures.Count > 0 ? EpisodeCard.Of(Recording, Episodes, Step, PickEpisode, [.. Pictures.Select(BesideTheAction(parameters))])
             : EpisodeCard.Of(Recording, Episodes, Step, PickEpisode, TimelineResults()),
         .. Pictures.Select(StripOf),
@@ -49,13 +54,14 @@ sealed class AttributionPage
     Column DidOf(Tensor parameters)
     {
         var did = new StepAction(Output, Recording, Step, parameters, Memory);
-        return Result.Column(new Text(did.Title), did.Result);
+        return Result.Column([new Text(did.Title), did.Result, .. did.IsForced ? (Result[])[new Text(StepAction.OnlyChoice)] : []]);
     }
 
     Card StripOf(PicturePart part) =>
         new("Steps", new Column([
             new PictureStrip([.. part.Strip(Step.Episode)]) { HasBars = true }.Picks(PickStep, item => item + 1),
-            new Text($"Bright spots mattered most. The number and bar: how much of {Output.Action.Label} the brightest one decided."),
+            new Text(Output.IsChoice ? "The number and bar: how much the brightest spot changes the score of the choice."
+                : $"The number and bar: how much the brightest spot changes {Output.Action.Label}, in its own unit."),
         ])) { Hint = "click one to look at it" };
 
     IEnumerable<Result> TimelineResults() => Numbers!.LeftOut is { Length: > 0 } note ? [Numbers.Timeline(Step.Episode, PickStep), new Text(note)] : [Numbers.Timeline(Step.Episode, PickStep)];
@@ -66,7 +72,7 @@ sealed class AttributionPage
         var did = new StepAction(Output, Recording, Step, parameters, Memory);
         yield return new Row([
             new Card($"Step {Step.Number}: {did.Words}", Numbers!.AtStep(Step)) { Hint = did.Certainty },
-            new Card("Whole recording", Numbers.OverTheRecording() ?? (Result)new Text("Working it out…")) { Hint = "share of the action" },
+            new Card("Whole recording", Numbers.OverTheRecording() ?? (Result)new Text("Working it out…")) { Hint = Numbers.ShareOf },
         ]) { Shares = [4, 3] };
     }
 }

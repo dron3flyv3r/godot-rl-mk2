@@ -19,7 +19,13 @@ public sealed class RecordedEpisode
 
     public IReadOnlyList<RecordedStep> Steps => _steps;
 
-    internal void Add(byte[] packed, float[] action) => _steps.Add(new RecordedStep(this, _steps.Count + 1, packed, action));
+    internal void Add(byte[] packed, byte[] mask, float[] action) => _steps.Add(new RecordedStep(this, _steps.Count + 1, packed, mask, action));
+
+    internal void Add(byte[] packed, byte[] mask, float[] action, float? reward)
+    {
+        Add(packed, mask, action);
+        _steps[^1].Reward = reward;
+    }
 
     internal void Reward(float reward)
     {

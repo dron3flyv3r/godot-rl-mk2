@@ -205,6 +205,11 @@ public sealed class SlowestEpisodes : RLTool
 
 `Recording.Values(step, input)` gives what the agent observed, and `Model.Pass(Recording.Rows(steps))` what a model answers to it.
 Add `[Input] public required ModelNetwork Model` for that: only recordings that fit the model are offered.
+`Recording.ReadBy(Model)` is the same recording with the model's names, for a model whose observations were renamed since.
+
+For a **picture** the agent saw, take an input of `Recording.Observations.Inputs` for which `ObservationKinds.IsPicture(input)` is true. Its
+height and width are in `Recording.Observations.ShapeOf(input)`, and `Picture.Colors(height, width, Recording.Values(step, input))` is what
+you show in a `PictureView`.
 
 A tool that needs a certain layer says so on the input, `[Input, WithLayers("This model has no image layers.", typeof(Conv2DLayer))]`.
 Other models are not offered, and the toolbox shows your reason.
@@ -417,8 +422,30 @@ public sealed class HideOneValue : AttributionMethod
         var hidden = OneHiddenInEachRow(request);
         return request.Output.Changes(request.Run(hidden), request.Run(request.Observation));
     }
+
+    /// <summary>The observation once for each value, with that value as it usually is.</summary>
+    static Tensor OneHiddenInEachRow(AttributionRequest request)
+    {
+        float[] seen = request.Observation.ToArray(), usual = request.Baseline.ToArray();
+        var (first, count) = (request.Range.Start, request.Range.Count);
+        var rows = new float[count * seen.Length];
+        for (int i = 0; i < count; i++)
+        {
+            seen.CopyTo(rows, i * seen.Length);
+            rows[i * seen.Length + first + i] = usual[first + i];
+        }
+        return Tensor.From(rows, count, seen.Length);
+    }
+}
 ```
 <!-- /snippet -->
+
+- **`request.Observation`** is what the agent saw, one row with all its observations.
+- **`request.Baseline`** is the same row for a usual moment: the average of the recording. Compare with it.
+- **`request.Range`** says where the input you are asked about lies in that row.
+- **Return one number for each value of the input**, `request.Range.Count` in all. Above 0 is for the action, below 0 against it.
+
+The page stops and names your method when it returns too few numbers, too many, or one that is not finite.
 
 An input that a user can have made, as **Record…** makes a recording, has a maker in the editor. See
 [Extend the editor](extend-the-editor.md).

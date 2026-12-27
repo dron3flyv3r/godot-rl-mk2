@@ -7,11 +7,12 @@ public sealed class RecordedStep
 {
     readonly float[] _action;
 
-    internal RecordedStep(RecordedEpisode episode, int number, byte[] packed, float[] action)
+    internal RecordedStep(RecordedEpisode episode, int number, byte[] packed, byte[] mask, float[] action)
     {
         Episode = episode;
         Number = number;
         Packed = packed;
+        Mask = mask;
         _action = action;
     }
 
@@ -28,4 +29,7 @@ public sealed class RecordedStep
 
     /// <summary>The observation as the file has it: images as bytes.</summary>
     internal byte[] Packed { get; }
+
+    /// <summary>See <see cref="RecordedMask"/>.</summary>
+    internal byte[] Mask { get; }
 }

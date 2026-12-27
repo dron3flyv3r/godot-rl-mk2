@@ -12,8 +12,12 @@ public sealed class FiltersTool : RLTool
     const string NoImageLayers = "This model has no image layers. The tool needs a model with Conv2D layers.";
 
     readonly Dictionary<string, StepPictures> _pictures = [];
+    Recording? _recording;
     FilterFacts? _facts;
     EpisodeMemory? _memory;
+
+    /// <summary>The layer the clicked filter is of: its number means nothing in another one.</summary>
+    string? _filterOf;
 
     [Input, WithLayers(NoImageLayers, typeof(Conv2DLayer))] public required ModelNetwork Model { get; init; }
     [Input] public required Recording Recording { get; init; }
@@ -31,8 +35,9 @@ public sealed class FiltersTool : RLTool
 
     protected internal override Task Prepare(ToolRun run)
     {
-        _facts = new FilterFacts(Model, Recording);
-        _memory = new EpisodeMemory(Model, Recording);
+        _recording = Recording.ReadBy(Model);
+        _facts = new FilterFacts(Model, _recording);
+        _memory = new EpisodeMemory(Model, _recording);
         return Task.CompletedTask;
     }
 
@@ -43,9 +48,11 @@ public sealed class FiltersTool : RLTool
 
     protected internal override Task Run(ToolRun run)
     {
-        var step = ShownStep.Find(Recording.Episodes, Episode, Step);
+        if (_filterOf is { } shown && shown != Layer.Id) Filter = null;
+        _filterOf = Layer.Id;
+        var step = ShownStep.Find(_recording!.Episodes, Episode, Step);
         (Episode, Step) = (step.Episode.Number, step.Number);
-        new FiltersPage(Model, Recording, Layer, Action, step, _memory!.Before(step, run.Cancellation))
+        new FiltersPage(Model, _recording, Layer, Action, step, _memory!.Before(step, run.Cancellation))
         {
             Pictures = PicturesOf(Layer),
             Facts = _facts!,
@@ -62,7 +69,7 @@ public sealed class FiltersTool : RLTool
     StepPictures PicturesOf(LayerRef layer)
     {
         if (_pictures.TryGetValue(layer.Id, out var pictures)) return pictures;
-        var input = ReceptiveField.Of(Model, layer)?.Input ?? Recording.Observations.Inputs.First(ObservationKinds.IsPicture);
-        return _pictures[layer.Id] = new StepPictures(Recording, input);
+        var input = ReceptiveField.Of(Model, layer)?.Input ?? _recording!.Observations.Inputs.First(ObservationKinds.IsPicture);
+        return _pictures[layer.Id] = new StepPictures(_recording!, input);
     }
 }

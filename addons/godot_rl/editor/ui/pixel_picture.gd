@@ -4,12 +4,15 @@ extends RefCounted
 ## editor's theme. Its texture is made when it is first drawn, so pictures nobody scrolls to cost nothing. Preloaded, no class_name.
 
 const RLColorScale := preload("res://addons/godot_rl/editor/ui/chart/color_scale.gd")
+const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const FORMATS := {1: Image.FORMAT_L8, 3: Image.FORMAT_RGB8, 4: Image.FORMAT_RGBA8}
 ## An outline is seen on any picture: a light line inside a dark one, whatever the theme.
 const LINE := Color.WHITE
 const LINE_EDGE := Color.BLACK
+const AND_LESS := "%s and less"
+const AND_MORE := "%s and more"
 
 var size := Vector2i.ONE
 ## Of a picture of colours.
@@ -18,6 +21,9 @@ var pixels := PackedByteArray()
 var values := PackedFloat32Array()
 var kind := RLColorScale.RLKind.SEQUENTIAL
 var value_range := Vector2.ZERO
+## Whether it has numbers beyond that range, drawn in the first or the last colour.
+var has_less := false
+var has_more := false
 ## In pixels of the picture; empty for none.
 var outline := Rect2i()
 
@@ -26,6 +32,16 @@ var _texture: ImageTexture
 
 func has_values() -> bool:
 	return not values.is_empty()
+
+
+## What the first colour stands for.
+func low_text() -> String:
+	return AND_LESS % NumberText.short(value_range.x) if has_less else NumberText.short(value_range.x)
+
+
+## What the last colour stands for.
+func high_text() -> String:
+	return AND_MORE % NumberText.short(value_range.y) if has_more else NumberText.short(value_range.y)
 
 
 ## Whether `other` has the same pixels, so one texture serves both. (A NaN is never equal to itself, but its bytes are.)

@@ -7,6 +7,7 @@ using System.Threading;
 using GodotRL.Actions;
 using GodotRL.Data;
 using GodotRL.Diagnostics;
+using GodotRL.Models;
 using GodotRL.Observations;
 using GodotRL.Tensors;
 
@@ -23,6 +24,7 @@ public sealed class Recording
 
     readonly RowPacking? _packing;
     readonly Lazy<float[]> _mean;
+    readonly int[] _maskStarts;
 
     Recording(string path, RecordingHeader header, IReadOnlyList<RecordedEpisode> episodes)
     {
@@ -35,6 +37,22 @@ public sealed class Recording
         Steps = [.. episodes.SelectMany(episode => episode.Steps)];
         _packing = RowPacking.Of(header.Observations);
         _mean = new Lazy<float[]>(ComputeMean);
+        _maskStarts = RecordedMask.StartsOf(Actions);
+    }
+
+    /// <summary>The same steps with the names, and the actions in the order and units, of a model.</summary>
+    Recording(Recording recorded, ModelHeader model, IReadOnlyList<RecordedEpisode> episodes)
+    {
+        Path = recorded.Path;
+        Scene = recorded.Scene;
+        Source = recorded.Source;
+        Observations = model.Observations;
+        Actions = model.Actions;
+        Episodes = episodes;
+        Steps = [.. episodes.SelectMany(episode => episode.Steps)];
+        _packing = recorded._packing;
+        _mean = recorded._mean;
+        _maskStarts = RecordedMask.StartsOf(Actions);
     }
 
     public string Path { get; }
@@ -89,11 +107,38 @@ public sealed class Recording
         return Source is { } played && model.Fingerprint is { } own && own.SignatureHash == played.SignatureHash && own.WeightsHash == played.WeightsHash;
     }
 
-    /// <summary>Whether the model can be asked about these steps: it reads the same observations and gives the same actions.</summary>
+    /// <summary>
+    /// Which choices the agents were allowed to make at these steps, 1 or 0: [steps, mask size] as a head reads it (<see cref="HeadInputs.Mask"/>).
+    /// Null when no action is a choice.
+    /// </summary>
+    public Tensor? Masks(IReadOnlyList<RecordedStep> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        int width = Actions.Layout.MaskSize;
+        if (width == 0) return null;
+        var masks = Tensor.Zeros(steps.Count, width);
+        using var write = masks.OpenWrite();
+        for (int i = 0; i < steps.Count; i++) RecordedMask.Write(steps[i].Mask, Actions, _maskStarts, write.Values.Slice(i * width, width));
+        return masks;
+    }
+
+    /// <summary>
+    /// This recording as the model reads it: its names for the observations and its actions, in its order and units. Itself when nothing differs. The
+    /// names may differ because a sensor or a value was renamed after the training, which changes nothing for the network.
+    /// </summary>
+    /// <exception cref="ArgumentException">The recording does not fit the model (<see cref="Fits"/>).</exception>
+    public Recording ReadBy(ModelNetwork model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var fit = RecordingFit.Of(Observations, Actions, model.Header) ?? throw new ArgumentException("The model reads or does something else than the recorded agents.", nameof(model));
+        return fit.ChangesNothing ? this : new Recording(this, model.Header, [.. Episodes.Select(fit.Read)]);
+    }
+
+    /// <summary>Whether the model can be asked about these steps. As in the game, the sizes of the observations and the actions decide, not the names of the observations.</summary>
     public bool Fits(ModelNetwork model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return RecordingFit.Fits(Observations, Actions, model.Header);
+        return RecordingFit.Of(Observations, Actions, model.Header) is not null;
     }
 
     /// <summary>At most <paramref name="most"/> steps, evenly spread over the recording.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using GodotRL.Actions;
 using GodotRL.Tensors;
@@ -49,19 +50,30 @@ public sealed class ExplainedOutput
     }
 
     /// <summary>How likely every choice is, [rows, <see cref="Size"/>] row by row. Only for a choice.</summary>
-    public float[] Probabilities(Tensor parameters)
+    /// <param name="masks">What the agent was allowed to do in each row (<see cref="Recording.Masks"/>): a forbidden choice has 0. Null when all is allowed.</param>
+    public float[] Probabilities(Tensor parameters, Tensor? masks = null)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         if (!IsChoice) throw new InvalidOperationException($"'{Action.Label}' has values, no choices.");
         using var noGrad = Autograd.NoGrad();
-        var distribution = Slot.Head.Build(parameters.SliceLast(Slot.Params, Slot.ParamSize), Slot, default);
+        var distribution = Slot.Head.Build(parameters.SliceLast(Slot.Params, Slot.ParamSize), Slot, new HeadInputs(masks, null));
         var rows = new float[parameters.SizeOf(0) * Size];
         for (int row = 0; row < parameters.SizeOf(0); row++) distribution.WritePreview(row, rows.AsSpan(row * Size, Size));
         return rows;
     }
 
+    /// <summary>Which choices one row of <see cref="Recording.Masks"/> allows; all of them without one, or when the row forbids every choice.</summary>
+    public IReadOnlyList<bool> Allowed(Tensor? mask)
+    {
+        var allowed = Enumerable.Repeat(true, Size).ToArray();
+        if (mask is null || Slot.MaskSize != Size) return allowed;
+        var row = mask.Read().Slice(Slot.Mask, Size);
+        for (int choice = 0; choice < Size; choice++) allowed[choice] = row[choice] != 0f;
+        return allowed.Contains(true) ? allowed : [.. allowed.Select(_ => true)];
+    }
+
     /// <summary>
-    /// This output with the choice of one step: the one the agent took when the recording is of this model, else the one the model likes best there.
+    /// This output with the choice of one step: the one the agent took when the recording is of this model, else the one of those allowed there that the model likes best.
     /// Itself when the choice is set or there is none to make.
     /// </summary>
     public ExplainedOutput At(RecordedStep step, Recording recording, Tensor? memory = null)
@@ -69,7 +81,7 @@ public sealed class ExplainedOutput
         ArgumentNullException.ThrowIfNull(step);
         ArgumentNullException.ThrowIfNull(recording);
         if (!IsChoice || Choice is not null) return this;
-        return new ExplainedOutput(Model, Action, (recording.IsOf(Model) ? TakenAt(step) : null) ?? BestAt(recording.Rows([step]), memory));
+        return new ExplainedOutput(Model, Action, (recording.IsOf(Model) ? TakenAt(step) : null) ?? BestAt(recording.Rows([step]), recording.Masks([step]), memory));
     }
 
     /// <summary>The choice whose value in agent units the recording has; null when none gives it.</summary>
@@ -86,10 +98,12 @@ public sealed class ExplainedOutput
         return null;
     }
 
-    int BestAt(Tensor observation, Tensor? memory)
+    int BestAt(Tensor observation, Tensor? mask, Tensor? memory)
     {
         using var noGrad = Autograd.NoGrad();
-        return Best(Values(Model.Pass(observation, memory).Parameters).Read());
+        var allowed = Allowed(mask);
+        float[] scores = Values(Model.Pass(observation, memory).Parameters).ToArray();
+        return Best([.. scores.Select((score, choice) => allowed[choice] ? score : float.NegativeInfinity)]);
     }
 
     /// <summary>
@@ -127,12 +141,13 @@ public sealed class ExplainedOutput
     /// How much the whole action changes, whatever the choice: the length of the change of its values, or for a choice the share of the probability
     /// that goes elsewhere (0 to 1). Between rows of <see cref="NetworkPass.Parameters"/>.
     /// </summary>
-    public float[] ActionChanges(Tensor from, Tensor to)
+    /// <param name="masks">As for <see cref="Probabilities"/>: what was forbidden in a row takes no part in its change.</param>
+    public float[] ActionChanges(Tensor from, Tensor to, Tensor? masks = null)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         if (from.SizeOf(0) != to.SizeOf(0)) throw new ArgumentException($"{from.SizeOf(0)} rows before and {to.SizeOf(0)} after.");
-        float[] before = IsChoice ? Probabilities(from) : Values(from).ToArray(), after = IsChoice ? Probabilities(to) : Values(to).ToArray();
+        float[] before = IsChoice ? Probabilities(from, masks) : Values(from).ToArray(), after = IsChoice ? Probabilities(to, masks) : Values(to).ToArray();
         return Rows(from, row =>
         {
             var difference = Difference(before.AsSpan(row * Size, Size).ToArray(), after.AsSpan(row * Size, Size).ToArray());

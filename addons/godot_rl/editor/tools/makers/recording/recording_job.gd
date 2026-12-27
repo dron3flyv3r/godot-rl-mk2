@@ -7,6 +7,7 @@ const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
 const RLTrainingProcess := preload("res://addons/godot_rl/editor/common/training_process.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
 const ModelLaunches := preload("res://addons/godot_rl/editor/common/model_launches.gd")
+const LaunchCodes := preload("res://addons/godot_rl/runtime/launch/launch_codes.gd")
 const RecordingCodes := preload("res://addons/godot_rl/runtime/launch/recording/recording_codes.gd")
 const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording/recording_file.gd")
 const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
@@ -21,6 +22,7 @@ const STOP_NOW := "Stop now"
 const NOT_STARTED := "The game could not be started."
 const CRASHED := "The game stopped with an error before anything was recorded (exit code %s)."
 const NOT_WRITTEN := "The recording could not be written. Check that the disk is not full and that the runs folder can be written to."
+const FITS_NOBODY := "Nothing was recorded: no agent in the scene has the observations and actions this model was trained with. Choose another scene."
 const EMPTY := "Nothing was recorded: no agent made a decision with this model before the game ended."
 
 ## The file the game writes.
@@ -89,7 +91,13 @@ func _why_nothing_was_recorded() -> String:
 		return problems[0].message
 	if _process.exit_code() != 0 and not _is_asked_to_stop:
 		return CRASHED % RLLauncherStatus.exit_code_text(_process.exit_code())
-	return NOT_WRITTEN if _process.output.text.contains("[%s]" % RecordingCodes.NOT_WRITTEN) else EMPTY
+	if _was_said(RecordingCodes.NOT_WRITTEN):
+		return NOT_WRITTEN
+	return FITS_NOBODY if _was_said(LaunchCodes.MODEL_FITS_NOBODY) else EMPTY
+
+
+func _was_said(code: StringName) -> bool:
+	return _process.output.text.contains("[%s]" % code)
 
 
 ## Nobody is left to follow it, and a game without a window would go on unseen.

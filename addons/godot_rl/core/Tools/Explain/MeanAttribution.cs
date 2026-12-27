@@ -30,7 +30,7 @@ public sealed record MeanAttribution(ObservationKey Input, IReadOnlyList<float> 
         return new MeanAttribution(input, steps.Count == 0 ? [] : [.. Enumerable.Range(0, steps[0].Values.Length).Select(i => (float)steps.Average(step => Math.Abs((double)step.Values[i])))]);
     }
 
-    static float[] SharesOf(IReadOnlyList<float> values)
+    internal static float[] SharesOf(IReadOnlyList<float> values)
     {
         double total = values.Sum(value => (double)value);
         return [.. values.Select(value => total > 0 ? (float)(value / total) : 0f)];

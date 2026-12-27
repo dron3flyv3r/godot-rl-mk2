@@ -26,6 +26,8 @@ public sealed class CoverPatches : AttributionMethod
     public override bool Fits(ObservationKey input) => ObservationKinds.IsPicture(input);
     public override int? RankFor(ObservationKey input) => ObservationKinds.IsPicture(input) ? 0 : null;
 
+    public override string AboutBrightSpots(string action) => $"Covering a bright spot changes {action} most.";
+
     public override float[] Explain(AttributionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

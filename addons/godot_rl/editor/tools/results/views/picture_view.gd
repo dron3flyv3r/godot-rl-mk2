@@ -9,7 +9,6 @@ const RLPixelPicture := preload("res://addons/godot_rl/editor/ui/pixel_picture.g
 const RLColorLegend := preload("res://addons/godot_rl/editor/ui/chart/color_legend.gd")
 const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
 const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
-const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 
 var frame := RLPictureFrame.new()
 var legend := RLColorLegend.new()
@@ -30,7 +29,7 @@ func _show_tree() -> void:
 	var picture := PictureReader.picture_of(form)
 	frame.show_picture(picture)
 	legend.visible = picture.has_values()
-	legend.show_scale(NumberText.short(picture.value_range.x), NumberText.short(picture.value_range.y), picture.kind)
+	legend.show_scale(picture.low_text(), picture.high_text(), picture.kind)
 	_caption.say(tree[PictureResult.RLKeys.CAPTION])
 	_note.say(PictureReader.note_of(form))
 

@@ -20,6 +20,7 @@ sealed class FilterCard(ExplainedOutput output, Recording recording, LayerRef la
     {
         yield return new Text(places.Any(place => place.Patch is not null) ? "Strongest in the recording, inside the square" : "Strongest in the recording");
         yield return new PictureStrip([.. places.Select(place => new PictureItem(CutOf(place), $"Ep. {place.Step.Episode.Number}") { Value = place.Answer })]);
+        if (places.Any(place => place.Answer < 0)) yield return new Text("An answer below 0 is as strong as one above it.");
     }
 
     /// <summary>The patch with as much around it on every side, so what the filter saw can be recognised.</summary>
@@ -34,8 +35,10 @@ sealed class FilterCard(ExplainedOutput output, Recording recording, LayerRef la
     /// <summary>What the model does at the step now, and what it would do with the filter switched off.</summary>
     IEnumerable<Result> SwitchedOff(int filter, RecordedStep step, NetworkPass now, Tensor? memory)
     {
+        var mask = recording.Masks([step]);
         var without = output.Model.Without(layer, filter).Pass(recording.Rows([step]), memory);
-        yield return new Text($"{output.Action.Label} at this step, when the filter is switched off");
-        yield return ActionResult.Of(output, ActionAnswer.Of("now", output, now.Parameters), ActionAnswer.Of("without it", output, without.Parameters, TextTone.Warning));
+        yield return new Text($"Switched off at this step: {output.Action.Label}");
+        yield return ActionResult.Of(output, ActionAnswer.Of("now", output, now.Parameters, mask), ActionAnswer.Of("without it", output, without.Parameters, mask, TextTone.Warning));
+        if (output.IsChoice && output.Allowed(mask).Count(allowed => allowed) == 1) yield return new Text(StepAction.OnlyChoice);
     }
 }

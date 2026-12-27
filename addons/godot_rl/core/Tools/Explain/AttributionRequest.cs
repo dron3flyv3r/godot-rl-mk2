@@ -33,7 +33,13 @@ public sealed class AttributionRequest
     /// <summary>The input's place in an observation.</summary>
     public ValueRange Range => new(Output.Model.Header.Observations.OffsetOf(Input), Shape.Size);
 
-    /// <summary>A recorded step against the recording's mean observation, with the step's own choice.</summary>
+    /// <summary>The same question about another input.</summary>
+    public AttributionRequest For(ObservationKey input) => input == Input ? this : new()
+    {
+        Output = Output, Input = input, Observation = Observation, Baseline = Baseline, Memory = Memory, Cancellation = Cancellation, Progress = Progress,
+    };
+
+    /// <summary>A recorded step against the recording's mean observation, with the step's own choice. The recording is one the model reads as it is (<see cref="Recording.ReadBy"/>).</summary>
     public static AttributionRequest At(ExplainedOutput output, ObservationKey input, Recording recording, RecordedStep step, Tensor? memory = null,
                                         Action<double>? progress = null, CancellationToken cancellation = default)
     {

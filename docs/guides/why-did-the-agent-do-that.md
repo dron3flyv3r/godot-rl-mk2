@@ -8,8 +8,8 @@ Models > your model > Tools > Input attribution > Record…
 
 ![Input attribution on an agent with a camera: what the agent saw, beside it the same picture lit only where it mattered, an arrow for the action, and the steps of the episode below](images/why-did-the-agent-do-that-pictures.png)
 
-This agent has to walk to the ball that has the color of the sign. The light is on the green ball and on the red one beside it: those
-two decided its step.
+This agent has to walk to the ball that has the color of the sign. The light is brightest on the yellow ball: covering it changes the
+step most. The sign and the red ball are lit a little, so they counted too, but less.
 
 **Steps:** [record it](#1-record-the-agent) · [pictures](#2-read-a-picture) · [numbers](#3-read-the-numbers) · [filters](#4-look-inside-the-network) · [what it cannot tell you](#what-it-cannot-tell-you)
 
@@ -30,7 +30,8 @@ is done, the tool opens by itself. **Stop and use it** ends it early and keeps w
 > [!NOTE]
 > An agent with a camera needs the game's window. It opens in front of the editor. Click back and go on working, but do not minimize it.
 
-A recording fits every model that sees and does the same, so one recording can explain several checkpoints of a run. The files are in the
+A recording fits every model that sees and does the same, so one recording can explain several checkpoints of a run. Renaming a sensor
+or an observation after the training changes nothing. The files are in the
 `_recordings` folder of your runs folder. The menu beside **Record…** shows or deletes the chosen one.
 
 ## 2. Read a picture
@@ -38,8 +39,10 @@ A recording fits every model that sees and does the same, so one recording can e
 Pick an episode, one attempt from start to end, and then a step under **Steps**. **What mattered** stays bright where the picture
 decided the action.
 
-- The number under each step says how much of the action the brightest spot decided. A low number means that no single spot did.
-- **Show as: Heatmap** shows the amounts alone, without the picture.
+- The number under each step says how much the action changes when the brightest spot is covered, in the action's own unit. A low number
+  means that no single spot mattered much.
+- Compare steps by that number, not by their brightness. Every picture is lit up to its own brightest spot, also where nothing mattered.
+- **Show as: Heatmap** shows the amounts alone, without the picture. The few largest ones share the last color, so its end says **and more**.
 - **Ended: Failure** leaves only the episodes that went wrong. Start there.
 
 <details>
@@ -59,8 +62,10 @@ An agent that observes numbers gets a timeline. Each row is an observation, each
 
 - **Blue** spoke for the action the agent took, **orange** against it. Grey made no difference.
 - Drag the slider, or click a column, to see that step's values and bars.
-- **Whole recording** says how much each observation counts on the whole. One at 0% is one the agent does not use: it may be broken,
-  always the same, or not needed.
+- **Whole recording** says how much each observation counts on the whole. One at 0% made no difference in this recording: always
+  the same, broken, or not needed. Pictures have a row too.
+- **73% sure** is how likely the agent was to choose this action, among those the game allowed. **The only choice allowed** means that the
+  game had forbidden all others, so nothing the agent saw decided it.
 - **Rows: Each value** takes an observation apart, for example into its x and y.
 
 For an action with values, such as a steering angle, the sides are **lower** and **higher**. When it has several values, they are a
@@ -75,7 +80,8 @@ For an action with values, such as a steering angle, the sides are **lower** and
 The filters the action needs most come first. The number is how much the action changes when that filter is switched off. Click one to see:
 
 - **its answer** to the picture;
-- **where it answered most strongly** in the whole recording. Here it is always the blue ball, so this filter finds blue;
+- **where it answered most strongly** in the whole recording. Here it is always the blue ball, so this filter finds blue. An answer below
+  0 is as strong as one above it;
 - **what the agent would do without it** at this step.
 
 Many filters near 0 mean that a smaller layer may do. Change **Layer** to go deeper: later layers see larger parts of the picture.
@@ -83,6 +89,8 @@ Many filters near 0 mean that a smaller layer may do. Change **Layer** to go dee
 ## What it cannot tell you
 
 - **It says what mattered, not whether it was right.** A light on the wrong ball is what you are looking for in a failure.
+- **A light is wider than the thing it marks.** It is as wide as the square that is covered, a sixth of the picture's height, so what lies beside
+  the important thing lights up too.
 - **It compares with the average of the recording.** A value that is always the same shows as 0, even if the agent needs it.
   Record long enough to see different situations.
 - **Things that work together share the credit.** When two observations say the same, one may get all of it.
@@ -92,9 +100,11 @@ Many filters near 0 mean that a smaller layer may do. Change **Layer** to go dee
 
 ## If something is not right
 
-- **"No recording fits this model yet."** The recordings are of agents that see or do something else. Record again with this model.
+- **"No recording fits this model yet."** The recordings are of agents that see something of another size, or do something else. Record again with this model.
 - **"This model has no image layers."** **Filters** needs a network with `Conv2D` layers. Use **Input attribution**.
-- **Nothing was recorded.** No agent in the scene decided with this model. Check that its behavior is the one the model was trained for.
+- **"No agent in the scene has the observations and actions this model was trained with."** Choose the scene it was trained for.
+- **"No agent made a decision with this model."** The game ended too early, or no agent has the behavior the model was trained for.
+- **"This episode is too long to explain at once."** Only the steps around the chosen one are explained. Click a later step to move on.
 
 **Next:** [When it does not learn](when-it-does-not-learn.md) · [Observations](../systems/observations.md) · [Write a tool](write-a-tool.md)
 of your own that reads a recording

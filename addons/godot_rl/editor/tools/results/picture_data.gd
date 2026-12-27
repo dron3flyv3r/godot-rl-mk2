@@ -11,5 +11,7 @@ class RLKeys:
 	const SCALE := "scale"
 	const LOW := "low"
 	const HIGH := "high"
+	const HAS_LESS := "has_less"
+	const HAS_MORE := "has_more"
 	const OUTLINE := "outline"
 	const NOTE := "note"

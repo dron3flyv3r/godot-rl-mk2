@@ -7,7 +7,7 @@ const ToneColor := preload("res://addons/godot_rl/editor/tools/results/tone_colo
 const ArrowDial := preload("res://addons/godot_rl/editor/ui/chart/arrow_dial.gd")
 const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
 const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
-const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
+const ValueText := preload("res://addons/godot_rl/editor/tools/results/value_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const NO_ARROWS := "No directions."
@@ -41,13 +41,14 @@ func _notification(what: int) -> void:
 
 func _show_arrows() -> void:
 	var down := -1.0 if tree[ArrowsResult.RLKeys.Y_IS_UP] else 1.0
+	var xs := PackedFloat32Array(tree[ArrowsResult.RLKeys.X])
+	var ys := PackedFloat32Array(tree[ArrowsResult.RLKeys.Y])
+	var numbers := ValueText.of_all(xs + ys, RLMetric.RLMetricFormat.NUMBER)
 	var ends := PackedVector2Array()
 	var texts := PackedStringArray()
 	for i: int in tree[ArrowsResult.RLKeys.LABELS].size():
-		var x: float = tree[ArrowsResult.RLKeys.X][i]
-		var y: float = tree[ArrowsResult.RLKeys.Y][i]
-		ends.append(Vector2(x, y * down))
-		texts.append("%s, %s" % [NumberText.short(x), NumberText.short(y)])
+		ends.append(Vector2(xs[i], ys[i] * down))
+		texts.append("%s, %s" % [numbers[i], numbers[xs.size() + i]])
 	dial.show_arrows(PackedStringArray(tree[ArrowsResult.RLKeys.LABELS]), ends, texts,
 			ToneColor.of_all(self, tree[ArrowsResult.RLKeys.TONES], RLTheme.accent(self)), tree.get(ArrowsResult.RLKeys.REACH, 0.0))
 

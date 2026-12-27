@@ -124,6 +124,17 @@ func value_at(row: int, column: int) -> float:
 	return _values[index] if index < _values.size() else NAN
 
 
+## What the first and the last colour stand for.
+func scale_ends() -> PackedStringArray:
+	return [low_title if not low_title.is_empty() else NumberText.short(_range.x), high_title if not high_title.is_empty() else NumberText.short(_range.y)]
+
+
+## Where the line with the colours starts.
+func legend_position() -> Vector2:
+	var grid := grid_rect()
+	return Vector2(grid.position.x, grid.end.y + _under_grid() + RLTheme.line_height(self, GAP_LINES * 2.0))
+
+
 ## The colour a cell is drawn in; clear for an empty one.
 func color_at(row: int, column: int) -> Color:
 	var value := value_at(row, column)
@@ -332,8 +343,8 @@ func _draw() -> void:
 	_draw_values(grid)
 	_draw_bands(grid)
 	_draw_chosen(grid)
-	RLColorLegend.draw_on(self, Vector2(grid.position.x, grid.end.y + _under_grid() + RLTheme.line_height(self, GAP_LINES * 2.0)), size.x - grid.position.x,
-			low_title if not low_title.is_empty() else NumberText.short(_range.x), high_title if not high_title.is_empty() else NumberText.short(_range.y), _colors)
+	var ends := scale_ends()
+	RLColorLegend.draw_on(self, legend_position(), size.x - grid.position.x, ends[0], ends[1], _colors)
 	if _hovered.x >= 0:
 		_draw_hovered(grid)
 

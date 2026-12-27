@@ -1,7 +1,7 @@
 # docs: internal
 class_name RLObservationRecorder
 extends Node
-## Records the game it is in: for every agent that decides, what its network got, what it does and what the step before earned,
+## Records the game it is in: for every agent that decides, what its network got, what it was allowed to do, what it does and what the step before earned,
 ## at the moment between the decisions and the actions of a tick. RLRecordMode adds it to the scene. It ends the game after the
 ## steps it was asked for; however the game ends, the file is finished. A game without a recorder does none of this.
 
@@ -116,7 +116,8 @@ func _note_step_before(agent: RLRecordedAgent) -> void:
 func _record(agent: RLRecordedAgent, core: RefCounted) -> void:
 	_episodes += int(not agent.is_in_episode)
 	agent.begin_step()
-	_file.add_step(agent.number, agent.episode, agent.step, _row_bytes.of(core.observation()), core.action_set().get_values(), agent.reward)
+	_file.add_step(agent.number, agent.episode, agent.step, _row_bytes.of(core.observation()), core.mask(), core.action_set().get_values(),
+			agent.reward)
 	agent.end_step()
 	_steps += 1
 	if _steps >= _options.steps:

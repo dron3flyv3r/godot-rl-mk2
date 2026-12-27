@@ -22,10 +22,12 @@ internal sealed class RecordingFrames
     {
         ObservationBytes = RowPacking.Of(header.Observations)?.RowBytes ?? checked(header.Observations.TotalSize * sizeof(float));
         ActionValues = header.Actions.Layout.ValueSize;
-        StepBytes = (long)StepStartBytes + ObservationBytes + ((long)ActionValues + 1) * sizeof(float);
+        MaskBytes = RecordedMask.BytesOf(header.Actions);
+        StepBytes = (long)StepStartBytes + ObservationBytes + MaskBytes + ((long)ActionValues + 1) * sizeof(float);
     }
 
     public int ObservationBytes { get; }
+    public int MaskBytes { get; }
     public int ActionValues { get; }
     public long StepBytes { get; }
 

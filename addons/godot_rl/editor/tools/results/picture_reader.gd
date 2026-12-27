@@ -18,6 +18,8 @@ static func picture_of(form: Dictionary) -> RLPixelPicture:
 	else:
 		picture.values = form[PictureData.RLKeys.VALUES]
 		picture.kind = SCALES[form[PictureData.RLKeys.SCALE] as RLHeatmapResult.RLColorScale]
+		picture.has_less = form.get(PictureData.RLKeys.HAS_LESS, false)
+		picture.has_more = form.get(PictureData.RLKeys.HAS_MORE, false)
 		picture.value_range = Vector2(float(form[PictureData.RLKeys.LOW]), float(form[PictureData.RLKeys.HIGH]))
 	var line: Array = form.get(PictureData.RLKeys.OUTLINE, [])
 	if not line.is_empty():

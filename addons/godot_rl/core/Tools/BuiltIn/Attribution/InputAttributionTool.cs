@@ -6,8 +6,10 @@ namespace GodotRL.Tools.BuiltIn;
 
 /// <summary>Which of the things an agent observes made it act as it did: at one step of a recorded game, over an episode and over all of it.</summary>
 [RLTool("input_attribution", Name = "Input attribution", Summary = "Which inputs drive each action", Group = typeof(Explain))]
-public sealed class InputAttributionTool : RLTool
+public class InputAttributionTool : RLTool
 {
+    Recording? _recording;
+    StepStore? _store;
     IReadOnlyList<StepPictures> _pictures = [];
     ModelNumbers? _numbers;
     EpisodeMemory? _memory;
@@ -25,14 +27,19 @@ public sealed class InputAttributionTool : RLTool
     [Option(Hidden = true)] public int Episode { get; set; } = 1;
     [Option(Hidden = true)] public int Step { get; set; } = 1;
 
+    /// <summary>How many values of explained steps are kept.</summary>
+    internal virtual long MostKeptValues => StepStore.UsualValues;
+
     protected internal override Availability Check() => RecordingNotes.Check(Model, Recording);
 
     protected internal override Task Prepare(ToolRun run)
     {
-        _pictures = [.. Recording.Observations.Inputs.Where(ObservationKinds.IsPicture).Select(input => new StepPictures(Recording, input))];
-        _numbers = new ModelNumbers(Recording.Observations);
-        _memory = new EpisodeMemory(Model, Recording);
-        _explanations = new Explanations(Model, Recording, _memory);
+        _recording = Recording.ReadBy(Model);
+        _pictures = [.. _recording.Observations.Inputs.Where(ObservationKinds.IsPicture).Select(input => new StepPictures(_recording, input))];
+        _numbers = new ModelNumbers(_recording.Observations);
+        _memory = new EpisodeMemory(Model, _recording);
+        _store = new StepStore(MostKeptValues);
+        _explanations = new Explanations(Model, _recording, _memory, _store);
         return Task.CompletedTask;
     }
 
@@ -50,10 +57,10 @@ public sealed class InputAttributionTool : RLTool
 
     protected internal override Task Run(ToolRun run)
     {
-        var episodes = Ended.Of(Recording);
+        var episodes = Ended.Of(_recording!);
         if (episodes.Count == 0)
         {
-            run.Show(Result.Column([.. RecordingNotes.Of(Model, Recording), new Text("No episode of this recording ended that way.")]));
+            run.Show(Result.Column([.. RecordingNotes.Of(Model, _recording!), new Text("No episode of this recording ended that way.")]));
             return Task.CompletedTask;
         }
         var step = ShownStep.Find(episodes, Episode, Step);
@@ -61,13 +68,14 @@ public sealed class InputAttributionTool : RLTool
         var page = new AttributionPage
         {
             Output = ExplainedOutput.Of(Model, Action),
-            Recording = Recording,
+            Recording = _recording!,
+            Store = _store!,
             Episodes = episodes,
             Step = step,
             Memory = _memory!.Before(step, run.Cancellation),
-            Pictures = [.. _pictures.Select(input => new PicturePart(input, _explanations!.Of(PictureMethod, Action, input.Input), ShowAs) { IsOnly = _pictures.Count == 1 })],
+            Pictures = [.. _pictures.Select(input => new PicturePart(input, _explanations!.Of(PictureMethod, Action, input), ShowAs, Action.Label) { IsOnly = _pictures.Count == 1 })],
             Numbers = _numbers!.Inputs.Count == 0 ? null
-                : new NumberPart(_numbers, [.. _numbers.Inputs.Select(input => _explanations!.Of(NumberMethod, Action, input))], Recording, ExplainedOutput.Of(Model, Action), Rows),
+                : new NumberPart(_numbers, _explanations!.Of(NumberMethod, Action, _numbers), _recording!, ExplainedOutput.Of(Model, Action), Rows),
             PickEpisode = () => Episode,
             PickStep = () => Step,
         };

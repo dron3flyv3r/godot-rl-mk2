@@ -16,7 +16,9 @@ static func of_step(header: RLModelHeader) -> int:
 		var values := RLModelHeader.RLJsonReader.product(input["shape"])
 		bytes += values if _is_image(header, input["name"]) else values * FLOAT_BYTES
 	for action in header.actions:
-		bytes += FLOAT_BYTES * (int(action["size"]) if action["kind"] == "continuous" else 1)
+		var size := int(action["size"])
+		# A choice, and a byte for each that says whether it was allowed.
+		bytes += FLOAT_BYTES * size if action["kind"] == "continuous" else FLOAT_BYTES + size
 	return bytes
 
 

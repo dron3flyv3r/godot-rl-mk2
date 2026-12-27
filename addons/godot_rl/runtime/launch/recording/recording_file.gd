@@ -2,9 +2,10 @@ extends RefCounted
 ## Writes a recording (.rlrec): "GDRLREC1", the header's length and JSON (recording_header.gd), then records appended after
 ## each other, little-endian. Preloaded, no class_name.
 ##
-##   step: u8 1, u16 agent, u32 episode, u32 step, observation (row_bytes.gd), f32[action size], f32 reward
+##   step: u8 1, u16 agent, u32 episode, u32 step, observation (row_bytes.gd), u8[choices], f32[action size], f32 reward
 ##   end:  u8 2, u16 agent, u32 episode, u8 result (RL.EpisodeResult), f32 reward of the last step
 ##
+## The choices are those of every choice action, one after the other: 1 where the agent was allowed to make it, 0 where not.
 ## A step's reward is that of the step before it. Records are collected and written together, whole ones only and at least
 ## twice a second, so a game that is killed leaves a file whose last record alone may be cut. Until it is closed the file has
 ## UNFINISHED behind its name, so nobody takes it for a whole one.
@@ -40,8 +41,9 @@ func open(path_: String, header: String) -> bool:
 	return true
 
 
-## `observation` as row_bytes.gd makes it.
-func add_step(agent: int, episode: int, step: int, observation: PackedByteArray, actions: PackedFloat32Array, reward: float) -> void:
+## `observation` as row_bytes.gd makes it; `mask` as the agent core has it.
+func add_step(agent: int, episode: int, step: int, observation: PackedByteArray, mask: PackedByteArray, actions: PackedFloat32Array,
+		reward: float) -> void:
 	var at := _pending.size()
 	_pending.resize(at + STEP_HEAD)
 	_pending[at] = STEP
@@ -49,6 +51,7 @@ func add_step(agent: int, episode: int, step: int, observation: PackedByteArray,
 	_pending.encode_u32(at + 3, episode)
 	_pending.encode_u32(at + 7, step)
 	_pending.append_array(observation)
+	_pending.append_array(mask)
 	_pending.append_array(actions.to_byte_array())
 	at = _pending.size()
 	_pending.resize(at + 4)

@@ -102,15 +102,30 @@ func _draw_item(index: int, rect: Rect2) -> void:
 	var top := room.end.y + line * (TEXT_LINES - 1.0)
 	_draw_text(index, Vector2(room.position.x, top), room.size.x, ink)
 	if not _shares.is_empty():
-		var bar := Rect2(room.position.x, rect.end.y - line * (FRAME_LINES + BAR_LINES), room.size.x, line * BAR_LINES)
-		draw_rect(bar, RLTheme.field(self))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shares[index], bar.size.y)), RLTheme.run(self, 0))
+		draw_rect(bar_rect(index, 1.0), RLTheme.field(self))
+		draw_rect(bar_rect(index, _shares[index]), bar_color(index))
+
+
+## The room of an item's bar, or `share` of it.
+func bar_rect(index: int, share: float) -> Rect2:
+	var line := RLTheme.line_height(self)
+	var rect := _rects[index]
+	return Rect2(rect.position.x + line * FRAME_LINES, rect.end.y - line * (FRAME_LINES + BAR_LINES), _picture_box().x * share, line * BAR_LINES)
+
+
+## The accent and the bars are the same colour in many themes, so on a frame of the accent a bar is drawn as text is.
+func bar_color(index: int) -> Color:
+	return RLTheme.text(self) if _is_on_accent(index) else RLTheme.run(self, 0)
+
+
+func _is_on_accent(index: int) -> bool:
+	return index == chosen and not _pictures[index].has_values()
 
 
 ## Marks the chosen item and the one under the mouse, and gives the colour its text is read in. The accent is a colour of the numbers
 ## too, so pictures of numbers are marked as a pressed button is.
 func _draw_frame(index: int, rect: Rect2) -> Color:
-	if index == chosen and not _pictures[index].has_values():
+	if _is_on_accent(index):
 		draw_rect(rect, RLTheme.accent(self))
 		return RLColorScale.readable_on(RLTheme.accent(self), PackedColorArray([RLTheme.text(self), RLTheme.field(self)]))
 	if index == chosen or is_hovered(index):

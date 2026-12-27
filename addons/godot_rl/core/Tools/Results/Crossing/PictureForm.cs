@@ -15,6 +15,8 @@ static class PictureForm
         public const string Pixels = "pixels";
         /// <summary>Of a picture of numbers, with the scale and the numbers its first and last colour stand for.</summary>
         public const string Values = "values", Scale = "scale", Low = "low", High = "high";
+        /// <summary>Only when true: it has numbers below the first colour's, or above the last one's.</summary>
+        public const string HasLess = "has_less", HasMore = "has_more";
         /// <summary>Only when it has them. The outline is top, left, height and width.</summary>
         public const string Outline = "outline", Note = "note";
     }
@@ -31,6 +33,8 @@ static class PictureForm
             form[Keys.Scale] = (long)picture.Scale;
             form[Keys.Low] = (double)low;
             form[Keys.High] = (double)high;
+            if (picture.Numbers.Any(number => number < low)) form[Keys.HasLess] = true;
+            if (picture.Numbers.Any(number => number > high)) form[Keys.HasMore] = true;
         }
         if (picture.Outline is { } line) form[Keys.Outline] = new List<object>(new[] { line.Top, line.Left, line.Height, line.Width }.Select(side => (object)(long)side));
         if (picture.Note.Length > 0) form[Keys.Note] = picture.Note;

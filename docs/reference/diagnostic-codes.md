@@ -4,7 +4,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 [Read a problem](../systems/editor-and-debugging.md#read-a-problem).
 
 <!-- generated: diagnostics -->
-[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [recording](#recording) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
+[academy](#academy) · [action](#action) · [actions](#actions) · [agent](#agent) · [algorithm](#algorithm) · [behavior](#behavior) · [binding](#binding) · [bridge](#bridge) · [camera](#camera) · [catalog](#catalog) · [checkpoint](#checkpoint) · [codegen](#codegen) · [config](#config) · [contract](#contract) · [curriculum](#curriculum) · [data](#data) · [debug](#debug) · [device](#device) · [evaluation](#evaluation) · [explain](#explain) · [export](#export) · [export_opponents](#export_opponents) · [field](#field) · [game_export](#game_export) · [grid](#grid) · [inference](#inference) · [inspector](#inspector) · [key](#key) · [knob](#knob) · [launch](#launch) · [layer](#layer) · [match](#match) · [metrics](#metrics) · [model](#model) · [model_set](#model_set) · [multiprocess](#multiprocess) · [network](#network) · [nn](#nn) · [observation](#observation) · [optim](#optim) · [params](#params) · [play_against](#play_against) · [recording](#recording) · [replay](#replay) · [reward](#reward) · [rl](#rl) · [run](#run) · [scene](#scene) · [scene_check](#scene_check) · [schema](#schema) · [self_play](#self_play) · [session](#session) · [signature](#signature) · [snapshot](#snapshot) · [start_model](#start_model) · [state](#state) · [steps](#steps) · [stop](#stop) · [team](#team) · [tool](#tool) · [tool_files](#tool_files) · [training](#training) · [turn](#turn) · [use_model](#use_model) · [value_kind](#value_kind)
 
 ### academy
 
@@ -223,6 +223,14 @@ Every code GodotRL reports, what it means and how to fix it. See
 |---|---|---|---|
 | `evaluation.bad_value` | Error | An RLEvaluation node has a setting that cannot be used (updates between evaluations or episodes below 1, or a negative cap). | Set Every and Episodes on the RLEvaluation node to 1 or more, and the cap to 0 or more. |
 | `evaluation.export_failed` | Warning | An evaluation could not freeze the newest weights into a policy of its own, so it played no episodes and gave no progress. | This points at a bug in GodotRL or in an extension, not in your game: report it with the full message. |
+
+### explain
+
+| Code | Severity | What it means | How to fix |
+|---|---|---|---|
+| `explain.bad_explanation` | Error | A method that explains actions gave something else than one finite number for each value of the input. | In the method's Explain, return an array as long as request.Range.Count without NaN or infinity, or choose another method on the tool's page. |
+| `explain.method_threw` | Error | A method that explains actions stopped with an error; the message holds it, with the file and line when they are known. | Fix the error in the method's code and build, or choose another method on the tool's page. |
+| `explain.model_not_finite` | Error | The model's action for a recorded step is no number (NaN) or infinite, so there is nothing to explain. | The training of this model broke down. Choose an earlier version of the model, or train again with a lower learning rate. |
 
 ### export
 

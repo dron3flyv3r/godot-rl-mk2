@@ -13,7 +13,7 @@ sealed class ExplainingWork(ToolRun run, Func<Result> page)
     long? _shownAt;
 
     /// <summary>Only what is not known yet, so nothing is shown twice when all is.</summary>
-    public void Do(string what, IReadOnlyList<RecordedStep> steps, IEnumerable<IExplainedPart> parts)
+    public void Do(string what, IReadOnlyList<RecordedStep> steps, IReadOnlyList<IExplainedPart> parts)
     {
         var missing = steps.Where(step => !parts.All(part => part.Knows(step))).ToArray();
         for (int i = 0; i < missing.Length; i++)

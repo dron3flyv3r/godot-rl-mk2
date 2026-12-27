@@ -34,12 +34,12 @@ func _show_tree() -> void:
 	chart.note_title = tree.get(BarsResult.RLKeys.NOTE_TITLE, "")
 	chart.low_title = tree.get(BarsResult.RLKeys.LOW_TITLE, "")
 	chart.high_title = tree.get(BarsResult.RLKeys.HIGH_TITLE, "")
-	var texts := PackedStringArray()
+	var texts := ValueText.of_all(_values, tree[BarsResult.RLKeys.FORMAT])
 	for i in _values.size():
 		if i >= _labels.size():
 			_labels.append(str(i))
-		var sign_ := PLUS if chart.is_signed and _values[i] > 0.0 else ""
-		texts.append(sign_ + ValueText.of(_values[i], tree[BarsResult.RLKeys.FORMAT]))
+		if chart.is_signed and _values[i] > 0.0:
+			texts[i] = PLUS + texts[i]
 	chart.show_bars(_labels, _values, texts)
 	_note.say(NO_BARS if _values.is_empty() else "")
 

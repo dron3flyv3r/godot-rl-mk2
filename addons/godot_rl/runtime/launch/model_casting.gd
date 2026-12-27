@@ -19,6 +19,8 @@ var _version := -1
 ## Instance ids of the agent cores looked at.
 var _seen := {}
 var _plays_somebody := false
+## Agents that also name what they see as the model does; others that fit are left alone then.
+var _plays_namesakes := false
 var _ticks := 0
 
 
@@ -52,19 +54,33 @@ func cast() -> void:
 	if stepper == null or stepper.version() == _version:
 		return
 	_version = stepper.version()
+	var others: Array[RefCounted] = []
 	for agent: Node in stepper.agents().duplicate():
-		if agent != null:
-			_look_at(agent)
+		var core := _new_core_of(agent) if agent != null else null
+		if core == null or not ModelFit.is_for(model, core):
+			continue
+		if ModelFit.has_same_names(model, core):
+			_plays_namesakes = true
+			_play(core)
+		else:
+			others.append(core)
+	if not _plays_namesakes:
+		for core in others:
+			_play(core)
 
 
-func _look_at(agent: Node) -> void:
+## The agent's core the first time it is met, then null.
+func _new_core_of(agent: Node) -> RefCounted:
 	var core: RefCounted = agent.call(RLContract.RLAgentContract.CORE)
 	if _seen.has(core.get_instance_id()):
-		return
+		return null
 	_seen[core.get_instance_id()] = true
 	var environment := RL.environment_of(agent)
 	if environment != null and not environment.match_started.is_connected(cast):
 		environment.match_started.connect(cast)
-	if ModelFit.is_for(model, core):
-		core.set_model_override(model)
-		_plays_somebody = true
+	return core
+
+
+func _play(core: RefCounted) -> void:
+	core.set_model_override(model)
+	_plays_somebody = true

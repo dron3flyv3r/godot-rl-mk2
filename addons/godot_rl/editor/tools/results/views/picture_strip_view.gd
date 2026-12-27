@@ -12,7 +12,6 @@ const RLSideScroll := preload("res://addons/godot_rl/editor/ui/side_scroll.gd")
 const RLColorLegend := preload("res://addons/godot_rl/editor/ui/chart/color_legend.gd")
 const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
 const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
-const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 
 const NO_PICTURES := "No pictures."
 
@@ -34,19 +33,17 @@ func _show_tree() -> void:
 	_items = tree[RLStripResult.RLKeys.ITEMS]
 	var pictures: Array[RLPixelPicture] = []
 	var labels := PackedStringArray()
-	var texts := PackedStringArray()
 	var notes := PackedStringArray()
 	for item: Dictionary in _items:
 		var form: Dictionary = item[RLStripResult.RLKeys.PICTURE]
 		pictures.append(PictureReader.picture_of(form))
 		labels.append(item[RLStripResult.RLKeys.LABEL])
-		texts.append(ValueText.of(item[RLStripResult.RLKeys.VALUE], tree[RLStripResult.RLKeys.FORMAT]) if item.has(RLStripResult.RLKeys.VALUE) else "")
 		var note := PictureReader.note_of(form)
 		if not note.is_empty() and not notes.has(note):
 			notes.append(note)
 	grid.wraps = tree[RLStripResult.RLKeys.LAYOUT] == RLStripResult.RLStripLayout.GRID
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if grid.wraps else ScrollContainer.SCROLL_MODE_AUTO
-	grid.show_pictures(pictures, labels, texts, _shares())
+	grid.show_pictures(pictures, labels, _value_texts(), _shares())
 	_show_legend(pictures)
 	_note.say(NO_PICTURES if _items.is_empty() else "\n".join(notes))
 	# Without a label each, the pictures themselves tell the items apart.
@@ -72,6 +69,17 @@ func _show_chosen() -> void:
 	if grid.chosen != picker.chosen:
 		grid.chosen = picker.chosen
 		grid.reveal_soon(picker.chosen)
+
+
+## How each item's value reads; empty for one without.
+func _value_texts() -> PackedStringArray:
+	var values := PackedFloat32Array()
+	for item: Dictionary in _items:
+		values.append(item.get(RLStripResult.RLKeys.VALUE, NAN))
+	var texts := ValueText.of_all(values, tree[RLStripResult.RLKeys.FORMAT])
+	for i in _items.size():
+		texts[i] = texts[i] if _items[i].has(RLStripResult.RLKeys.VALUE) else ""
+	return texts
 
 
 ## How long the bar of each item is beside the longest; empty without bars.
@@ -100,6 +108,11 @@ func _show_legend(pictures: Array[RLPixelPicture]) -> void:
 			first = picture
 		elif picture.value_range != first.value_range or picture.kind != first.kind:
 			return
-	if first != null:
-		legend.visible = true
-		legend.show_scale(NumberText.short(first.value_range.x), NumberText.short(first.value_range.y), first.kind)
+	if first == null:
+		return
+	var with_less := pictures.filter(func(picture: RLPixelPicture) -> bool: return picture.has_less)
+	var with_more := pictures.filter(func(picture: RLPixelPicture) -> bool: return picture.has_more)
+	var low: RLPixelPicture = first if with_less.is_empty() else with_less[0]
+	var high: RLPixelPicture = first if with_more.is_empty() else with_more[0]
+	legend.visible = true
+	legend.show_scale(low.low_text(), high.high_text(), first.kind)

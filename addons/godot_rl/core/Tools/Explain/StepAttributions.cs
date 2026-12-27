@@ -21,7 +21,7 @@ internal static class StepAttributions
             cancellation.ThrowIfCancellationRequested();
             int done = i;
             var request = AttributionRequest.At(output, input, recording, steps[i], memory?.TakeRows([i]), part => progress?.Invoke((done + part) / found.Length), cancellation);
-            found[i] = new StepAttribution(steps[i], request.Output, method.Explain(request));
+            found[i] = new StepAttribution(steps[i], request.Output, CheckedMethod.Explain(method, request, [input])[0]);
             progress?.Invoke((i + 1.0) / found.Length);
         }
         return found;

@@ -20,6 +20,8 @@ const FILTER_PLACEHOLDER := "Filter runs"
 const LIVE_TITLE := "Training now"
 const COLLAPSE_TOOLTIP := "Collapse the run list"
 const EXPAND_TOOLTIP := "Open the run list"
+const ALL_OFF_TOOLTIP := "Take every run out of the charts"
+const ALL_ON_TOOLTIP := "Show every run of this scene and behavior in the charts"
 ## "4 runs · 3 in the charts"
 const FOOTER := "%d runs · %d in the charts"
 const FOOTER_ONE := "1 run · %d in the charts"
@@ -40,6 +42,7 @@ func _init(set_: RLRunSet, side_list_: RLSideList) -> void:
 	side_list.expand_tooltip = EXPAND_TOOLTIP
 	side_list.row_selected.connect(func(row: RLSideListRow) -> void: _set.select(row.item))
 	side_list.row_toggled.connect(func(row: RLSideListRow) -> void: _set.set_shown(row.item, row.toggled))
+	side_list.all_toggled.connect(_set.set_all_shown)
 	side_list.theme_applied.connect(_update_rows)
 	_set.list_changed.connect(rebuild)
 	_set.selection_changed.connect(_update_selection)
@@ -77,7 +80,7 @@ func rebuild() -> void:
 		groups.append(_group(RLSideListGroup.new(entries[0].scene_label(), run_groups[i].behavior), entries))
 	side_list.set_groups(groups)
 	_update_selection()
-	_update_footer()
+	_update_counts()
 
 
 ## The row of a run, or null.
@@ -117,7 +120,7 @@ func _update_rows() -> void:
 	for row in side_list.rows:
 		_fill(row, row.item)
 	side_list.refresh_rows()
-	_update_footer()
+	_update_counts()
 
 
 func _on_moved() -> void:
@@ -130,7 +133,12 @@ func _update_selection() -> void:
 	side_list.select_item(_set.selected)
 
 
-func _update_footer() -> void:
+func _update_counts() -> void:
 	var total := _set.entries.size()
 	var shown := _set.shown_entries().size()
+	var all := _set.focused_entries().all(func(entry: RLRunEntry) -> bool: return entry.shown)
+	if total == 0:
+		side_list.hide_all_toggle()
+	else:
+		side_list.show_all_toggle(shown > 0, shown > 0 and not all, ALL_OFF_TOOLTIP if shown > 0 else ALL_ON_TOOLTIP)
 	side_list.set_footer(FOOTER_ONE % shown if total == 1 else FOOTER % [total, shown])

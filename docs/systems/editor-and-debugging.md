@@ -125,7 +125,9 @@ the ratings and the saved versions, and can play against them.
 
 ## Compare and manage runs
 
-Click the colour squares of two runs to lay their lines over each other. **Filter runs** narrows the list.
+Click the colour squares of two runs to lay their lines over each other. The square beside **Filter runs** turns all of them off or on.
+What you turn off stays off when you come back, and a new run starts turned on: turn all off, press **Train**, and you see only the
+new one. **Filter runs** narrows the list.
 
 The buttons above a run do the rest: **Use Model…** puts a model in your project, **Export…** saves it elsewhere, **Resume**
 continues a stopped run, and **⋯** shows its folder or deletes it.

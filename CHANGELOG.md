@@ -15,6 +15,7 @@
 
 ### Changed
 
+- **Runs you turn off stay off** in the charts, also after a reload. One square beside **Filter runs** turns all of them off or on.
 - **Recordings name the run their model is from**, so two that are both called `best` can be told apart. Older recordings still open. They
   show the values the network saw, not those of the game.
 

@@ -3,8 +3,8 @@ class_name RLRunsPage
 extends RLScreenPage
 ## The Runs page of the GodotRL screen: every run the project's runs folder holds, in a list at the side (the runs that
 ## train now pinned on top, the others by scene and behavior, each with its colour square that shows or hides it in the
-## charts; the list collapses to a rail of squares, and stays so for this user), and the chosen run beside it (its header
-## and actions over its tabs). A run that trains is a run with live data: its game's reports (the run set follows the
+## charts; the list collapses to a rail of squares; what this user hid or collapsed stays so), and the chosen run beside
+## it (its header and actions over its tabs). A run that trains is a run with live data: its game's reports (the run set follows the
 ## hub) and, while the page is shown, a timer that reads what it wrote since move its numbers, and a finished run looks
 ## the same as a live one. While the page is not on screen nothing is drawn; it catches up when it comes back. The run
 ## of a training launch from the editor is chosen and the page comes forward as soon as the run has a folder;
@@ -31,7 +31,8 @@ const REFRESH_TOOLTIP := "Read the runs folder again"
 ## Whether this user collapsed the run list to its rail.
 static var list_collapsed := RLUiStateKey.new(&"runs/list_collapsed", false)
 
-var run_set := RLRunSet.new()
+## Made with the page's controls, as it reads what the editor kept.
+var run_set: RLRunSet
 var side_list: RLSideList
 var list: RLRunList
 var view: RLRunView
@@ -60,6 +61,7 @@ func icon_name() -> StringName:
 
 func build(context: RLEditorContext) -> Control:
 	_context = context
+	run_set = RLRunSet.new(context.editor)
 	side_list = RLSideList.new()
 	side_list.remember_collapsed(context.editor, list_collapsed)
 	list = RLRunList.new(run_set, side_list)

@@ -28,6 +28,8 @@ const RLMetricSeries := preload("res://addons/godot_rl/editor/common/metric_seri
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 const BIG_HINT := "mean per episode, smoothed · dashed = lesson change"
+## Said when runs are there but the user turned them all off.
+const BIG_HINT_NONE := "every run is turned off: click a colour square in the list"
 const BIG_HINT_EVALUATED := "mean per episode, smoothed · dotted = evaluation · dashed = lesson change"
 ## The group the large chart leads.
 const BIG_GROUP := RLMetric.RLMetricGroup.EPISODE
@@ -119,6 +121,8 @@ func refresh() -> void:
 				shown_metrics[metric_name].visible = false
 	_update_card(big, shown)
 	big.chart.set_markers(_lesson_markers(shown))
+	if shown.is_empty() and not _set.entries.is_empty():
+		big.header.hint = BIG_HINT_NONE
 	if layout != null:
 		layout.show_runs(shown)
 	for section: RLChartGroup in groups.values():

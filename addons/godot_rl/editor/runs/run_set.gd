@@ -12,6 +12,7 @@ extends RefCounted
 
 const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RLRunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
+const HiddenRuns := preload("res://addons/godot_rl/editor/runs/hidden_runs.gd")
 const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const RLLiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
@@ -37,6 +38,8 @@ var selected: RLRunEntry
 var focus: RLRunGroup
 
 var _by_key := {}
+## What the user turned off, kept beyond this set.
+var _hidden: HiddenRuns
 var _hub: RLEditorHub
 var _library: RLRunLibrary
 ## True while the selected run is the one the user chose: a run that starts training does not take its place.
@@ -45,6 +48,10 @@ var _chosen_by_user := false
 var _awaited_launch: RLLaunchRequest
 ## The launch request seen last, so each launch is awaited once.
 var _seen_launch: RLLaunchRequest
+
+
+func _init(editor := RLEditorPort.new()) -> void:
+	_hidden = HiddenRuns.new(editor)
 
 
 ## Follows the game `hub` follows from now on: its training reports and its launches. A launch already going is not
@@ -91,8 +98,13 @@ func entry_of(path: String) -> RLRunEntry:
 	return _by_key.get(path)
 
 
-## The user chooses a run (null: none). Another group than the charts compare moves the charts to it: its runs are
-## shown, the others hidden. The run stays chosen when another starts training.
+## The runs of the group the charts compare.
+func focused_entries() -> Array[RLRunEntry]:
+	return entries.filter(_is_in_focus)
+
+
+## The user chooses a run (null: none). Another group than the charts compare moves the charts to it (focus_on()). A run
+## the user turned off stays off. The run stays chosen when another starts training.
 func select(entry: RLRunEntry) -> void:
 	_chosen_by_user = entry != null
 	_choose(entry)
@@ -102,14 +114,24 @@ func set_shown(entry: RLRunEntry, shown: bool) -> void:
 	if entry.shown == shown:
 		return
 	entry.shown = shown
+	if _is_in_focus(entry):
+		_hidden.keep([entry], not shown)
 	shown_changed.emit()
 
 
-## The charts compare the group of `entry`: its runs are shown, every other run hidden.
+## Turns every run of the group the charts compare on, or every run off, those of other groups too.
+func set_all_shown(shown: bool) -> void:
+	for entry in entries:
+		entry.shown = shown and (entry.shown or _is_in_focus(entry))
+	_hidden.keep(focused_entries(), not shown)
+	shown_changed.emit()
+
+
+## The charts compare the group of `entry`: its runs are shown but for those the user turned off, every other run hidden.
 func focus_on(entry: RLRunEntry) -> void:
 	focus = entry.group()
 	for each in entries:
-		each.shown = _is_in_focus(each)
+		each.shown = _is_shown_at_first(each)
 	shown_changed.emit()
 
 
@@ -160,7 +182,7 @@ func _read(library: RLRunLibrary) -> bool:
 		var color_index := library.color_index_of(run)
 		if entry == null:
 			entry = RLRunEntry.new(run, color_index)
-			entry.shown = _is_in_focus(entry) if focus != null else true
+			entry.shown = _is_shown_at_first(entry)
 		else:
 			entry.adopt(run)
 			entry.color_index = color_index
@@ -258,6 +280,11 @@ func _choose_launched() -> void:
 
 func _is_in_focus(entry: RLRunEntry) -> bool:
 	return focus != null and focus.has(entry.run)
+
+
+## Until the user clicks its square: a run of another group is only shown when they add it.
+func _is_shown_at_first(entry: RLRunEntry) -> bool:
+	return (focus == null or _is_in_focus(entry)) and not _hidden.has(entry)
 
 
 func _revision_total() -> int:

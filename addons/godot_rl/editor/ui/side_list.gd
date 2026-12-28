@@ -4,7 +4,7 @@ extends VBoxContainer
 ## rows (SideListRow records: an optional colour square, the text, a dim detail, a tooltip). Clicking a row selects it;
 ## clicking its colour square toggles it. A button collapses the list to a rail one square wide, where a row shows only
 ## its square (its text becomes the tooltip; a row without a colour shows a dim outlined square there, which selects
-## the row) and groups are thin separators; the filter and the selection are kept for
+## the row) and groups are thin separators; show_all_toggle() puts one square for all rows beside the filter; the filter and the selection are kept for
 ## when it opens again. remember_collapsed() keeps whether it is collapsed for this user of the project (or the owner
 ## keeps it: collapsed_changed, set_collapsed()). The rows are made in set_groups() and only their text and state change in refresh_rows().
 ## Preloaded, no class_name.
@@ -14,12 +14,15 @@ const RLSideListGroup := preload("res://addons/godot_rl/editor/ui/side_list_grou
 const RLSideListButton := preload("res://addons/godot_rl/editor/ui/side_list_button.gd")
 const RLSectionHeader := preload("res://addons/godot_rl/editor/ui/section_header.gd")
 const RLIconButton := preload("res://addons/godot_rl/editor/ui/icon_button.gd")
+const ColorSwatch := preload("res://addons/godot_rl/editor/ui/color_swatch.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 
 ## A row was clicked (it is now the selected row).
 signal row_selected(row: RLSideListRow)
 ## A row's colour square was clicked: `row.toggled` holds its new state.
 signal row_toggled(row: RLSideListRow)
+## The square for all rows was clicked: the owner toggles the rows and shows the square anew.
+signal all_toggled(on: bool)
 ## The collapse button was pressed.
 signal collapsed_changed(collapsed: bool)
 ## The list's theme changed and is in effect (Control.theme_changed comes before it is): owners whose rows take colours
@@ -36,6 +39,8 @@ const EXPAND_TEXT := "»"
 ## A rail row's tooltip: its text and its detail.
 const RAIL_TOOLTIP := "%s · %s"
 
+## Toggles every row; only where the owner asked for it, and not in the rail.
+var all_swatch := ColorSwatch.new()
 var filter := LineEdit.new()
 var collapse_button := RLIconButton.new()
 ## Dim text under the rows ("4 runs · 3 in the charts", set_footer()), whole in its tooltip; hidden while empty and in
@@ -50,6 +55,7 @@ var controls: Array[RLSideListButton] = []
 var headers: Array[RLSectionHeader] = []
 
 var _collapsed := false
+var _has_all_toggle := false
 var _selected: RLSideListRow
 var _column := VBoxContainer.new()
 var _button_group := ButtonGroup.new()
@@ -60,6 +66,8 @@ var _group_rows: Array[PackedInt32Array] = []
 
 func _init() -> void:
 	var top := HBoxContainer.new()
+	all_swatch.toggled.connect(all_toggled.emit)
+	top.add_child(all_swatch)
 	filter.clear_button_enabled = true
 	filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	filter.text_changed.connect(func(_text: String) -> void: _apply_filter())
@@ -120,6 +128,20 @@ func set_footer(text: String) -> void:
 		footer.text = text
 		footer.tooltip_text = text
 	footer.visible = not _collapsed and not text.is_empty()
+
+
+## Puts the square that toggles every row beside the filter: filled when `on`, half of it when only some rows are.
+func show_all_toggle(on: bool, is_partial: bool, tooltip: String) -> void:
+	_has_all_toggle = true
+	all_swatch.shown = on
+	all_swatch.is_partial = is_partial
+	all_swatch.tooltip_text = tooltip
+	all_swatch.visible = not _collapsed
+
+
+func hide_all_toggle() -> void:
+	_has_all_toggle = false
+	all_swatch.visible = false
 
 
 func selected_row() -> RLSideListRow:
@@ -213,6 +235,7 @@ func _rail_tooltip(row: RLSideListRow) -> String:
 ## Shows the open list or the rail: the filter, headers and footer only open, the filter applied only open.
 func _apply_state() -> void:
 	filter.visible = not _collapsed
+	all_swatch.visible = _has_all_toggle and not _collapsed
 	footer.visible = not _collapsed and not footer.text.is_empty()
 	collapse_button.tooltip_text = expand_tooltip if _collapsed else collapse_tooltip
 	collapse_button.icon_name = EXPAND_ICON if _collapsed else COLLAPSE_ICON
@@ -243,6 +266,7 @@ func _fit_width() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		footer.add_theme_color_override(&"font_color", RLTheme.dim_text(self))
+		all_swatch.color = RLTheme.dim_text(self)
 		_fit_width()
 		refresh_rows()
 		theme_applied.emit()

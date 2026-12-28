@@ -2,15 +2,19 @@
 extends RefCounted
 ## What this user last recorded with in this project: the Record dialog opens with it. Preloaded, no class_name.
 
-const DEFAULT_STEPS := 1000
+const RecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
 
-static var steps_key := RLUiStateKey.new(&"recording/steps", DEFAULT_STEPS)
+static var unit_key := RLUiStateKey.new(&"recording/unit", RecordingAmount.RLUnit.STEPS)
+static var steps_key := RLUiStateKey.new(&"recording/steps", RecordingAmount.DEFAULT_STEPS)
+static var episodes_key := RLUiStateKey.new(&"recording/episodes", RecordingAmount.DEFAULT_EPISODES)
 static var window_key := RLUiStateKey.new(&"recording/window", false)
 static var slow_key := RLUiStateKey.new(&"recording/slow", false)
 ## Behavior name -> scene.
 static var scenes_key := RLUiStateKey.new(&"recording/scenes", {})
 
-var steps := DEFAULT_STEPS
+var unit := RecordingAmount.RLUnit.STEPS
+var steps := RecordingAmount.DEFAULT_STEPS
+var episodes := RecordingAmount.DEFAULT_EPISODES
 var shows_window := false
 var is_slow := false
 
@@ -19,7 +23,9 @@ var _editor: RLEditorPort
 
 func _init(editor: RLEditorPort) -> void:
 	_editor = editor
+	unit = editor.project_state(unit_key)
 	steps = editor.project_state(steps_key)
+	episodes = editor.project_state(episodes_key)
 	shows_window = editor.project_state(window_key)
 	is_slow = editor.project_state(slow_key)
 
@@ -30,7 +36,9 @@ func scene_of(behavior: String) -> String:
 
 
 func save(behavior: String, scene: String) -> void:
+	_editor.set_project_state(unit_key, unit)
 	_editor.set_project_state(steps_key, steps)
+	_editor.set_project_state(episodes_key, episodes)
 	_editor.set_project_state(window_key, shows_window)
 	_editor.set_project_state(slow_key, is_slow)
 	var scenes := (_editor.project_state(scenes_key) as Dictionary).duplicate()

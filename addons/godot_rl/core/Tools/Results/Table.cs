@@ -5,7 +5,10 @@ using System.Linq.Expressions;
 
 namespace GodotRL.Tools;
 
-/// <summary>A table in the form the page draws, whatever its rows were made from.</summary>
+/// <summary>
+/// A table in the form the page draws, whatever its rows were made from. A cell is a number, a bool or a text, a <see cref="TableCell"/> for one with a colour or a format,
+/// or a <see cref="Histogram"/>, which is drawn small.
+/// </summary>
 public abstract record Table : Result, IPickable
 {
     public abstract IReadOnlyList<string> Titles { get; }

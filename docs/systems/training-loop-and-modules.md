@@ -180,6 +180,9 @@ func record(scene: String) -> RLLauncher:
 
 Without a `file` the recording goes to `_recordings` in the runs folder.
 
+To [compare models](../guides/compare-two-models.md), set `episodes` instead of `steps`. Every agent then records its share of whole
+episodes. The first ones to end would mostly be the short ones.
+
 ## Resume a run
 
 Pass the run folder, the one named after the date and time:
@@ -910,6 +913,7 @@ What to record.
 **Properties**
 
 - `steps`: How many steps to record, all agents together. A step is one decision of one agent. The game ends after the last one.
+- `episodes`: How many whole episodes to record instead of a number of steps, all agents together; 0: `steps` decides.
 - `file`: The file to write (.rlrec). Empty: a new one in `_recordings` below the runs folder.
 - `real_time`: Runs the game at normal speed, to watch it. Off: as fast as the computer can.
 - `behavior`: The name of the behavior whose agents are recorded. Empty: the agents that play the request's model, or without one those of the behavior that decides first.

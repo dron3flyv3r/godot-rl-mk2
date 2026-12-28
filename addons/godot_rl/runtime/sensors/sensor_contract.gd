@@ -23,13 +23,14 @@ const NEEDS_RENDERING := &"_rl_sensor_needs_rendering"
 
 ## Members of RLObservationWriter a C# sensor uses: its values already scaled to -1..1, with their names while
 ## RECORD_NAMES, and each value as given with its range while INSPECT. NOTE_ORDER_CHANGE tells it that the sensor wrote
-## its keys in another order than in its first row.
+## its keys in another order than in its first row, NOTE_RANGES the ranges its values were scaled from, while RECORD_NAMES.
 class RLWriter:
 	const ADD_SCALED := &"add_scaled"
 	const ADD_SCALED_TENSOR := &"add_scaled_tensor"
 	const RECORD_NAMES := &"record_names"
 	const INSPECT := &"inspect"
 	const NOTE_ORDER_CHANGE := &"note_order_change"
+	const NOTE_RANGES := &"note_ranges"
 
 
 ## Members of RLObservationDeclaration a C# sensor uses to declare its keys (value names, one per value, and tensors

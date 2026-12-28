@@ -11,7 +11,7 @@ using GodotRL.Observations;
 namespace GodotRL.Tools;
 
 /// <summary>The start of a <c>.rlrec</c> file: <c>"GDRLREC1"</c>, u32 header length, JSON.</summary>
-internal sealed record RecordingHeader(ObservationSpec Observations, ActionSpec Actions, RecordingSource? Source, string Scene, DateTime? Created, int Length)
+internal sealed record RecordingHeader(ObservationSpec Observations, ActionSpec Actions, RecordedRanges Ranges, RecordingSource? Source, string Scene, DateTime? Created, int Length)
 {
     /// <summary>Far more than any behavior's header, and little enough that a damaged length costs nothing.</summary>
     const int MostBytes = 16 << 20;
@@ -65,10 +65,15 @@ internal sealed record RecordingHeader(ObservationSpec Observations, ActionSpec 
         var actions = ActionSpec.ReadJson(data.Value("actions"), problems).ResolveHeads(HeadCaps.None, problems);
         if (!problems.HasErrors) RequireSizes(observations, actions);
         var source = data.Has("model") ? SourceOf(data.Child("model")) : null;
-        return new RecordingHeader(observations, actions, source, data.Text("scene", "")!, TimeOf(data.Text("created", "")!), length);
+        var ranges = problems.HasErrors ? null : RecordedRanges.Read(data.Child("observation"), observations);
+        return new RecordingHeader(observations, actions, ranges!, source, data.Text("scene", "")!, TimeOf(data.Text("created", "")!), length);
     }
 
-    static RecordingSource SourceOf(HeaderJson model) => new(model.Text("file"), model.Text("signature"), model.Text("weights"));
+    static RecordingSource SourceOf(HeaderJson model) => new(model.Text("file"), model.Text("signature"), model.Text("weights"))
+    {
+        Run = model.Text("run", "")!,
+        ScalesInputs = model.Has("scales_inputs") ? model.Flag("scales_inputs", false) : null,
+    };
 
     /// <summary>Sizes are multiplied as whole numbers elsewhere, so a header with sizes no recording has stops here.</summary>
     static void RequireSizes(ObservationSpec observations, ActionSpec actions)

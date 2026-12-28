@@ -8,6 +8,8 @@ const CellOrder := preload("res://addons/godot_rl/editor/ui/cell_order.gd")
 const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
+const RLTableCell := preload("res://addons/godot_rl/editor/ui/table_cell.gd")
+const DrawnCells := preload("res://addons/godot_rl/editor/ui/drawn_cells.gd")
 
 ## A row was clicked, or chosen with the keyboard: its index in the rows as they were given.
 signal row_picked(row: int)
@@ -28,6 +30,8 @@ const PADDING_LINES := 0.8
 ## The narrowest a column of text gets, and the widest it asks for, in text lines.
 const WIDEST_TEXT_LINES := 14.0
 const NARROW_TEXT_LINES := 5.0
+## The width a column asks for whose cells draw themselves.
+const DRAWN_LINES := 10.0
 
 var _titles := PackedStringArray()
 var _rows := []
@@ -41,6 +45,7 @@ var _order := PackedInt32Array()
 ## The given index of the picked row, -1 for none.
 var _picked := -1
 var _grid := Tree.new()
+var _drawn := DrawnCells.new(_grid)
 ## Gives the grid its size and nothing back: a Tree that does not scroll asks for the height of its items, which are made
 ## to fit the height.
 var _frame := Control.new()
@@ -71,7 +76,7 @@ func _init() -> void:
 	add_child(_bar)
 
 
-## Shows `rows` (each an Array of a String, bool, int or float for every title). The same titles as before keep the
+## Shows `rows` (each an Array of a String, bool, int, float or RLTableCell for every title). The same titles as before keep the
 ## sorting, the place scrolled to and the picked row.
 func show_rows(titles: PackedStringArray, rows: Array, clickable: bool) -> void:
 	var is_new := titles != _titles
@@ -142,7 +147,14 @@ func grid() -> Tree:
 	return _grid
 
 
+## What draws the cells that are no text.
+func drawn_cells() -> DrawnCells:
+	return _drawn
+
+
 static func text_of(cell: Variant) -> String:
+	if cell is Object:
+		return "" if cell.is_drawn() else cell.text()
 	if cell is int:
 		return RunText.count(cell)
 	if cell is float:
@@ -254,7 +266,12 @@ func _width_of(column: int) -> float:
 	var font := RLTheme.mono_font(self) if _numeric[column] else RLTheme.font(self)
 	var size_ := RLTheme.font_size(self)
 	var title := RLTheme.bold_font(self).get_string_size(_titles[column] + ASCENDING, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-	return maxf(title, font.get_string_size(_widest_text(column), HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x)
+	var drawn := RLTheme.line_height(self, DRAWN_LINES) if _is_drawn(column) else 0.0
+	return maxf(maxf(title, drawn), font.get_string_size(_widest_text(column), HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x)
+
+
+func _is_drawn(column: int) -> bool:
+	return _rows.any(func(row: Array) -> bool: return row[column] is Object and row[column].is_drawn())
 
 
 func _widest_text(column: int) -> String:
@@ -318,12 +335,29 @@ func _fill() -> void:
 			continue
 		var row: Array = _rows[_order[place]]
 		for column in _titles.size():
-			var cell: Variant = row[column]
-			var text := text_of(cell)
-			item.set_text(column, text)
-			item.set_tooltip_text(column, NumberText.exact(cell) if cell is float else text)
+			_fill_cell(item, column, row[column])
 			item.set_selectable(column, _clickable)
 			item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT if _numeric[column] else HORIZONTAL_ALIGNMENT_LEFT)
 			item.set_custom_font(column, mono if _numeric[column] else null)
 		if _clickable and _order[place] == _picked:
 			item.select(0)
+
+
+func _fill_cell(item: TreeItem, column: int, cell: Variant) -> void:
+	var own: RLTableCell = cell if cell is Object else null
+	var mode := TreeItem.CELL_MODE_CUSTOM if own != null and own.is_drawn() else TreeItem.CELL_MODE_STRING
+	if item.get_cell_mode(column) != mode:
+		item.set_cell_mode(column, mode)
+	item.set_custom_draw_callback(column, _draw_cell.bind(own) if mode == TreeItem.CELL_MODE_CUSTOM else Callable())
+	var text := text_of(cell)
+	item.set_text(column, text)
+	if own != null:
+		item.set_tooltip_text(column, own.tooltip())
+		item.set_custom_color(column, own.color(self))
+	else:
+		item.set_tooltip_text(column, NumberText.exact(cell) if cell is float else text)
+		item.clear_custom_color(column)
+
+
+func _draw_cell(_item: TreeItem, area: Rect2, cell: RLTableCell) -> void:
+	_drawn.place(cell, area)

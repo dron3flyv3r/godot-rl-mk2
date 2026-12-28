@@ -10,22 +10,6 @@ static class EpisodeButtons
 {
     /// <param name="option">The tool's option a click sets to the episode's number.</param>
     public static Choices Of(IReadOnlyList<RecordedEpisode> episodes, Expression<System.Func<int>> option) =>
-        new Choices([.. episodes.Select(episode => new Choice(episode.Number.ToString(CultureInfo.InvariantCulture), WordOf(episode.Ending), ToneOf(episode.Ending)))])
+        new Choices([.. episodes.Select(episode => new Choice(episode.Number.ToString(CultureInfo.InvariantCulture), episode.Ending.Word(), episode.Ending.Tone()))])
             .Picks(option, item => episodes[item].Number);
-
-    static string WordOf(EpisodeEnding ending) => ending switch
-    {
-        EpisodeEnding.Success => "success",
-        EpisodeEnding.Failure => "failure",
-        EpisodeEnding.Draw => "draw",
-        EpisodeEnding.Unfinished => "unfinished",
-        _ => "ended",
-    };
-
-    static TextTone ToneOf(EpisodeEnding ending) => ending switch
-    {
-        EpisodeEnding.Success => TextTone.Good,
-        EpisodeEnding.Failure => TextTone.Problem,
-        _ => TextTone.Normal,
-    };
 }

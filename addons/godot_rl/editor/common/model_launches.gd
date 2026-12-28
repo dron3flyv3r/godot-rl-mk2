@@ -16,14 +16,9 @@ static func play(context: RLEditorContext, scene: String, model: String) -> bool
 	return EditorLaunches.start(context, request, false)
 
 
-## The launch that records `steps` steps of the agents of `scene` that `model` plays into a new file below `runs_folder`. `behavior`: only
-## the agents with this behavior; empty: all.
-static func recording(scene: String, model: String, behavior: String, steps: int, runs_folder: String, is_slow: bool) -> RLLaunchRequest:
-	var options := RLRecordOptions.new()
-	options.steps = steps
+## The launch that records the agents of `scene` that `model` plays, as `options` say, into a new file below `runs_folder`.
+static func recording(scene: String, model: String, options: RLRecordOptions, runs_folder: String) -> RLLaunchRequest:
 	options.file = RLRecordMode.new_file(runs_folder, scene)
-	options.behavior = behavior
-	options.real_time = is_slow
 	var request := RLLaunchRequest.record(scene, options)
 	request.model = model
 	return request

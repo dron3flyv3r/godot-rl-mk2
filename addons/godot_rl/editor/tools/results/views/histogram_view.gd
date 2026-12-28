@@ -24,7 +24,7 @@ func _init() -> void:
 func _show_tree() -> void:
 	_edges = tree[HistogramResult.RLKeys.EDGES]
 	_counts = tree[HistogramResult.RLKeys.COUNTS]
-	chart.show_bins(_edges, _counts)
+	chart.show_bins(_edges, _counts, PackedInt32Array(tree.get(HistogramResult.RLKeys.WARNED_BINS, [])))
 	chart.visible = chart.bin_count() > 0
 	_note.say("" if chart.visible else NO_BINS)
 

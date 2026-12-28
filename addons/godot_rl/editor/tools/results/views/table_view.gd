@@ -5,6 +5,7 @@ extends "res://addons/godot_rl/editor/tools/results/result_view.gd"
 const TableResult := preload("res://addons/godot_rl/editor/tools/results/table_result.gd")
 const ResultTree := preload("res://addons/godot_rl/editor/tools/results/result_tree.gd")
 const DataTable := preload("res://addons/godot_rl/editor/ui/data_table.gd")
+const ResultCell := preload("res://addons/godot_rl/editor/tools/results/cells/result_cell.gd")
 const CsvText := preload("res://addons/godot_rl/editor/ui/csv_text.gd")
 const NoteLabel := preload("res://addons/godot_rl/editor/ui/note_label.gd")
 
@@ -12,6 +13,7 @@ const NO_ROWS := "No rows."
 
 var table := DataTable.new()
 
+var _rows := []
 var _note := NoteLabel.new()
 
 
@@ -23,20 +25,19 @@ func _init() -> void:
 
 
 func _show_tree() -> void:
-	var rows: Array = tree[TableResult.RLKeys.ROWS]
-	table.show_rows(PackedStringArray(tree[TableResult.RLKeys.TITLES]), rows, tree.has(ResultTree.RLKeys.HELD))
+	_rows = tree[TableResult.RLKeys.ROWS].map(func(row: Array) -> Array: return row.map(ResultCell.of))
+	table.show_rows(PackedStringArray(tree[TableResult.RLKeys.TITLES]), _rows, tree.has(ResultTree.RLKeys.HELD))
 	if tree.has(ResultTree.RLKeys.CHOSEN):
 		_mark(tree[ResultTree.RLKeys.CHOSEN])
-	_note.say(NO_ROWS if rows.is_empty() else "")
-	fill_height(rows.size() > DataTable.MOST_ROWS_ASKED)
+	_note.say(NO_ROWS if _rows.is_empty() else "")
+	fill_height(_rows.size() > DataTable.MOST_ROWS_ASKED)
 
 
 ## In the order the rows are shown.
 func csv() -> String:
-	var rows: Array = tree[TableResult.RLKeys.ROWS]
 	var lines := [tree[TableResult.RLKeys.TITLES]]
 	for row in table.order():
-		lines.append(rows[row])
+		lines.append(_rows[row].map(ResultCell.exported))
 	return CsvText.of(lines)
 
 

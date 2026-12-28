@@ -47,6 +47,7 @@ Reinforcement learning for Godot: train, run and ship agents entirely inside the
 - [Train faster](guides/train-faster.md): more copies, more cores, cheap pictures, and a fair test of the result.
 - [When it does not learn](guides/when-it-does-not-learn.md): find out what is wrong and fix it.
 - [Why did the agent do that?](guides/why-did-the-agent-do-that.md): record it, and see what each decision was based on.
+- [Compare two models](guides/compare-two-models.md): is the new one different, or was it luck?
 - [Design a network](guides/design-a-network.md): images, memory and modules of your own.
 - [Ship a model](guides/ship-a-model.md): play a trained agent in the finished game.
 

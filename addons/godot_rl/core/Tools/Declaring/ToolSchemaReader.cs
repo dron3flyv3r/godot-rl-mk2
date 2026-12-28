@@ -48,8 +48,10 @@ internal sealed class ToolSchemaReader(IReadOnlyList<ToolInputKind> inputKinds, 
             problems.Error(ToolDeclarationCodes.NoInputKind, "", $"No input kind loads a {ToolProperty.NameOf(type)}.");
             return null;
         }
+        if (attribute.StartsWith < 0 || (attribute.StartsWith > 0 && !isList))
+            problems.Error(ToolDeclarationCodes.BadStart, "", isList ? $"StartsWith is {attribute.StartsWith}." : "The property takes one.");
         return new ToolInputEntry(property.Name, SettingRules.LabelOf(property, null), property, kind, ToolProperty.IsNullable(property), isList, attribute.Follow,
-            property.GetCustomAttribute<InputFilterAttribute>(inherit: true));
+            property.GetCustomAttribute<InputFilterAttribute>(inherit: true), attribute.StartsWith);
     }
 
     ToolInputKind? InputKindOf(Type type) => inputKinds.FirstOrDefault(k => k.ValueType == type);

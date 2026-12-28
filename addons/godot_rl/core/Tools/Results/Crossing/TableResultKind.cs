@@ -14,6 +14,8 @@ public sealed class TableResultKind : ResultKind<Table>
     public static class Keys
     {
         public const string Titles = "titles", Rows = "rows";
+        /// <summary>Of a cell that is a <see cref="TableCell"/>. One that is a histogram is the tree of it.</summary>
+        public const string Value = "value", Tone = "tone", Format = "format";
     }
 
     public override string Id => "table";
@@ -26,11 +28,18 @@ public sealed class TableResultKind : ResultKind<Table>
         {
             [Keys.Titles] = new List<object>(result.Titles),
             [Keys.Rows] = new List<object>(Enumerable.Range(0, result.RowCount).Select(row =>
-                new List<object>(Enumerable.Range(0, columns).Select(column => Plain(result.Cell(row, column)))))),
+                new List<object>(Enumerable.Range(0, columns).Select(column => CellOf(result.Cell(row, column), tree))))),
         };
         tree.AddPicks(fields, result);
         return fields;
     }
+
+    static object CellOf(object? cell, ResultTree tree) => cell switch
+    {
+        Histogram histogram => tree.Node(histogram),
+        TableCell own => new Dictionary<string, object> { [Keys.Value] = Plain(own.Value), [Keys.Tone] = (long)own.Tone, [Keys.Format] = (long)own.Format },
+        _ => Plain(cell),
+    };
 
     /// <summary>Numbers and bools stay what they are, so the page can sort and align them; anything else is its text.</summary>
     static object Plain(object? cell) => cell switch

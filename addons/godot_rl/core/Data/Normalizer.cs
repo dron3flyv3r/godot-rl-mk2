@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GodotRL.Diagnostics;
 using GodotRL.Discovery;
 using GodotRL.Keys;
@@ -222,7 +223,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         Refresh();
         int offset = Scaled.PlaceOf(spec.OffsetOf(input))!.Value, size = spec.ShapeOf(input).Size;
         string id = NodeId(input);
-        var mean = Node(id + MeanSuffix, new ConstantSettings(size));
+        var mean = Node(id + Nodes.MeanSuffix, new ConstantSettings(size));
         var invStd = Node(id + InvStdSuffix, new ConstantSettings(size));
         GraphNode[] nodes =
         [
@@ -239,9 +240,20 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         ]);
     }
 
-    const string MeanSuffix = "_mean", InvStdSuffix = "_inv_std";
+    /// <summary>How a graph's nodes of a normalizer are named, so that a reader of a model finds them.</summary>
+    [GdMirror("res://addons/godot_rl/runtime/inference/rl_model_header.gd", Member = "RLNormalizerNodes")]
+    public static class Nodes
+    {
+        public const string Prefix = "norm", MeanSuffix = "_mean", Op = "constant";
+    }
 
-    static string NodeId(ObservationKey input) => input == ObservationKey.Vector ? "norm" : "norm_" + NetworkGraph.IdFor(input.Name);
+    const string InvStdSuffix = "_inv_std";
+
+    static string NodeId(ObservationKey input) => input == ObservationKey.Vector ? Nodes.Prefix : $"{Nodes.Prefix}_{NetworkGraph.IdFor(input.Name)}";
+
+    /// <summary>Whether a model with this graph brings its observations to one scale before its first layer.</summary>
+    internal static bool IsPartOf(NetworkGraph graph) => graph.Nodes.Any(node =>
+        node.Settings is ConstantSettings && node.Id.StartsWith(Nodes.Prefix, StringComparison.Ordinal) && node.Id.EndsWith(Nodes.MeanSuffix, StringComparison.Ordinal));
 
     /// <summary>
     /// The statistics of the observations the model knows, as of <see cref="CarriedCount"/> rows (a model file does not say how
@@ -255,7 +267,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
             if (input.IsImage) continue;
             string id = NodeId(input);
             if (model.Take(id)?.Settings is not MapSettings { Low: var low, High: var high } || low != -Clip || high != Clip) return false;
-            var mean = model.TakeValues(id + MeanSuffix);
+            var mean = model.TakeValues(id + Nodes.MeanSuffix);
             var invStd = model.TakeValues(id + InvStdSuffix);
             if (mean.IsEmpty || invStd.IsEmpty || model.Take(id + "_sub") is null || model.Take(id + "_mul") is null) return false;
             for (int i = 0; i < mean.Length; i++)
@@ -276,7 +288,7 @@ public sealed class ObservationNormalizer : ObservationTransform, IStateful, ISy
         var spec = model.Header.Observations;
         foreach (var input in spec.Inputs)
         {
-            var mean = model.ConstantOf(NodeId(input) + MeanSuffix);
+            var mean = model.ConstantOf(NodeId(input) + Nodes.MeanSuffix);
             var invStd = model.ConstantOf(NodeId(input) + InvStdSuffix);
             int offset = spec.OffsetOf(input);
             for (int i = 0; i < mean.Length; i++) scaled[offset + i] = mean[i] + scaled[offset + i] / invStd[i];

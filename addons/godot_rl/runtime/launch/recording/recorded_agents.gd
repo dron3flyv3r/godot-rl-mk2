@@ -10,6 +10,8 @@ const MOST := 1 << 16
 var _by_core: Dictionary[int, RLRecordedAgent] = {}
 ## Number -> how many episodes were recorded under it by agents that are gone.
 var _episodes := PackedInt32Array()
+## The same for whole episodes.
+var _whole_episodes := PackedInt32Array()
 var _free := PackedInt32Array()
 
 
@@ -27,7 +29,8 @@ func add(core: RefCounted) -> RLRecordedAgent:
 		return null
 	else:
 		_episodes.append(0)
-	var agent := RLRecordedAgent.new(core, number, _episodes[number])
+		_whole_episodes.append(0)
+	var agent := RLRecordedAgent.new(core, number, _episodes[number], _whole_episodes[number])
 	_by_core[core.get_instance_id()] = agent
 	return agent
 
@@ -41,6 +44,7 @@ func living() -> Array[RLRecordedAgent]:
 			found.append(agent)
 			continue
 		_episodes[agent.number] = agent.episode + 1
+		_whole_episodes[agent.number] = agent.whole_episodes
 		_free.append(agent.number)
 		_by_core.erase(id)
 	return found

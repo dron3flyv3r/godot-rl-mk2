@@ -22,7 +22,7 @@ step most. The sign and the red ball are lit a little, so they counted too, but 
 
 Open the model on the **Models** page, or a run on the **Runs** page. Choose **Tools**, then **Input attribution**, then **Record…**:
 
-![The Record dialog: Scene, Model, Steps, the boxes Show the game's window and Slow it down so I can watch, and the size of the recording](images/why-did-the-agent-do-that-record.png)
+![The Record dialog: Scene, Model, Stop after, the boxes Show the game's window and Slow it down so I can watch, and the size of the recording](images/why-did-the-agent-do-that-record.png)
 
 The game plays the scene with this model and writes down what each agent saw, what it did and what it earned. Nothing trains. When it
 is done, the tool opens by itself. **Stop and use it** ends it early and keeps what is there.
@@ -106,5 +106,5 @@ Many filters near 0 mean that a smaller layer may do. Change **Layer** to go dee
 - **"No agent made a decision with this model."** The game ended too early, or no agent has the behavior the model was trained for.
 - **"This episode is too long to explain at once."** Only the steps around the chosen one are explained. Click a later step to move on.
 
-**Next:** [When it does not learn](when-it-does-not-learn.md) · [Observations](../systems/observations.md) · [Write a tool](write-a-tool.md)
+**Next:** [Compare two models](compare-two-models.md) · [When it does not learn](when-it-does-not-learn.md) · [Observations](../systems/observations.md) · [Write a tool](write-a-tool.md)
 of your own that reads a recording

@@ -6,3 +6,4 @@ extends RefCounted
 class RLKeys:
 	const EDGES := "edges"
 	const COUNTS := "counts"
+	const WARNED_BINS := "warned_bins"

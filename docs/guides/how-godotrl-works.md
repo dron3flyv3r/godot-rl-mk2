@@ -398,6 +398,7 @@ in the guides' snippets:
 | `LossGroupKey` | `GodotRL.Algorithms` |
 | `LossTerm` | `GodotRL.Algorithms` |
 | `LossValues` | `GodotRL.Algorithms` |
+| `MeanPlayMeasure` | `GodotRL.Tools.BuiltIn` |
 | `Metric` | `GodotRL.Keys` |
 | `MetricFormat` | `GodotRL.Keys` |
 | `MetricGroup` | `GodotRL.Keys` |
@@ -406,8 +407,11 @@ in the guides' snippets:
 | `ModelNetwork` | `GodotRL.Tools` |
 | `Network` | `GodotRL.NN.Networks` |
 | `NetworkInputs` | `GodotRL.NN.Networks` |
+| `ObservationCheck` | `GodotRL.Tools.BuiltIn` |
 | `ObservationKey` | `GodotRL.Observations` |
+| `ObservationLevel` | `GodotRL.Tools.BuiltIn` |
 | `ObservationSpec` | `GodotRL.Observations` |
+| `ObservedNumber` | `GodotRL.Tools.BuiltIn` |
 | `OpArgs` | `GodotRL.Tensors` |
 | `OpCase` | `GodotRL.Testing` |
 | `OpConformance` | `GodotRL.Testing` |
@@ -426,6 +430,7 @@ in the guides' snippets:
 | `Picture` | `GodotRL.Tools` |
 | `PictureItem` | `GodotRL.Tools` |
 | `PictureStrip` | `GodotRL.Tools` |
+| `PlayedEpisodes` | `GodotRL.Tools.BuiltIn` |
 | `Policy` | `GodotRL.Inference` |
 | `PolicyAgent` | `GodotRL.Inference` |
 | `PolicyDecider` | `GodotRL.Training` |

@@ -22,6 +22,9 @@ public static class RunModels
             .ToArray();
     }
 
+    /// <summary>What a model of this file name is in any run ("Best model"); null for a name no kind gives.</summary>
+    public static string? KindOf(string fileName) => Catalog<RunModelKind>.All.Select(kind => kind.Describe(fileName)?.Label).FirstOrDefault(label => label is not null);
+
     static (RunModel Model, int Order, int Place) Place(string fileName)
     {
         foreach (var kind in Catalog<RunModelKind>.All)

@@ -24,6 +24,8 @@ var _counts := PackedFloat32Array()
 var _axes := RLChartAxes.new()
 var _dirty := true
 var _hovered := -1
+## The bins in the colour of a warning.
+var _warned := PackedInt32Array()
 
 
 func _init() -> void:
@@ -32,7 +34,8 @@ func _init() -> void:
 
 
 ## One more edge than there are counts.
-func show_bins(edges: PackedFloat32Array, counts: PackedFloat32Array) -> void:
+func show_bins(edges: PackedFloat32Array, counts: PackedFloat32Array, warned := PackedInt32Array()) -> void:
+	_warned = warned
 	_edges = edges
 	_counts = counts
 	_drawn_edges = _finite(edges)
@@ -56,6 +59,10 @@ func bar_rect(bin: int) -> Rect2:
 	var right := _axes.to_x(_drawn_edges[bin + 1])
 	var top := _axes.to_y(_counts[bin])
 	return Rect2(left, top, maxf(right - left - (1.0 if right - left > GAP_FROM_WIDTH else 0.0), 1.0), _axes.plot.end.y - top)
+
+
+func color_of(bin: int) -> Color:
+	return RLTheme.warning(self) if _warned.has(bin) else RLTheme.run(self, 0)
 
 
 ## The bin at a pixel of the width, -1 outside.
@@ -122,13 +129,13 @@ func _layout() -> void:
 func _draw() -> void:
 	_layout()
 	_axes.draw(self)
-	var color := RLTheme.run(self, 0)
 	for bin in bin_count():
+		var color := color_of(bin)
 		if _counts[bin] > 0.0:
 			draw_rect(bar_rect(bin), color if bin == _hovered else Color(color, BAR_ALPHA))
 	if _hovered >= 0:
 		var bar := bar_rect(_hovered)
-		ChartTooltip.draw(self, Vector2(bar.end.x, _axes.plot.position.y), hover_title(), [RLChartHoverRow.of(color, hover_value())] as Array[RLChartHoverRow])
+		ChartTooltip.draw(self, Vector2(bar.end.x, _axes.plot.position.y), hover_title(), [RLChartHoverRow.of(color_of(_hovered), hover_value())] as Array[RLChartHoverRow])
 
 
 ## The edges to draw: an open first or last bin gets the width of the one beside it.

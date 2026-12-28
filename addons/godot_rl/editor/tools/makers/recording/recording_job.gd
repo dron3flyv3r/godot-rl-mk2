@@ -1,6 +1,6 @@
 @tool
 extends RLToolInputMaking
-## A game that records what its agents see, followed through the editor's hub: how many steps it has, and the file when it ends. It ends
+## A game that records what its agents see, followed through the editor's hub: how many steps or whole episodes it has, and the file when it ends. It ends
 ## with the editor or the plugin, and what it wrote until then stays. Preloaded, no class_name.
 
 const RLEditorHub := preload("res://addons/godot_rl/editor/shell/editor_hub.gd")
@@ -72,8 +72,20 @@ func output() -> RLProcessOutput:
 func _on_message(message: RLDebugMessage) -> void:
 	var recorded := message as RLRecordingReport
 	if recorded != null and not _is_asked_to_stop:
-		report(float(recorded.steps) / recorded.asked_steps, "%s of %s steps · %s %s" % [NumberText.grouped(recorded.steps),
-				NumberText.grouped(recorded.asked_steps), NumberText.grouped(recorded.episodes), "episode" if recorded.episodes == 1 else "episodes"])
+		_report_recorded(recorded)
+
+
+func _report_recorded(recorded: RLRecordingReport) -> void:
+	if recorded.asked_episodes > 0:
+		report(float(recorded.whole_episodes) / recorded.asked_episodes, "%s of %s episodes · %s" % [NumberText.grouped(recorded.whole_episodes),
+				NumberText.grouped(recorded.asked_episodes), _counted(recorded.steps, "step")])
+	else:
+		report(float(recorded.steps) / recorded.asked_steps, "%s of %s steps · %s" % [NumberText.grouped(recorded.steps),
+				NumberText.grouped(recorded.asked_steps), _counted(recorded.episodes, "episode")])
+
+
+static func _counted(count: int, what: String) -> String:
+	return "%s %s" % [NumberText.grouped(count), what if count == 1 else what + "s"]
 
 
 func _on_process_ended() -> void:

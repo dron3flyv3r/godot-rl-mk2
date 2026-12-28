@@ -6,7 +6,7 @@ extends RefCounted
 ## branches), how it was trained to be played (its decision period), its network (layers and weight count) and all of
 ## its metadata (what uses it: ProjectDependencies, ModelUsers). read() returns null with problems for a file that cannot be read. Preloaded, no class_name.
 
-const RLRunFolder := preload("res://addons/godot_rl/editor/common/run_folder.gd")
+const ModelRun := preload("res://addons/godot_rl/runtime/inference/model_run.gd")
 const RLModelLayer := preload("res://addons/godot_rl/editor/common/model_layer.gd")
 
 
@@ -65,7 +65,7 @@ func _describe(model_: RLModel) -> void:
 	model = model_
 	var header := model.header
 	metadata = header.metadata
-	origin_run = String(metadata.get(RLOriginKeys.RUN, _run_folder_name()))
+	origin_run = ModelRun.name_of(metadata, path)
 	origin_behavior = String(metadata.get(RLOriginKeys.BEHAVIOR, ""))
 	origin_scene = String(metadata.get(RLOriginKeys.SCENE, ""))
 	if metadata.has(RLOriginKeys.STEPS):
@@ -87,14 +87,6 @@ func _describe(model_: RLModel) -> void:
 	for node in header.graph.get("nodes", []):
 		layers.append(RLModelLayer.of(node))
 	gdscript_verified = _runs_in_gdscript()
-
-
-## A run without a name is known by its folder: the run folder holding this model's behavior folder, when it is one.
-func _run_folder_name() -> String:
-	var behavior_folder := path.get_base_dir()
-	if not FileAccess.file_exists(behavior_folder.path_join(RLRunFolder.RUN_JSON)):
-		return ""
-	return behavior_folder.get_base_dir().get_file()
 
 
 ## Builds the GDScript policy and runs it on one row of zeros.

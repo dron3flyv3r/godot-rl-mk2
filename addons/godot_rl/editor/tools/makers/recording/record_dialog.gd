@@ -1,6 +1,6 @@
 @tool
 extends RLPlanDialog
-## The Record dialog: which scene plays, with which model, for how many steps, and whether to watch it. It opens with what was used last.
+## The Record dialog: which scene plays, with which model, when it stops, and whether to watch it. It opens with what was used last.
 ## A scene whose sensors read drawn pixels needs the game's window, so its box is on and locked. Preloaded, no class_name.
 
 const RLRecordPlan := preload("res://addons/godot_rl/editor/tools/makers/recording/record_plan.gd")
@@ -8,21 +8,23 @@ const RLRecordValues := preload("res://addons/godot_rl/editor/tools/makers/recor
 const RecordingSize := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_size.gd")
 const BehaviorScenes := preload("res://addons/godot_rl/editor/common/behavior_scenes.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
-const NumberText := preload("res://addons/godot_rl/editor/models/number_text.gd")
+const RecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
 const RLToolPort := preload("res://addons/godot_rl/editor/tools/tool_port.gd")
 
 const TITLE := "Record what the agent sees"
-const STEP_CHOICES: Array[int] = [500, 1000, 2000, 5000, 10000]
 const OTHER_SCENE := "Other scene…"
 const NO_SCENE := "No scene"
 const NEEDS_WINDOW := "This model sees a camera picture, so the game needs a window. "
 const WINDOW_NOTE := "The window opens in front of the editor. You can click back and go on working, but do not minimize it."
 const SIZE_NOTE := "The recording takes about %s."
+const SIZE_BY_STEPS_NOTE := "The recording takes about %s for every 1,000 steps."
+const SIZED_STEPS := 1000
+const UNIT_NOTE := "Episodes, to compare models. Steps, to look at what the agent saw."
 const WIDTH_IN_LINES := 24.0
 
 var scene_picker := OptionButton.new()
 var model_picker := OptionButton.new()
-var steps_picker := OptionButton.new()
+var amount: RecordingAmount
 var window_check := CheckBox.new()
 var slow_check := CheckBox.new()
 
@@ -50,16 +52,17 @@ func _init(context_: RLEditorContext, asked: RLToolInputAsk, models: Dictionary[
 	ok_button_text = "Record"
 	width_in_lines = WIDTH_IN_LINES
 	_wants_window = _values.shows_window
-	for picker: OptionButton in [scene_picker, model_picker, steps_picker]:
+	amount = RecordingAmount.new(_values.unit, _values.steps, _values.episodes)
+	for picker: OptionButton in [scene_picker, model_picker]:
 		picker.fit_to_longest_item = false
 		picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_row("Scene", scene_picker)
 	add_row("Model", model_picker)
-	add_row("Steps", steps_picker)
+	add_row("Stop after", amount)
+	add_row("", make_heading(UNIT_NOTE))
 	add_row("", window_check)
 	add_row("", slow_check)
 	finish_rows()
-	_fill_steps()
 	for path in models:
 		_add_item(model_picker, models[path], path)
 		if path == chosen:
@@ -86,7 +89,8 @@ func plan() -> RLPlan:
 	made.header = _header
 	made.behavior = _behavior
 	made.has_behavior = _with_behavior.has(_scene)
-	made.steps = steps_picker.get_selected_id()
+	made.steps = amount.number_of(RecordingAmount.RLUnit.STEPS)
+	made.episodes = amount.number_of(RecordingAmount.RLUnit.EPISODES) if _counts_episodes() else 0
 	made.is_window_needed = _is_window_needed()
 	made.shows_window = _wants_window
 	made.is_slow = slow_check.button_pressed
@@ -102,7 +106,7 @@ func refresh() -> void:
 	if made.has_window():
 		notes.append((NEEDS_WINDOW if made.is_window_needed else "") + WINDOW_NOTE)
 	if made.header != null:
-		notes.append(SIZE_NOTE % RecordingSize.text(made.file_bytes()))
+		notes.append(_size_note(made))
 	note_label.text = " ".join(notes)
 	super()
 
@@ -121,7 +125,7 @@ func _connect_controls() -> void:
 	model_picker.item_selected.connect(func(_index: int) -> void:
 		_read_model()
 		refresh())
-	steps_picker.item_selected.connect(func(_index: int) -> void: refresh())
+	amount.changed.connect(refresh)
 	window_check.toggled.connect(func(is_on: bool) -> void:
 		_wants_window = is_on
 		refresh())
@@ -131,11 +135,15 @@ func _connect_controls() -> void:
 	performed.connect(_remember)
 
 
-func _fill_steps() -> void:
-	for steps in STEP_CHOICES:
-		steps_picker.add_item(NumberText.grouped(steps), steps)
-	var last := steps_picker.get_item_index(_values.steps)
-	steps_picker.select(last if last >= 0 else steps_picker.get_item_index(RLRecordValues.DEFAULT_STEPS))
+func _counts_episodes() -> bool:
+	return amount.unit_shown() == RecordingAmount.RLUnit.EPISODES
+
+
+## How long an episode is, nobody knows yet.
+func _size_note(made: RLRecordPlan) -> String:
+	if _counts_episodes():
+		return SIZE_BY_STEPS_NOTE % RecordingSize.text(made.bytes_of(SIZED_STEPS))
+	return SIZE_NOTE % RecordingSize.text(made.bytes_of(made.steps))
 
 
 ## Another model may be of another behavior, which other scenes have.
@@ -197,7 +205,9 @@ func _is_window_needed() -> bool:
 
 
 func _remember(made: RLRecordPlan) -> void:
+	_values.unit = amount.unit_shown()
 	_values.steps = made.steps
+	_values.episodes = amount.number_of(RecordingAmount.RLUnit.EPISODES)
 	_values.shows_window = _wants_window
 	_values.is_slow = made.is_slow
 	_values.save(made.behavior, made.scene)

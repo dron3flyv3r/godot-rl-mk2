@@ -4,6 +4,13 @@ extends Resource
 ## What a model expects and how it was made: observations, actions, network, training.
 
 # docs: internal
+## How the nodes that scale the observations are named (GodotRL.Data.ObservationNormalizer.Nodes; a test compares them).
+class RLNormalizerNodes:
+	const PREFIX := "norm"
+	const MEAN_SUFFIX := "_mean"
+	const OP := "constant"
+
+# docs: internal
 ## The metadata key of the behavior a run trained (GodotRL.Training.Session.ModelOrigin.Behavior; a test compares them).
 const ORIGIN_BEHAVIOR := "origin_behavior"
 
@@ -70,6 +77,13 @@ static func int_of(value: Variant) -> int:
 ## The name of the behavior the model was trained as; empty when the file does not say.
 func trained_as() -> String:
 	return String(metadata.get(ORIGIN_BEHAVIOR, ""))
+
+
+# docs: internal
+## Whether the model brings its observations to one scale before its first layer.
+func scales_inputs() -> bool:
+	return graph["nodes"].any(func(node: Dictionary) -> bool:
+		return node["op"] == RLNormalizerNodes.OP and node["id"].begins_with(RLNormalizerNodes.PREFIX) and node["id"].ends_with(RLNormalizerNodes.MEAN_SUFFIX))
 
 
 # docs: internal

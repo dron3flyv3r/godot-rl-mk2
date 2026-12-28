@@ -46,6 +46,13 @@ public sealed class ObservationKey<T> where T : unmanaged
     public void Observe(in T value, Span<float> into) => _kind.Observe(value, Slot, into);
 
     /// <summary>
+    /// The range that <see cref="Observe"/> scales to -1..1; null when it writes a value as it is: a box without a range, a discrete key (0 or 1 for
+    /// each choice) or a kind with a form of its own.
+    /// </summary>
+    public (float Low, float High)? ScaledRange =>
+        !Slot.Space.IsDiscrete && ObservedSize == Slot.Size && Slot.Space.IsBounded ? (Slot.Space.Low, Slot.Space.High) : null;
+
+    /// <summary>
     /// For tools that show what an agent observes: each of the <see cref="ObservedSize"/> floats as the value gave it and
     /// the range it is read against. A box value gives its components and the declared range (infinite ends without
     /// one); a one-hot or a kind's own observed form gives the observed floats, 0..1 for a discrete space, else -1..1.

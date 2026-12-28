@@ -24,7 +24,9 @@ var header: RLModelHeader
 ## The behavior the model was trained as, and whether agents of the scene are known to have it. The model may also play others it fits.
 var behavior := ""
 var has_behavior := false
+## When the recording ends: after so many steps, or, when it is not 0, after so many whole episodes.
 var steps := 0
+var episodes := 0
 var is_window_needed := false
 var shows_window := false
 ## At the speed the game is played at, to watch it.
@@ -52,13 +54,22 @@ func has_window() -> bool:
 	return shows_window or is_slow or is_window_needed
 
 
-## About how large the file will be.
-func file_bytes() -> int:
-	return steps * RecordingSize.of_step(header) if header != null else 0
+## About how large `for_steps` steps are in the file.
+func bytes_of(for_steps: int) -> int:
+	return for_steps * RecordingSize.of_step(header) if header != null else 0
 
 
 ## A game that does not start is told by the job, on the page that asked for the recording.
 func perform(context: RLEditorContext) -> Array[RLDiagnostic]:
 	job = RLRecordingJob.new()
-	job.start(context, ModelLaunches.recording(scene, model, behavior if has_behavior else "", steps, runs_folder, is_slow), not has_window())
+	job.start(context, ModelLaunches.recording(scene, model, _options(), runs_folder), not has_window())
 	return []
+
+
+func _options() -> RLRecordOptions:
+	var options := RLRecordOptions.new()
+	options.steps = steps
+	options.episodes = episodes
+	options.behavior = behavior if has_behavior else ""
+	options.real_time = is_slow
+	return options

@@ -17,6 +17,9 @@ public static class ToolDeclarationCodes
     public static readonly DiagnosticCode NoInputKind = new("tool.no_input_kind", Severity.Error,
         "A tool has an [Input] of a type the Tools tab cannot load.",
         "Use a type that has an input kind (ModelNetwork, TrainingRun, or an IReadOnlyList of one for several), or write a public ToolInputKind for your type.");
+    public static readonly DiagnosticCode BadStart = new("tool.bad_start", Severity.Error,
+        "A tool has an [Input] with a StartsWith that it cannot have.",
+        "Use StartsWith only on an IReadOnlyList of inputs, with 1 or more, or leave it out to start with all of them (in the tool's code).");
     public static readonly DiagnosticCode NoOptionKind = new("tool.no_option_kind", Severity.Error,
         "A tool has an [Option] of a type the Tools tab cannot show.",
         "Use a number, bool, enum, text or another type that has an option kind, or write a public ToolOptionKind for your type.");

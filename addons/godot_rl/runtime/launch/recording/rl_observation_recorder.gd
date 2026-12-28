@@ -3,7 +3,7 @@ class_name RLObservationRecorder
 extends Node
 ## Records the game it is in: for every agent that decides, what its network got, what it was allowed to do, what it does and what the step before earned,
 ## at the moment between the decisions and the actions of a tick. RLRecordMode adds it to the scene. It ends the game after the
-## steps it was asked for; however the game ends, the file is finished. A game without a recorder does none of this.
+## steps or the whole episodes it was asked for; however the game ends, the file is finished. A game without a recorder does none of this.
 
 const AgentStepper := preload("res://addons/godot_rl/runtime/agents/agent_stepper.gd")
 const RLContract := preload("res://addons/godot_rl/runtime/rl_contract.gd")
@@ -12,10 +12,11 @@ const RecordingHeader := preload("res://addons/godot_rl/runtime/launch/recording
 const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording/recording_file.gd")
 const RLRecordedAgent := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agent.gd")
 const RecordedAgents := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agents.gd")
+const EpisodeShares := preload("res://addons/godot_rl/runtime/launch/recording/episode_shares.gd")
 const RLRowBytes := preload("res://addons/godot_rl/runtime/launch/recording/row_bytes.gd")
 const RLGamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
-## A game without a window that nobody can start ends when no agent decided for so long, in seconds of game time.
+## A game without a window ends when nothing was recorded for so long, in seconds of game time: nobody can go on with it there.
 const PATIENCE_SECONDS := 60.0
 
 ## The recorder of this game; null when it is not recorded.
@@ -31,11 +32,14 @@ var _observation_spec := {}
 var _action_spec := {}
 var _behavior := ""
 var _agents := RecordedAgents.new()
+## Null when steps were asked for.
+var _shares: EpisodeShares
 ## Instance ids of the cores left out for their specs.
 var _left_out := {}
 var _steps := 0
 var _episodes := 0
-var _ticks := 0
+var _whole_episodes := 0
+var _ticks_without_step := 0
 var _is_done := false
 var _cannot_write := false
 
@@ -44,6 +48,8 @@ func _init(request: RLLaunchRequest) -> void:
 	name = &"RLObservationRecorder"
 	_request = request
 	_options = request.options
+	if _options.episodes > 0:
+		_shares = EpisodeShares.new(_options.episodes)
 	_pace = RLGamePace.new(_options.real_time)
 	process_physics_priority = AgentStepper.PRIORITY + 1
 	process_priority = AgentStepper.PRIORITY
@@ -64,8 +70,10 @@ func _exit_tree() -> void:
 
 func fill(report: RLRecordingReport) -> void:
 	report.steps = _steps
-	report.asked_steps = _options.steps
+	report.asked_steps = _options.steps if _shares == null else 0
 	report.episodes = _episodes
+	report.whole_episodes = _whole_episodes
+	report.asked_episodes = _options.episodes
 	report.file = ProjectSettings.globalize_path(_file.path) if _file != null else ""
 
 
@@ -73,8 +81,8 @@ func _physics_process(_delta: float) -> void:
 	if _is_done:
 		return
 	_pace.ticked()
-	_ticks += 1
-	if _file == null and DisplayServer.get_name() == "headless" and _ticks >= PhysicsTicks.in_seconds(PATIENCE_SECONDS):
+	_ticks_without_step += 1
+	if DisplayServer.get_name() == "headless" and _ticks_without_step >= PhysicsTicks.in_seconds(PATIENCE_SECONDS):
 		_end_game()
 
 
@@ -91,17 +99,31 @@ func _on_decided() -> void:
 		return
 	for agent in _agents.living():
 		_note_step_before(agent)
+	if _shares != null and _shares.are_recorded(_whole_episodes):
+		_end_game()
+		return
+	var deciding := _deciding()
+	if _shares != null:
+		_shares.deal(_agents.living(), _whole_episodes)
+	for agent in deciding:
+		if _is_done:
+			return
+		_record(agent, agent.core())
+
+
+## The recorded agents that decided in this tick, with the new ones.
+func _deciding() -> Array[RLRecordedAgent]:
+	var found: Array[RLRecordedAgent] = []
 	for node: Node in AgentStepper.current().agents():
 		if node == null:
 			continue
 		var core: RefCounted = node.call(RLContract.RLAgentContract.CORE)
-		if not core.has_decided():
-			continue
-		var agent := _agent_of(core)
+		var agent := _agent_of(core) if core.has_decided() else null
 		if agent != null:
-			_record(agent, core)
+			found.append(agent)
 		if _is_done:
-			return
+			break
+	return found
 
 
 func _note_step_before(agent: RLRecordedAgent) -> void:
@@ -109,19 +131,29 @@ func _note_step_before(agent: RLRecordedAgent) -> void:
 	var ended := agent.take_end()
 	if ended != null:
 		_file.add_end(agent.number, agent.episode, ended.result, core.close_reward)
+		_whole_episodes += 1
 	elif core.closed_step:
 		agent.reward = core.close_reward
 
 
 func _record(agent: RLRecordedAgent, core: RefCounted) -> void:
+	if not agent.is_in_episode and not _may_begin(agent):
+		agent.skip_step()
+		return
 	_episodes += int(not agent.is_in_episode)
 	agent.begin_step()
 	_file.add_step(agent.number, agent.episode, agent.step, _row_bytes.of(core.observation()), core.mask(), core.action_set().get_values(),
 			agent.reward)
 	agent.end_step()
 	_steps += 1
-	if _steps >= _options.steps:
+	_ticks_without_step = 0
+	if _shares == null and _steps >= _options.steps:
 		_end_game()
+
+
+## A recording of whole episodes never begins inside one, and not one more than the agent's share.
+func _may_begin(agent: RLRecordedAgent) -> bool:
+	return _shares == null or agent.is_at_start and agent.whole_episodes < agent.share
 
 
 ## The agent in the recording; null for one that is not recorded.

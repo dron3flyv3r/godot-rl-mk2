@@ -6,3 +6,6 @@ extends RefCounted
 class RLKeys:
 	const TITLES := "titles"
 	const ROWS := "rows"
+	const VALUE := "value"
+	const TONE := "tone"
+	const FORMAT := "format"

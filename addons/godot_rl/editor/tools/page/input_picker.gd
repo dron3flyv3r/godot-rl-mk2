@@ -81,6 +81,6 @@ func _chosen_file() -> String:
 	return maker.file_of(_desk.ask(_tool, input), input.chosen[0]) if maker != null and input.chosen.size() == 1 else ""
 
 
-## With none chosen the tool takes the first of what is left.
+## A choice that is no longer offered counts as none made, so the tool starts with the first of what is left. An empty choice would leave a list empty.
 func _on_file_deleted() -> void:
-	_tool.choose_inputs(input.name, PackedStringArray())
+	_tool.choose_inputs(input.name, input.chosen)

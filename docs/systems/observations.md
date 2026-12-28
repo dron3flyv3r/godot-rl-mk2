@@ -624,6 +624,7 @@ What `_collect_observations()` and a GDScript sensor's `_write()` receive:
 - `values`: The numbers written so far, scaled, in the order of the writes. Tensors are not in it.
 - `names`: One name for each of `values`, such as `to_coin/0`. Filled until the first decision has fixed the layout.
 - `labels`: One readable name for each of `values`, such as `to_coin.x`. Filled with `names`.
+- `ranges`: For each of `values`, the range that was scaled to -1..1, from x to y; `NOT_SCALED` for one that is written as it is. Filled with `names`.
 - `tensor_keys`: The keys of the tensors written, in the order of the writes.
 - `tensor_names`: The full names of those tensors, with a sensor's name in front. Filled with `names`.
 - `tensor_values`: The numbers of all tensors, scaled, in the order of the writes.

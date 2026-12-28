@@ -15,6 +15,8 @@ static func of(control: Control, tone: RLTextResult.RLTextTone, normal: Color) -
 			return RLTheme.warning(control)
 		RLTextResult.RLTextTone.PROBLEM:
 			return RLTheme.error(control)
+		RLTextResult.RLTextTone.NOTE:
+			return RLTheme.dim_text(control)
 	return normal
 
 

@@ -14,6 +14,9 @@ public abstract class ChoiceOptionKind<T> : ToolOptionKind<T> where T : class
     protected abstract string KeyOf(T value);
     protected abstract string LabelOf(T value);
 
+    /// <summary>For a kind whose labels say what tells the choices apart: one for each of them.</summary>
+    protected virtual IReadOnlyList<string> LabelsOf(IReadOnlyList<T> choices) => [.. choices.Select(LabelOf)];
+
     /// <summary>A choice of an earlier page that no input offers yet but that is still a good one, or null.</summary>
     protected virtual T? Known(string key) => null;
 
@@ -21,8 +24,9 @@ public abstract class ChoiceOptionKind<T> : ToolOptionKind<T> where T : class
     public sealed override IReadOnlyList<ToolCandidate> Candidates(ToolOptionContext context)
     {
         var choices = Choices(context).ToArray();
-        var shared = choices.GroupBy(LabelOf).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-        return [.. choices.Select(c => new ToolCandidate(KeyOf(c), shared.Contains(LabelOf(c)) ? $"{LabelOf(c)} ({KeyOf(c)})" : LabelOf(c)))];
+        var labels = LabelsOf(choices);
+        var shared = labels.GroupBy(label => label).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        return [.. choices.Zip(labels, (c, label) => new ToolCandidate(KeyOf(c), shared.Contains(label) ? $"{label} ({KeyOf(c)})" : label))];
     }
 
     public sealed override JsonElement Write(T value) => OptionJson.Of(KeyOf(value));

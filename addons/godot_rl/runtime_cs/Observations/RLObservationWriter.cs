@@ -21,13 +21,18 @@ public sealed class RLObservationWriter
         "A tensor observation got a different number of values than its key's shape holds.",
         "Write exactly as many values as the key's dimensions multiply to.");
 
+    static readonly Vector2 NotScaled = new(float.NegativeInfinity, float.PositiveInfinity);
+
     readonly List<string> _names = [];
+    /// <summary>For each named value, the range it was scaled from.</summary>
+    readonly List<Vector2> _ranges = [];
     /// <summary>The key name of every write of the sensor's first row, which later rows must repeat.</summary>
     readonly List<string> _order = [];
     readonly Dictionary<ObservationKey, TensorBuffer> _tensors = [];
     readonly Variant[] _valuesCall = new Variant[1];
     readonly Variant[] _namedValuesCall = new Variant[2];
     readonly Variant[] _inspectedValuesCall = new Variant[5];
+    readonly Variant[] _rangesCall = new Variant[1];
     readonly Variant[] _tensorCall = new Variant[4];
     readonly Variant[] _inspectedTensorCall = new Variant[5];
     float[] _values = new float[16];
@@ -53,8 +58,15 @@ public sealed class RLObservationWriter
             if (_count + size > _raw.Length) GrowInspection(_count + size);
             key.Inspect(value, _raw.AsSpan(_count, size), _low.AsSpan(_count, size), _high.AsSpan(_count, size));
         }
-        if (_recording) ObservationValueNames.Append(_names, key.Name, size);
+        if (_recording) NoteLayout(key, size);
         _count += size;
+    }
+
+    void NoteLayout<T>(ObservationKey<T> key, int size) where T : unmanaged
+    {
+        ObservationValueNames.Append(_names, key.Name, size);
+        var range = key.ScaledRange is { } scaled ? new Vector2(scaled.Low, scaled.High) : NotScaled;
+        for (int i = 0; i < size; i++) _ranges.Add(range);
     }
 
     /// <summary>
@@ -92,13 +104,27 @@ public sealed class RLObservationWriter
         _inspecting = target.Get(RLContract.Sensor.Writer.Inspect).AsBool();
         _count = 0;
         _names.Clear();
+        _ranges.Clear();
         _writes = 0;
         if (_recording) _order.Clear();
         _learnsOrder = _order.Count == 0;
     }
 
-    /// <summary>Hands the values (and, while the layout is recorded, their names) to the agent's writer.</summary>
+    /// <summary>Hands the values (and, while the layout is recorded, their names and ranges) to the agent's writer.</summary>
     internal void Finish()
+    {
+        SendValues();
+        if (_recording) SendRanges();
+    }
+
+    void SendRanges()
+    {
+        _rangesCall[0] = Variant.CreateFrom(_ranges.ToArray());
+        Send(RLContract.Sensor.Writer.NoteRanges, _rangesCall);
+        _rangesCall[0].Dispose();
+    }
+
+    void SendValues()
     {
         if (_sent.Length != _count) _sent = new float[_count];
         Array.Copy(_values, _sent, _count);

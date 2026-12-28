@@ -85,7 +85,7 @@ sealed class InputPlan
     {
         var chosen = (keys ?? []).Distinct().Select(key => offered.FirstOrDefault(c => c.Key == key)).OfType<ToolCandidate>().ToArray();
         bool choseNone = keys is { Count: 0 } && (entry.IsList || entry.IsOptional);
-        if (chosen.Length == 0 && !choseNone) chosen = offered.ToArray();
+        if (chosen.Length == 0 && !choseNone) return entry.Start(offered);
         return entry.IsList ? chosen : chosen.Take(1).ToArray();
     }
 }

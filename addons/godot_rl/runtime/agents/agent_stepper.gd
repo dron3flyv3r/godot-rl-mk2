@@ -154,6 +154,12 @@ func agents() -> Array[Node]:
 	return _agents
 
 
+## Whether the agent of `core` is claimed now, so in the tree.
+func has_core(core: RefCounted) -> bool:
+	var index: int = core.stepper_index()
+	return index >= 0 and index < _cores.size() and _cores[index] == core
+
+
 ## Changes whenever an agent is claimed or released.
 func version() -> int:
 	return _version

@@ -138,6 +138,22 @@ see [choose your rewards](../systems/rewards.md#choose-your-rewards).
 An agent that does not see the flag cannot learn to reach it. Fix every out-of-range warning, then
 [play the agent yourself](../systems/editor-and-debugging.md#watch-an-agent-play) and watch what it observes and is paid for.
 
+After a first run, check what it saw while it played. Open the run on the **Runs** page, choose **Tools**, then **Observations**, then **Record…**:
+
+![The Observations tool: what looks wrong in sentences, a table with a row for each value and its spread, and the chosen value's histogram and its line over one episode](images/when-it-does-not-learn-observations.png)
+
+What looks wrong comes first, with what to do about it:
+
+- **Not a number**: NaN or infinite, which spoils everything the network works out. Look for a division by zero.
+- **At the end of its range**: often at its lowest or highest. The agent cannot tell values beyond it apart. If the game goes there, give it a wider range.
+- **Never changes**: always the same, so it tells the agent nothing. Look for a sensor that points at nothing, or a value you forgot to update.
+- **Uses little of its range**: the range is far too wide. That only does harm when the algorithm does not scale its inputs, as SAC does not
+  by default. The page knows which it is.
+- **Very large**: a value without a range that is far from 0. Give it a range.
+- **Same picture**: a camera that always sees the same.
+
+Click a row to see its values in the game's own units. A mistake here is one the scene check cannot see, because it acts at random.
+
 ### It decides too often, or too rarely
 
 **Decision Period** is the number of physics ticks between two decisions. Too short, and one decision changes almost

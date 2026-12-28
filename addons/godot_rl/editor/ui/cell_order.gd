@@ -4,6 +4,8 @@ extends RefCounted
 ## 10"), and cells without a value (NaN, an empty text) last in both directions. Rows that are equal keep the order they were
 ## given in. Preloaded, no class_name.
 
+const RLTableCell := preload("res://addons/godot_rl/editor/ui/table_cell.gd")
+
 
 ## The indices of `rows` from top to bottom; as given for the column -1.
 static func of(rows: Array, column: int, descending: bool) -> PackedInt32Array:
@@ -13,7 +15,7 @@ static func of(rows: Array, column: int, descending: bool) -> PackedInt32Array:
 	var texts := []
 	var empty := PackedInt32Array()
 	for i in rows.size():
-		var cell: Variant = rows[i][column]
+		var cell: Variant = RLTableCell.value_of(rows[i][column])
 		if is_empty(cell):
 			empty.append(i)
 		elif cell is String:
@@ -33,7 +35,7 @@ static func of(rows: Array, column: int, descending: bool) -> PackedInt32Array:
 static func is_numeric(rows: Array, column: int) -> bool:
 	var found := false
 	for row: Array in rows:
-		var cell: Variant = row[column]
+		var cell: Variant = RLTableCell.value_of(row[column])
 		if cell is int or cell is float:
 			found = true
 		elif not is_empty(cell):

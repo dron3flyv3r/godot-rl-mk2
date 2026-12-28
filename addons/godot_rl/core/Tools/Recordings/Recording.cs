@@ -22,6 +22,7 @@ public sealed class Recording
     /// <summary>The ending of a recording's file name.</summary>
     public const string Extension = ".rlrec";
 
+    readonly RecordedRanges _ranges;
     readonly RowPacking? _packing;
     readonly Lazy<float[]> _mean;
     readonly int[] _maskStarts;
@@ -31,6 +32,8 @@ public sealed class Recording
         Path = path;
         Scene = header.Scene;
         Source = header.Source;
+        Created = header.Created ?? File.GetLastWriteTime(path);
+        _ranges = header.Ranges;
         Observations = header.Observations;
         Actions = header.Actions;
         Episodes = episodes;
@@ -46,6 +49,8 @@ public sealed class Recording
         Path = recorded.Path;
         Scene = recorded.Scene;
         Source = recorded.Source;
+        Created = recorded.Created;
+        _ranges = recorded._ranges;
         Observations = model.Observations;
         Actions = model.Actions;
         Episodes = episodes;
@@ -62,6 +67,9 @@ public sealed class Recording
 
     /// <summary>The model that played; null when none did.</summary>
     public RecordingSource? Source { get; }
+
+    /// <summary>When it was made, in local time.</summary>
+    public DateTime Created { get; }
 
     public ObservationSpec Observations { get; }
     public ActionSpec Actions { get; }
@@ -99,6 +107,15 @@ public sealed class Recording
         Unpack(step, Observations.OffsetOf(input), values);
         return values;
     }
+
+    /// <summary>Whether the recording says from which ranges its values were scaled. An older one does not, and its values can only be shown scaled.</summary>
+    public bool KnowsRanges => _ranges.AreKnown;
+
+    /// <summary>
+    /// The range a value was scaled from, by its place in <see cref="Observation"/>. Null for one the network sees as the game gave it: a flag, a choice, a picture,
+    /// a number without a range.
+    /// </summary>
+    public GameRange? RangeOf(int value) => _ranges[value];
 
     /// <summary>Whether this very model played: the same network with the same weights.</summary>
     public bool IsOf(ModelNetwork model)

@@ -332,6 +332,7 @@ const FIXES: Dictionary[StringName, String] = {
 	&"tool.bad_group": "Use Inspect, Explain, Compare, Export or a public class of your own that derives from ToolGroup, or leave Group out.",
 	&"tool.bad_limits": "Set Min to the smallest and Max to the largest value the option takes (in the tool's code).",
 	&"tool.bad_property": "Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option].",
+	&"tool.bad_start": "Use StartsWith only on an IReadOnlyList of inputs, with 1 or more, or leave it out to start with all of them (in the tool's code).",
 	&"tool.load_failed": "Check that the file is there and whole, or choose another one on the tool's page.",
 	&"tool.no_buttons": "Use Look = OptionLook.Buttons on an enum, a LayerRef or another option with a list of choices, or remove it (in the tool's code).",
 	&"tool.no_constructor": "Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property.",

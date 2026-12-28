@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Check what your agent sees.** **Observations** on the Tools tab reads a recording and says what looks wrong: a value that is not a number, never changes,
+  is stuck at the end of its range or uses little of it. See [When it does not
+  learn](docs/guides/when-it-does-not-learn.md#the-agent-does-not-see-what-it-needs).
+- **Compare models.** **Play results** shows success rate, reward, length and actions of one or more recordings, and names a difference only when it is
+  larger than luck explains. See [Compare two models](docs/guides/compare-two-models.md).
+- **Record whole episodes.** **Stop after** in the Record dialog, and `RLRecordOptions.episodes`, end a recording after a number of episodes.
+- **More for your own tools**: the results `BigNumber`, `Ranges`, `BarGroups` and `Shares`, histograms and colors in table cells,
+  `[Input(StartsWith = 1)]`, and your own checks and measures in the two new tools. See [Write a tool](docs/guides/write-a-tool.md).
+
+### Changed
+
+- **Recordings name the run their model is from**, so two that are both called `best` can be told apart. Older recordings still open. They
+  show the values the network saw, not those of the game.
+
 ## 0.3.0
 
 Agents can now learn from pictures: a grid of the things around them, or a camera.

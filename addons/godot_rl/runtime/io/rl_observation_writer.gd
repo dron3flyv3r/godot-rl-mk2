@@ -35,6 +35,8 @@ const BAD_TENSOR_NAME := &"observation.bad_tensor_name"
 
 ## Stands in the order for what has no name of its own: a plain value, or a sensor with an engine-made name.
 const UNNAMED := &""
+## Stands in `ranges` for a value that is written as it is.
+const NOT_SCALED := Vector2(-INF, INF)
 
 ## The numbers written so far, scaled, in the order of the writes. Tensors are not in it.
 var values := PackedFloat32Array()
@@ -42,6 +44,8 @@ var values := PackedFloat32Array()
 var names := PackedStringArray()
 ## One readable name for each of `values`, such as `to_coin.x`. Filled with `names`.
 var labels := PackedStringArray()
+## For each of `values`, the range that was scaled to -1..1, from x to y; NOT_SCALED for one that is written as it is. Filled with `names`.
+var ranges := PackedVector2Array()
 ## The keys of the tensors written, in the order of the writes.
 ##
 ## The row holds them in tensor_order().
@@ -105,6 +109,7 @@ func clear() -> void:
 		_order.clear()
 		names.resize(0)
 		labels.resize(0)
+		ranges.resize(0)
 		tensor_names.resize(0)
 		_tensor_order.resize(0)
 		_refused_tensor_writes.resize(0)
@@ -170,6 +175,7 @@ func add_value(value: float) -> void:
 	if record_names:
 		names.append("")
 		labels.append("")
+		ranges.append(NOT_SCALED)
 
 
 ## Writes a tensor key's numbers, row by row, channels last, each scaled like any value. add() does the same for a tensor key.
@@ -210,6 +216,15 @@ func add_scaled(scaled: PackedFloat32Array, value_names := PackedStringArray(), 
 	for value_name in value_names:
 		names.append(_prefix + value_name)
 		labels.append(_prefix + value_name)
+		ranges.append(NOT_SCALED)
+
+
+# docs: internal
+## The ranges the values of the add_scaled() just before were scaled from, one for each value (NOT_SCALED: as it is); a C# sensor gives
+## them while record_names is true.
+func note_ranges(scaled_from: PackedVector2Array) -> void:
+	ranges.resize(ranges.size() - scaled_from.size())
+	ranges.append_array(scaled_from)
 
 
 # docs: internal
@@ -301,6 +316,7 @@ func _add_one(key: RLObservationKey, value: float, component: int) -> void:
 	if record_names:
 		names.append(_prefix + (String(key.name) if key.size == 1 else "%s/%d" % [key.name, component]))
 		labels.append(_prefix + key.component_label(component))
+		ranges.append(Vector2(key.low, key.high) if key.scaled and key.low < key.high else NOT_SCALED)
 
 
 func _inspected(value: float, low: float, high: float) -> void:

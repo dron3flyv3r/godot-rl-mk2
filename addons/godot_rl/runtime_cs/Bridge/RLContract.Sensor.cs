@@ -31,13 +31,14 @@ internal static partial class RLContract
         /// <summary>
         /// Members of the GDScript <c>RLObservationWriter</c> a C# sensor uses to hand over its values, scaled to -1..1:
         /// with their names while <see cref="RecordNames"/>, and each value as given with its range while <see cref="Inspect"/>.
-        /// <see cref="NoteOrderChange"/> tells it that the sensor wrote its keys in another order than in its first row.
+        /// <see cref="NoteOrderChange"/> tells it that the sensor wrote its keys in another order than in its first row,
+        /// <see cref="NoteRanges"/> which ranges its values were scaled from, while <see cref="RecordNames"/>.
         /// </summary>
         [GdMirror(Script, Member = "RLWriter")]
         public static class Writer
         {
             public static readonly StringName AddScaled = "add_scaled", AddScaledTensor = "add_scaled_tensor", RecordNames = "record_names",
-                Inspect = "inspect", NoteOrderChange = "note_order_change";
+                Inspect = "inspect", NoteOrderChange = "note_order_change", NoteRanges = "note_ranges";
         }
 
         /// <summary>

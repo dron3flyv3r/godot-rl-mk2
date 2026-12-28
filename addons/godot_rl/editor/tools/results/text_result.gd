@@ -2,7 +2,7 @@
 extends RefCounted
 ## The fields of a Text result. Written in C# by GodotRL.Tools.TextResultKind.
 
-enum RLTextTone { NORMAL, GOOD, WARNING, PROBLEM }
+enum RLTextTone { NORMAL, GOOD, WARNING, PROBLEM, NOTE }
 
 
 class RLKeys:

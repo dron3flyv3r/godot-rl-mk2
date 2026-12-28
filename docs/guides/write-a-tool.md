@@ -150,9 +150,13 @@ patch of it.
 | Result | Shows |
 |---|---|
 | `Text`, `Code` | a sentence, or text to copy |
-| `Table` | rows that sort; `Picks` makes them clickable |
+| `Table` | rows that sort; `Picks` makes them clickable. A `TableCell` is a cell with a color, and a `Histogram` is drawn small in its cell |
 | `LineChart`, `Histogram` | lines over steps, and how values are spread |
 | `Bars` | a bar for each label. `Notes` adds a second text, and `Sides` puts zero in the middle |
+| `BarGroups` | several bars for each label, to compare things, with a color for each |
+| `BigNumber` | one number to read first, with a line about it |
+| `Ranges` | a dot for each label on one axis, with a line for where the true value most likely is |
+| `Shares` | parts of a whole in one bar |
 | `Heatmap` | numbers as colours. `PicksColumn` adds a slider under it, and `Bands` names runs of columns |
 | `PictureView`, `PictureStrip` | one picture, or many small ones in a row or a grid; `Picks` |
 | `Choices` | a row of buttons with a note, such as episodes and how they ended; `Picks` |
@@ -213,6 +217,9 @@ you show in a `PictureView`.
 
 A tool that needs a certain layer says so on the input, `[Input, WithLayers("This model has no image layers.", typeof(Conv2DLayer))]`.
 Other models are not offered, and the toolbox shows your reason.
+
+A tool that compares takes several, as `[Input] public required IReadOnlyList<Recording> Recordings`. Its page starts with all of them. Write
+`[Input(StartsWith = 1)]` to start with the newest one.
 
 ## Say when it cannot run
 
@@ -446,6 +453,49 @@ public sealed class HideOneValue : AttributionMethod
 - **Return one number for each value of the input**, `request.Range.Count` in all. Above 0 is for the action, below 0 against it.
 
 The page stops and names your method when it returns too few numbers, too many, or one that is not finite.
+
+**Something to compare** in **Play results**. This one counts the jumps in an episode of a runner game:
+
+<!-- snippet: research_tools.measure -->
+```csharp
+public sealed class Jumps : MeanPlayMeasure
+{
+    const float Jump = 2f;
+
+    public override string Id => "guide.jumps";
+    public override string Label => "Jumps";
+    public override string Unit => "per episode";
+    public override string More => "More jumps";
+    public override string Less => "Fewer jumps";
+
+    public override bool IsGiven(IReadOnlyList<PlayedEpisodes> all) => all.All(played => played.Recording.Scene == "res://runner/play.tscn");
+    public override float ValueOf(RecordedEpisode episode) => episode.Steps.Count(step => step.Action[0] == Jump);
+}
+```
+<!-- /snippet -->
+
+`IsGiven` leaves it off the page for other games. For the share of episodes in which something happened, derive from `SharePlayMeasure`.
+The page works out how sure the number is.
+
+**Something to look for** in what the agent sees, for **Observations**:
+
+<!-- snippet: research_tools.observation_check -->
+```csharp
+public sealed class FullTankCheck : ObservationCheck<ObservedNumber>
+{
+    public override string Id => "guide.full_tank";
+    public override string Label => "Tank stays full";
+
+    public override ObservationLevel? Find(ObservedNumber observed) =>
+        observed.Observation == "fuel" && observed.ShareOfRange < 0.5f ? ObservationLevel.Note : null;
+
+    public override string Describe(IReadOnlyList<ObservedNumber> found) =>
+        "The tank never got half empty, so the agent has not learned when to refuel. Start some episodes with little fuel.";
+}
+```
+<!-- /snippet -->
+
+Use `ObservationCheck<ObservedPicture>` for pictures.
 
 An input that a user can have made, as **Record…** makes a recording, has a maker in the editor. See
 [Extend the editor](extend-the-editor.md).

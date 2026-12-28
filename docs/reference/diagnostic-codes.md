@@ -633,6 +633,7 @@ Every code GodotRL reports, what it means and how to fix it. See
 | `tool.bad_group` | Error | A tool's Group is not a group of the toolbox. | Use Inspect, Explain, Compare, Export or a public class of your own that derives from ToolGroup, or leave Group out. |
 | `tool.bad_limits` | Error | A tool has an [Option] whose Min is above its Max, so no value fits. | Set Min to the smallest and Max to the largest value the option takes (in the tool's code). |
 | `tool.bad_property` | Error | A tool's [Input] or [Option] property cannot be set by the Tools tab. | Make it a public property with a setter: { get; init; } for an [Input], { get; set; } for an [Option]. |
+| `tool.bad_start` | Error | A tool has an [Input] with a StartsWith that it cannot have. | Use StartsWith only on an IReadOnlyList of inputs, with 1 or more, or leave it out to start with all of them (in the tool's code). |
 | `tool.load_failed` | Error | Something a tool works on (a model, a run) could not be loaded. | Check that the file is there and whole, or choose another one on the tool's page. |
 | `tool.no_buttons` | Warning | A tool asks for buttons for an [Option] that is not a choice, so its page shows the normal control. | Use Look = OptionLook.Buttons on an enum, a LayerRef or another option with a list of choices, or remove it (in the tool's code). |
 | `tool.no_constructor` | Error | A tool has no public constructor without parameters, so the Tools tab cannot create it. | Remove the constructor's parameters: what a tool needs is an [Input] or [Option] property. |

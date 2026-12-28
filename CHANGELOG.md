@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.3.1
 
 Two new tools on the Tools tab: one checks what your agent sees, the other tells you whether two models really play differently.

@@ -12,7 +12,7 @@ const RecordingHeader := preload("res://addons/godot_rl/runtime/launch/recording
 const RLRecordingFile := preload("res://addons/godot_rl/runtime/launch/recording/recording_file.gd")
 const RLRecordedAgent := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agent.gd")
 const RecordedAgents := preload("res://addons/godot_rl/runtime/launch/recording/recorded_agents.gd")
-const EpisodeShares := preload("res://addons/godot_rl/runtime/launch/recording/episode_shares.gd")
+const RLEpisodeShares := preload("res://addons/godot_rl/runtime/launch/recording/episode_shares.gd")
 const RLRowBytes := preload("res://addons/godot_rl/runtime/launch/recording/row_bytes.gd")
 const RLGamePace := preload("res://addons/godot_rl/runtime/launch/recording/game_pace.gd")
 const PhysicsTicks := preload("res://addons/godot_rl/runtime/agents/physics_ticks.gd")
@@ -33,7 +33,7 @@ var _action_spec := {}
 var _behavior := ""
 var _agents := RecordedAgents.new()
 ## Null when steps were asked for.
-var _shares: EpisodeShares
+var _shares: RLEpisodeShares
 ## Instance ids of the cores left out for their specs.
 var _left_out := {}
 var _steps := 0
@@ -49,7 +49,7 @@ func _init(request: RLLaunchRequest) -> void:
 	_request = request
 	_options = request.options
 	if _options.episodes > 0:
-		_shares = EpisodeShares.new(_options.episodes)
+		_shares = RLEpisodeShares.new(_options.episodes)
 	_pace = RLGamePace.new(_options.real_time)
 	process_physics_priority = AgentStepper.PRIORITY + 1
 	process_priority = AgentStepper.PRIORITY

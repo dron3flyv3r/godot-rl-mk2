@@ -2,19 +2,19 @@
 extends RefCounted
 ## What this user last recorded with in this project: the Record dialog opens with it. Preloaded, no class_name.
 
-const RecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
+const RLRecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
 
-static var unit_key := RLUiStateKey.new(&"recording/unit", RecordingAmount.RLUnit.STEPS)
-static var steps_key := RLUiStateKey.new(&"recording/steps", RecordingAmount.DEFAULT_STEPS)
-static var episodes_key := RLUiStateKey.new(&"recording/episodes", RecordingAmount.DEFAULT_EPISODES)
+static var unit_key := RLUiStateKey.new(&"recording/unit", RLRecordingAmount.RLUnit.STEPS)
+static var steps_key := RLUiStateKey.new(&"recording/steps", RLRecordingAmount.DEFAULT_STEPS)
+static var episodes_key := RLUiStateKey.new(&"recording/episodes", RLRecordingAmount.DEFAULT_EPISODES)
 static var window_key := RLUiStateKey.new(&"recording/window", false)
 static var slow_key := RLUiStateKey.new(&"recording/slow", false)
 ## Behavior name -> scene.
 static var scenes_key := RLUiStateKey.new(&"recording/scenes", {})
 
-var unit := RecordingAmount.RLUnit.STEPS
-var steps := RecordingAmount.DEFAULT_STEPS
-var episodes := RecordingAmount.DEFAULT_EPISODES
+var unit := RLRecordingAmount.RLUnit.STEPS
+var steps := RLRecordingAmount.DEFAULT_STEPS
+var episodes := RLRecordingAmount.DEFAULT_EPISODES
 var shows_window := false
 var is_slow := false
 

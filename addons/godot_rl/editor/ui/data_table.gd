@@ -9,7 +9,7 @@ const NumberText := preload("res://addons/godot_rl/editor/ui/number_text.gd")
 const RunText := preload("res://addons/godot_rl/editor/runs/run_text.gd")
 const RLTheme := preload("res://addons/godot_rl/editor/ui/rl_theme.gd")
 const RLTableCell := preload("res://addons/godot_rl/editor/ui/table_cell.gd")
-const DrawnCells := preload("res://addons/godot_rl/editor/ui/drawn_cells.gd")
+const RLDrawnCells := preload("res://addons/godot_rl/editor/ui/drawn_cells.gd")
 
 ## A row was clicked, or chosen with the keyboard: its index in the rows as they were given.
 signal row_picked(row: int)
@@ -45,7 +45,7 @@ var _order := PackedInt32Array()
 ## The given index of the picked row, -1 for none.
 var _picked := -1
 var _grid := Tree.new()
-var _drawn := DrawnCells.new(_grid)
+var _drawn := RLDrawnCells.new(_grid)
 ## Gives the grid its size and nothing back: a Tree that does not scroll asks for the height of its items, which are made
 ## to fit the height.
 var _frame := Control.new()
@@ -148,7 +148,7 @@ func grid() -> Tree:
 
 
 ## What draws the cells that are no text.
-func drawn_cells() -> DrawnCells:
+func drawn_cells() -> RLDrawnCells:
 	return _drawn
 
 

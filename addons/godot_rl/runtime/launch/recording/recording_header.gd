@@ -110,7 +110,9 @@ static func _ranges_of(writer: RLObservationWriter) -> Array:
 
 ## Null for a value that was not scaled, and for ends that are infinite or the same as 32-bit floats: nothing can be scaled back with those.
 static func _range_of(ends: Vector2) -> Variant:
-	return [ends.x, ends.y] if ends != RLObservationWriter.NOT_SCALED and ends.is_finite() and ends.x < ends.y else null
+	if ends == RLObservationWriter.NOT_SCALED or not ends.is_finite() or ends.x >= ends.y:
+		return null
+	return [ends.x, ends.y]
 
 
 static func _hash(bytes: PackedByteArray) -> String:

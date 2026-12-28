@@ -12,7 +12,7 @@ extends RefCounted
 
 const RLRunEntry := preload("res://addons/godot_rl/editor/runs/run_entry.gd")
 const RLRunGroup := preload("res://addons/godot_rl/editor/runs/run_group.gd")
-const HiddenRuns := preload("res://addons/godot_rl/editor/runs/hidden_runs.gd")
+const RLHiddenRuns := preload("res://addons/godot_rl/editor/runs/hidden_runs.gd")
 const RLRunLibrary := preload("res://addons/godot_rl/editor/common/run_library.gd")
 const RLAcademyStatus := preload("res://addons/godot_rl/runtime/training/academy_status.gd")
 const RLLiveRun := preload("res://addons/godot_rl/editor/runs/live/live_run.gd")
@@ -39,7 +39,7 @@ var focus: RLRunGroup
 
 var _by_key := {}
 ## What the user turned off, kept beyond this set.
-var _hidden: HiddenRuns
+var _hidden: RLHiddenRuns
 var _hub: RLEditorHub
 var _library: RLRunLibrary
 ## True while the selected run is the one the user chose: a run that starts training does not take its place.
@@ -51,7 +51,7 @@ var _seen_launch: RLLaunchRequest
 
 
 func _init(editor := RLEditorPort.new()) -> void:
-	_hidden = HiddenRuns.new(editor)
+	_hidden = RLHiddenRuns.new(editor)
 
 
 ## Follows the game `hub` follows from now on: its training reports and its launches. A launch already going is not

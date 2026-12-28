@@ -8,7 +8,7 @@ const RLRecordValues := preload("res://addons/godot_rl/editor/tools/makers/recor
 const RecordingSize := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_size.gd")
 const BehaviorScenes := preload("res://addons/godot_rl/editor/common/behavior_scenes.gd")
 const EditorLaunches := preload("res://addons/godot_rl/editor/common/editor_launches.gd")
-const RecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
+const RLRecordingAmount := preload("res://addons/godot_rl/editor/tools/makers/recording/recording_amount.gd")
 const RLToolPort := preload("res://addons/godot_rl/editor/tools/tool_port.gd")
 
 const TITLE := "Record what the agent sees"
@@ -24,7 +24,7 @@ const WIDTH_IN_LINES := 24.0
 
 var scene_picker := OptionButton.new()
 var model_picker := OptionButton.new()
-var amount: RecordingAmount
+var amount: RLRecordingAmount
 var window_check := CheckBox.new()
 var slow_check := CheckBox.new()
 
@@ -52,7 +52,7 @@ func _init(context_: RLEditorContext, asked: RLToolInputAsk, models: Dictionary[
 	ok_button_text = "Record"
 	width_in_lines = WIDTH_IN_LINES
 	_wants_window = _values.shows_window
-	amount = RecordingAmount.new(_values.unit, _values.steps, _values.episodes)
+	amount = RLRecordingAmount.new(_values.unit, _values.steps, _values.episodes)
 	for picker: OptionButton in [scene_picker, model_picker]:
 		picker.fit_to_longest_item = false
 		picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -89,8 +89,8 @@ func plan() -> RLPlan:
 	made.header = _header
 	made.behavior = _behavior
 	made.has_behavior = _with_behavior.has(_scene)
-	made.steps = amount.number_of(RecordingAmount.RLUnit.STEPS)
-	made.episodes = amount.number_of(RecordingAmount.RLUnit.EPISODES) if _counts_episodes() else 0
+	made.steps = amount.number_of(RLRecordingAmount.RLUnit.STEPS)
+	made.episodes = amount.number_of(RLRecordingAmount.RLUnit.EPISODES) if _counts_episodes() else 0
 	made.is_window_needed = _is_window_needed()
 	made.shows_window = _wants_window
 	made.is_slow = slow_check.button_pressed
@@ -136,7 +136,7 @@ func _connect_controls() -> void:
 
 
 func _counts_episodes() -> bool:
-	return amount.unit_shown() == RecordingAmount.RLUnit.EPISODES
+	return amount.unit_shown() == RLRecordingAmount.RLUnit.EPISODES
 
 
 ## How long an episode is, nobody knows yet.
@@ -207,7 +207,7 @@ func _is_window_needed() -> bool:
 func _remember(made: RLRecordPlan) -> void:
 	_values.unit = amount.unit_shown()
 	_values.steps = made.steps
-	_values.episodes = amount.number_of(RecordingAmount.RLUnit.EPISODES)
+	_values.episodes = amount.number_of(RLRecordingAmount.RLUnit.EPISODES)
 	_values.shows_window = _wants_window
 	_values.is_slow = made.is_slow
 	_values.save(made.behavior, made.scene)

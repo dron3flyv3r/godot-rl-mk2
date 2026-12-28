@@ -25,7 +25,7 @@ body:
     attributes:
       label: GodotRL version
       description: From **Project > Project Settings > Plugins**. With a development version, add the commit.
-      placeholder: 0.3.0
+      placeholder: 0.3.1
     validations:
       required: true
   - type: input

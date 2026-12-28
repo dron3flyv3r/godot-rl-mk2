@@ -60,7 +60,7 @@ folder of your project itself. Put it beside your game and link the folder. On L
 
 ```sh
 git submodule add https://github.com/dron3flyv3r/godot-rl-mk2.git plugin/godot-rl-mk2
-git -C plugin/godot-rl-mk2 checkout v0.3.0
+git -C plugin/godot-rl-mk2 checkout v0.3.1
 touch plugin/.gdignore
 mkdir -p addons
 ln -s ../plugin/godot-rl-mk2/addons/godot_rl addons/godot_rl
